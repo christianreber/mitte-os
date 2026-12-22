@@ -1,0 +1,554 @@
+{
+ "faelle": [
+  {
+   "gesetz": "abwv",
+   "vorschrift": "Anhang 47",
+   "absatz": "3",
+   "text": "Die in Teil C Absatz 1 genannten Anforderungen mit Ausnahme der Anforderungen an den TOC und den CSB sowie die in Teil D genannten Anforderungen sind Emissionsgrenzwerte im Sinne von § 1 Absatz 2 Satz 1.\nB Allgemeine Anforderungen",
+   "soll": [
+    "= 1/2"
+   ]
+  },
+  {
+   "gesetz": "alg",
+   "vorschrift": "§ 37",
+   "absatz": "2",
+   "text": "Betriebs- oder Haushaltshilfe kann innerhalb von zwei Jahren nach dem Tode des Landwirts für insgesamt zwölf Monate erbracht werden. § 10 Abs. 3 gilt.",
+   "soll": [
+    "= 10/3"
+   ]
+  },
+  {
+   "gesetz": "arbzv_ndv_8",
+   "vorschrift": "Art 2",
+   "absatz": null,
+   "text": "Für die im Zustelldienst der Deutschen Bundespost beschäftigten Beamten kann die regelmäßige Arbeitszeit weiterhin im Durchschnitt 40 Stunden in der Woche betragen und vom 1. August 1989 an auf im Durchschnitt 38 1/2 Stunden herabgesetzt werden.",
+   "soll": []
+  },
+  {
+   "gesetz": "ausglzav",
+   "vorschrift": "§ 2",
+   "absatz": "1",
+   "text": "Die Frist für die Erhebung des Zuschlags nach § 21 Absatz 6 Satz 1 des Krankenhausfinanzierungsgesetzes wird bis einschließlich 30. September 2020 verlängert.",
+   "soll": [
+    "khg 21/6"
+   ]
+  },
+  {
+   "gesetz": "azrg",
+   "vorschrift": "§ 18e",
+   "absatz": null,
+   "text": "An die zuständige Meldebehörde werden zur Erfüllung ihrer Aufgaben in den Fällen des § 2 Absatz 1a und 2 Nummer 1 und 2 zu Ausländern, die keine freizügigkeitsberechtigten Unionsbürger sind, unverzüglich nach der Unterbringung in einer Aufnahmeeinrichtung neben den Grundpersonalien die AZR-Nummer nur zum Zweck der eindeutigen Zuordnung, die gegenwärtige Anschrift im Bundesgebiet sowie Übermittlungssperren in einem automatisierten Verfahren übermittelt. Ebenso werden Änderungen dieser Daten übermittelt. Bei Änderung der gegenwärtigen Anschrift im Bundesgebiet ist auch die Anschrift vor Änderung zu übermitteln.",
+   "soll": [
+    "= 2/1a",
+    "= 2/2"
+   ]
+  },
+  {
+   "gesetz": "bbankg",
+   "vorschrift": "§ 37a",
+   "absatz": "3",
+   "text": "Verstößt ein Verpflichteter nach § 36 Absatz 1 gegen die nach dem Beschluss EZB/2010/14 der- Europäischen Zentralbank vom 16. September 2010 über die Prüfung der Echtheit und Umlauffähigkeit und über die Wiederausgabe von Euro-Banknoten (ABl. L 267 vom 9.10.2010, S. 1) zu erfüllenden Prüfpflichten, soll die Deutsche Bundesbank dem Verpflichteten untersagen, Banknoten oder bestimmte Banknotenstückelungen wieder in den Umlauf zu geben oder mittels bestimmter Systeme zur Banknotenbearbeitung zu prüfen.",
+   "soll": [
+    "= 36/1",
+    "eu:2010/14"
+   ]
+  },
+  {
+   "gesetz": "bbodschv_2023",
+   "vorschrift": "§ 6",
+   "absatz": "1",
+   "text": "Die §§ 6 bis 8 gelten für das Auf- oder Einbringen von Materialien auf oder in den Boden, insbesondere im Rahmen der Rekultivierung, der Wiedernutzbarmachung, des Landschaftsbaus, der landwirtschaftlichen und gartenbaulichen Folgenutzung und der Herstellung einer durchwurzelbaren Bodenschicht insbesondere auf technischen Bauwerken im Sinne des § 2 Nummer 3 der Ersatzbaustoffverordnung und auf Deichen. Die §§ 6 bis 8 gelten nicht für das Auf- oder Einbringen von Materialien auf oder in den Boden im Rahmen der Sanierung von schädlichen Bodenveränderungen und Altlasten, soweit die Materialien im Bereich derselben schädlichen Bodenveränderung oder Altlast oder innerhalb des Gebietes eines für verbindlich erklärten Sanierungsplans umgelagert werden.",
+   "soll": [
+    "= 6-8",
+    "ersatzbaustoffv 2"
+   ]
+  },
+  {
+   "gesetz": "begdv_6",
+   "vorschrift": "§ 2",
+   "absatz": "3",
+   "text": "Soweit in der Anlage für einzelne Haftstätten keine bestimmten Zeiträume angegeben sind, wird vermutet, daß diese Haftstätten am 1. November 1943 bestanden haben und von diesem Zeitpunkt an Konzentrationslager im Sinne des § 31 Abs. 2 BEG gewesen sind.",
+   "soll": [
+    "= Anlage",
+    "beg 31/2"
+   ]
+  },
+  {
+   "gesetz": "betrvgdv1wo",
+   "vorschrift": "§ 33",
+   "absatz": "5",
+   "text": "Ist in der Wahlversammlung kein Wahlvorschlag zur Wahl des Betriebsrats gemacht worden, hat der Wahlvorstand bekannt zu machen, dass die Wahl nicht stattfindet. Die Bekanntmachung hat in gleicher Weise wie das Wahlausschreiben (§ 31 Abs. 2) zu erfolgen.",
+   "soll": [
+    "= 31/2"
+   ]
+  },
+  {
+   "gesetz": "bimschv_16",
+   "vorschrift": "§ 2",
+   "absatz": "4",
+   "text": "Die Bundesregierung erstattet spätestens im Jahre 2025 und dann fortlaufend alle zehn Jahre dem Deutschen Bundestag Bericht über die Durchführung der Verordnung. In dem Bericht wird insbesondere dargestellt, ob die in § 2 Absatz 1 genannten Immissionsgrenzwerte dem Stand der Lärmwirkungsforschung entsprechen und ob weitere Maßnahmen zum Schutz vor schädlichen Umwelteinwirkungen durch Verkehrsgeräusche erforderlich sind.",
+   "soll": [
+    "= 2/1"
+   ]
+  },
+  {
+   "gesetz": "binschstro_2012",
+   "vorschrift": "§ 6.17",
+   "absatz": null,
+   "text": "1. Fahrzeuge dürfen nur auf gleicher Höhe fahren, wenn es der verfügbare Raum ohne Störung oder Gefährdung der Schifffahrt gestattet. 2. Außer beim Überholen, beim Begegnen oder Vorbeifahren ist es verboten, näher als 50,00 m an ein Fahrzeug oder einen Verband heranzufahren, das oder der eine Bezeichnung nach § 3.14 Nummer 2 oder 3 führt. 3. Das Anlegen oder Anhängen an ein Fahrzeug oder einen Schwimmkörper in Fahrt sowie das Mitfahren im Sogwasser sind ohne ausdrückliche Erlaubnis des Schiffsführers verboten. § 1.20 bleibt unberührt. 4. Personen, die Wassersport nicht mit einem Fahrzeug betreiben, müssen von einem Fahrzeug oder Schwimmkörper in Fahrt oder von einem schwimmenden Gerät während der Arbeit so weit Abstand halten, dass die Schifffahrt oder die Arbeit des schwimmenden Gerätes nicht gestört oder gefährdet wird.",
+   "soll": [
+    "= 3.14",
+    "= 1.20"
+   ]
+  },
+  {
+   "gesetz": "bkv",
+   "vorschrift": "§ 5",
+   "absatz": "1",
+   "text": "Erstellen die für den medizinischen Arbeitsschutz zuständigen Stellen ein Zusammenhangsgutachten nach § 4 Abs. 4, erhalten sie von den Unfallversicherungsträgern jeweils eine Gebühr in Höhe von 200 Euro. Mit dieser Gebühr sind alle Personal- und Sachkosten, die bei der Erstellung des Gutachtens entstehen, einschließlich der Kosten für die ärztliche Untersuchung von Versicherten durch die für den medizinischen Arbeitsschutz zuständigen Stellen abgegolten.",
+   "soll": [
+    "= 4/4"
+   ]
+  },
+  {
+   "gesetz": "bodsch_tzdv",
+   "vorschrift": "§ 1",
+   "absatz": null,
+   "text": "Die in der Anlage mit ihren Schätzungsergebnissen aufgeführten Bodenflächen sind die Musterstücke der Bodenschätzung (§ 6 Absatz 1 des Gesetzes), die die Grundlage für die Bewertung der Vergleichsstücke auf dem Gebiet der Bundesrepublik Deutschland bilden.",
+   "soll": [
+    "= Anlage",
+    "bodsch_tzg_2008 6/1"
+   ]
+  },
+  {
+   "gesetz": "bpolg",
+   "vorschrift": "§ 80",
+   "absatz": "1",
+   "text": "Die Bundespolizei prüft nach § 75 des Bundesdatenschutzgesetzes bei der Einzelfallbearbeitung und nach festgesetzten Fristen, ob gespeicherte personenbezogene Daten zu berichtigen oder zu löschen sind. Die Aussonderungsprüffristen nach § 75 Absatz 4 des Bundesdatenschutzgesetzes dürfen bei Erwachsenen zehn Jahre, bei Jugendlichen fünf Jahre und bei Kindern zwei Jahre nicht überschreiten, wobei nach Zweck der Speicherung sowie Art und Schwere des Sachverhalts zu unterscheiden ist. Erfolgte die Speicherung nach § 44 Absatz 1 Nummer 1, 2 oder 3 und wird der Beschuldigte rechtskräftig freigesprochen, die Eröffnung des Hauptverfahrens gegen ihn unanfechtbar abgelehnt oder das Verfahren nicht nur vorläufig eingestellt, so sind die Daten drei Jahre nach der Erledigung des Verfahrens zu löschen. Die Beachtung der Aussonderungsprüffristen ist durch geeignete technische Maßnahmen zu gewährleisten.",
+   "soll": [
+    "bdsg_2018 75",
+    "bdsg_2018 75/4",
+    "= 44/1"
+   ]
+  },
+  {
+   "gesetz": "btgo_2025",
+   "vorschrift": "§ 36",
+   "absatz": "1",
+   "text": "Der sitzungsleitende Präsident kann den Redner, der vom Verhandlungsgegenstand abschweift oder eine Erklärung zur Geschäftsordnung, zur Abstimmung oder außerhalb der Tagesordnung zweckwidrig nutzt, zur Sache verweisen. Ist ein Redner während einer Rede dreimal zur Sache gerufen worden, muss ihm der sitzungsleitende Präsident das Wort entziehen und darf es ihm zum selben Verhandlungsgegenstand nicht wieder erteilen.",
+   "soll": []
+  },
+  {
+   "gesetz": "chemvocfarbv",
+   "vorschrift": "§ 1",
+   "absatz": null,
+   "text": "Zweck dieser Verordnung ist es, den Gehalt an flüchtigen organischen Verbindungen in bestimmten Farben und Lacken zur Beschichtung von Gebäuden, ihren Bauteilen und dekorativen Bauelementen sowie in Produkten der Fahrzeugreparaturlackierung zu begrenzen, um die aus dem Beitrag der flüchtigen organischen Verbindungen zur Bildung von bodennahem Ozon resultierende Luftverschmutzung zu vermeiden oder zu verringern.",
+   "soll": []
+  },
+  {
+   "gesetz": "dipav",
+   "vorschrift": "§ 27",
+   "absatz": "4",
+   "text": "Wird ein Antrag zurückgenommen oder erledigt er sich auf sonstige Weise, bevor die individuell zurechenbare öffentliche Leistung vollständig erbracht ist, sind bis zu 75 Prozent der für die öffentliche Leistung vorgesehenen Gebühr zu erheben. Wird ein Widerspruch zurückgenommen oder erledigt er sich auf sonstige Weise, bevor der Widerspruchsbescheid erlassen ist, beträgt die Gebühr bis zu 75 Prozent des Betrags, der für die angefochtene Leistung festgesetzt wurde. Keine Gebühr ist zu erheben, wenn das Bundesinstitut für Arzneimittel und Medizinprodukte mit der sachlichen Bearbeitung noch nicht begonnen hat, sofern sich aus Absatz 5 nichts anderes ergibt.",
+   "soll": [
+    "= 27/5"
+   ]
+  },
+  {
+   "gesetz": "eg-fgv_2011",
+   "vorschrift": "§ 21",
+   "absatz": "5",
+   "text": "Das Kraftfahrt-Bundesamt kann die Überprüfung nach Anhang IV der Richtlinie 2003/37/EG durchführen oder durch eine Zertifizierungsstelle nach Absatz 4 Satz 3 Nummer 2 durchführen lassen.",
+   "soll": [
+    "eu:2003/37 Anhang IV",
+    "= 21/4"
+   ]
+  },
+  {
+   "gesetz": "endlsianfv",
+   "vorschrift": "§ 12",
+   "absatz": "3",
+   "text": "Bei der Optimierung des Endlagers sind neben den zu erwartenden und den abweichenden Entwicklungen nach § 3 Absatz 3 und 4 auch die hypothetischen Entwicklungen und Entwicklungen auf der Grundlage zukünftiger menschlicher Aktivitäten nach § 3 Absatz 6 und 7 zu berücksichtigen. Es ist sicherzustellen, dass Maßnahmen zur Optimierung des Endlagersystems, die aus abweichenden Entwicklungen abgeleitet werden, die Sicherheit des Endlagers für die zu erwartenden Entwicklungen nicht erheblich beeinträchtigen. Maßnahmen, die aus hypothetischen Entwicklungen abgeleitet werden, dürfen die Sicherheit des Endlagers für die zu erwartenden und für die abweichenden Entwicklungen nicht erheblich beeinträchtigen. Die Optimierung zur Verringerung möglicher Auswirkungen von zukünftigen menschlichen Aktivitäten auf das Endlagersystem ist nachrangig durchzuführen.",
+   "soll": [
+    "= 3/3",
+    "= 3/4",
+    "= 3/6",
+    "= 3/7"
+   ]
+  },
+  {
+   "gesetz": "ersatzbaustoffv",
+   "vorschrift": "§ 7",
+   "absatz": "4",
+   "text": "Über die durchgeführte Fremdüberwachung stellt die Überwachungsstelle ein Prüfzeugnis aus. Dieses Prüfzeugnis muss folgende Angaben enthalten: 1. die Durchführung der Fremdüberwachung einschließlich der Probenahme und der Analyseergebnisse der untersuchten Parameter, 2. die Bewertung der werkseigenen Produktionskontrolle, 3. eine abschließende Bewertung darüber, ob die Materialwerte nach Maßgabe des § 10 Absatz 1 und 3 eingehalten werden, 4. die Ermittlung der in § 10 Absatz 5 angegebenen Materialwerte und 5. die Kontrolle der Angaben aus der Betriebsbeurteilung für mobile Aufbereitungsanlagen.",
+   "soll": [
+    "= 10/1",
+    "= 10/3",
+    "= 10/5"
+   ]
+  },
+  {
+   "gesetz": "ewprv",
+   "vorschrift": "§ 11",
+   "absatz": "5",
+   "text": "Die registerführende Stelle kann bei der Erhebung der Angaben nach Absatz 2 und bei deren Überprüfung gemäß Absatz 3 nach Maßgabe des § 17 des Geldwäschegesetzes auf Dritte zurückgreifen. Für die Dritten gilt Absatz 4 entsprechend.",
+   "soll": [
+    "= 11/2",
+    "= 11/3",
+    "= 11/4",
+    "gwg_2017 17"
+   ]
+  },
+  {
+   "gesetz": "finausglg_2005",
+   "vorschrift": "§ 14",
+   "absatz": "4",
+   "text": "Das Nähere bestimmt das Bundesministerium der Finanzen jährlich in einer Rechtsverordnung, die der Zustimmung des Bundesrates bedarf.",
+   "soll": []
+  },
+  {
+   "gesetz": "flurbg",
+   "vorschrift": "§ 16",
+   "absatz": null,
+   "text": "Die Beteiligten nach § 10 Nr. 1 bilden die Teilnehmergemeinschaft. Sie entsteht mit dem Flurbereinigungsbeschluß und ist eine Körperschaft des öffentlichen Rechts.",
+   "soll": [
+    "= 10"
+   ]
+  },
+  {
+   "gesetz": "fstrausbaug",
+   "vorschrift": "§ 4",
+   "absatz": null,
+   "text": "Nach Ablauf von jeweils fünf Jahren prüft das Bundesministerium für Verkehr, ob der Bedarfsplan der Verkehrsentwicklung anzupassen ist; in die Prüfung sind die bei der Bedarfsplanung berührten Belange, insbesondere die der Raumordnung, des Umweltschutzes und des Städtebaus, einzubeziehen. Die Anpassung geschieht durch Gesetz.",
+   "soll": []
+  },
+  {
+   "gesetz": "gapstatv",
+   "vorschrift": "§ 17",
+   "absatz": null,
+   "text": "Für die Statistik zum Personal im Öffentlichen Gesundheitsdienst sind die Leitungen der jeweils personalaktenführenden Stellen der in § 15 genannten Institutionen auskunftspflichtig.",
+   "soll": [
+    "= 15"
+   ]
+  },
+  {
+   "gesetz": "gentg",
+   "vorschrift": "§ 41",
+   "absatz": "8",
+   "text": "Bis zur Bildung der Kommission nach § 4 werden deren jeweiligen Aufgaben von einem besonderen Ausschuss wahrgenommen, der 1. nach Maßgabe der am 3. Februar 2005 geltenden Vorschriften für die Zentrale Kommission für die Biologische Sicherheit gebildet wird und 2. die Aufgaben nach Maßgabe der in Nummer 1 genannten Vorschriften wahrnimmt.",
+   "soll": [
+    "= 4"
+   ]
+  },
+  {
+   "gesetz": "gleistatv_2015",
+   "vorschrift": "§ 4",
+   "absatz": "3",
+   "text": "Die Daten nach § 2 Satz 1 und 2 Nummer 1 bis 4 sind zum 30. Juni des Berichtsjahres zu erfassen. Die Daten nach § 2 Satz 2 Nummer 5 sind für den Zeitraum vom 1. Juli des Vorjahres bis zum 30. Juni des Berichtsjahres zu erfassen.",
+   "soll": [
+    "= 2"
+   ]
+  },
+  {
+   "gesetz": "gsiausbv",
+   "vorschrift": "§ 12",
+   "absatz": "2",
+   "text": "Für den Nachweis nach Absatz 1 ist der Entwurf einer Änderung eines interagierenden gebäudetechnischen Systems zugrunde zu legen.",
+   "soll": [
+    "= 12/1"
+   ]
+  },
+  {
+   "gesetz": "hkrndv",
+   "vorschrift": "§ 26",
+   "absatz": "3",
+   "text": "Für die erneute Anlagenregistrierung hat der Anlagenbetreiber zu prüfen, ob die folgenden im jeweiligen Register gespeicherten Daten zu seiner Anlage weiterhin aktuell sind: 1. bei im Herkunftsnachweisregister registrierten a) Anlagen die in § 21 Absatz 1 Satz 2 genannten Daten, b) Grenzkraftwerken die in § 21 Absatz 2 Satz 1 genannten Daten, 2. bei im Regionalnachweisregister registrierten Anlagen die in § 23 Absatz 1 genannten Daten. Sind die im jeweiligen Register gespeicherten Daten weiterhin aktuell, so hat der Anlagenbetreiber diese gegenüber der Registerverwaltung zu bestätigen, andernfalls zu aktualisieren.",
+   "soll": [
+    "= 21/1",
+    "= 21/2",
+    "= 23/1"
+   ]
+  },
+  {
+   "gesetz": "ifsg",
+   "vorschrift": "§ 54",
+   "absatz": null,
+   "text": "Die Landesregierungen bestimmen durch Rechtsverordnung die zuständigen Behörden im Sinne dieses Gesetzes, soweit eine landesrechtliche Regelung nicht besteht und dieses Gesetz durch die Länder vollzogen wird. Sie können ferner darin bestimmen, dass nach diesem Gesetz der obersten Landesgesundheitsbehörde zugewiesene Aufgaben ganz oder im Einzelnen von einer dieser nachgeordneten Landesbehörde wahrgenommen werden und dass auf die Wahrnehmung von Zustimmungsvorbehalten der obersten Landesbehörden nach diesem Gesetz verzichtet wird.",
+   "soll": []
+  },
+  {
+   "gesetz": "invstg_2018",
+   "vorschrift": "§ 22",
+   "absatz": "3",
+   "text": "Der Gewinn aus der fiktiven Veräußerung nach Absatz 1 gilt in dem Zeitpunkt als zugeflossen, in dem der Investmentanteil tatsächlich veräußert wird oder nach § 19 Absatz 2 oder 3 als veräußert gilt. Der Gewinn aus der fiktiven Veräußerung nach Absatz 1 unterliegt dem gesonderten Steuertarif für Einkünfte aus Kapitalvermögen nach § 32d des Einkommensteuergesetzes, wenn im Zeitpunkt der fiktiven Veräußerung die Voraussetzungen für eine Besteuerung nach § 20 Absatz 1 Nummer 3 des Einkommensteuergesetzes vorlagen und keine abweichende Zuordnung zu anderen Einkunftsarten nach § 20 Absatz 8 Satz 1 des Einkommensteuergesetzes vorzunehmen war.",
+   "soll": [
+    "= 22/1",
+    "= 19/2",
+    "= 19/3",
+    "estg 32d",
+    "estg 20/1",
+    "estg 20/8"
+   ]
+  },
+  {
+   "gesetz": "kagb",
+   "vorschrift": "§ 292",
+   "absatz": "3",
+   "text": "Für die Zwecke des Absatzes 2 gilt Folgendes: 1. der in Absatz 2 Nummer 1 und 2 verwendete Begriff „Ausschüttungen“ bezieht sich insbesondere auf die Zahlung von Dividenden und Zinsen im Zusammenhang mit Anteilen, 2. die Bestimmungen für Kapitalherabsetzungen erstrecken sich nicht auf Herabsetzungen des gezeichneten Kapitals, deren Zweck im Ausgleich von erlittenen Verlusten oder in der Aufnahme von Geldern in eine nicht ausschüttbare Rücklage besteht, unter der Voraussetzung, dass die Höhe einer solchen Rücklage nach dieser Maßnahme 10 Prozent des herabgesetzten gezeichneten Kapitals nicht überschreitet, und 3. die Einschränkung gemäß Absatz 2 Nummer 3 richtet sich nach Artikel 20 Absatz 1 Buchstabe b bis h der Richtlinie 77/91/EWG.",
+   "soll": [
+    "= 292/2",
+    "eu:77/91 20/1"
+   ]
+  },
+  {
+   "gesetz": "klacembausbv_2017",
+   "vorschrift": "§ 29",
+   "absatz": null,
+   "text": "Berufsausbildungsverhältnisse, die bei Inkrafttreten dieser Verordnung bereits bestehen, können nach den Vorschriften dieser Verordnung unter Anrechnung der bisher absolvierten Ausbildungszeit fortgesetzt werden, wenn die Vertragsparteien dies vereinbaren.",
+   "soll": []
+  },
+  {
+   "gesetz": "ksvg",
+   "vorschrift": "§ 39",
+   "absatz": "2",
+   "text": "Jeder Ausschuß setzt sich aus zwei Mitgliedern des Beirats, und zwar je einem Vertreter der Versicherten und der nach § 24 Abs. 1 oder 2 zur Abgabe Verpflichteten, und einem Vertreter der Künstlersozialkasse zusammen. Die Mitglieder der Ausschüsse werden auf Vorschlag des Beirats durch die Künstlersozialkasse berufen.",
+   "soll": [
+    "= 24/1",
+    "= 24/2"
+   ]
+  },
+  {
+   "gesetz": "logapro",
+   "vorschrift": "§ 16a",
+   "absatz": "2",
+   "text": "Der Anpassungslehrgang dient dem Ausgleich der von der zuständigen Behörde festgestellten wesentlichen Unterschiede (Lehrgangsziel). Er wird entsprechend dem Lehrgangsziel in Form von theoretischem und praktischem Unterricht, einer praktischen Ausbildung mit theoretischer Unterweisung oder beidem an Einrichtungen nach § 4 Absatz 1 des Gesetzes über den Beruf des Logopäden oder an von der zuständigen Behörde als vergleichbar anerkannten Einrichtungen durchgeführt. An der theoretischen Unterweisung sollen Personen nach § 3 Absatz 1 Nummer 3 Buchstabe b in angemessenem Umfang beteiligt werden. Die zuständige Behörde legt die Dauer und die Inhalte des Anpassungslehrgangs so fest, dass das Lehrgangsziel erreicht werden kann. Die Ableistung des Anpassungslehrgangs ist durch eine Bescheinigung nach dem Muster der Anlage 5a nachzuweisen.",
+   "soll": [
+    "logopg 4/1",
+    "= 3/1",
+    "= Anlage 5a"
+   ]
+  },
+  {
+   "gesetz": "medaillenv",
+   "vorschrift": "§ 1",
+   "absatz": null,
+   "text": "Im Sinne dieser Verordnung ist oder sind: 1. \"Euro-Zeichen\" das in der Anlage abgebildete und beschriebene Zeichen für den Euro, 2. \"Medaillen\" und \"Münzstücke\" Metallgegenstände, die das Aussehen oder die technischen Eigenschaften einer deutschen Euro-Gedenkmünze im Sinne des § 2 Abs. 1 Nr. 1 des Münzgesetzes haben, keine Münzrohlinge sind und nicht aufgrund des Münzgesetzes, der währungsrechtlichen Vorschriften anderer Staaten oder der von den Europäischen Gemeinschaften erlassenen Rechtsvorschriften ausgeprägt und in den Verkehr gebracht werden, 3. \"Silber\" eine silberhaltige Legierung mit mehr als 90 Prozent Silber, 4. \"Platin\" eine platinhaltige Legierung mit mehr als 20 Prozent Platin, 5. \"Referenzspanne\" ein Durchmesser von 26 Millimeter bis 35 Millimeter, 6. \"Münzzeichen\" der Kennbuchstabe für die Prägestätte.",
+   "soll": [
+    "= Anlage",
+    "m_nzg_2002 2/1",
+    "m_nzg_2002"
+   ]
+  },
+  {
+   "gesetz": "mitbestgwo_1_2002",
+   "vorschrift": "§ 8",
+   "absatz": "4",
+   "text": "Der Betriebswahlvorstand berichtigt oder ergänzt die Wählerliste unverzüglich, wenn eine Arbeitnehmerin oder ein Arbeitnehmer 1. in den Betrieb eintritt oder aus ihm ausscheidet, 2. das 18. Lebensjahr vollendet oder 3. die Eigenschaft als in § 3 Abs. 1 Nr. 1 des Gesetzes bezeichneter Arbeitnehmer oder leitender Angestellter wechselt, oder wenn sich in sonstiger Weise die Voraussetzungen, auf denen eine Eintragung in der Wählerliste beruht, ändern.",
+   "soll": [
+    "mitbestg 3/1"
+   ]
+  },
+  {
+   "gesetz": "mtdfmeloaufklvdv",
+   "vorschrift": "§ 37",
+   "absatz": "3",
+   "text": "Die praktische Ausbildung wird an Ausbildungsstationen der Bundeswehr oder des Bundesnachrichtendienstes durchgeführt (§ 21 Absatz 2).",
+   "soll": [
+    "= 21/2"
+   ]
+  },
+  {
+   "gesetz": "nordsbefv",
+   "vorschrift": "§ 8",
+   "absatz": "1",
+   "text": "Die Verbote nach § 6 Absatz 3 Satz 1 gelten nicht für das Befahren 1. zur Wahrnehmung hoheitlicher Aufgaben, wenn dies zu deren Erfüllung erforderlich ist, 2. zur Überwachung und Reparatur von Rohrleitungen und Kabeln nach rechtzeitiger Anmeldung bei der örtlich zuständigen Strom- und Schifffahrtspolizeibehörde, 3. zu Seenot-Rettungseinsätzen, 4. zu Forschungszwecken staatlicher Forschungseinrichtungen des Bundes, der Länder oder eines Mitgliedstaates der Europäischen Union, 5. mit Wasserfahrzeugen bei der rechtmäßigen Ausübung der gewerbsmäßigen Fischerei sowie 6. bei Seenot oder zur Vermeidung sonstiger Gefahren für Leib und Leben.",
+   "soll": [
+    "= 6/3"
+   ]
+  },
+  {
+   "gesetz": "pangv_2022",
+   "vorschrift": "§ 13",
+   "absatz": "1",
+   "text": "Wer in Gaststätten und ähnlichen Betrieben Speisen oder Getränke anbietet, hat deren Preise in einem Preisverzeichnis anzugeben. Wer Speisen und Getränke sichtbar ausstellt oder Speisen und Getränke zur unmittelbaren Entnahme anbietet, hat diese während des Angebotes durch Preisschilder oder Beschriftung der Ware auszuzeichnen. Werden Speisen und Getränke nach Satz 2 angeboten, kann die Preisangabe alternativ auch nach Satz 1 erfolgen. § 11 ist nicht anzuwenden auf die Bekanntgabe von Preisermäßigungen in Betrieben nach diesem Absatz.",
+   "soll": [
+    "= 11"
+   ]
+  },
+  {
+   "gesetz": "pflvg",
+   "vorschrift": "§ 3a",
+   "absatz": "1",
+   "text": "Macht der Dritte den Anspruch nach § 115 Absatz 1 des Versicherungsvertragsgesetzes geltend, so hat der Versicherer oder der Schadenregulierungsbeauftragte dem Dritten unverzüglich, spätestens innerhalb von drei Monaten, 1. ein mit Gründen versehenes Schadensersatzangebot vorzulegen, wenn die Eintrittspflicht unstreitig ist und der Schaden beziffert wurde, oder 2. eine mit Gründen versehene Antwort auf die in dem Antrag enthaltenen Darlegungen zu erteilen, sofern die Eintrittspflicht bestritten wird oder nicht eindeutig feststeht oder der Schaden nicht oder nicht vollständig beziffert worden ist. Die Frist beginnt mit Zugang des Antrags bei dem Versicherer oder dem Schadenregulierungsbeauftragten.",
+   "soll": [
+    "vvg_2008 115/1"
+   ]
+  },
+  {
+   "gesetz": "prodsg2011v_1",
+   "vorschrift": "§ 14b",
+   "absatz": "1",
+   "text": "Bei einem elektrischen Betriebsmittel, das den in einem Durchführungsrechtsakt nach Artikel 22b Absatz 1 der Richtlinie 2014/35/EU in der Fassung vom 9. Oktober 2024 genannten Normen oder gemeinsamen Spezifikationen oder Teilen davon entspricht, wird vermutet, dass es die Sicherheitsziele nach Artikel 3 und Anhang I der Richtlinie 2014/35/EU in der Fassung vom 9. Oktober 2024 erfüllt, soweit es von den betreffenden Normen oder gemeinsamen Spezifikationen oder Teilen davon abgedeckt ist.",
+   "soll": [
+    "eu:2014/35 22b/1",
+    "eu:2014/35 3",
+    "eu:2014/35 Anhang I"
+   ]
+  },
+  {
+   "gesetz": "rechpensv",
+   "vorschrift": "§ 38",
+   "absatz": "2",
+   "text": "Auf die Konzernbilanz und die Konzern-Gewinn- und Verlustrechnung sind im Übrigen, soweit diese wegen ihrer Eigenart keine Abweichungen bedingen, 1. die §§ 3, 4, 6 bis 33 sowie 2. die gemäß § 5 dieser Verordnung entsprechend anwendbaren §§ 6 bis 9 Satz 1, §§ 11, 12, 18 bis 20 und 22 bis 24 der Verordnung über die Rechnungslegung von Versicherungsunternehmen, § 6 Abs. 2 mit der vorgeschriebenen Maßgabe, entsprechend anzuwenden.",
+   "soll": [
+    "= 3",
+    "= 4",
+    "= 6-33",
+    "= 5",
+    "rechversv 6-9",
+    "rechversv 11",
+    "rechversv 12",
+    "rechversv 18-20",
+    "rechversv 22-24",
+    "rechversv 6/2"
+   ]
+  },
+  {
+   "gesetz": "rtrabwg",
+   "vorschrift": "§ 11",
+   "absatz": "4",
+   "text": "Ansprüche der unter § 9 Abs. 1 Nr. 1 fallenden Personen auf Zahlung von Renten können nur für die Zeit vom Ersten des Monats ab geltend gemacht werden, in dem sie ihren Wohnsitz oder ständigen Aufenthalt im Geltungsbereich dieses Gesetzes genommen haben.",
+   "soll": [
+    "= 9/1"
+   ]
+  },
+  {
+   "gesetz": "schkispvdbest_1",
+   "vorschrift": "§ 5",
+   "absatz": "2",
+   "text": "Für die Planung der Haushaltsmittel und die Bilanzierung und Planung des gesellschaftlichen Arbeitsvermögens für die Lösung der Aufgaben auf dem Gebiet der Schüler- und Kinderspeisung gelten die entsprechenden Regelungen der Planungsordnung und die zweigspezifischen Regelungen.",
+   "soll": [
+    "?planungsordnung"
+   ]
+  },
+  {
+   "gesetz": "seearbg",
+   "vorschrift": "§ 138",
+   "absatz": "6",
+   "text": "Soweit eine Anordnung nach § 143 Absatz 3 ergeht, hat die Berufsgenossenschaft einen Vertreter des Flaggenstaates und die für den Hafen zuständigen Verbände der Reeder und der Seeleute unverzüglich zu unterrichten.",
+   "soll": [
+    "= 143/3"
+   ]
+  },
+  {
+   "gesetz": "sokasig",
+   "vorschrift": "Anlage 26",
+   "absatz": "2",
+   "text": "Als gesetzliche Dienstpflicht gelten der freiwillige Wehrdienst und der Bundesfreiwilligendienst.",
+   "soll": []
+  },
+  {
+   "gesetz": "spv",
+   "vorschrift": "§ 3",
+   "absatz": "1",
+   "text": "In der Grundstückskarte sind die Grenze des Plangebietes sowie Grenzen und Bezeichnungen der Flurstücke nach den Vorschriften zur Führung des Liegenschaftskatasters entsprechend den Anforderungen des § 8 Abs. 2 Satz 1 des Bodensonderungsgesetzes grafisch darzustellen. Die zur Festlegung der Grenzen erforderlichen topographischen Gegenstände sind darzustellen. Wenn in dem Sonderungsbescheid auch bestimmt werden soll, auf welche Flächen sich unvermessene Nutzungsrechte (§ 1 Nr. 1 des Bodensonderungsgesetzes) erstrecken oder auf welchen Flächen sich Gebäudeeigentum nach Artikel 233 § 2b des Einführungsgesetzes zum Bürgerlichen Gesetzbuche befindet, so ist das vorhandene Gebäude nebst der Fläche, auf der das Nutzungsrecht ausgeübt werden darf, bei Gebäudeeigentum ohne Nutzungsrecht nebst der Funktionsfläche, darzustellen.",
+   "soll": [
+    "bosog 8/2",
+    "bosog 1",
+    "bgbeg 233§2b"
+   ]
+  },
+  {
+   "gesetz": "strlschv_2018",
+   "vorschrift": "§ 138",
+   "absatz": "1",
+   "text": "Bei einer nach § 32 Absatz 1 des Strahlenschutzgesetzes angezeigten Anwendung hat der Strahlenschutzverantwortliche vor der ersten Anwendung einen die Anwendungen leitenden Arzt oder Zahnarzt zu benennen, der die erforderliche Fachkunde im Strahlenschutz und mindestens zwei Jahre Erfahrung in der Anwendung radioaktiver Stoffe oder ionisierender Strahlung am Menschen besitzt.",
+   "soll": [
+    "strlschg 32/1"
+   ]
+  },
+  {
+   "gesetz": "svbezgrv_2021",
+   "vorschrift": "§ 5",
+   "absatz": null,
+   "text": "Diese Verordnung tritt am 1. Januar 2021 in Kraft.",
+   "soll": []
+  },
+  {
+   "gesetz": "textilindmeistprv_2006",
+   "vorschrift": "§ 2",
+   "absatz": "4",
+   "text": "Im Prüfungsteil nach Absatz 3 Nr. 1 ist schriftlich in Form von anwendungsbezogenen Aufgabenstellungen gemäß § 4 zu prüfen, im Prüfungsteil nach Absatz 3 Nr. 2 ist schriftlich in Form von funktionsfeldbezogenen und die Handlungsbereiche integrierenden Situationsaufgaben und mündlich in Form eines situationsbezogenen Fachgesprächs gemäß § 5 zu prüfen.",
+   "soll": [
+    "= 2/3",
+    "= 4",
+    "= 5"
+   ]
+  },
+  {
+   "gesetz": "tpdesign_tsysplausbv",
+   "vorschrift": "§ 15",
+   "absatz": "1",
+   "text": "Die in dieser Verordnung genannten Fertigkeiten, Kenntnisse und Fähigkeiten sollen so vermittelt werden, dass die Auszubildenden zur Ausübung einer qualifizierten beruflichen Tätigkeit im Sinne von § 1 Absatz 3 des Berufsbildungsgesetzes befähigt werden, die insbesondere selbstständiges Planen, Durchführen und Kontrollieren einschließt. Diese Befähigung ist auch in Prüfungen nach den §§ 16 bis 18, 20 bis 22 und 24 bis 26 nachzuweisen.",
+   "soll": [
+    "bbig_2005 1/3",
+    "= 16-18",
+    "= 20-22",
+    "= 24-26"
+   ]
+  },
+  {
+   "gesetz": "uschadg",
+   "vorschrift": "§ 6",
+   "absatz": null,
+   "text": "Ist ein Umweltschaden eingetreten, hat der Verantwortliche 1. die erforderlichen Schadensbegrenzungsmaßnahmen vorzunehmen, 2. die erforderlichen Sanierungsmaßnahmen gemäß § 8 zu ergreifen.",
+   "soll": [
+    "= 8"
+   ]
+  },
+  {
+   "gesetz": "verstromg_1",
+   "vorschrift": "§ 2",
+   "absatz": "4",
+   "text": "Die Absätze 1 bis 3 sind nicht anzuwenden, wenn die sich nach diesen Vorschriften ergebende Minderung der berücksichtigungsfähigen Kosten des Kraftwerks nicht mehr als 25 vom Hundert betragen würde. Bei der Feststellung, ob diese Grenze erreicht ist, sind alle Umstellungen auf den Betrieb mit einem anderen Brennstoff als Gemeinschaftskohle zu berücksichtigen, die seit Inbetriebnahme des Kraftwerks, für das eine steuerfreie Rücklage nach § 1 in Anspruch genommen wird, vorgenommen worden sind.",
+   "soll": [
+    "= 2/1-3",
+    "= 1"
+   ]
+  },
+  {
+   "gesetz": "wd_ngv",
+   "vorschrift": "§ 2",
+   "absatz": null,
+   "text": "Im Sinne dieser Verordnung sind 1. Abgeber: natürliche oder juristische Person, die einen der in § 1 Satz 1 Nummer 1 genannten Stoffe an andere abgibt; 2. Beförderer: natürliche oder juristische Person, die einen der in § 1 Satz 1 Nummer 1 genannten Stoffe für sich selbst oder für andere befördert; 3. Empfänger: natürliche oder juristische Person, die einen der in § 1 Satz 1 Nummer 1 genannten Stoffe von anderen übernimmt. Eine Übernahme im Sinne des Satzes 1 Nummer 3 liegt auch vor, soweit ein in § 1 Satz 1 Nummer 1 genannter Stoff im Auftrag des Empfängers unmittelbar durch Dritte auf Flächen des Empfängers aufgebracht wird.",
+   "soll": [
+    "= 1"
+   ]
+  },
+  {
+   "gesetz": "wogv",
+   "vorschrift": "§ 16",
+   "absatz": null,
+   "text": "Die §§ 17 bis 22 gelten für den automatisierten Datenabgleich nach § 33 Absatz 5 in Verbindung mit Absatz 2 des Wohngeldgesetzes zwischen der Wohngeldbehörde, der sonst nach Landesrecht für den Datenabgleich zuständigen oder von der Landesregierung durch Rechtsverordnung oder auf sonstige Weise für den Datenabgleich bestimmten Stelle (zentrale Landesstelle) und der Datenstelle der Rentenversicherung (Datenstelle), dem Bundeszentralamt für Steuern, der Deutschen Post AG sowie der Deutschen Rentenversicherung Knappschaft-Bahn-See. Rechtsverordnungen der Landesregierungen, die über die Regelungen der §§ 16 bis 22 hinausgehen, bleiben unberührt.",
+   "soll": [
+    "= 17-22",
+    "wogg 33/5",
+    "wogg 33/2",
+    "= 16-22"
+   ]
+  },
+  {
+   "gesetz": "zag_2018",
+   "vorschrift": "§ 14",
+   "absatz": "2",
+   "text": "Die Auskunfts-, Vorlegungs- und Prüfungsrechte der Bundesanstalt und der Deutschen Bundesbank nach § 19 Absatz 1, 5 und 6 gelten entsprechend § 44b des Kreditwesengesetzes gegenüber den Inhabern bedeutender Beteiligungen, den Mitgliedern ihrer Organe und ihren Beschäftigten.",
+   "soll": [
+    "= 19/1",
+    "= 19/5",
+    "= 19/6",
+    "kredwg 44b"
+   ]
+  }
+ ]
+}
