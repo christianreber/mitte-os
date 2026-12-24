@@ -17,7 +17,7 @@ body:has(> #navigation) > header {
   padding-left: 18px;
   padding-right: max(15px, var(--mac-rechts));
 }
-body.schmal:has(#mac-verlauf:not([hidden])) > header { padding-left: 72px }
+body.schmal:has(#mac-verlauf:not([hidden])) > header { padding-left: var(--verlauf-platz, 72px) }
 body.schmal:has(> #navigation) > header { margin-left: var(--mac-links) }
 body.zugang > header {
   min-height: var(--mac-hoehe);
@@ -58,7 +58,7 @@ body:not(.zugang):not(:has(> #navigation)) > header { padding-left: calc(var(--m
 }
 #mac-verlauf button:last-child::before { transform: rotate(135deg) }
 @media (max-width:760px) {
-  body:has(> #navigation):has(#mac-verlauf:not([hidden])) > header { padding-left: 70px }
+  body:has(> #navigation):has(#mac-verlauf:not([hidden])) > header { padding-left: var(--verlauf-platz, 70px) }
   body.offen #mac-verlauf { display: none }
   body:has(> #navigation) > header { margin-left: var(--mac-links) }
   body:has(#mac-verlauf:not([hidden])) > header .pfad a { flex-shrink: 1 }
@@ -67,3 +67,19 @@ body:not(.zugang):not(:has(> #navigation)) > header { padding-left: calc(var(--m
 /* Dieselbe Tastaturmarkierung wie in der Symbolauswahl. */
 :root { --fokus: #2874cd }
 body.zugang :focus-visible, body.zugang .fotowahl:focus-within .fotokreis { outline-color: var(--fokus) }
+
+/* Die Windows-Systemtasten bleiben rechts im nativen Fensterrahmen. */
+#mac-verlauf button[hidden] { display: none }
+#mac-verlauf #mitte-menue::before {
+  width: 3px;
+  height: 3px;
+  border: none;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: -5px 0, 5px 0;
+  transform: none;
+}
+body:has(#mitte-menue) > header { padding-right: var(--mac-rechts) }
+body:has(#mitte-menue) { --verlauf-platz: 100px }
+body:has(#mitte-menue + button[hidden]) { --verlauf-platz: 38px }
+body:has(#mitte-menue) #navigation > .marke { padding-left: var(--verlauf-platz) }

@@ -1,0 +1,151 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="-48 -48 1120 1120">
+  <title>MITTE · Lichtkante</title>
+  <defs>
+<clipPath id="form"><rect x="0" y="0" width="1024" height="1024" rx="48" fill="white"/></clipPath>
+    <linearGradient id="rand" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity=".32"/>
+      <stop offset=".25" stop-color="#ffffff" stop-opacity=".12"/>
+      <stop offset=".75" stop-color="#ffffff" stop-opacity=".05"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity=".14"/>
+    </linearGradient>
+
+
+    <filter id="tiefe2" x="-40%" y="-50%" width="180%" height="220%"><feGaussianBlur stdDeviation="10"/><feOffset dy="10"/></filter>
+  </defs>
+  <g clip-path="url(#form)">
+  <defs>
+    <linearGradient id="himmel" gradientUnits="userSpaceOnUse" x1="100" y1="-44" x2="145" y2="440">
+      <stop offset="0" stop-color="#abb4cb"/>
+      <stop offset=".29" stop-color="#e9d8c8"/>
+      <stop offset=".61" stop-color="#ffead1"/>
+      <stop offset=".82" stop-color="#ffce93"/>
+      <stop offset="1" stop-color="#e38e57"/>
+    </linearGradient>
+  </defs>
+<rect x="0" y="0" width="1024" height="1024" rx="0" fill="url(#himmel)"/>  <defs>
+    <radialGradient id="luft" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1" gradientTransform="translate(381 239) scale(427 278)">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="1"/>
+      <stop offset=".24" stop-color="#ffe4bb" stop-opacity=".92"/>
+      <stop offset=".59" stop-color="#ffd69a" stop-opacity=".55"/>
+      <stop offset="1" stop-color="#ffdca6" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+<rect x="0" y="0" width="1024" height="1024" rx="0" fill="url(#luft)"/><circle cx="409" cy="239" r="94" fill="#fffdf3"/>
+  <defs>
+    <linearGradient id="gold" gradientUnits="userSpaceOnUse" x1="0" y1="231" x2="1024" y2="314">
+      <stop offset="0" stop-color="#c18265"/>
+      <stop offset=".23" stop-color="#e99057"/>
+      <stop offset=".41" stop-color="#fff8d8"/>
+      <stop offset=".74" stop-color="#ffc981"/>
+      <stop offset="1" stop-color="#e18c54"/>
+    </linearGradient>
+    <linearGradient id="licht" gradientUnits="userSpaceOnUse" x1="337" y1="292" x2="918" y2="203">
+      <stop offset="0" stop-color="#ffedbc"/>
+      <stop offset=".36" stop-color="#ffc688"/>
+      <stop offset=".64" stop-color="#e99655"/>
+      <stop offset="1" stop-color="#af5e41"/>
+    </linearGradient>
+    <linearGradient id="rot" gradientUnits="userSpaceOnUse" x1="47" y1="534" x2="793" y2="196">
+      <stop offset="0" stop-color="#a45942"/>
+      <stop offset=".29" stop-color="#dc7943"/>
+      <stop offset=".55" stop-color="#ffa656"/>
+      <stop offset=".91" stop-color="#f6bd87"/>
+      <stop offset="1" stop-color="#c36a42"/>
+    </linearGradient>
+    <linearGradient id="kupfer" gradientUnits="userSpaceOnUse" x1="434" y1="265" x2="820" y2="465">
+      <stop offset="0" stop-color="#de9859"/>
+      <stop offset=".41" stop-color="#c25b2c"/>
+      <stop offset=".84" stop-color="#943c24"/>
+      <stop offset="1" stop-color="#603439"/>
+    </linearGradient>
+    <linearGradient id="zinnober" gradientUnits="userSpaceOnUse" x1="204" y1="509" x2="688" y2="276">
+      <stop offset="0" stop-color="#692f29"/>
+      <stop offset=".24" stop-color="#a95438"/>
+      <stop offset=".43" stop-color="#d57845"/>
+      <stop offset=".65" stop-color="#ffc380"/>
+      <stop offset="1" stop-color="#c56335"/>
+    </linearGradient>
+    <linearGradient id="tinte" gradientUnits="userSpaceOnUse" x1="927" y1="310" x2="786" y2="820">
+      <stop offset="0" stop-color="#4a2228"/>
+      <stop offset=".48" stop-color="#2e1d26"/>
+      <stop offset=".72" stop-color="#201c25"/>
+      <stop offset="1" stop-color="#14151c"/>
+    </linearGradient>
+    <radialGradient id="reflex" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1" gradientTransform="translate(163 317) scale(842 279)">
+      <stop offset="0" stop-color="#f3a978" stop-opacity=".65"/>
+      <stop offset=".4" stop-color="#bd6738" stop-opacity=".43"/>
+      <stop offset=".74" stop-color="#8c3623" stop-opacity=".23"/>
+      <stop offset="1" stop-color="#6d2b1d" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="eins" gradientUnits="userSpaceOnUse" x1="414" y1="763" x2="931" y2="610">
+      <stop offset="0" stop-color="#371c26"/>
+      <stop offset="0.5" stop-color="#713021"/>
+      <stop offset="1" stop-color="#964323"/>
+    </linearGradient>
+    <linearGradient id="zwei" gradientUnits="userSpaceOnUse" x1="0" y1="662" x2="577" y2="1010">
+      <stop offset="0" stop-color="#a04d31"/>
+      <stop offset=".37" stop-color="#59252a"/>
+      <stop offset="1" stop-color="#251c25"/>
+    </linearGradient>
+    <linearGradient id="drei" gradientUnits="userSpaceOnUse" x1="454" y1="982" x2="925" y2="696">
+      <stop offset="0" stop-color="#17151f"/>
+      <stop offset=".48" stop-color="#2b1d24"/>
+      <stop offset=".85" stop-color="#42242a"/>
+      <stop offset="1" stop-color="#632d23"/>
+    </linearGradient>
+  </defs>
+<path fill="url(#gold)" d="M-5 161 C160 177 285 342 514 333 C777 316 871 216 1030 230 L1032 1100 H-6Z"/>
+<path fill="none" d="M-5 161 C160 177 285 342 514 333 C777 316 871 216 1030 230" stroke="#fff4d9" stroke-opacity=".56" stroke-width="2.6"/>
+<path fill="url(#licht)" d="M-5 397 C420 472 616 93 1032 189 L1032 1100 H-6Z"/>
+<path fill="none" d="M-5 397 C420 472 616 93 1032 189" stroke="#fff4d9" stroke-opacity=".56" stroke-width="2.6"/>
+<path fill="url(#rot)" d="M-5 206 C314 229 442 470 789 455 Q888 435 1030 347 L1032 1100 H-6Z"/>
+<path fill="none" d="M-5 206 C314 229 442 470 789 455 Q888 435 1030 347" stroke="#fff4d9" stroke-opacity=".56" stroke-width="2.6"/>
+<path fill="url(#kupfer)" d="M-5 433 C481 478 570 203 1030 261 L1032 1100 H-6Z"/>
+<path fill="none" d="M-5 433 C481 478 570 203 1030 261" stroke="#fff4d9" stroke-opacity=".56" stroke-width="2.6"/>
+<path fill="url(#zinnober)" d="M-5 272 C425 281 480 578 1030 548 L1032 1100 H-6Z"/>
+<path fill="none" d="M-5 272 C425 281 480 578 1030 548" stroke="#fff4d9" stroke-opacity=".56" stroke-width="2.6"/>
+<path fill="url(#tinte)" d="M-5 343 C432 422 541 250 1030 305 L1032 1100 H-6Z"/>
+<path fill="none" d="M-5 343 C432 422 541 250 1030 305" stroke="#fff4d9" stroke-opacity=".56" stroke-width="2.6"/>
+<path fill="url(#reflex)" d="M-5 343 C432 422 541 250 1030 305 L1032 1100 H-6Z"/>
+<path fill="url(#eins)" d="M-5 730 C396 832 698 695 1030 635 L1032 1100 H-6Z"/>
+<path fill="none" d="M-5 730 C396 832 698 695 1030 635" stroke="#ffd5aa" stroke-opacity=".26" stroke-width="2"/>
+<path fill="url(#zwei)" d="M-5 669 C385 739 641 940 1030 890 L1032 1100 H-6Z"/>
+<path fill="none" d="M-5 669 C385 739 641 940 1030 890" stroke="#ffd5aa" stroke-opacity=".26" stroke-width="2"/>
+<path fill="url(#drei)" d="M-5 969 C369 1019 752 729 1030 734 L1032 1100 H-6Z"/>
+<path fill="none" d="M-5 969 C369 1019 752 729 1030 734" stroke="#ffd5aa" stroke-opacity=".26" stroke-width="2"/>
+<g filter="url(#tiefe2)" opacity="0.1">
+<g transform="translate(108.8 412.8) scale(6.400000)">
+<path fill="#200e0a" d="M0 0 H10.85 L17.5 20.78125 L24.15 0
+    H35 V31 H27 V12.40625 L21.05 31
+    H13.95 L8 12.40625 V31 H0 Z
+    M37 0 h8 v31 h-8 Z
+    M47 0 h54 v7 h-54 Z
+    M56 7 h8 v24 h-8 Z
+    M84 7 h8 v24 h-8 Z
+    M103 0 h8 v31 h-8 Z
+    M103 0 h23 v7 h-23 Z
+    M103 12 h21 v7 h-21 Z
+    M103 24 h23 v7 h-23 Z"/>
+</g></g>
+  <defs>
+    <linearGradient id="papier" x1="0" y1="0.1" x2="0.24" y2="1">
+      <stop offset="0" stop-color="#fffef6"/>
+      <stop offset="1" stop-color="#ffe5c2"/>
+    </linearGradient>
+  </defs>
+<g transform="translate(108.8 412.8) scale(6.400000)">
+<path fill="url(#papier)" d="M0 0 H10.85 L17.5 20.78125 L24.15 0
+    H35 V31 H27 V12.40625 L21.05 31
+    H13.95 L8 12.40625 V31 H0 Z
+    M37 0 h8 v31 h-8 Z
+    M47 0 h54 v7 h-54 Z
+    M56 7 h8 v24 h-8 Z
+    M84 7 h8 v24 h-8 Z
+    M103 0 h8 v31 h-8 Z
+    M103 0 h23 v7 h-23 Z
+    M103 12 h21 v7 h-21 Z
+    M103 24 h23 v7 h-23 Z"/>
+</g>
+<rect x="3" y="3" width="1018" height="1018" rx="45" fill="none" stroke="url(#rand)" stroke-width="6"/>
+  </g>
+</svg>

@@ -10,7 +10,7 @@ if (process.isMainFrame && location.pathname.startsWith('/os/')) {
   window.addEventListener('DOMContentLoaded', () => {
     const navigation = document.getElementById('navigation')
     if (!navigation) return
-    // Nur feste Beschriftungen der Mac-Ansicht ändern. Eigene Inhalte bleiben unberührt.
+    // Nur feste Beschriftungen der Desktop-Ansicht ändern. Eigene Inhalte bleiben unberührt.
     function appName() {
       const felder = ['#navigation a[href="/os/neuigkeiten"]', '#profilmenue [data-aktion="info"]']
       if (document.body.dataset.seite === 'info') felder.push('#seite > .kopf h1', '#seite > .mission > p')
@@ -62,11 +62,21 @@ if (process.isMainFrame && location.pathname.startsWith('/os/')) {
 // Der Verlauf bleibt in der vorhandenen Zeile. Die Webseite bekommt keinen Zugang
 // zur lokalen Symbolwahl oder zur Installation von Updates.
 if (process.isMainFrame && ['http:', 'https:'].includes(location.protocol)) {
+  const windows = process.platform === 'win32'
   const verlauf = document.createElement('div')
   verlauf.id = 'mac-verlauf'
   verlauf.setAttribute('role', 'group')
   verlauf.setAttribute('aria-label', 'Verlauf')
   verlauf.hidden = true
+  if (windows) {
+    const menue = document.createElement('button')
+    menue.setAttribute('aria-label', 'Mitte-Menü')
+    menue.setAttribute('aria-haspopup', 'menu')
+    menue.title = 'Mitte-Menü (Alt)'
+    menue.id = 'mitte-menue'
+    menue.addEventListener('click', e => { if (e.isTrusted) ipcRenderer.send('menue') })
+    verlauf.append(menue)
+  }
   const pfeile = [-1, 1].map(richtung => {
     const taste = document.createElement('button')
     taste.type = 'button'
@@ -81,11 +91,12 @@ if (process.isMainFrame && ['http:', 'https:'].includes(location.protocol)) {
   ipcRenderer.on('anordnung', (_e, {zurueck, vor, zoom, update}) => {
     pfeile[0].disabled = !zurueck
     pfeile[1].disabled = !vor
-    verlauf.hidden = !zurueck && !vor
+    verlauf.hidden = !windows && !zurueck && !vor
+    if (windows) for (const taste of pfeile) taste.hidden = !zurueck && !vor
     const stil = document.documentElement.style
-    stil.setProperty('--mac-links', 88 / zoom + 'px')
+    stil.setProperty('--mac-links', (windows ? 12 : 88) / zoom + 'px')
     stil.setProperty('--mac-hoehe', 52 / zoom + 'px')
-    stil.setProperty('--mac-rechts', (update ? 136 : 16) / zoom + 'px')
+    stil.setProperty('--mac-rechts', ((windows ? 154 : 16) + (update ? 120 : 0)) / zoom + 'px')
   })
   window.addEventListener('DOMContentLoaded', () => {
     document.body.append(verlauf)

@@ -8,6 +8,7 @@ const {_electron} = require('playwright-core')
 
 async function pruefen() {
   const schluss = []
+  const windows = process.platform === 'win32'
   const datenbank = !!process.env.MITTE_TEST_SOCKET
   const pfad = resolve(process.env.MITTE_TEST_APP || join(__dirname, '..'))
   const {version, productName} = require(join(pfad, 'package.json'))
@@ -15,7 +16,7 @@ async function pruefen() {
   const vorab = !!process.env.MITTE_TEST_APP && productName === 'MITTE OS'
   const alt = vorab && version === '0.2.0'
   const aktuell = !vorab || existsSync(join(pfad, 'fenstergroesse.cjs'))
-  const profil = realpathSync(mkdtempSync(join(tmpdir(), 'mitte-mac-')))
+  const profil = realpathSync(mkdtempSync(join(tmpdir(), 'mitte-desktop-')))
   let programm, fenster, hintergrund
   let ort, pool
   const starten = async () => {
@@ -30,14 +31,22 @@ async function pruefen() {
     }, 'App-Fenster')
     fenster.setDefaultTimeout(6000)
     fenster.on('pageerror', e => { throw e })
-    await fenster.waitForSelector('main', {state: 'attached'})
-    await programm.evaluate(({app, Notification}) => {
+    await fenster.waitForSelector('main', {state: 'attached', timeout: 15000})
+    await programm.evaluate(({app, Notification, BrowserWindow}) => {
       globalThis.hinweise = []
       Notification.prototype.show = function () { globalThis.hinweise.push(this) }
-      const setzen = app.dock.setIcon.bind(app.dock)
-      app.dock.setIcon = datei => {
-        globalThis.dockBild = datei.split('/').at(-1)
+      const ziel = process.platform === 'win32' ? BrowserWindow.getAllWindows()[0] : app.dock
+      const setzen = ziel.setIcon.bind(ziel)
+      ziel.setIcon = datei => {
+        globalThis.symbolDatei = datei.split(/[\\/]/).at(-1)
         setzen(datei)
+      }
+      if (process.platform === 'win32') {
+        const markieren = ziel.setOverlayIcon.bind(ziel)
+        ziel.setOverlayIcon = (bild, text) => {
+          globalThis.anzahl = bild && !bild.isEmpty() ? text : ''
+          markieren(bild, text)
+        }
       }
     })
     assert.equal(await programm.evaluate(({app}) => app.getPath('userData')), profil)
@@ -62,7 +71,8 @@ async function pruefen() {
   }
   const webseite = code => bis(() => inhalt(code), code)
   const webfenster = () => programm.windows().find(f => f.url().startsWith(ort))
-  const dockBild = nummer => bis(() => programm.evaluate((_e, n) => globalThis.dockBild === n + '.png', nummer), 'Vorschau im Dock')
+  const symbolBild = nummer => bis(() => programm.evaluate((_e, name) =>
+    globalThis.symbolDatei === name, nummer + (windows ? '.ico' : '.png')), 'Vorschau des Symbols')
   const bild = async (name, seite = fenster) => {
     if (!process.env.MITTE_BILDER) return
     await seite.screenshot({path: join(process.env.MITTE_BILDER, name + '.png'), scale: 'css'})
@@ -97,7 +107,7 @@ async function pruefen() {
       menue.submenu.items[0].click()
     })
     await warten(150)
-    assert.equal(await inhalt('location.pathname !== "about:blank" && !!document.querySelector("#mac-verlauf[hidden]")'), true)
+    assert.equal(await inhalt('location.pathname !== "about:blank" && !!document.querySelector("#mac-verlauf[hidden], #mac-verlauf #mitte-menue + button[hidden]")'), true)
     assert.equal(await programm.evaluate(({webContents}) => {
       const web = webContents.getAllWebContents().find(w => w.getURL().startsWith('http://127.0.0.1:'))
       return web?.navigationHistory.canGoBack()
@@ -135,7 +145,12 @@ async function pruefen() {
     assert.equal(await fenster.locator('.motive input').count(), 5)
     assert.equal(await fenster.locator(':checked').inputValue(), '6')
     if (!alt) {
-      assert.deepEqual(await fenster.evaluate(() => [innerWidth, innerHeight]), [820, 554])
+      const innen = await fenster.evaluate(() => [innerWidth, innerHeight])
+      if (windows) {
+        assert.ok(innen[0] >= 790 && innen[0] <= 820 && innen[1] >= 520 && innen[1] <= 554)
+        assert.ok(await fenster.evaluate(() => [...document.querySelectorAll('.motive img')]
+          .every(bild => bild.src.endsWith('.ico'))))
+      } else assert.deepEqual(innen, [820, 554])
       assert.equal(await fenster.locator('header').count(), 0)
     }
     if (aktuell) {
@@ -153,11 +168,11 @@ async function pruefen() {
     if (!alt) {
       for (const n of [2, 3, 4, 5, 6]) {
         await fenster.locator('.motive label').nth(n - 2).click()
-        await dockBild(n)
+        await symbolBild(n)
       }
     }
     await fenster.locator('.motive label').nth(3).click()
-    if (!alt) await dockBild(5)
+    if (!alt) await symbolBild(5)
     await fenster.locator('[type=submit]').click()
     await webseite('document.querySelector("[name=mail]") !== null')
     await anfang()
@@ -258,9 +273,9 @@ async function pruefen() {
     assert.equal(await fenster.locator(':checked').inputValue(), '5')
     if (!alt) {
       await fenster.locator('.motive label').nth(2).click()
-      await dockBild(4)
+      await symbolBild(4)
       await fenster.locator('#abbrechen').click()
-      await dockBild(5)
+      await symbolBild(5)
       await programm.evaluate(({Menu}) => Menu.getApplicationMenu().items[0].submenu.items.find(e => e.label.startsWith('App-Symbol')).click())
       await fenster.waitForSelector('form')
       assert.equal(await fenster.locator(':checked').inputValue(), '5')
@@ -273,7 +288,10 @@ async function pruefen() {
       await programm.evaluate(({BrowserWindow}, lage) => BrowserWindow.getAllWindows()[0].setBounds(lage), anfangslage)
     }
     await anfang()
-    await programm.evaluate(({app}) => app.emit('open-url', {preventDefault() {}}, 'mitte://os/aufgaben'))
+    await programm.evaluate(({app}) => {
+      if (process.platform === 'win32') app.emit('second-instance', {}, [process.execPath, '--', 'mitte://os/aufgaben'])
+      else app.emit('open-url', {preventDefault() {}}, 'mitte://os/aufgaben')
+    })
     await webseite('location.pathname === "/os/aufgaben" && !!document.querySelector("#navigation .zahl.nachrichten")')
     if (!alt) {
       const masse = await programm.evaluate(({BrowserWindow}) => {
@@ -291,7 +309,9 @@ async function pruefen() {
           const pfeile = document.querySelector('#mac-verlauf').getBoundingClientRect()
           const schalter = [...document.querySelectorAll('.marke button, header button')]
             .map(e => e.getBoundingClientRect()).filter(r => r.width)
-          return pfeile.left >= 80 && schalter.every(r => r.left >= pfeile.right)
+          const windows = !!document.querySelector('#mitte-menue')
+          return pfeile.left >= (windows ? 8 : 80) && schalter.every(r => r.left >= pfeile.right &&
+            (!windows || r.right <= innerWidth - 138))
         })()`)
         assert.ok(abstand, 'Freie Fenstersteuerung bei ' + breite + ' Pixeln')
         if (breite === 720) await bild('Kleines Fenster', webfenster())
@@ -305,8 +325,9 @@ async function pruefen() {
     else await webfenster().locator('#mac-verlauf [aria-label="Vorwärts"]').click({timeout: 5000})
     await webseite('location.pathname === "/os/aufgaben" && !!document.querySelector("#navigation .zahl.nachrichten")')
     await inhalt('const feld = document.querySelector("#navigation .zahl.nachrichten"); feld.hidden=false; feld.textContent="3"')
-    await bis(() => programm.evaluate(({app}) => app.dock.getBadge() === '3'), 'Dock-Zähler')
-    console.log('Sitzung nach Neustart, Direktlink, Verlauf und Dock geprüft.')
+    await bis(() => programm.evaluate(({app}) => process.platform === 'win32'
+      ? globalThis.anzahl === '3 ungelesene Nachrichten' : app.dock.getBadge() === '3'), 'Nachrichtenzähler')
+    console.log('Sitzung nach Neustart, Direktlink, Verlauf und Nachrichtenzähler geprüft.')
     await programm.evaluate(({app, session}) => {
       session.fromPartition('persist:mitte-os').webRequest.onBeforeRequest((anfrage, antwort) => {
         antwort({cancel: anfrage.resourceType === 'mainFrame'})
@@ -380,7 +401,8 @@ async function pruefen() {
       await webseite('location.pathname === "/anmelden" && !!document.querySelector("[name=mail]")')
       assert.deepEqual(await programm.evaluate(() => globalThis.wechsel), [['/anmelden', 200]])
       assert.equal(await fenster.evaluate(() => window.fehler), false, 'Keine Fehlerseite beim Abmelden')
-      assert.equal(await programm.evaluate(({app}) => app.dock.getBadge()), '')
+      assert.equal(await programm.evaluate(({app}) => process.platform === 'win32'
+        ? globalThis.anzahl : app.dock.getBadge()), '')
       await anfang()
       console.log('Abmelden und geleerter Verlauf geprüft.')
     }

@@ -8,10 +8,14 @@
   "private": true,
   "main": "hauptprozess.cjs",
   "scripts": {
+    "prestart": "node -e \"if (process.platform === 'win32') require('../windows/symbole.cjs').erstellen('ausgabe/windows/symbole')\"",
     "start": "electron .",
     "test": "node --test tests/*.test.cjs",
     "test:app": "node tests/app.cjs",
     "paket": "node paket.cjs",
+    "paket:windows": "node windows-paket.cjs",
+    "test:windows-paket": "node tests/windows-paket.cjs",
+    "symbole:windows": "node ../windows/symbole.cjs",
     "test:wechsel": "node tests/wechsel.cjs",
     "test:kompatibilitaet": "bash tests/kompatibilitaet.sh",
     "test:paket": "node tests/paket.cjs"

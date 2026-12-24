@@ -3,6 +3,7 @@ const {execFileSync, spawnSync} = require('node:child_process')
 const {createHash} = require('node:crypto')
 const {mkdirSync, createReadStream, statSync, writeFileSync, renameSync, unlinkSync} = require('node:fs')
 const {join, resolve} = require('node:path')
+const {dateien, electronFuses} = require('./paketbasis.cjs')
 const {gestaltung} = require('./installation.cjs')
 const {productName, version, mitteVersion} = require('./package.json')
 const {kanal, paketname, verzeichnis} = require('./aktualisierung.cjs')
@@ -25,15 +26,10 @@ function einstellungen(architektur, ausgabe) {
           resolve('../macos/AppSymbol.swift'), '-o', helfer])
       },
       extraFiles: [{from: helfer, to: 'MacOS/Mitte-Symbol'}],
-      files: ['hauptprozess.cjs', 'symbol.cjs', 'adressen.cjs', 'aktualisierung.cjs', 'arbeitsbereich.cjs', 'arbeitsbereich.css',
-        'bruecke.cjs', 'menue.cjs', 'nachrichten.cjs', 'fenstergroesse.cjs', 'fenster.*', 'medien/**'],
+      files: [...dateien, 'symbol.cjs', 'medien/**'],
       forceCodeSigning: true,
       protocols: [{name: productName, schemes: ['mitte']}],
-      electronFuses: {
-        runAsNode: false, enableCookieEncryption: true, enableNodeOptionsEnvironmentVariable: false,
-        enableNodeCliInspectArguments: false, onlyLoadAppFromAsar: true,
-        enableEmbeddedAsarIntegrityValidation: true, grantFileProtocolExtraPrivileges: false
-      },
+      electronFuses: {...electronFuses},
       mac: {
         electronLanguages: ['de', 'en'],
         // Datendateien sind bereits durch die Signatur des umgebenden Pakets geschützt.

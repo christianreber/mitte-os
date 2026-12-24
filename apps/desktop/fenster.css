@@ -103,3 +103,13 @@ aside { position: absolute; top: 12px; right: 12px; display: flex; align-items: 
   form h1 { margin-top: 16px }
   .motive { margin-bottom: 19px }
 }
+
+.windows:not(.meldung) aside { right: 152px }
+.windows { font-family: "Segoe UI Variable", "Segoe UI", sans-serif; letter-spacing: 0 }
+.windows label { border-radius: 6px }
+.windows .motive img { height: var(--auswahl) }
+.windows form p { max-width: 485px }
+@media (forced-colors: active) {
+  label:has(:checked) { outline: 2px solid Highlight; outline-offset: 3px }
+  button { border: 1px solid ButtonText }
+}

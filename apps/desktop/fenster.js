@@ -1,6 +1,7 @@
 const finde = abfrage => document.querySelector(abfrage)
 const bilder = {2: 'Gipfel mit Schrift', 3: 'Abendrot', 4: 'Lichtkante', 5: 'Gipfel', 6: 'Aussicht'}
-const pfad = nummer => 'medien/macOS-' + nummer + '.webp'
+document.body.classList.toggle('windows', window.mitte.windows)
+const pfad = nummer => window.mitte.windows ? 'medien/Windows-' + nummer + '.ico' : 'medien/macOS-' + nummer + '.webp'
 const auswahl = finde('form')
 const nurMeldung = location.hash === '#meldung'
 document.body.classList.toggle('meldung', nurMeldung)

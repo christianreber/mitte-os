@@ -2,7 +2,7 @@ name: MITTE OS prüfen
 on:
   pull_request:
   push:
-    branches: [staging, main]
+    branches: [staging, main, windows-testversion]
 
 permissions:
   contents: read
@@ -78,9 +78,42 @@ jobs:
           postgres --version
           npm run test:kompatibilitaet
 
+  windows:
+    name: Windows-App und Installation mit lokalem Testkonto
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - name: Quelltext und Website abrufen
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          submodules: true
+      - name: Node.js einrichten
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Windows-Fenster und beide Installationspakete prüfen
+        shell: bash
+        run: |
+          set -eu
+          npm ci --ignore-scripts
+          npm ci --prefix apps/windows --ignore-scripts
+          cd apps/desktop
+          npm ci --ignore-scripts
+          node node_modules/electron/install.js
+          npm test
+          npm run symbole:windows
+          npm run test:app
+          npm run paket:windows
+          npm run test:windows-paket
+      - name: Installation und Deinstallation prüfen
+        shell: pwsh
+        run: ./apps/windows/installation-pruefen.ps1
+
   staging:
     name: Testversion veröffentlichen und vergleichen
-    needs: [pruefen, macos]
+    needs: [pruefen, macos, windows]
     if: github.event_name == 'push' && github.ref == 'refs/heads/staging' && github.repository == 'christianreber/mitte-os'
     runs-on: ubuntu-24.04
     timeout-minutes: 12

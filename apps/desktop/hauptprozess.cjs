@@ -7,14 +7,19 @@ const {aktualisierung} = require('./aktualisierung.cjs')
 const {hintergrund, neueNachrichten} = require('./nachrichten.cjs')
 const {zentriert} = require('./fenstergroesse.cjs')
 const {menue} = require('./menue.cjs')
-const {finderSymbol} = require('./symbol.cjs')
-const {mitteVersion} = require('./package.json')
+const {mitteVersion, windowsUpdates} = require('./package.json')
+const windows = process.platform === 'win32' ? require('./windows.cjs') : null
 
 const ort = ursprung(app.isPackaged, process.env.MITTE_TEST_ORT)
 const rahmen = 'mitte-app://lokal/fenster.html'
 protocol.registerSchemesAsPrivileged([{scheme: 'mitte-app', privileges: {standard: true, secure: true}}])
 const gueltig = wert => typeof wert === 'string' && /^[2-6]$/.test(wert)
-let startziel = ort + '/os/', aufrufen
+let startziel = windows?.startadresse(process.argv, ort) || ort + '/os/', aufrufen
+
+if (windows) {
+  app.setAppUserModelId(windows.kennung)
+  if (app.isPackaged) app.setToastActivatorCLSID(windows.mitteilungsId)
+}
 
 // Die Vorabversionen speicherten Einstellungen und Sitzungen unter dem alten Namen.
 // Explizite Testprofile sowie bereits eingerichtete Mitte-Profile haben Vorrang.
@@ -38,14 +43,28 @@ app.on('open-url', (ereignis, adresse) => {
   else startziel = ziel
 })
 if (!app.requestSingleInstanceLock()) app.quit()
-else app.whenReady().then(start)
+else {
+  app.on('second-instance', (_e, argumente) => {
+    const ziel = windows?.startadresse(argumente, ort)
+    if (aufrufen) aufrufen(ziel)
+    else if (ziel) startziel = ziel
+  })
+  app.whenReady().then(start)
+}
 
 function start() {
-  if (process.platform === 'darwin') app.setAboutPanelOptions({applicationVersion: mitteVersion, version: ''})
+  app.setAboutPanelOptions({applicationName: 'Mitte', applicationVersion: mitteVersion,
+    version: '', ...(windows ? {iconPath: join(windows.symbole(), '6.ico')} : {})})
   // Eigene lokale Herkunft ohne allgemeinen Zugriff auf das Dateisystem.
   protocol.handle('mitte-app', async anfrage => {
     const {host, pathname} = new URL(anfrage.url)
-    if (host !== 'lokal' || !/^\/(?:fenster\.(?:html|css|js)|medien\/(?:(?:Tal|macOS-[2-6])\.webp|Wortmarke\.svg))$/.test(pathname)) {
+    if (host !== 'lokal') return new Response(null, {status: 404})
+    const motiv = windows && pathname.match(/^\/medien\/Windows-([2-6])\.ico$/)
+    if (motiv) {
+      const bild = await readFile(join(windows.symbole(), motiv[1] + '.ico'))
+      return new Response(bild, {headers: {'Content-Type': 'image/x-icon', 'X-Content-Type-Options': 'nosniff'}})
+    }
+    if (!/^\/(?:fenster\.(?:html|css|js)|medien\/(?:(?:Tal|macOS-[2-6])\.webp|Wortmarke\.svg))$/.test(pathname)) {
       return new Response(null, {status: 404})
     }
     const formate = {html: 'text/html', js: 'text/javascript', css: 'text/css', webp: 'image/webp', svg: 'image/svg+xml'}
@@ -67,7 +86,12 @@ function start() {
   const fenster = new BrowserWindow({
     title: 'Mitte', ...zentriert(platz, !symbol), show: false,
     minWidth: Math.min(720, platz.width), minHeight: Math.min(480, platz.height),
-    titleBarStyle: 'hiddenInset', trafficLightPosition: {x: 16, y: 18}, backgroundColor: '#faf7ef',
+    ...(windows ? {
+      titleBarStyle: 'hidden', autoHideMenuBar: true,
+      titleBarOverlay: {color: '#00000000', symbolColor: '#363533', height: 46},
+      icon: join(windows.symbole(), (symbol || '6') + '.ico')
+    } : {titleBarStyle: 'hiddenInset', trafficLightPosition: {x: 16, y: 18}}),
+    backgroundColor: '#faf7ef',
     webPreferences: {...schutz, preload: join(__dirname, 'bruecke.cjs')}
   })
   const lokal = fenster.webContents
@@ -109,7 +133,7 @@ function start() {
     ansicht.setBounds({x: 0, y: 0, width, height: hoehe})
     if (meldung) {
       const breite = zustand.hinweis ? 456 : 116
-      meldung.setBounds({x: width - breite - 12, y: 12, width: breite, height: 28})
+      meldung.setBounds({x: width - breite - (windows ? 152 : 12), y: 12, width: breite, height: 28})
     }
   }
   groesse()
@@ -168,6 +192,7 @@ function start() {
     if (fenster.isDestroyed()) return
     if (fenster.isMinimized()) fenster.restore()
     fenster.show()
+    if (windows) fenster.focus()
     if (zustand.seite === 'web' && !web.isDestroyed()) web.focus()
   }
   function sichern(nummer, benachrichtigen) {
@@ -182,7 +207,9 @@ function start() {
       return false
     }
   }
+  const taskleiste = windows?.taskleiste(fenster, zeigen, melden)
   function dock(nummer = symbol || '6') {
+    taskleiste?.vorschau(nummer)
     app.dock?.setIcon(join(__dirname, 'medien', nummer + '.png'))
     app.dock?.setBadge(anzahl ? String(anzahl) : '')
   }
@@ -195,7 +222,9 @@ function start() {
   }
   let gespeichert = Promise.resolve()
   function dauerhaft(gewaehlt) {
+    if (taskleiste) return taskleiste.dauerhaft(symbol || '6')
     if (!app.isPackaged || process.platform !== 'darwin' || !symbol) return
+    const {finderSymbol} = require('./symbol.cjs')
     const nummer = symbol
     gespeichert = gespeichert.then(() => finderSymbol(process.execPath, nummer, gewaehlt)).catch(() => {
       if (!schliessen) melden('Für das dauerhafte Symbol braucht Mitte Schreibzugriff auf die App.')
@@ -218,6 +247,7 @@ function start() {
   function zaehlen(wert, stand) {
     const vorher = anzahl
     anzahl = wert
+    if (vorher !== wert) taskleiste?.zaehlen(wert)
     app.dock?.setBadge(wert ? String(wert) : '')
     if (wert === null) {
       abgleichen(null)
@@ -283,8 +313,9 @@ function start() {
     })
   }
   aufrufen = url => {
-    ziel = url
     zeigen()
+    if (!url) return
+    ziel = url
     if (symbol && bereit) {
       auswahlSchliessen()
       laden(url)
@@ -304,7 +335,16 @@ function start() {
   ipcMain.on('verlauf', (e, richtung) => {
     if (ausWeb(e) && (richtung === -1 || richtung === 1)) verlauf(richtung)
   })
+  if (windows) ipcMain.on('menue', e => {
+    if (ausWeb(e) && zustand.seite === 'web' && fenster.isFocused()) {
+      require('electron').Menu.getApplicationMenu()?.popup({window: fenster, x: 10, y: 44})
+    }
+  })
   ipcMain.on('anordnung', e => { if (ausWeb(e)) anordnung() })
+  if (windows) fenster.on('app-command', (_e, befehl) => {
+    if (befehl === 'browser-backward') verlauf(-1)
+    if (befehl === 'browser-forward') verlauf(1)
+  })
   fenster.on('swipe', (_e, richtung) => {
     if (richtung === 'left' || richtung === 'right') verlauf(richtung === 'left' ? -1 : 1)
   })
@@ -374,7 +414,9 @@ function start() {
   })
   web.on('render-process-gone', netzfehler)
 
-  const updates = aktualisierung(autoUpdater, wert => {
+  const aktiv = app.isPackaged && (process.platform === 'darwin' || (windows && windowsUpdates))
+  const dienst = windows && aktiv ? windows.updatedienst() : autoUpdater
+  const updates = aktualisierung(dienst, wert => {
     if (wert.installationsfehler) {
       // Bei einem Installationsfehler die bisherige App wieder öffnen.
       app.relaunch()
@@ -383,7 +425,7 @@ function start() {
     }
     zustand.update = wert
     melden(wert.text)
-  }, app.isPackaged && process.platform === 'darwin')
+  }, aktiv, !!windows)
 
   // Auch bei einem Update entscheidet zuerst der Speicherschutz der Weboberfläche.
   function beenden(art) {
@@ -412,10 +454,10 @@ function start() {
   fenster.on('close', e => {
     if (beendet) return
     e.preventDefault()
-    fenster.hide()
+    if (windows && !taskleiste.imHintergrund) beenden('beenden')
+    else fenster.hide()
   })
   app.on('activate', zeigen)
-  app.on('second-instance', zeigen)
 
   ipcMain.on('fenster', (e, aktion, wert) => {
     if (schliessen || e.senderFrame !== e.sender.mainFrame) return
@@ -458,7 +500,7 @@ function start() {
     zoom(delta) { web.zoomLevel = delta ? Math.min(4, Math.max(-3, web.zoomLevel + delta)) : 0; anordnung() }
   })
   web.loadURL('about:blank').then(() => lokal.loadURL(rahmen))
-  if (app.isPackaged) {
+  if (aktiv) {
     setTimeout(() => {
       updates.pruefen()
       // Die Prüfung selbst begrenzt die Abfrage auf einmal in vier Stunden.

@@ -21,7 +21,7 @@ function verzeichnis(version, architektur, sha256, size, name = version) {
 }
 
 // Erst das native Ereignis nach Download und Signaturprüfung erlaubt einen Neustart.
-function aktualisierung(dienst, anzeigen, aktiv) {
+function aktualisierung(dienst, anzeigen, aktiv, windows = false) {
   let phase = 'ruht', manuell = false, zuletzt = 0, version = ''
   const melden = (zustand, text = '', installationsfehler = false) => {
     phase = zustand
@@ -35,13 +35,17 @@ function aktualisierung(dienst, anzeigen, aktiv) {
   dienst.on('error', fehler)
   dienst.on('update-not-available', () => melden('ruht', manuell ? 'Mitte ist aktuell.' : ''))
   dienst.on('update-available', () => melden('laden', manuell ? 'Update wird geladen …' : ''))
-  dienst.on('update-downloaded', (_ereignis, _notizen, name) => {
-    version = name || ''
+  dienst.on('update-downloaded', (ereignis, _notizen, name) => {
+    version = (windows ? ereignis?.releaseName || ereignis?.version || name : name) || ''
     melden('bereit')
   })
 
   function pruefen(vonHand = false) {
-    if (!aktiv) return melden('ruht', vonHand ? 'Updates sind nur in der installierten App verfügbar.' : '')
+    if (!aktiv) {
+      const hinweis = windows ? 'Diese Windows-Testversion erhält noch keine automatischen Updates.'
+        : 'Updates sind nur in der installierten App verfügbar.'
+      return melden('ruht', vonHand ? hinweis : '')
+    }
     if (phase === 'bereit' || phase === 'neustart') return
     if (phase !== 'ruht') {
       if (vonHand) {
@@ -55,8 +59,9 @@ function aktualisierung(dienst, anzeigen, aktiv) {
     manuell = vonHand
     melden('suche', manuell ? 'Suche nach Updates …' : '')
     try {
-      dienst.setFeedURL({url: basis + '/mac-aktuell/' + kanal(process.arch), serverType: 'json'})
-      dienst.checkForUpdates()
+      if (!windows) dienst.setFeedURL({url: basis + '/mac-aktuell/' + kanal(process.arch), serverType: 'json'})
+      // Der Windows-Dienst meldet Fehler sowohl als Ereignis als auch über sein Ergebnis.
+      dienst.checkForUpdates()?.catch(() => { if (phase !== 'ruht') fehler() })
     } catch { fehler() }
   }
 
@@ -66,7 +71,10 @@ function aktualisierung(dienst, anzeigen, aktiv) {
     installieren() {
       if (phase !== 'bereit') return
       melden('neustart', 'Mitte startet neu …')
-      try { dienst.quitAndInstall() } catch { fehler() }
+      try {
+        if (windows) dienst.quitAndInstall(true, true)
+        else dienst.quitAndInstall()
+      } catch { fehler() }
     }
   }
 }

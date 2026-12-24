@@ -1,6 +1,7 @@
 const {contextBridge, ipcRenderer} = require('electron')
 
 contextBridge.exposeInMainWorld('mitte', {
+  windows: process.platform === 'win32',
   bereit(empfangen) {
     ipcRenderer.on('zustand', (_ereignis, wert) => empfangen(wert))
     ipcRenderer.send('fenster', 'bereit')

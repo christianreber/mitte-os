@@ -1,0 +1,26 @@
+Mitte für Windows · Erste Testversion
+
+Diese Testversion ist noch nicht digital signiert. Windows kann beim Öffnen
+vor einem unbekannten Herausgeber warnen. Lass den Windows-Schutz eingeschaltet.
+
+Installation
+1. Entpacke den gesamten Ordner auf dem Windows-PC.
+2. Öffne „Mitte-Installieren.exe“. Der Starter erkennt den Prozessor und prüft
+   das passende lokale Paket. Die drei EXE-Dateien gehören zusammen.
+3. Wähle dein Symbol. „Auswahl übernehmen“ speichert es für den nächsten Start.
+
+Falls du deinen Prozessor schon kennst, genügt die große EXE-Datei mit der
+Endung „-x64.exe“ für Intel und AMD oder „-arm64.exe“ für Windows auf ARM.
+
+Die App öffnet den echten Arbeitsbereich auf mitte.de. Deine Anmeldung,
+Nachrichten und Änderungen sind echt. Die Installation benötigt keine
+Administratorrechte. Automatische Updates sind in dieser Testversion aus.
+
+Zum Ausprobieren
+• Über das Menü links oben oder Strg + Komma kannst du alle fünf Symbole
+  ausprobieren. Escape verwirft die Vorschau.
+• Mit Alt + Links und Alt + Rechts wechselst du zwischen besuchten Seiten.
+• Über das X läuft Mitte im Infobereich bei der Uhr weiter und kann über
+  das Symbol wieder geöffnet werden. Strg + Q beendet Mitte vollständig.
+• Abmelden findest du im Profilmenü. Die App lässt sich anschließend über
+  die installierten Apps in den Windows-Einstellungen entfernen.

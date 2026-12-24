@@ -1,6 +1,7 @@
 const {app, Menu} = require('electron')
 
 function menue({website, zeigen, auswahl, pruefen, hinweise, umschalten, laden, verlauf, oeffnen, zoom}) {
+  const windows = process.platform === 'win32'
   const seite = (label, pfad, accelerator) => ({label, accelerator, click: () => oeffnen('/os/' + pfad)})
   Menu.setApplicationMenu(Menu.buildFromTemplate([
     {label: 'Mitte', submenu: [
@@ -11,12 +12,14 @@ function menue({website, zeigen, auswahl, pruefen, hinweise, umschalten, laden, 
       {label: 'Bei neuen Nachrichten benachrichtigen', type: 'checkbox', checked: hinweise,
         click: eintrag => { eintrag.checked = umschalten(eintrag.checked) }},
       {type: 'separator'},
-      {role: 'services', label: 'Dienste'},
-      {type: 'separator'},
-      {role: 'hide', label: 'Mitte ausblenden'},
-      {role: 'hideOthers', label: 'Andere ausblenden'},
-      {role: 'unhide', label: 'Alle einblenden'},
-      {type: 'separator'},
+      ...(windows ? [] : [
+        {role: 'services', label: 'Dienste'},
+        {type: 'separator'},
+        {role: 'hide', label: 'Mitte ausblenden'},
+        {role: 'hideOthers', label: 'Andere ausblenden'},
+        {role: 'unhide', label: 'Alle einblenden'},
+        {type: 'separator'}
+      ]),
       {label: 'Mitte beenden', accelerator: 'CmdOrCtrl+Q', click: () => app.quit()}
     ]},
     {label: 'Bearbeiten', submenu: [
@@ -34,15 +37,16 @@ function menue({website, zeigen, auswahl, pruefen, hinweise, umschalten, laden, 
       {type: 'separator'}, {role: 'togglefullscreen', label: 'Vollbild'}
     ]},
     {label: 'Gehe zu', submenu: [
-      {label: 'Zurück', accelerator: 'CmdOrCtrl+[', click: () => verlauf(-1)},
-      {label: 'Vorwärts', accelerator: 'CmdOrCtrl+]', click: () => verlauf(1)},
+      {label: 'Zurück', accelerator: windows ? 'Alt+Left' : 'CmdOrCtrl+[', click: () => verlauf(-1)},
+      {label: 'Vorwärts', accelerator: windows ? 'Alt+Right' : 'CmdOrCtrl+]', click: () => verlauf(1)},
       {type: 'separator'},
       seite('Start', 'start', 'CmdOrCtrl+1'), seite('Nachrichten', 'nachrichten', 'CmdOrCtrl+2'),
       seite('Aufgaben', 'aufgaben', 'CmdOrCtrl+3'), seite('Mein Konto', 'konto/sicherheit')
     ]},
     {label: 'Fenster', role: 'window', submenu: [
-      {role: 'minimize', label: 'Im Dock ablegen'}, {role: 'zoom', label: 'Zoomen'},
-      {label: 'Fenster schließen', role: 'close'},
+      {role: 'minimize', label: windows ? 'Minimieren' : 'Im Dock ablegen'},
+      ...(windows ? [] : [{role: 'zoom', label: 'Zoomen'}]),
+      {label: windows ? 'In den Infobereich ausblenden' : 'Fenster schließen', role: 'close', accelerator: 'CmdOrCtrl+W'},
       {type: 'separator'}, {label: 'Mitte einblenden', click: zeigen}
     ]},
     {label: 'Hilfe', role: 'help', submenu: [
