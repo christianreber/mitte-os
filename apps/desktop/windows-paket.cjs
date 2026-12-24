@@ -4,6 +4,7 @@ const {dateien, electronFuses} = require('./paketbasis.cjs')
 const {erstellen} = require('../windows/symbole.cjs')
 const {productName, version, mitteVersion, main, description, author, devDependencies} = require('./package.json')
 const {kennung} = require('./windows.cjs')
+const {starter, werkzeugEinrichten, nsisVersion} = require('./windows-starter.cjs')
 
 const ausgabe = resolve(__dirname, 'ausgabe/windows')
 const symbole = join(ausgabe, 'symbole')
@@ -21,7 +22,7 @@ function einstellungen(chip, herausgeber) {
       electronVersion: devDependencies.electron,
       extraMetadata: {productName, version, mitteVersion, main, description, author, windowsUpdates: ausliefern},
       directories: {app: resolve(__dirname, '../windows'), output: join(ausgabe, chip)},
-      toolsets: {nsis: '1.2.1'},
+      toolsets: {nsis: nsisVersion},
       files: ['package.json', {from: __dirname, to: '.', filter: [...dateien, 'windows.cjs',
         'medien/Wortmarke.svg', 'medien/Tal.webp']}],
       extraResources: [{from: symbole, to: 'symbole', filter: ['*.ico', 'neu-*.png']}],
@@ -51,6 +52,7 @@ function einstellungen(chip, herausgeber) {
 async function paket(chips) {
   const herausgeber = process.env.MITTE_WINDOWS_HERAUSGEBER
   await erstellen(symbole)
+  await werkzeugEinrichten()
   let signieren
   for (const chip of chips) {
     const auftrag = einstellungen(chip, herausgeber)
@@ -61,7 +63,7 @@ async function paket(chips) {
   }
   if (chips.includes('x64') && chips.includes('arm64')) {
     if (herausgeber && !signieren) throw new Error('Der Windows-Starter benötigt eine Signatur.')
-    await require('./windows-starter.cjs').starter(ausgabe, signieren)
+    await starter(ausgabe, signieren)
   }
 }
 module.exports = {einstellungen}
