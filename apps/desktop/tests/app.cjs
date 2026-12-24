@@ -1,5 +1,6 @@
 const assert = require('node:assert/strict')
-const {existsSync, mkdtempSync, rmSync, realpathSync} = require('node:fs')
+const {existsSync, mkdtempSync, realpathSync} = require('node:fs')
+const {rm} = require('node:fs/promises')
 const {tmpdir} = require('node:os')
 const {join, resolve} = require('node:path')
 const {once} = require('node:events')
@@ -430,9 +431,13 @@ async function pruefen() {
     console.log('Update-Schaltfläche und Schutz vor ungespeicherten Änderungen geprüft.')
   } finally {
     hintergrund?.kill()
+    const prozess = programm?.process()
     await programm?.evaluate(({app}) => app.exit(0)).catch(() => {})
     for (const beenden of schluss.reverse()) await beenden()
-    rmSync(profil, {recursive: true, force: true, maxRetries: 3})
+    // Windows kann das Profil nach dem Schließen des Fensters noch kurz sperren.
+    if (prozess) await bis(() => prozess.exitCode !== null || prozess.signalCode !== null, 'Beenden der Test-App')
+    await rm(profil, {recursive: true, force: true, maxRetries: 8, retryDelay: 150})
+    assert.ok(!existsSync(profil), 'Das Testprofil wurde nicht vollständig gelöscht.')
   }
 }
 pruefen().catch(fehler => { console.error(fehler); process.exitCode = 1 })
