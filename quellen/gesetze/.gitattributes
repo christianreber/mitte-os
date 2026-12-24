@@ -1,0 +1,2 @@
+# Zeilenenden bleiben überall gleich. GitHub klappt die Gesetze in Änderungen ein und zählt sie nicht als Code.
+* text eol=lf linguist-generated=true

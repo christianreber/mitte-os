@@ -1,0 +1,1493 @@
+{
+ "faelle": [
+  {
+   "gesetz": "bgb",
+   "vorschrift": "§ 449",
+   "absatz": "1",
+   "text": "Hat sich der Verkäufer einer beweglichen Sache das Eigentum bis zur Zahlung des Kaufpreises vorbehalten, so ist im Zweifel anzunehmen, dass das Eigentum unter der aufschiebenden Bedingung vollständiger Zahlung des Kaufpreises übertragen wird (Eigentumsvorbehalt).",
+   "soll": []
+  },
+  {
+   "gesetz": "bgb",
+   "vorschrift": "§ 1952",
+   "absatz": "2",
+   "text": "Stirbt der Erbe vor dem Ablauf der Ausschlagungsfrist, so endigt die Frist nicht vor dem Ablauf der für die Erbschaft des Erben vorgeschriebenen Ausschlagungsfrist.",
+   "soll": []
+  },
+  {
+   "gesetz": "bgb",
+   "vorschrift": "§ 1878",
+   "absatz": "3",
+   "text": "Die Aufwandspauschale ist jährlich zu zahlen, erstmals ein Jahr nach Bestellung des Betreuers. Endet das Amt des Betreuers, ist die Aufwandspauschale anteilig nach den Monaten des bis zur Beendigung des Amtes laufenden Betreuungsjahres zu zahlen; ein angefangener Monat gilt als voller Monat.",
+   "soll": []
+  },
+  {
+   "gesetz": "bgb",
+   "vorschrift": "§ 389",
+   "absatz": null,
+   "text": "Die Aufrechnung bewirkt, dass die Forderungen, soweit sie sich decken, als in dem Zeitpunkt erloschen gelten, in welchem sie zur Aufrechnung geeignet einander gegenübergetreten sind.",
+   "soll": []
+  },
+  {
+   "gesetz": "bgb",
+   "vorschrift": "§ 543",
+   "absatz": "4",
+   "text": "Auf das dem Mieter nach Absatz 2 Nr. 1 zustehende Kündigungsrecht sind die §§ 536b und 536d entsprechend anzuwenden. Ist streitig, ob der Vermieter den Gebrauch der Mietsache rechtzeitig gewährt oder die Abhilfe vor Ablauf der hierzu bestimmten Frist bewirkt hat, so trifft ihn die Beweislast.",
+   "soll": [
+    "= 543/2",
+    "= 536b",
+    "= 536d"
+   ]
+  },
+  {
+   "gesetz": "bgb",
+   "vorschrift": "§ 996",
+   "absatz": null,
+   "text": "Für andere als notwendige Verwendungen kann der Besitzer Ersatz nur insoweit verlangen, als sie vor dem Eintritt der Rechtshängigkeit und vor dem Beginn der in § 990 bestimmten Haftung gemacht werden und der Wert der Sache durch sie noch zu der Zeit erhöht ist, zu welcher der Eigentümer die Sache wiedererlangt.",
+   "soll": [
+    "= 990"
+   ]
+  },
+  {
+   "gesetz": "bgb",
+   "vorschrift": "§ 1696",
+   "absatz": "1",
+   "text": "Eine Entscheidung zum Sorge- oder Umgangsrecht oder ein gerichtlich gebilligter Vergleich ist zu ändern, wenn dies aus triftigen, das Wohl des Kindes nachhaltig berührenden Gründen angezeigt ist. Entscheidungen nach § 1626a Absatz 2 können gemäß § 1671 Absatz 1 geändert werden; § 1671 Absatz 4 gilt entsprechend. § 1678 Absatz 2, § 1680 Absatz 2 sowie § 1681 Absatz 1 und 2 bleiben unberührt.",
+   "soll": [
+    "= 1626a/2",
+    "= 1671/1",
+    "= 1671/4",
+    "= 1678/2",
+    "= 1680/2",
+    "= 1681/1",
+    "= 1681/2"
+   ]
+  },
+  {
+   "gesetz": "bgb",
+   "vorschrift": "§ 1565",
+   "absatz": "2",
+   "text": "Leben die Ehegatten noch nicht ein Jahr getrennt, so kann die Ehe nur geschieden werden, wenn die Fortsetzung der Ehe für den Antragsteller aus Gründen, die in der Person des anderen Ehegatten liegen, eine unzumutbare Härte darstellen würde.",
+   "soll": []
+  },
+  {
+   "gesetz": "bgb",
+   "vorschrift": "§ 317",
+   "absatz": "2",
+   "text": "Soll die Bestimmung durch mehrere Dritte erfolgen, so ist im Zweifel Übereinstimmung aller erforderlich; soll eine Summe bestimmt werden, so ist, wenn verschiedene Summen bestimmt werden, im Zweifel die Durchschnittssumme maßgebend.",
+   "soll": []
+  },
+  {
+   "gesetz": "bgb",
+   "vorschrift": "§ 708",
+   "absatz": null,
+   "text": "Von den Vorschriften dieses Kapitels kann durch den Gesellschaftsvertrag abgewichen werden, soweit im Gesetz nichts anderes bestimmt ist.",
+   "soll": [
+    "= dieses Kapitel"
+   ]
+  },
+  {
+   "gesetz": "bgb",
+   "vorschrift": "§ 311",
+   "absatz": "1",
+   "text": "Zur Begründung eines Schuldverhältnisses durch Rechtsgeschäft sowie zur Änderung des Inhalts eines Schuldverhältnisses ist ein Vertrag zwischen den Beteiligten erforderlich, soweit nicht das Gesetz ein anderes vorschreibt.",
+   "soll": []
+  },
+  {
+   "gesetz": "bgb",
+   "vorschrift": "§ 230",
+   "absatz": "1",
+   "text": "Die Selbsthilfe darf nicht weiter gehen, als zur Abwendung der Gefahr erforderlich ist.",
+   "soll": []
+  },
+  {
+   "gesetz": "bgb",
+   "vorschrift": "§ 569",
+   "absatz": "2",
+   "text": "Ein wichtiger Grund im Sinne des § 543 Abs. 1 liegt ferner vor, wenn eine Vertragspartei den Hausfrieden nachhaltig stört, so dass dem Kündigenden unter Berücksichtigung aller Umstände des Einzelfalls, insbesondere eines Verschuldens der Vertragsparteien, und unter Abwägung der beiderseitigen Interessen die Fortsetzung des Mietverhältnisses bis zum Ablauf der Kündigungsfrist oder bis zur sonstigen Beendigung des Mietverhältnisses nicht zugemutet werden kann.",
+   "soll": [
+    "= 543/1"
+   ]
+  },
+  {
+   "gesetz": "bgb",
+   "vorschrift": "§ 1926",
+   "absatz": "1",
+   "text": "Gesetzliche Erben der dritten Ordnung sind die Großeltern des Erblassers und deren Abkömmlinge.",
+   "soll": []
+  },
+  {
+   "gesetz": "bgb",
+   "vorschrift": "§ 505d",
+   "absatz": "1",
+   "text": "Hat der Darlehensgeber gegen die Pflicht zur Kreditwürdigkeitsprüfung verstoßen, so ermäßigt sich 1. ein im Darlehensvertrag vereinbarter gebundener Sollzins auf den marktüblichen Zinssatz am Kapitalmarkt für Anlagen in Hypothekenpfandbriefe und öffentliche Pfandbriefe, deren Laufzeit derjenigen der Sollzinsbindung entspricht und 2. ein im Darlehensvertrag vereinbarter veränderlicher Sollzins auf den marktüblichen Zinssatz, zu dem europäische Banken einander Anleihen in Euro mit einer Laufzeit von drei Monaten gewähren. Maßgeblicher Zeitpunkt für die Bestimmung des marktüblichen Zinssatzes gemäß Satz 1 ist der Zeitpunkt des Vertragsschlusses sowie gegebenenfalls jeweils der Zeitpunkt vertraglich vereinbarter Zinsanpassungen. Der Darlehensnehmer kann den Darlehensvertrag jederzeit fristlos kündigen; ein Anspruch auf eine Vorfälligkeitsentschädigung besteht nicht. Der Darlehensgeber stellt dem Darlehensnehmer eine Abschrift des Vertrags zur Verfügung, in der die Vertragsänderungen berücksichtigt sind, die sich aus den Sätzen 1 bis 3 ergeben. Die Sätze 1 bis 4 finden keine Anwendung, wenn bei einer ordnungsgemäßen Kreditwürdigkeitsprüfung der Darlehensvertrag hätte geschlossen werden dürfen.",
+   "soll": []
+  },
+  {
+   "gesetz": "bgb",
+   "vorschrift": "§ 202",
+   "absatz": "1",
+   "text": "Die Verjährung kann bei Haftung wegen Vorsatzes nicht im Voraus durch Rechtsgeschäft erleichtert werden.",
+   "soll": []
+  },
+  {
+   "gesetz": "bgb",
+   "vorschrift": "§ 1601",
+   "absatz": null,
+   "text": "Verwandte in gerader Linie sind verpflichtet, einander Unterhalt zu gewähren.",
+   "soll": []
+  },
+  {
+   "gesetz": "bgb",
+   "vorschrift": "§ 305",
+   "absatz": "1",
+   "text": "Allgemeine Geschäftsbedingungen sind alle für eine Vielzahl von Verträgen vorformulierten Vertragsbedingungen, die eine Vertragspartei (Verwender) der anderen Vertragspartei bei Abschluss eines Vertrags stellt. Gleichgültig ist, ob die Bestimmungen einen äußerlich gesonderten Bestandteil des Vertrags bilden oder in die Vertragsurkunde selbst aufgenommen werden, welchen Umfang sie haben, in welcher Schriftart sie verfasst sind und welche Form der Vertrag hat. Allgemeine Geschäftsbedingungen liegen nicht vor, soweit die Vertragsbedingungen zwischen den Vertragsparteien im Einzelnen ausgehandelt sind.",
+   "soll": []
+  },
+  {
+   "gesetz": "bgb",
+   "vorschrift": "§ 1494",
+   "absatz": "2",
+   "text": "Wird der überlebende Ehegatte für tot erklärt oder wird seine Todeszeit nach den Vorschriften des Verschollenheitsgesetzes festgestellt, so endet die fortgesetzte Gütergemeinschaft mit dem Zeitpunkt, der als Zeitpunkt des Todes gilt.",
+   "soll": [
+    "verschg"
+   ]
+  },
+  {
+   "gesetz": "bgb",
+   "vorschrift": "§ 1214",
+   "absatz": "3",
+   "text": "Abweichende Bestimmungen sind zulässig.",
+   "soll": []
+  },
+  {
+   "gesetz": "bgb",
+   "vorschrift": "§ 918",
+   "absatz": "1",
+   "text": "Die Verpflichtung zur Duldung des Notwegs tritt nicht ein, wenn die bisherige Verbindung des Grundstücks mit dem öffentlichen Wege durch eine willkürliche Handlung des Eigentümers aufgehoben wird.",
+   "soll": []
+  },
+  {
+   "gesetz": "bgb",
+   "vorschrift": "§ 630h",
+   "absatz": "1",
+   "text": "Ein Fehler des Behandelnden wird vermutet, wenn sich ein allgemeines Behandlungsrisiko verwirklicht hat, das für den Behandelnden voll beherrschbar war und das zur Verletzung des Lebens, des Körpers oder der Gesundheit des Patienten geführt hat.",
+   "soll": []
+  },
+  {
+   "gesetz": "bgb",
+   "vorschrift": "§ 90",
+   "absatz": null,
+   "text": "Sachen im Sinne des Gesetzes sind nur körperliche Gegenstände.",
+   "soll": []
+  },
+  {
+   "gesetz": "bgb",
+   "vorschrift": "§ 1951",
+   "absatz": "3",
+   "text": "Setzt der Erblasser einen Erben auf mehrere Erbteile ein, so kann er ihm durch Verfügung von Todes wegen gestatten, den einen Erbteil anzunehmen und den anderen auszuschlagen.",
+   "soll": []
+  },
+  {
+   "gesetz": "bgb",
+   "vorschrift": "§ 188",
+   "absatz": "3",
+   "text": "Fehlt bei einer nach Monaten bestimmten Frist in dem letzten Monat der für ihren Ablauf maßgebende Tag, so endigt die Frist mit dem Ablauf des letzten Tages dieses Monats.",
+   "soll": []
+  },
+  {
+   "gesetz": "bgb",
+   "vorschrift": "§ 976",
+   "absatz": "1",
+   "text": "Verzichtet der Finder der zuständigen Behörde gegenüber auf das Recht zum Erwerb des Eigentums an der Sache, so geht sein Recht auf die Gemeinde des Fundorts über.",
+   "soll": []
+  },
+  {
+   "gesetz": "bgb",
+   "vorschrift": "§ 651p",
+   "absatz": "2",
+   "text": "Gelten für eine Reiseleistung internationale Übereinkünfte oder auf solchen beruhende gesetzliche Vorschriften, nach denen ein Anspruch auf Schadensersatz gegen den Leistungserbringer nur unter bestimmten Voraussetzungen oder Beschränkungen entsteht oder geltend gemacht werden kann oder unter bestimmten Voraussetzungen ausgeschlossen ist, so kann sich auch der Reiseveranstalter gegenüber dem Reisenden hierauf berufen.",
+   "soll": []
+  },
+  {
+   "gesetz": "bgb",
+   "vorschrift": "§ 2376",
+   "absatz": "1",
+   "text": "Die Haftung des Verkäufers für Rechtsmängel beschränkt sich darauf, dass ihm das Erbrecht zusteht, dass es nicht durch das Recht eines Nacherben oder durch die Ernennung eines Testamentsvollstreckers beschränkt ist, dass nicht Vermächtnisse, Auflagen, Pflichtteilslasten, Ausgleichungspflichten oder Teilungsanordnungen bestehen und dass nicht unbeschränkte Haftung gegenüber den Nachlassgläubigern oder einzelnen von ihnen eingetreten ist.",
+   "soll": []
+  },
+  {
+   "gesetz": "bgb",
+   "vorschrift": "§ 573b",
+   "absatz": "3",
+   "text": "Verzögert sich der Beginn der Bauarbeiten, so kann der Mieter eine Verlängerung des Mietverhältnisses um einen entsprechenden Zeitraum verlangen.",
+   "soll": []
+  },
+  {
+   "gesetz": "bgb",
+   "vorschrift": "§ 1202",
+   "absatz": "3",
+   "text": "Hat der Eigentümer gekündigt, so kann der Gläubiger nach dem Ablauf der Kündigungsfrist die Zahlung der Ablösungssumme aus dem Grundstück verlangen.",
+   "soll": []
+  },
+  {
+   "gesetz": "bgb",
+   "vorschrift": "§ 166",
+   "absatz": "1",
+   "text": "Soweit die rechtlichen Folgen einer Willenserklärung durch Willensmängel oder durch die Kenntnis oder das Kennenmüssen gewisser Umstände beeinflusst werden, kommt nicht die Person des Vertretenen, sondern die des Vertreters in Betracht.",
+   "soll": []
+  },
+  {
+   "gesetz": "bgb",
+   "vorschrift": "§ 794",
+   "absatz": "2",
+   "text": "Auf die Wirksamkeit einer Schuldverschreibung auf den Inhaber ist es ohne Einfluss, wenn die Urkunde ausgegeben wird, nachdem der Aussteller gestorben oder geschäftsunfähig geworden ist.",
+   "soll": []
+  },
+  {
+   "gesetz": "bgb",
+   "vorschrift": "§ 764",
+   "absatz": null,
+   "text": "(weggefallen)",
+   "soll": []
+  },
+  {
+   "gesetz": "bgb",
+   "vorschrift": "§ 651r",
+   "absatz": "4",
+   "text": "Zur Erfüllung seiner Verpflichtungen nach Absatz 1 hat der Reiseveranstalter dem Reisenden einen unmittelbaren Anspruch gegen den Absicherer zu verschaffen und durch eine von diesem oder auf dessen Veranlassung gemäß Artikel 252 des Einführungsgesetzes zum Bürgerlichen Gesetzbuche ausgestellte Bestätigung (Sicherungsschein) nachzuweisen. Der im Vertrag gemäß Artikel 250 § 6 Absatz 2 Nummer 3 des Einführungsgesetzes zum Bürgerlichen Gesetzbuche genannte Absicherer kann sich gegenüber dem Reisenden weder auf Einwendungen aus dem Absicherungsvertrag berufen noch auf dessen Beendigung, wenn die Beendigung nach Abschluss des Pauschalreisevertrags erfolgt ist. In den Fällen des Satzes 2 geht der Anspruch des Reisenden gegen den Reiseveranstalter auf den Absicherer über, soweit dieser den Reisenden befriedigt.",
+   "soll": [
+    "= 651r/1",
+    "bgbeg 252",
+    "bgbeg 250§6/2"
+   ]
+  },
+  {
+   "gesetz": "bgb",
+   "vorschrift": "§ 1596",
+   "absatz": "4",
+   "text": "Für die Zustimmung des Kindes gelten die Absätze 1 und 2 entsprechend mit der Maßgabe, dass die Zustimmung des gesetzlichen Vertreters der Genehmigung des Familien- oder Betreuungsgerichts nicht bedarf. Für das beschränkt geschäftsfähige Kind, das das 14. Lebensjahr noch nicht vollendet hat, kann die Zustimmung nur durch den gesetzlichen Vertreter abgegeben werden. Hat das beschränkt geschäftsfähige Kind das 14. Lebensjahr vollendet, kann es nur selbst zustimmen; es bedarf dazu der Zustimmung des gesetzlichen Vertreters. Steht der Mutter insoweit die elterliche Sorge für das Kind zu, gilt die Zustimmung des gesetzlichen Vertreters in Vertretung für das Kind oder die Zustimmung zur Zustimmung des Kindes als abgegeben, wenn die Mutter ihre Zustimmung zu der Anerkennung nach § 1595 Absatz 1 Satz 1 erteilt hat.",
+   "soll": [
+    "= 1596/1",
+    "= 1596/2",
+    "= 1595/1"
+   ]
+  },
+  {
+   "gesetz": "bgb",
+   "vorschrift": "§ 1320",
+   "absatz": "2",
+   "text": "Für die Folgen der Aufhebung gilt § 1318 entsprechend.",
+   "soll": [
+    "= 1318"
+   ]
+  },
+  {
+   "gesetz": "bgb",
+   "vorschrift": "§ 93",
+   "absatz": null,
+   "text": "Bestandteile einer Sache, die voneinander nicht getrennt werden können, ohne dass der eine oder der andere zerstört oder in seinem Wesen verändert wird (wesentliche Bestandteile), können nicht Gegenstand besonderer Rechte sein.",
+   "soll": []
+  },
+  {
+   "gesetz": "bgb",
+   "vorschrift": "§ 1390",
+   "absatz": "3",
+   "text": "Die Verjährungsfrist des Anspruchs beginnt mit der Beendigung des Güterstands. Endet der Güterstand durch den Tod eines Ehegatten, so wird die Verjährung nicht dadurch gehemmt, dass der Anspruch erst geltend gemacht werden kann, wenn der Ehegatte die Erbschaft oder ein Vermächtnis ausgeschlagen hat.",
+   "soll": []
+  },
+  {
+   "gesetz": "bgb",
+   "vorschrift": "§ 2282",
+   "absatz": "2",
+   "text": "Für einen geschäftsunfähigen Erblasser kann sein Betreuer den Erbvertrag anfechten.",
+   "soll": []
+  },
+  {
+   "gesetz": "bgb",
+   "vorschrift": "§ 1833",
+   "absatz": "3",
+   "text": "Der Betreuer bedarf bei vom Betreuten selbst genutzten Wohnraum der Genehmigung des Betreuungsgerichts 1. zur Kündigung des Mietverhältnisses, 2. zu einer Willenserklärung, die auf die Aufhebung des Mietverhältnisses gerichtet ist, 3. zur Vermietung solchen Wohnraums und 4. zur Verfügung über ein Grundstück oder über ein Recht an einem Grundstück, sofern dies mit der Aufgabe des Wohnraums verbunden ist. Die §§ 1855 bis 1858 gelten entsprechend.",
+   "soll": [
+    "= 1855-1858"
+   ]
+  },
+  {
+   "gesetz": "bgb",
+   "vorschrift": "§ 1311",
+   "absatz": null,
+   "text": "Die Eheschließenden müssen die Erklärungen nach § 1310 Abs. 1 persönlich und bei gleichzeitiger Anwesenheit abgeben. Die Erklärungen können nicht unter einer Bedingung oder Zeitbestimmung abgegeben werden.",
+   "soll": [
+    "= 1310/1"
+   ]
+  },
+  {
+   "gesetz": "bgb",
+   "vorschrift": "§ 656",
+   "absatz": "2",
+   "text": "Diese Vorschriften gelten auch für eine Vereinbarung, durch die der andere Teil zum Zwecke der Erfüllung des Versprechens dem Makler gegenüber eine Verbindlichkeit eingeht, insbesondere für ein Schuldanerkenntnis.",
+   "soll": []
+  },
+  {
+   "gesetz": "bgb",
+   "vorschrift": "§ 555e",
+   "absatz": "1",
+   "text": "Nach Zugang der Modernisierungsankündigung kann der Mieter das Mietverhältnis außerordentlich zum Ablauf des übernächsten Monats kündigen. Die Kündigung muss bis zum Ablauf des Monats erfolgen, der auf den Zugang der Modernisierungsankündigung folgt.",
+   "soll": []
+  },
+  {
+   "gesetz": "bgb",
+   "vorschrift": "§ 327u",
+   "absatz": "2",
+   "text": "Die Aufwendungsersatzansprüche nach Absatz 1 verjähren in sechs Monaten. Die Verjährung beginnt 1. im Fall des Absatzes 1 Satz 1 mit dem Zeitpunkt, zu dem der Verbraucher sein Recht ausgeübt hat, 2. im Fall des Absatzes 1 Satz 2 mit dem Zeitpunkt, zu dem der Unternehmer die Ansprüche des Verbrauchers nach § 327l Absatz 1 erfüllt hat.",
+   "soll": [
+    "= 327u/1",
+    "= 327l/1"
+   ]
+  },
+  {
+   "gesetz": "bgb",
+   "vorschrift": "§ 650s",
+   "absatz": null,
+   "text": "Der Unternehmer kann ab der Abnahme der letzten Leistung des bauausführenden Unternehmers oder der bauausführenden Unternehmer eine Teilabnahme der von ihm bis dahin erbrachten Leistungen verlangen.",
+   "soll": []
+  },
+  {
+   "gesetz": "bgb",
+   "vorschrift": "§ 1759",
+   "absatz": null,
+   "text": "Das Annahmeverhältnis kann nur in den Fällen der §§ 1760, 1763 aufgehoben werden.",
+   "soll": [
+    "= 1760",
+    "= 1763"
+   ]
+  },
+  {
+   "gesetz": "bgb",
+   "vorschrift": "§ 1003",
+   "absatz": "2",
+   "text": "Bestreitet der Eigentümer den Anspruch vor dem Ablauf der Frist, so kann sich der Besitzer aus der Sache erst dann befriedigen, wenn er nach rechtskräftiger Feststellung des Betrags der Verwendungen den Eigentümer unter Bestimmung einer angemessenen Frist zur Erklärung aufgefordert hat und die Frist verstrichen ist; das Recht auf Befriedigung aus der Sache ist ausgeschlossen, wenn die Genehmigung rechtzeitig erfolgt.",
+   "soll": []
+  },
+  {
+   "gesetz": "bgb",
+   "vorschrift": "§ 1190",
+   "absatz": "3",
+   "text": "Die Hypothek gilt als Sicherungshypothek, auch wenn sie im Grundbuch nicht als solche bezeichnet ist.",
+   "soll": []
+  },
+  {
+   "gesetz": "bgb",
+   "vorschrift": "§ 670",
+   "absatz": null,
+   "text": "Macht der Beauftragte zum Zwecke der Ausführung des Auftrags Aufwendungen, die er den Umständen nach für erforderlich halten darf, so ist der Auftraggeber zum Ersatz verpflichtet.",
+   "soll": []
+  },
+  {
+   "gesetz": "bgb",
+   "vorschrift": "§ 97",
+   "absatz": "1",
+   "text": "Zubehör sind bewegliche Sachen, die, ohne Bestandteile der Hauptsache zu sein, dem wirtschaftlichen Zwecke der Hauptsache zu dienen bestimmt sind und zu ihr in einem dieser Bestimmung entsprechenden räumlichen Verhältnis stehen. Eine Sache ist nicht Zubehör, wenn sie im Verkehr nicht als Zubehör angesehen wird.",
+   "soll": []
+  },
+  {
+   "gesetz": "bgb",
+   "vorschrift": "§ 490",
+   "absatz": "2",
+   "text": "Der Darlehensnehmer kann einen Darlehensvertrag, bei dem der Sollzinssatz gebunden und das Darlehen durch ein Grund- oder Schiffspfandrecht gesichert ist, unter Einhaltung der Fristen des § 488 Abs. 3 Satz 2 vorzeitig kündigen, wenn seine berechtigten Interessen dies gebieten und seit dem vollständigen Empfang des Darlehens sechs Monate abgelaufen sind. Ein solches Interesse liegt insbesondere vor, wenn der Darlehensnehmer ein Bedürfnis nach einer anderweitigen Verwertung der zur Sicherung des Darlehens beliehenen Sache hat. Der Darlehensnehmer hat dem Darlehensgeber denjenigen Schaden zu ersetzen, der diesem aus der vorzeitigen Kündigung entsteht (Vorfälligkeitsentschädigung).",
+   "soll": [
+    "= 488/3"
+   ]
+  },
+  {
+   "gesetz": "bgb",
+   "vorschrift": "§ 1044",
+   "absatz": null,
+   "text": "Nimmt der Nießbraucher eine erforderlich gewordene Ausbesserung oder Erneuerung der Sache nicht selbst vor, so hat er dem Eigentümer die Vornahme und, wenn ein Grundstück Gegenstand des Nießbrauchs ist, die Verwendung der in § 1043 bezeichneten Bestandteile des Grundstücks zu gestatten.",
+   "soll": [
+    "= 1043"
+   ]
+  },
+  {
+   "gesetz": "bgb",
+   "vorschrift": "§ 1686a",
+   "absatz": "2",
+   "text": "Hinsichtlich des Rechts auf Umgang mit dem Kind nach Absatz 1 Nummer 1 gilt § 1684 Absatz 2 bis 4 entsprechend. Eine Umgangspflegschaft nach § 1684 Absatz 3 Satz 3 bis 5 kann das Familiengericht nur anordnen, wenn die Voraussetzungen des § 1666 Absatz 1 erfüllt sind.",
+   "soll": [
+    "= 1686a/1",
+    "= 1684/2-4",
+    "= 1684/3",
+    "= 1666/1"
+   ]
+  },
+  {
+   "gesetz": "bgb",
+   "vorschrift": "§ 561",
+   "absatz": "2",
+   "text": "Eine zum Nachteil des Mieters abweichende Vereinbarung ist unwirksam.",
+   "soll": []
+  },
+  {
+   "gesetz": "bgb",
+   "vorschrift": "§ 1378",
+   "absatz": "3",
+   "text": "Die Ausgleichsforderung entsteht mit der Beendigung des Güterstands und ist von diesem Zeitpunkt an vererblich und übertragbar. Eine Vereinbarung, die die Ehegatten während eines Verfahrens, das auf die Auflösung der Ehe gerichtet ist, für den Fall der Auflösung der Ehe über den Ausgleich des Zugewinns treffen, bedarf der notariellen Beurkundung; § 127a findet auch auf eine Vereinbarung Anwendung, die in einem Verfahren in Ehesachen vor dem Prozessgericht protokolliert wird. Im Übrigen kann sich kein Ehegatte vor der Beendigung des Güterstands verpflichten, über die Ausgleichsforderung zu verfügen.",
+   "soll": [
+    "= 127a"
+   ]
+  },
+  {
+   "gesetz": "bgb",
+   "vorschrift": "§ 475b",
+   "absatz": "4",
+   "text": "Eine Ware mit digitalen Elementen entspricht den objektiven Anforderungen, wenn 1. sie den Anforderungen des § 434 Absatz 3 entspricht und 2. dem Verbraucher während des Zeitraums, den er aufgrund der Art und des Zwecks der Ware und ihrer digitalen Elemente sowie unter Berücksichtigung der Umstände und der Art des Vertrags erwarten kann, Aktualisierungen bereitgestellt werden, die für den Erhalt der Vertragsmäßigkeit der Ware erforderlich sind, und der Verbraucher über diese Aktualisierungen informiert wird.",
+   "soll": [
+    "= 434/3"
+   ]
+  },
+  {
+   "gesetz": "bgb",
+   "vorschrift": "§ 1194",
+   "absatz": null,
+   "text": "Die Zahlung des Kapitals sowie der Zinsen und anderen Nebenleistungen hat, soweit nicht ein anderes bestimmt ist, an dem Orte zu erfolgen, an dem das Grundbuchamt seinen Sitz hat.",
+   "soll": []
+  },
+  {
+   "gesetz": "bgb",
+   "vorschrift": "§ 576b",
+   "absatz": "1",
+   "text": "Ist Wohnraum im Rahmen eines Dienstverhältnisses überlassen, so gelten für die Beendigung des Rechtsverhältnisses hinsichtlich des Wohnraums die Vorschriften über Mietverhältnisse entsprechend, wenn der zur Dienstleistung Verpflichtete den Wohnraum überwiegend mit Einrichtungsgegenständen ausgestattet hat oder in dem Wohnraum mit seiner Familie oder Personen lebt, mit denen er einen auf Dauer angelegten gemeinsamen Haushalt führt.",
+   "soll": []
+  },
+  {
+   "gesetz": "bgb",
+   "vorschrift": "§ 555d",
+   "absatz": "2",
+   "text": "Eine Duldungspflicht nach Absatz 1 besteht nicht, wenn die Modernisierungsmaßnahme für den Mieter, seine Familie oder einen Angehörigen seines Haushalts eine Härte bedeuten würde, die auch unter Würdigung der berechtigten Interessen sowohl des Vermieters als auch anderer Mieter in dem Gebäude sowie von Belangen der Energieeinsparung und des Klimaschutzes nicht zu rechtfertigen ist. Die zu erwartende Mieterhöhung sowie die voraussichtlichen künftigen Betriebskosten bleiben bei der Abwägung im Rahmen der Duldungspflicht außer Betracht; sie sind nur nach § 559 Absatz 4 und 5 bei einer Mieterhöhung zu berücksichtigen.",
+   "soll": [
+    "= 555d/1",
+    "= 559/4",
+    "= 559/5"
+   ]
+  },
+  {
+   "gesetz": "bgb",
+   "vorschrift": "§ 600",
+   "absatz": null,
+   "text": "Verschweigt der Verleiher arglistig einen Mangel im Recht oder einen Fehler der verliehenen Sache, so ist er verpflichtet, dem Entleiher den daraus entstehenden Schaden zu ersetzen.",
+   "soll": []
+  },
+  {
+   "gesetz": "bgb",
+   "vorschrift": "§ 85a",
+   "absatz": "1",
+   "text": "Die Satzung kann durch den Vorstand oder ein anderes durch die Satzung dazu bestimmtes Stiftungsorgan geändert werden. Die Satzungsänderung bedarf der Genehmigung der nach Landesrecht zuständigen Behörde.",
+   "soll": []
+  },
+  {
+   "gesetz": "bgb",
+   "vorschrift": "§ 327j",
+   "absatz": "2",
+   "text": "Im Fall der dauerhaften Bereitstellung verjähren die Ansprüche nicht vor Ablauf von zwölf Monaten nach dem Ende des Bereitstellungszeitraums.",
+   "soll": []
+  },
+  {
+   "gesetz": "bgb",
+   "vorschrift": "§ 240a",
+   "absatz": "1",
+   "text": "Das Bundesministerium der Justiz wird ermächtigt, durch Rechtsverordnung, die nicht der Zustimmung des Bundesrates bedarf, Folgendes festzulegen: 1. Gattungen von Inhaberpapieren und Orderpapieren nach § 234 Absatz 1, die zur Sicherheitsleistung geeignet sind und die Voraussetzungen, unter denen Hypothekenforderungen, Grundschulden und Rentenschulden zur Sicherheitsleistung geeignet sind, sowie 2. die Voraussetzungen für Anlagen nach den §§ 1079, 1288 Absatz 1 und § 2119.",
+   "soll": [
+    "= 234/1",
+    "= 1079",
+    "= 1288/1",
+    "= 2119"
+   ]
+  },
+  {
+   "gesetz": "bgb",
+   "vorschrift": "§ 86b",
+   "absatz": "3",
+   "text": "Ist nach Landesrecht für eine übertragende Stiftung eine andere Behörde zuständig als die Behörde nach Absatz 1 Satz 2, bedürfen die Genehmigung eines Zulegungsvertrags oder eines Zusammenlegungsvertrags und die behördliche Zulegung oder Zusammenlegung der Zustimmung der für die übertragenden Stiftungen nach dem jeweiligen Landesrecht zuständigen Behörden.",
+   "soll": [
+    "= 86b/1"
+   ]
+  },
+  {
+   "gesetz": "bgb",
+   "vorschrift": "§ 593",
+   "absatz": "3",
+   "text": "Die Änderung kann nicht für eine frühere Zeit als für das Pachtjahr verlangt werden, in dem das Änderungsverlangen erklärt wird.",
+   "soll": []
+  },
+  {
+   "gesetz": "bgb",
+   "vorschrift": "§ 1309",
+   "absatz": "2",
+   "text": "Von dem Erfordernis nach Absatz 1 Satz 1 kann der Präsident des Oberlandesgerichts, in dessen Bezirk das Standesamt, bei dem die Eheschließung angemeldet worden ist, seinen Sitz hat, Befreiung erteilen. Die Befreiung soll nur Staatenlosen mit gewöhnlichem Aufenthalt im Ausland und Angehörigen solcher Staaten erteilt werden, deren Behörden keine Ehefähigkeitszeugnisse im Sinne des Absatzes 1 ausstellen. In besonderen Fällen darf sie auch Angehörigen anderer Staaten erteilt werden. Die Befreiung gilt nur für die Dauer von sechs Monaten.",
+   "soll": [
+    "= 1309/1"
+   ]
+  },
+  {
+   "gesetz": "bgb",
+   "vorschrift": "§ 230",
+   "absatz": "4",
+   "text": "Wird der Arrestantrag verzögert oder abgelehnt, so hat die Rückgabe der weggenommenen Sachen und die Freilassung des Festgenommenen unverzüglich zu erfolgen.",
+   "soll": []
+  },
+  {
+   "gesetz": "bgb",
+   "vorschrift": "§ 2353",
+   "absatz": null,
+   "text": "Das Nachlassgericht hat dem Erben auf Antrag ein Zeugnis über sein Erbrecht und, wenn er nur zu einem Teil der Erbschaft berufen ist, über die Größe des Erbteils zu erteilen (Erbschein).",
+   "soll": []
+  },
+  {
+   "gesetz": "bgb",
+   "vorschrift": "§ 556d",
+   "absatz": "2",
+   "text": "Die Landesregierungen werden ermächtigt, Gebiete mit angespannten Wohnungsmärkten durch Rechtsverordnung zu bestimmen. Gebiete mit angespannten Wohnungsmärkten liegen vor, wenn die ausreichende Versorgung der Bevölkerung mit Mietwohnungen in einer Gemeinde oder einem Teil der Gemeinde zu angemessenen Bedingungen besonders gefährdet ist. Dies kann insbesondere dann der Fall sein, wenn 1. die Mieten deutlich stärker steigen als im bundesweiten Durchschnitt, 2. die durchschnittliche Mietbelastung der Haushalte den bundesweiten Durchschnitt deutlich übersteigt, 3. die Wohnbevölkerung wächst, ohne dass durch Neubautätigkeit insoweit erforderlicher Wohnraum geschaffen wird, oder 4. geringer Leerstand bei großer Nachfrage besteht. Eine Rechtsverordnung nach Satz 1 muss spätestens mit Ablauf des 31. Dezember 2029 außer Kraft treten. Sie muss begründet werden. Aus der Begründung muss sich ergeben, auf Grund welcher Tatsachen ein Gebiet mit einem angespannten Wohnungsmarkt im Einzelfall vorliegt. Ferner muss sich aus der Begründung ergeben, welche Maßnahmen die Landesregierung in dem nach Satz 1 durch die Rechtsverordnung jeweils bestimmten Gebiet und Zeitraum ergreifen wird, um Abhilfe zu schaffen.",
+   "soll": []
+  },
+  {
+   "gesetz": "bgb",
+   "vorschrift": "§ 830",
+   "absatz": "2",
+   "text": "Anstifter und Gehilfen stehen Mittätern gleich.",
+   "soll": []
+  },
+  {
+   "gesetz": "gg",
+   "vorschrift": "Art 107",
+   "absatz": "2",
+   "text": "Durch Bundesgesetz, das der Zustimmung des Bundesrates bedarf, ist sicherzustellen, dass die unterschiedliche Finanzkraft der Länder angemessen ausgeglichen wird; hierbei sind die Finanzkraft und der Finanzbedarf der Gemeinden (Gemeindeverbände) zu berücksichtigen. Zu diesem Zweck sind in dem Gesetz Zuschläge zu und Abschläge von der jeweiligen Finanzkraft bei der Verteilung der Länderanteile am Aufkommen der Umsatzsteuer zu regeln. Die Voraussetzungen für die Gewährung von Zuschlägen und für die Erhebung von Abschlägen sowie die Maßstäbe für die Höhe dieser Zuschläge und Abschläge sind in dem Gesetz zu bestimmen. Für Zwecke der Bemessung der Finanzkraft kann die bergrechtliche Förderabgabe mit nur einem Teil ihres Aufkommens berücksichtigt werden. Das Gesetz kann auch bestimmen, dass der Bund aus seinen Mitteln leistungsschwachen Ländern Zuweisungen zur ergänzenden Deckung ihres allgemeinen Finanzbedarfs (Ergänzungszuweisungen) gewährt. Zuweisungen können unabhängig von den Maßstäben nach den Sätzen 1 bis 3 auch solchen leistungsschwachen Ländern gewährt werden, deren Gemeinden (Gemeindeverbände) eine besonders geringe Steuerkraft aufweisen (Gemeindesteuerkraftzuweisungen), sowie außerdem solchen leistungsschwachen Ländern, deren Anteile an den Fördermitteln nach Artikel 91b ihre Einwohneranteile unterschreiten.",
+   "soll": [
+    "= 91b"
+   ]
+  },
+  {
+   "gesetz": "gg",
+   "vorschrift": "Art 87",
+   "absatz": "2",
+   "text": "Als bundesunmittelbare Körperschaften des öffentlichen Rechtes werden diejenigen sozialen Versicherungsträger geführt, deren Zuständigkeitsbereich sich über das Gebiet eines Landes hinaus erstreckt. Soziale Versicherungsträger, deren Zuständigkeitsbereich sich über das Gebiet eines Landes, aber nicht über mehr als drei Länder hinaus erstreckt, werden abweichend von Satz 1 als landesunmittelbare Körperschaften des öffentlichen Rechtes geführt, wenn das aufsichtsführende Land durch die beteiligten Länder bestimmt ist.",
+   "soll": []
+  },
+  {
+   "gesetz": "gg",
+   "vorschrift": "Art 61",
+   "absatz": "1",
+   "text": "Der Bundestag oder der Bundesrat können den Bundespräsidenten wegen vorsätzlicher Verletzung des Grundgesetzes oder eines anderen Bundesgesetzes vor dem Bundesverfassungsgericht anklagen. Der Antrag auf Erhebung der Anklage muß von mindestens einem Viertel der Mitglieder des Bundestages oder einem Viertel der Stimmen des Bundesrates gestellt werden. Der Beschluß auf Erhebung der Anklage bedarf der Mehrheit von zwei Dritteln der Mitglieder des Bundestages oder von zwei Dritteln der Stimmen des Bundesrates. Die Anklage wird von einem Beauftragten der anklagenden Körperschaft vertreten.",
+   "soll": []
+  },
+  {
+   "gesetz": "gg",
+   "vorschrift": "Art 95",
+   "absatz": "3",
+   "text": "Zur Wahrung der Einheitlichkeit der Rechtsprechung ist ein Gemeinsamer Senat der in Absatz 1 genannten Gerichte zu bilden. Das Nähere regelt ein Bundesgesetz.",
+   "soll": [
+    "= 95/1"
+   ]
+  },
+  {
+   "gesetz": "gg",
+   "vorschrift": "Art 115h",
+   "absatz": "1",
+   "text": "Während des Verteidigungsfalles ablaufende Wahlperioden des Bundestages oder der Volksvertretungen der Länder enden sechs Monate nach Beendigung des Verteidigungsfalles. Die im Verteidigungsfalle ablaufende Amtszeit des Bundespräsidenten sowie bei vorzeitiger Erledigung seines Amtes die Wahrnehmung seiner Befugnisse durch den Präsidenten des Bundesrates enden neun Monate nach Beendigung des Verteidigungsfalles. Die im Verteidigungsfalle ablaufende Amtszeit eines Mitgliedes des Bundesverfassungsgerichtes endet sechs Monate nach Beendigung des Verteidigungsfalles.",
+   "soll": []
+  },
+  {
+   "gesetz": "gg",
+   "vorschrift": "Art 22",
+   "absatz": "1",
+   "text": "Die Hauptstadt der Bundesrepublik Deutschland ist Berlin. Die Repräsentation des Gesamtstaates in der Hauptstadt ist Aufgabe des Bundes. Das Nähere wird durch Bundesgesetz geregelt.",
+   "soll": []
+  },
+  {
+   "gesetz": "gg",
+   "vorschrift": "Art 6",
+   "absatz": "5",
+   "text": "Den unehelichen Kindern sind durch die Gesetzgebung die gleichen Bedingungen für ihre leibliche und seelische Entwicklung und ihre Stellung in der Gesellschaft zu schaffen wie den ehelichen Kindern.",
+   "soll": []
+  },
+  {
+   "gesetz": "gg",
+   "vorschrift": "Art 77",
+   "absatz": "4",
+   "text": "Wird der Einspruch mit der Mehrheit der Stimmen des Bundesrates beschlossen, so kann er durch Beschluß der Mehrheit der Mitglieder des Bundestages zurückgewiesen werden. Hat der Bundesrat den Einspruch mit einer Mehrheit von mindestens zwei Dritteln seiner Stimmen beschlossen, so bedarf die Zurückweisung durch den Bundestag einer Mehrheit von zwei Dritteln, mindestens der Mehrheit der Mitglieder des Bundestages.",
+   "soll": []
+  },
+  {
+   "gesetz": "gg",
+   "vorschrift": "Art 93",
+   "absatz": "5",
+   "text": "Ein Bundesgesetz regelt die Verfassung und das Verfahren des Bundesverfassungsgerichts. Es kann für Verfassungsbeschwerden die vorherige Erschöpfung des Rechtsweges zur Voraussetzung machen und ein besonderes Annahmeverfahren vorsehen.",
+   "soll": []
+  },
+  {
+   "gesetz": "gg",
+   "vorschrift": "Art 60",
+   "absatz": "4",
+   "text": "Die Absätze 2 bis 4 des Artikels 46 finden auf den Bundespräsidenten entsprechende Anwendung.",
+   "soll": [
+    "= 46/2-4"
+   ]
+  },
+  {
+   "gesetz": "gg",
+   "vorschrift": "Art 20",
+   "absatz": "3",
+   "text": "Die Gesetzgebung ist an die verfassungsmäßige Ordnung, die vollziehende Gewalt und die Rechtsprechung sind an Gesetz und Recht gebunden.",
+   "soll": []
+  },
+  {
+   "gesetz": "gg",
+   "vorschrift": "Art 89",
+   "absatz": "1",
+   "text": "Der Bund ist Eigentümer der bisherigen Reichswasserstraßen.",
+   "soll": []
+  },
+  {
+   "gesetz": "gg",
+   "vorschrift": "Art 118a",
+   "absatz": null,
+   "text": "Die Neugliederung in dem die Länder Berlin und Brandenburg umfassenden Gebiet kann abweichend von den Vorschriften des Artikels 29 unter Beteiligung ihrer Wahlberechtigten durch Vereinbarung beider Länder erfolgen.",
+   "soll": [
+    "= 29"
+   ]
+  },
+  {
+   "gesetz": "gg",
+   "vorschrift": "Art 108",
+   "absatz": "6",
+   "text": "Die Finanzgerichtsbarkeit wird durch Bundesgesetz einheitlich geregelt.",
+   "soll": []
+  },
+  {
+   "gesetz": "gg",
+   "vorschrift": "Art 45",
+   "absatz": null,
+   "text": "Der Bundestag bestellt einen Ausschuß für die Angelegenheiten der Europäischen Union. Er kann ihn ermächtigen, die Rechte des Bundestages gemäß Artikel 23 gegenüber der Bundesregierung wahrzunehmen. Er kann ihn auch ermächtigen, die Rechte wahrzunehmen, die dem Bundestag in den vertraglichen Grundlagen der Europäischen Union eingeräumt sind.",
+   "soll": [
+    "= 23"
+   ]
+  },
+  {
+   "gesetz": "gg",
+   "vorschrift": "Art 11",
+   "absatz": "1",
+   "text": "Alle Deutschen genießen Freizügigkeit im ganzen Bundesgebiet.",
+   "soll": []
+  },
+  {
+   "gesetz": "gg",
+   "vorschrift": "Art 106",
+   "absatz": "6",
+   "text": "Das Aufkommen der Grundsteuer und Gewerbesteuer steht den Gemeinden, das Aufkommen der örtlichen Verbrauch- und Aufwandsteuern steht den Gemeinden oder nach Maßgabe der Landesgesetzgebung den Gemeindeverbänden zu. Den Gemeinden ist das Recht einzuräumen, die Hebesätze der Grundsteuer und Gewerbesteuer im Rahmen der Gesetze festzusetzen. Bestehen in einem Land keine Gemeinden, so steht das Aufkommen der Grundsteuer und Gewerbesteuer sowie der örtlichen Verbrauch- und Aufwandsteuern dem Land zu. Bund und Länder können durch eine Umlage an dem Aufkommen der Gewerbesteuer beteiligt werden. Das Nähere über die Umlage bestimmt ein Bundesgesetz, das der Zustimmung des Bundesrates bedarf. Nach Maßgabe der Landesgesetzgebung können die Grundsteuer und Gewerbesteuer sowie der Gemeindeanteil vom Aufkommen der Einkommensteuer und der Umsatzsteuer als Bemessungsgrundlagen für Umlagen zugrunde gelegt werden.",
+   "soll": []
+  },
+  {
+   "gesetz": "gg",
+   "vorschrift": "Art 127",
+   "absatz": null,
+   "text": "Die Bundesregierung kann mit Zustimmung der Regierungen der beteiligten Länder Recht der Verwaltung des Vereinigten Wirtschaftsgebietes, soweit es nach Artikel 124 oder 125 als Bundesrecht fortgilt, innerhalb eines Jahres nach Verkündung dieses Grundgesetzes in den Ländern Baden, Groß-Berlin, Rheinland-Pfalz und Württemberg-Hohenzollern in Kraft setzen.",
+   "soll": [
+    "= 124",
+    "= 125"
+   ]
+  },
+  {
+   "gesetz": "gg",
+   "vorschrift": "Art 94",
+   "absatz": "2",
+   "text": "Das Bundesverfassungsgericht entscheidet außerdem auf Antrag des Bundesrates, einer Landesregierung oder der Volksvertretung eines Landes, ob im Falle des Artikels 72 Absatz 4 die Erforderlichkeit für eine bundesgesetzliche Regelung nach Artikel 72 Absatz 2 nicht mehr besteht oder Bundesrecht in den Fällen des Artikels 125a Absatz 2 Satz 1 nicht mehr erlassen werden könnte. Die Feststellung, dass die Erforderlichkeit entfallen ist oder Bundesrecht nicht mehr erlassen werden könnte, ersetzt ein Bundesgesetz nach Artikel 72 Absatz 4 oder nach Artikel 125a Absatz 2 Satz 2. Der Antrag nach Satz 1 ist nur zulässig, wenn eine Gesetzesvorlage nach Artikel 72 Absatz 4 oder nach Artikel 125a Absatz 2 Satz 2 im Bundestag abgelehnt oder über sie nicht innerhalb eines Jahres beraten und Beschluss gefasst oder wenn eine entsprechende Gesetzesvorlage im Bundesrat abgelehnt worden ist.",
+   "soll": [
+    "= 72/4",
+    "= 72/2",
+    "= 125a/2"
+   ]
+  },
+  {
+   "gesetz": "gg",
+   "vorschrift": "Art 139",
+   "absatz": null,
+   "text": "Die zur \"Befreiung des deutschen Volkes vom Nationalsozialismus und Militarismus\" erlassenen Rechtsvorschriften werden von den Bestimmungen dieses Grundgesetzes nicht berührt.",
+   "soll": []
+  },
+  {
+   "gesetz": "gg",
+   "vorschrift": "Art 87f",
+   "absatz": "3",
+   "text": "Unbeschadet des Absatzes 2 Satz 2 führt der Bund in der Rechtsform einer bundesunmittelbaren Anstalt des öffentlichen Rechts einzelne Aufgaben in bezug auf die aus dem Sondervermögen Deutsche Bundespost hervorgegangenen Unternehmen nach Maßgabe eines Bundesgesetzes aus.",
+   "soll": [
+    "= 87f/2"
+   ]
+  },
+  {
+   "gesetz": "gg",
+   "vorschrift": "Art 13",
+   "absatz": "1",
+   "text": "Die Wohnung ist unverletzlich.",
+   "soll": []
+  },
+  {
+   "gesetz": "gg",
+   "vorschrift": "Art 87f",
+   "absatz": "1",
+   "text": "Nach Maßgabe eines Bundesgesetzes, das der Zustimmung des Bundesrates bedarf, gewährleistet der Bund im Bereich des Postwesens und der Telekommunikation flächendeckend angemessene und ausreichende Dienstleistungen.",
+   "soll": []
+  },
+  {
+   "gesetz": "gg",
+   "vorschrift": "Art 110",
+   "absatz": "1",
+   "text": "Alle Einnahmen und Ausgaben des Bundes sind in den Haushaltsplan einzustellen; bei Bundesbetrieben und bei Sondervermögen brauchen nur die Zuführungen oder die Ablieferungen eingestellt zu werden. Der Haushaltsplan ist in Einnahme und Ausgabe auszugleichen.",
+   "soll": []
+  },
+  {
+   "gesetz": "gg",
+   "vorschrift": "Art 115h",
+   "absatz": "3",
+   "text": "Für die Dauer des Verteidigungsfalles ist die Auflösung des Bundestages ausgeschlossen.",
+   "soll": []
+  },
+  {
+   "gesetz": "gg",
+   "vorschrift": "Art 116",
+   "absatz": "1",
+   "text": "Deutscher im Sinne dieses Grundgesetzes ist vorbehaltlich anderweitiger gesetzlicher Regelung, wer die deutsche Staatsangehörigkeit besitzt oder als Flüchtling oder Vertriebener deutscher Volkszugehörigkeit oder als dessen Ehegatte oder Abkömmling in dem Gebiete des Deutschen Reiches nach dem Stande vom 31. Dezember 1937 Aufnahme gefunden hat.",
+   "soll": []
+  },
+  {
+   "gesetz": "gg",
+   "vorschrift": "Art 13",
+   "absatz": "6",
+   "text": "Die Bundesregierung unterrichtet den Bundestag jährlich über den nach Absatz 3 sowie über den im Zuständigkeitsbereich des Bundes nach Absatz 4 und, soweit richterlich überprüfungsbedürftig, nach Absatz 5 erfolgten Einsatz technischer Mittel. Ein vom Bundestag gewähltes Gremium übt auf der Grundlage dieses Berichts die parlamentarische Kontrolle aus. Die Länder gewährleisten eine gleichwertige parlamentarische Kontrolle.",
+   "soll": [
+    "= 13/3",
+    "= 13/4",
+    "= 13/5"
+   ]
+  },
+  {
+   "gesetz": "gg",
+   "vorschrift": "Art 40",
+   "absatz": "1",
+   "text": "Der Bundestag wählt seinen Präsidenten, dessen Stellvertreter und die Schriftführer. Er gibt sich eine Geschäftsordnung.",
+   "soll": []
+  },
+  {
+   "gesetz": "gg",
+   "vorschrift": "Art 80a",
+   "absatz": "2",
+   "text": "Maßnahmen auf Grund von Rechtsvorschriften nach Absatz 1 sind aufzuheben, wenn der Bundestag es verlangt.",
+   "soll": [
+    "= 80a/1"
+   ]
+  },
+  {
+   "gesetz": "gg",
+   "vorschrift": "Art 120a",
+   "absatz": "2",
+   "text": "Artikel 87 Abs. 3 Satz 2 bleibt unberührt.",
+   "soll": [
+    "= 87/3"
+   ]
+  },
+  {
+   "gesetz": "gg",
+   "vorschrift": "Art 90",
+   "absatz": "2",
+   "text": "Die Verwaltung der Bundesautobahnen wird in Bundesverwaltung geführt. Der Bund kann sich zur Erledigung seiner Aufgaben einer Gesellschaft privaten Rechts bedienen. Diese Gesellschaft steht im unveräußerlichen Eigentum des Bundes. Eine unmittelbare oder mittelbare Beteiligung Dritter an der Gesellschaft und deren Tochtergesellschaften ist ausgeschlossen. Eine Beteiligung Privater im Rahmen von Öffentlich-Privaten Partnerschaften ist ausgeschlossen für Streckennetze, die das gesamte Bundesautobahnnetz oder das gesamte Netz sonstiger Bundesfernstraßen in einem Land oder wesentliche Teile davon umfassen. Das Nähere regelt ein Bundesgesetz.",
+   "soll": []
+  },
+  {
+   "gesetz": "gg",
+   "vorschrift": "Art 87",
+   "absatz": "3",
+   "text": "Außerdem können für Angelegenheiten, für die dem Bunde die Gesetzgebung zusteht, selbständige Bundesoberbehörden und neue bundesunmittelbare Körperschaften und Anstalten des öffentlichen Rechtes durch Bundesgesetz errichtet werden. Erwachsen dem Bunde auf Gebieten, für die ihm die Gesetzgebung zusteht, neue Aufgaben, so können bei dringendem Bedarf bundeseigene Mittel- und Unterbehörden mit Zustimmung des Bundesrates und der Mehrheit der Mitglieder des Bundestages errichtet werden.",
+   "soll": []
+  },
+  {
+   "gesetz": "gg",
+   "vorschrift": "Art 36",
+   "absatz": "1",
+   "text": "Bei den obersten Bundesbehörden sind Beamte aus allen Ländern in angemessenem Verhältnis zu verwenden. Die bei den übrigen Bundesbehörden beschäftigten Personen sollen in der Regel aus dem Lande genommen werden, in dem sie tätig sind.",
+   "soll": []
+  },
+  {
+   "gesetz": "gg",
+   "vorschrift": "Art 51",
+   "absatz": "3",
+   "text": "Jedes Land kann so viele Mitglieder entsenden, wie es Stimmen hat. Die Stimmen eines Landes können nur einheitlich und nur durch anwesende Mitglieder oder deren Vertreter abgegeben werden.",
+   "soll": []
+  },
+  {
+   "gesetz": "gg",
+   "vorschrift": "Art 16a",
+   "absatz": "5",
+   "text": "Die Absätze 1 bis 4 stehen völkerrechtlichen Verträgen von Mitgliedstaaten der Europäischen Gemeinschaften untereinander und mit dritten Staaten nicht entgegen, die unter Beachtung der Verpflichtungen aus dem Abkommen über die Rechtsstellung der Flüchtlinge und der Konvention zum Schutze der Menschenrechte und Grundfreiheiten, deren Anwendung in den Vertragsstaaten sichergestellt sein muß, Zuständigkeitsregelungen für die Prüfung von Asylbegehren einschließlich der gegenseitigen Anerkennung von Asylentscheidungen treffen.",
+   "soll": [
+    "= 16a/1-4",
+    "vertrag:Genfer Flüchtlingskonvention",
+    "vertrag:EMRK"
+   ]
+  },
+  {
+   "gesetz": "gg",
+   "vorschrift": "Art 60",
+   "absatz": "2",
+   "text": "Er übt im Einzelfalle für den Bund das Begnadigungsrecht aus.",
+   "soll": []
+  },
+  {
+   "gesetz": "gg",
+   "vorschrift": "Art 104",
+   "absatz": "1",
+   "text": "Die Freiheit der Person kann nur auf Grund eines förmlichen Gesetzes und nur unter Beachtung der darin vorgeschriebenen Formen beschränkt werden. Festgehaltene Personen dürfen weder seelisch noch körperlich mißhandelt werden.",
+   "soll": []
+  },
+  {
+   "gesetz": "gg",
+   "vorschrift": "Art 79",
+   "absatz": "2",
+   "text": "Ein solches Gesetz bedarf der Zustimmung von zwei Dritteln der Mitglieder des Bundestages und zwei Dritteln der Stimmen des Bundesrates.",
+   "soll": []
+  },
+  {
+   "gesetz": "gg",
+   "vorschrift": "Art 67",
+   "absatz": "1",
+   "text": "Der Bundestag kann dem Bundeskanzler das Mißtrauen nur dadurch aussprechen, daß er mit der Mehrheit seiner Mitglieder einen Nachfolger wählt und den Bundespräsidenten ersucht, den Bundeskanzler zu entlassen. Der Bundespräsident muß dem Ersuchen entsprechen und den Gewählten ernennen.",
+   "soll": []
+  },
+  {
+   "gesetz": "gg",
+   "vorschrift": "Art 6",
+   "absatz": "2",
+   "text": "Pflege und Erziehung der Kinder sind das natürliche Recht der Eltern und die zuvörderst ihnen obliegende Pflicht. Über ihre Betätigung wacht die staatliche Gemeinschaft.",
+   "soll": []
+  },
+  {
+   "gesetz": "bdsg_2018",
+   "vorschrift": "§ 44",
+   "absatz": "1",
+   "text": "Klagen der betroffenen Person gegen einen Verantwortlichen oder einen Auftragsverarbeiter wegen eines Verstoßes gegen datenschutzrechtliche Bestimmungen im Anwendungsbereich der Verordnung (EU) 2016/679 oder der darin enthaltenen Rechte der betroffenen Person können bei dem Gericht des Ortes erhoben werden, an dem sich eine Niederlassung des Verantwortlichen oder Auftragsverarbeiters befindet. Klagen nach Satz 1 können auch bei dem Gericht des Ortes erhoben werden, an dem die betroffene Person ihren gewöhnlichen Aufenthaltsort hat.",
+   "soll": [
+    "eu:2016/679"
+   ]
+  },
+  {
+   "gesetz": "bdsg_2018",
+   "vorschrift": "§ 5",
+   "absatz": "1",
+   "text": "Öffentliche Stellen benennen eine Datenschutzbeauftragte oder einen Datenschutzbeauftragten. Dies gilt auch für öffentliche Stellen nach § 2 Absatz 5, die am Wettbewerb teilnehmen.",
+   "soll": [
+    "= 2/5"
+   ]
+  },
+  {
+   "gesetz": "bdsg_2018",
+   "vorschrift": "§ 6",
+   "absatz": "6",
+   "text": "Wenn die oder der Datenschutzbeauftragte bei ihrer oder seiner Tätigkeit Kenntnis von Daten erhält, für die der Leitung oder einer bei der öffentlichen Stelle beschäftigten Person aus beruflichen Gründen ein Zeugnisverweigerungsrecht zusteht, steht dieses Recht auch der oder dem Datenschutzbeauftragten und den ihr oder ihm unterstellten Beschäftigten zu. Über die Ausübung dieses Rechts entscheidet die Person, der das Zeugnisverweigerungsrecht aus beruflichen Gründen zusteht, es sei denn, dass diese Entscheidung in absehbarer Zeit nicht herbeigeführt werden kann. Soweit das Zeugnisverweigerungsrecht der oder des Datenschutzbeauftragten reicht, unterliegen ihre oder seine Akten und andere Dokumente einem Beschlagnahmeverbot.",
+   "soll": []
+  },
+  {
+   "gesetz": "bdsg_2018",
+   "vorschrift": "§ 27",
+   "absatz": "3",
+   "text": "Ergänzend zu den in § 22 Absatz 2 genannten Maßnahmen sind zu wissenschaftlichen oder historischen Forschungszwecken oder zu statistischen Zwecken verarbeitete besondere Kategorien personenbezogener Daten im Sinne des Artikels 9 Absatz 1 der Verordnung (EU) 2016/679 zu anonymisieren, sobald dies nach dem Forschungs- oder Statistikzweck möglich ist, es sei denn, berechtigte Interessen der betroffenen Person stehen dem entgegen. Bis dahin sind die Merkmale gesondert zu speichern, mit denen Einzelangaben über persönliche oder sachliche Verhältnisse einer bestimmten oder bestimmbaren Person zugeordnet werden können. Sie dürfen mit den Einzelangaben nur zusammengeführt werden, soweit der Forschungs- oder Statistikzweck dies erfordert.",
+   "soll": [
+    "= 22/2",
+    "eu:2016/679 9/1"
+   ]
+  },
+  {
+   "gesetz": "bdsg_2018",
+   "vorschrift": "§ 7",
+   "absatz": "3",
+   "text": "Die oder der Datenschutzbeauftragte trägt bei der Erfüllung ihrer oder seiner Aufgaben dem mit den Verarbeitungsvorgängen verbundenen Risiko gebührend Rechnung, wobei sie oder er die Art, den Umfang, die Umstände und die Zwecke der Verarbeitung berücksichtigt.",
+   "soll": []
+  },
+  {
+   "gesetz": "bdsg_2018",
+   "vorschrift": "§ 10",
+   "absatz": "1",
+   "text": "Die oder der Bundesbeauftragte handelt bei der Erfüllung ihrer oder seiner Aufgaben und bei der Ausübung ihrer oder seiner Befugnisse völlig unabhängig. Sie oder er unterliegt weder direkter noch indirekter Beeinflussung von außen und ersucht weder um Weisung noch nimmt sie oder er Weisungen entgegen.",
+   "soll": []
+  },
+  {
+   "gesetz": "bdsg_2018",
+   "vorschrift": "§ 75",
+   "absatz": "3",
+   "text": "§ 58 Absatz 3 bis 5 ist entsprechend anzuwenden. Sind unrichtige personenbezogene Daten oder personenbezogene Daten unrechtmäßig übermittelt worden, ist auch dies dem Empfänger mitzuteilen.",
+   "soll": [
+    "= 58/3-5"
+   ]
+  },
+  {
+   "gesetz": "bdsg_2018",
+   "vorschrift": "§ 11",
+   "absatz": "2",
+   "text": "Die oder der Bundesbeauftragte leistet vor der Bundespräsidentin oder dem Bundespräsidenten folgenden Eid: „Ich schwöre, dass ich meine Kraft dem Wohle des deutschen Volkes widmen, seinen Nutzen mehren, Schaden von ihm wenden, das Grundgesetz und die Gesetze des Bundes wahren und verteidigen, meine Pflichten gewissenhaft erfüllen und Gerechtigkeit gegen jedermann üben werde. So wahr mir Gott helfe. “ Der Eid kann auch ohne religiöse Beteuerung geleistet werden.",
+   "soll": [
+    "gg"
+   ]
+  },
+  {
+   "gesetz": "bdsg_2018",
+   "vorschrift": "§ 25",
+   "absatz": "1",
+   "text": "Die Übermittlung personenbezogener Daten durch öffentliche Stellen an öffentliche Stellen ist zulässig, wenn sie zur Erfüllung der in der Zuständigkeit der übermittelnden Stelle oder des Dritten, an den die Daten übermittelt werden, liegenden Aufgaben erforderlich ist und die Voraussetzungen vorliegen, die eine Verarbeitung nach § 23 zulassen würden. Der Dritte, an den die Daten übermittelt werden, darf diese nur für den Zweck verarbeiten, zu dessen Erfüllung sie ihm übermittelt werden. Eine Verarbeitung für andere Zwecke ist unter den Voraussetzungen des § 23 zulässig.",
+   "soll": [
+    "= 23"
+   ]
+  },
+  {
+   "gesetz": "bdsg_2018",
+   "vorschrift": "§ 30",
+   "absatz": "3",
+   "text": "Datenbanken, die von Stellen im Sinne des Absatzes 1 betrieben werden und Informationen über Allgemein-Verbraucherdarlehensverträge enthalten, müssen zumindest Informationen über Zahlungsrückstände von Verbrauchern bei der Rückzahlung ihrer Darlehen, die jeweilige Art des Darlehens und die Identität des Darlehensgebers enthalten. Die betreibende Stelle hat den Verbraucher über Folgendes zu unterrichten: 1. innerhalb von 30 Tagen nach der Eintragung von etwaigen Rückständen bei der Darlehensrückzahlung in einer Datenbank über diese Eintragung sowie 2. über seine Rechte gemäß der Verordnung (EU) 2016/679.",
+   "soll": [
+    "= 30/1",
+    "eu:2016/679"
+   ]
+  },
+  {
+   "gesetz": "bdsg_2018",
+   "vorschrift": "§ 71",
+   "absatz": "1",
+   "text": "Der Verantwortliche hat sowohl zum Zeitpunkt der Festlegung der Mittel für die Verarbeitung als auch zum Zeitpunkt der Verarbeitung selbst angemessene Vorkehrungen zu treffen, die geeignet sind, die Datenschutzgrundsätze wie etwa die Datensparsamkeit wirksam umzusetzen, und die sicherstellen, dass die gesetzlichen Anforderungen eingehalten und die Rechte der betroffenen Personen geschützt werden. Er hat hierbei den Stand der Technik, die Implementierungskosten und die Art, den Umfang, die Umstände und die Zwecke der Verarbeitung sowie die unterschiedliche Eintrittswahrscheinlichkeit und Schwere der mit der Verarbeitung verbundenen Gefahren für die Rechtsgüter der betroffenen Personen zu berücksichtigen. Insbesondere sind die Verarbeitung personenbezogener Daten und die Auswahl und Gestaltung von Datenverarbeitungssystemen an dem Ziel auszurichten, so wenig personenbezogene Daten wie möglich zu verarbeiten. Personenbezogene Daten sind zum frühestmöglichen Zeitpunkt zu anonymisieren oder zu pseudonymisieren, soweit dies nach dem Verarbeitungszweck möglich ist.",
+   "soll": []
+  },
+  {
+   "gesetz": "bdsg_2018",
+   "vorschrift": "§ 86",
+   "absatz": "1",
+   "text": "Zur Vorbereitung und Durchführung staatlicher Verfahren bei Auszeichnungen und Ehrungen dürfen sowohl die zuständigen als auch andere öffentliche und nichtöffentliche Stellen die dazu erforderlichen personenbezogenen Daten, einschließlich besonderer Kategorien personenbezogener Daten im Sinne des Artikels 9 Absatz 1 der Verordnung (EU) 2016/679, auch ohne Kenntnis der betroffenen Person verarbeiten. Für nichtöffentliche Stellen gilt insoweit § 1 Absatz 8 entsprechend. Eine Verarbeitung der personenbezogenen Daten nach Satz 1 für andere Zwecke ist nur mit Einwilligung der betroffenen Person zulässig.",
+   "soll": [
+    "eu:2016/679 9/1",
+    "= 1/8"
+   ]
+  },
+  {
+   "gesetz": "bdsg_2018",
+   "vorschrift": "§ 82",
+   "absatz": "7",
+   "text": "Ein Amtshilfeersuchen der oder des Bundesbeauftragten hat alle erforderlichen Informationen zu enthalten; hierzu gehören insbesondere der Zweck und die Begründung des Ersuchens. Die auf das Ersuchen übermittelten Informationen dürfen ausschließlich zu dem Zweck verwendet werden, zu dem sie angefordert wurden.",
+   "soll": []
+  },
+  {
+   "gesetz": "bdsg_2018",
+   "vorschrift": "§ 60",
+   "absatz": "1",
+   "text": "Jede betroffene Person kann sich unbeschadet anderweitiger Rechtsbehelfe mit einer Beschwerde an die Bundesbeauftragte oder den Bundesbeauftragten wenden, wenn sie der Auffassung ist, bei der Verarbeitung ihrer personenbezogenen Daten durch öffentliche Stellen zu den in § 45 genannten Zwecken in ihren Rechten verletzt worden zu sein. Dies gilt nicht für die Verarbeitung von personenbezogenen Daten durch Gerichte, soweit diese die Daten im Rahmen ihrer justiziellen Tätigkeit verarbeitet haben. Die oder der Bundesbeauftragte hat die betroffene Person über den Stand und das Ergebnis der Beschwerde zu unterrichten und sie hierbei auf die Möglichkeit gerichtlichen Rechtsschutzes nach § 61 hinzuweisen.",
+   "soll": [
+    "= 45",
+    "= 61"
+   ]
+  },
+  {
+   "gesetz": "bdsg_2018",
+   "vorschrift": "§ 32",
+   "absatz": "1",
+   "text": "Die Pflicht zur Information der betroffenen Person gemäß Artikel 13 Absatz 3 der Verordnung (EU) 2016/679 besteht ergänzend zu der in Artikel 13 Absatz 4 der Verordnung (EU) 2016/679 genannten Ausnahme dann nicht, wenn die Erteilung der Information über die beabsichtigte Weiterverarbeitung 1. eine Weiterverarbeitung analog gespeicherter Daten betrifft, bei der sich der Verantwortliche durch die Weiterverarbeitung unmittelbar an die betroffene Person wendet, der Zweck mit dem ursprünglichen Erhebungszweck gemäß der Verordnung (EU) 2016/679 vereinbar ist, die Kommunikation mit der betroffenen Person nicht in digitaler Form erfolgt und das Interesse der betroffenen Person an der Informationserteilung nach den Umständen des Einzelfalls, insbesondere mit Blick auf den Zusammenhang, in dem die Daten erhoben wurden, als gering anzusehen ist, 2. im Fall einer öffentlichen Stelle die ordnungsgemäße Erfüllung der in der Zuständigkeit des Verantwortlichen liegenden Aufgaben im Sinne des Artikels 23 Absatz 1 Buchstabe a bis e der Verordnung (EU) 2016/679 gefährden würde und die Interessen des Verantwortlichen an der Nichterteilung der Information die Interessen der betroffenen Person überwiegen, 3. die öffentliche Sicherheit oder Ordnung gefährden oder sonst dem Wohl des Bundes oder eines Landes Nachteile bereiten würde und die Interessen des Verantwortlichen an der Nichterteilung der Information die Interessen der betroffenen Person überwiegen, 4. die Geltendmachung, Ausübung oder Verteidigung rechtlicher Ansprüche beeinträchtigen würde und die Interessen des Verantwortlichen an der Nichterteilung der Information die Interessen der betroffenen Person überwiegen oder 5. eine vertrauliche Übermittlung von Daten an öffentliche Stellen gefährden würde.",
+   "soll": [
+    "eu:2016/679 13/3",
+    "eu:2016/679 13/4",
+    "eu:2016/679",
+    "eu:2016/679 23/1"
+   ]
+  },
+  {
+   "gesetz": "bdsg_2018",
+   "vorschrift": "§ 66",
+   "absatz": "5",
+   "text": "Die Benachrichtigung der betroffenen Personen nach Absatz 1 kann unter den in § 56 Absatz 2 genannten Voraussetzungen aufgeschoben, eingeschränkt oder unterlassen werden, soweit nicht die Interessen der betroffenen Person aufgrund der von der Verletzung ausgehenden erheblichen Gefahr im Sinne des Absatzes 1 überwiegen.",
+   "soll": [
+    "= 66/1",
+    "= 56/2"
+   ]
+  },
+  {
+   "gesetz": "bdsg_2018",
+   "vorschrift": "§ 30",
+   "absatz": "4",
+   "text": "Eine Stelle im Sinne des Absatzes 1 hat für die Zwecke von Allgemein-Verbraucherdarlehensverträgen über Verfahren zu verfügen, mit denen sie sicherstellt, dass die in der von ihr betriebenen Datenbank enthaltenen Informationen aktuell und zutreffend sind.",
+   "soll": [
+    "= 30/1"
+   ]
+  },
+  {
+   "gesetz": "bdsg_2018",
+   "vorschrift": "§ 21",
+   "absatz": "4",
+   "text": "In Verfahren nach Absatz 1 ist die Aufsichtsbehörde beteiligungsfähig. An einem Verfahren nach Absatz 1 ist die Aufsichtsbehörde als Antragstellerin beteiligt; § 63 Nummer 3 und 4 der Verwaltungsgerichtsordnung bleibt unberührt. Das Bundesverwaltungsgericht kann der Europäischen Kommission Gelegenheit zur Äußerung binnen einer zu bestimmenden Frist geben.",
+   "soll": [
+    "= 21/1",
+    "vwgo 63"
+   ]
+  },
+  {
+   "gesetz": "bdsg_2018",
+   "vorschrift": "§ 16",
+   "absatz": "4",
+   "text": "Die öffentlichen Stellen des Bundes sind verpflichtet, der oder dem Bundesbeauftragten und ihren oder seinen Beauftragten 1. jederzeit Zugang zu den Grundstücken und Diensträumen, einschließlich aller Datenverarbeitungsanlagen und -geräte, sowie zu allen personenbezogenen Daten und Informationen, die zur Erfüllung ihrer oder seiner Aufgaben notwendig sind, zu gewähren und 2. alle Informationen, die für die Erfüllung ihrer oder seiner Aufgaben erforderlich sind, bereitzustellen. Für nichtöffentliche Stellen besteht die Verpflichtung des Satzes 1 Nummer 1 nur während der üblichen Betriebs- und Geschäftszeiten.",
+   "soll": []
+  },
+  {
+   "gesetz": "bdsg_2018",
+   "vorschrift": "§ 25",
+   "absatz": "3",
+   "text": "Die Übermittlung besonderer Kategorien personenbezogener Daten im Sinne des Artikels 9 Absatz 1 der Verordnung (EU) 2016/679 ist zulässig, wenn die Voraussetzungen des Absatzes 1 oder 2 und ein Ausnahmetatbestand nach Artikel 9 Absatz 2 der Verordnung (EU) 2016/679 oder nach § 22 vorliegen.",
+   "soll": [
+    "eu:2016/679 9/1",
+    "= 25/1",
+    "= 25/2",
+    "eu:2016/679 9/2",
+    "= 22"
+   ]
+  },
+  {
+   "gesetz": "bdsg_2018",
+   "vorschrift": "§ 80",
+   "absatz": "3",
+   "text": "Für Übermittlungen nach Absatz 1 gilt § 79 Absatz 2 entsprechend.",
+   "soll": [
+    "= 80/1",
+    "= 79/2"
+   ]
+  },
+  {
+   "gesetz": "bdsg_2018",
+   "vorschrift": "§ 59",
+   "absatz": "4",
+   "text": "Hat der Verantwortliche begründete Zweifel an der Identität einer betroffenen Person, die einen Antrag nach den §§ 57 oder 58 gestellt hat, kann er von ihr zusätzliche Informationen anfordern, die zur Bestätigung ihrer Identität erforderlich sind.",
+   "soll": [
+    "= 57",
+    "= 58"
+   ]
+  },
+  {
+   "gesetz": "bdsg_2018",
+   "vorschrift": "§ 21",
+   "absatz": "3",
+   "text": "Über einen Antrag der Aufsichtsbehörde nach Absatz 1 entscheidet im ersten und letzten Rechtszug das Bundesverwaltungsgericht.",
+   "soll": [
+    "= 21/1"
+   ]
+  },
+  {
+   "gesetz": "bdsg_2018",
+   "vorschrift": "§ 81",
+   "absatz": "4",
+   "text": "Bei Übermittlungen nach Absatz 1 hat der Verantwortliche den Empfänger zu verpflichten, die übermittelten personenbezogenen Daten ohne seine Zustimmung nur für den Zweck zu verarbeiten, für den sie übermittelt worden sind.",
+   "soll": [
+    "= 81/1"
+   ]
+  },
+  {
+   "gesetz": "bdsg_2018",
+   "vorschrift": "§ 56",
+   "absatz": "4",
+   "text": "Im Fall der Einschränkung nach Absatz 2 gilt § 57 Absatz 7 entsprechend.",
+   "soll": [
+    "= 56/2",
+    "= 57/7"
+   ]
+  },
+  {
+   "gesetz": "bdsg_2018",
+   "vorschrift": "§ 18",
+   "absatz": "1",
+   "text": "Die oder der Bundesbeauftragte und die Aufsichtsbehörden der Länder (Aufsichtsbehörden des Bundes und der Länder) arbeiten in Angelegenheiten der Europäischen Union mit dem Ziel einer einheitlichen Anwendung der Verordnung (EU) 2016/679 und der Richtlinie (EU) 2016/680 zusammen. Vor der Übermittlung eines gemeinsamen Standpunktes an die Aufsichtsbehörden der anderen Mitgliedstaaten, die Europäische Kommission oder den Europäischen Datenschutzausschuss geben sich die Aufsichtsbehörden des Bundes und der Länder frühzeitig Gelegenheit zur Stellungnahme. Zu diesem Zweck tauschen sie untereinander alle zweckdienlichen Informationen aus. Die Aufsichtsbehörden des Bundes und der Länder beteiligen die nach den Artikeln 85 und 91 der Verordnung (EU) 2016/679 eingerichteten spezifischen Aufsichtsbehörden, sofern diese von der Angelegenheit betroffen sind.",
+   "soll": [
+    "eu:2016/679",
+    "eu:2016/680",
+    "eu:2016/679 85",
+    "eu:2016/679 91"
+   ]
+  },
+  {
+   "gesetz": "bdsg_2018",
+   "vorschrift": "§ 66",
+   "absatz": "1",
+   "text": "Hat eine Verletzung des Schutzes personenbezogener Daten voraussichtlich eine erhebliche Gefahr für Rechtsgüter betroffener Personen zur Folge, so hat der Verantwortliche die betroffenen Personen unverzüglich über den Vorfall zu benachrichtigen.",
+   "soll": []
+  },
+  {
+   "gesetz": "bdsg_2018",
+   "vorschrift": "§ 82",
+   "absatz": "3",
+   "text": "Die oder der Bundesbeauftragte darf Amtshilfeersuchen nur ablehnen, wenn 1. sie oder er für den Gegenstand des Ersuchens oder für die Maßnahmen, die sie oder er durchführen soll, nicht zuständig ist oder 2. ein Eingehen auf das Ersuchen gegen Rechtsvorschriften verstoßen würde.",
+   "soll": []
+  },
+  {
+   "gesetz": "bdsg_2018",
+   "vorschrift": "§ 36",
+   "absatz": null,
+   "text": "Das Recht auf Widerspruch gemäß Artikel 21 Absatz 1 der Verordnung (EU) 2016/679 gegenüber einer öffentlichen Stelle besteht nicht, soweit an der Verarbeitung ein zwingendes öffentliches Interesse besteht, das die Interessen der betroffenen Person überwiegt, oder eine Rechtsvorschrift zur Verarbeitung verpflichtet.",
+   "soll": [
+    "eu:2016/679 21/1"
+   ]
+  },
+  {
+   "gesetz": "bdsg_2018",
+   "vorschrift": "§ 13",
+   "absatz": "4",
+   "text": "Die oder der Bundesbeauftragte ist, auch nach Beendigung ihres oder seines Amtsverhältnisses, verpflichtet, über die ihr oder ihm amtlich bekanntgewordenen Angelegenheiten Verschwiegenheit zu bewahren. Dies gilt nicht für Mitteilungen im dienstlichen Verkehr oder über Tatsachen, die offenkundig sind oder ihrer Bedeutung nach keiner Geheimhaltung bedürfen. Die oder der Bundesbeauftragte entscheidet nach pflichtgemäßem Ermessen, ob und inwieweit sie oder er über solche Angelegenheiten vor Gericht oder außergerichtlich aussagt oder Erklärungen abgibt; wenn sie oder er nicht mehr im Amt ist, ist die Genehmigung der oder des amtierenden Bundesbeauftragten erforderlich. Unberührt bleibt die gesetzlich begründete Pflicht, Straftaten anzuzeigen und bei einer Gefährdung der freiheitlichen demokratischen Grundordnung für deren Erhaltung einzutreten. Für die Bundesbeauftragte oder den Bundesbeauftragten und ihre oder seine Mitarbeiterinnen und Mitarbeiter gelten die §§ 93, 97 und 105 Absatz 1, § 111 Absatz 5 in Verbindung mit § 105 Absatz 1 sowie § 116 Absatz 1 der Abgabenordnung nicht. Satz 5 findet keine Anwendung, soweit die Finanzbehörden die Kenntnis für die Durchführung eines Verfahrens wegen einer Steuerstraftat sowie eines damit zusammenhängenden Steuerverfahrens benötigen, an deren Verfolgung ein zwingendes öffentliches Interesse besteht, oder soweit es sich um vorsätzlich falsche Angaben der oder des Auskunftspflichtigen oder der für sie oder ihn tätigen Personen handelt. Stellt die oder der Bundesbeauftragte einen Datenschutzverstoß fest, ist sie oder er befugt, diesen anzuzeigen und die betroffene Person hierüber zu informieren.",
+   "soll": [
+    "ao_1977 93",
+    "ao_1977 97",
+    "ao_1977 105/1",
+    "ao_1977 111/5",
+    "ao_1977 116/1"
+   ]
+  },
+  {
+   "gesetz": "bdsg_2018",
+   "vorschrift": "§ 76",
+   "absatz": "5",
+   "text": "Der Verantwortliche und der Auftragsverarbeiter haben die Protokolle der oder dem Bundesbeauftragten auf Anforderung zur Verfügung zu stellen.",
+   "soll": []
+  },
+  {
+   "gesetz": "bdsg_2018",
+   "vorschrift": "§ 14",
+   "absatz": "2",
+   "text": "Zur Erfüllung der in Absatz 1 Satz 1 Nummer 3 genannten Aufgabe kann die oder der Bundesbeauftragte zu allen Fragen, die im Zusammenhang mit dem Schutz personenbezogener Daten stehen, von sich aus oder auf Anfrage Stellungnahmen an den Deutschen Bundestag oder einen seiner Ausschüsse, den Bundesrat, die Bundesregierung, sonstige Einrichtungen und Stellen sowie an die Öffentlichkeit richten. Auf Ersuchen des Deutschen Bundestages, eines seiner Ausschüsse oder der Bundesregierung geht die oder der Bundesbeauftragte ferner Hinweisen auf Angelegenheiten und Vorgänge des Datenschutzes bei den öffentlichen Stellen des Bundes nach.",
+   "soll": [
+    "= 14/1"
+   ]
+  },
+  {
+   "gesetz": "bdsg_2018",
+   "vorschrift": "§ 62",
+   "absatz": "2",
+   "text": "Ein Verantwortlicher darf nur solche Auftragsverarbeiter mit der Verarbeitung personenbezogener Daten beauftragen, die mit geeigneten technischen und organisatorischen Maßnahmen sicherstellen, dass die Verarbeitung im Einklang mit den gesetzlichen Anforderungen erfolgt und der Schutz der Rechte der betroffenen Personen gewährleistet wird.",
+   "soll": []
+  },
+  {
+   "gesetz": "bdsg_2018",
+   "vorschrift": "§ 51",
+   "absatz": "5",
+   "text": "Soweit besondere Kategorien personenbezogener Daten verarbeitet werden, muss sich die Einwilligung ausdrücklich auf diese Daten beziehen.",
+   "soll": []
+  },
+  {
+   "gesetz": "bdsg_2018",
+   "vorschrift": "§ 66",
+   "absatz": "4",
+   "text": "Wenn der Verantwortliche die betroffenen Personen über eine Verletzung des Schutzes personenbezogener Daten nicht benachrichtigt hat, kann die oder der Bundesbeauftragte förmlich feststellen, dass ihrer oder seiner Auffassung nach die in Absatz 3 genannten Voraussetzungen nicht erfüllt sind. Hierbei hat sie oder er die Wahrscheinlichkeit zu berücksichtigen, dass die Verletzung eine erhebliche Gefahr im Sinne des Absatzes 1 zur Folge hat.",
+   "soll": [
+    "= 66/3",
+    "= 66/1"
+   ]
+  },
+  {
+   "gesetz": "bdsg_2018",
+   "vorschrift": "§ 51",
+   "absatz": "1",
+   "text": "Soweit die Verarbeitung personenbezogener Daten nach einer Rechtsvorschrift auf der Grundlage einer Einwilligung erfolgen kann, muss der Verantwortliche die Einwilligung der betroffenen Person nachweisen können.",
+   "soll": []
+  },
+  {
+   "gesetz": "bdsg_2018",
+   "vorschrift": "§ 76",
+   "absatz": "4",
+   "text": "Die Protokolldaten sind am Ende des auf deren Generierung folgenden Jahres zu löschen.",
+   "soll": []
+  },
+  {
+   "gesetz": "bdsg_2018",
+   "vorschrift": "§ 58",
+   "absatz": "7",
+   "text": "§ 57 Absatz 7 und 8 findet entsprechende Anwendung.",
+   "soll": [
+    "= 57/7",
+    "= 57/8"
+   ]
+  },
+  {
+   "gesetz": "bdsg_2018",
+   "vorschrift": "§ 30",
+   "absatz": "6",
+   "text": "Beinhaltet im Fall von Allgemein-Verbraucherdarlehensverträgen die Kreditwürdigkeitsprüfung eine automatisierte Verarbeitung personenbezogener Daten, kann der Darlehensnehmer vom Darlehensgeber das Eingreifen einer Person verlangen. Dies umfasst das Recht auf 1. klare und verständliche Erläuterungen zu der Kreditwürdigkeitsprüfung, einschließlich der Logik und der Risiken der automatisierten Verarbeitung personenbezogener Daten sowie ihrer Bedeutung für die Entscheidung des Darlehensgebers über die Darlehensgewährung und ihrer Auswirkungen auf die Entscheidung, 2. die Darlegung des eigenen Standpunkts des Darlehensnehmers und 3. die Überprüfung der Kreditwürdigkeitsprüfung und der Entscheidung über die Darlehensgewährung durch den Darlehensgeber. Der Darlehensgeber muss den Darlehensnehmer nach Abschluss der automatisierten Verarbeitung personenbezogener Daten über seine Rechte nach den Sätzen 1 und 2 unterrichten.",
+   "soll": []
+  },
+  {
+   "gesetz": "bdsg_2018",
+   "vorschrift": "§ 40",
+   "absatz": "6",
+   "text": "Die Aufsichtsbehörden beraten und unterstützen die Datenschutzbeauftragten mit Rücksicht auf deren typische Bedürfnisse. Sie können die Abberufung der oder des Datenschutzbeauftragten verlangen, wenn sie oder er die zur Erfüllung ihrer oder seiner Aufgaben erforderliche Fachkunde nicht besitzt oder im Fall des Artikels 38 Absatz 6 der Verordnung (EU) 2016/679 ein schwerwiegender Interessenkonflikt vorliegt.",
+   "soll": [
+    "eu:2016/679 38/6"
+   ]
+  },
+  {
+   "gesetz": "bewachv_2019",
+   "vorschrift": "§ 15",
+   "absatz": "3",
+   "text": "Zuständige Stelle im Sinne des § 117 Absatz 2 des Versicherungsvertragsgesetzes ist die für die Erlaubniserteilung nach § 34a der Gewerbeordnung zuständige Behörde.",
+   "soll": [
+    "vvg_2008 117/2",
+    "gewo 34a"
+   ]
+  },
+  {
+   "gesetz": "bewachv_2019",
+   "vorschrift": "§ 8",
+   "absatz": null,
+   "text": "Bei Vorliegen folgender Nachweise ist der Nachweis einer Unterrichtung nicht erforderlich: 1. Nachweis einer mit Erfolg abgelegten Abschlussprüfung a) als geprüfte Werkschutzfachkraft, b) als geprüfte Schutz- und Sicherheitskraft, c) als Servicekraft für Schutz und Sicherheit, d) als Fachkraft für Schutz und Sicherheit, e) als geprüfter Meister für Schutz und Sicherheit oder als geprüfte Meisterin für Schutz und Sicherheit, f) als geprüfter Werkschutzmeister oder als geprüfte Werkschutzmeisterin, 2. Prüfungszeugnis über den erfolgreichen Abschluss im Rahmen einer Laufbahnprüfung mindestens für den mittleren Dienst im Bereich der Ausbildung für den Polizeivollzugsdienst eines Landes oder des Bundes, für den Justizvollzugsdienst, für den waffentragenden Bereich des Zolldienstes und für den Feldjägerdienst der Bundeswehr, 3. Prüfungszeugnis über einen erfolgreichen Abschluss eines rechtswissenschaftlichen Studiums an einer Hochschule oder Akademie, die einen Abschluss verleiht, der einem Hochschulabschluss gleichgestellt ist, wenn zusätzlich ein Nachweis über eine Unterrichtung durch eine Industrie- und Handelskammer über die Sachgebiete nach § 7 Nummer 5 bis 7 vorliegt, 4. Bescheinigung über eine erfolgreich abgelegte Sachkundeprüfung nach § 11 Absatz 7.",
+   "soll": [
+    "= 7",
+    "= 11/7"
+   ]
+  },
+  {
+   "gesetz": "bewachv_2019",
+   "vorschrift": "§ 1",
+   "absatz": "2",
+   "text": "§ 34a der Gewerbeordnung wird für Wachpersonen durch diejenige Behörde vollzogen, die am Hauptwohnsitz der natürlichen Person zuständig ist. Ist die Wachperson nach Satz 1 zugleich Gewerbetreibender oder eine mit der Leitung des Betriebs oder einer Zweigniederlassung beauftragte Person im Sinne des § 34a Absatz 1a Satz 3 der Gewerbeordnung, richtet sich die Zuständigkeit nach Absatz 1. Hat die Person nach Satz 1 keinen Hauptwohnsitz in der Bundesrepublik Deutschland, ist die Behörde am Betriebssitz desjenigen Gewerbetreibenden zuständig, welcher die natürliche Person als erster anmeldet.",
+   "soll": [
+    "gewo 34a",
+    "gewo 34a/1a",
+    "= 1/1"
+   ]
+  },
+  {
+   "gesetz": "bewachv_2019",
+   "vorschrift": "§ 16",
+   "absatz": "5",
+   "text": "Die Absätze 1 und 3 gelten entsprechend für Gewerbetreibende, die Wachpersonen oder mit der Leitung des Betriebs oder einer Zweigniederlassung beauftragte Personen entleihen und mit der Durchführung von Bewachungsaufgaben oder mit der Leitung des Betriebs oder einer Zweigniederlassung nach § 34a der Gewerbeordnung im Wege der Arbeitnehmerüberlassung beauftragen.",
+   "soll": [
+    "= 16/1",
+    "= 16/3",
+    "gewo 34a"
+   ]
+  },
+  {
+   "gesetz": "bewachv_2019",
+   "vorschrift": "§ 12",
+   "absatz": null,
+   "text": "Inhaber der in § 8 Nummer 1 bis 3 genannten Nachweise bedürfen nicht der Prüfung nach § 9.",
+   "soll": [
+    "= 8",
+    "= 9"
+   ]
+  },
+  {
+   "gesetz": "bewachv_2019",
+   "vorschrift": "§ 23",
+   "absatz": "3",
+   "text": "Gewerbetreibende, die eine Erlaubnis nach § 34a Absatz 1 Satz 1 der Gewerbeordnung besitzen, die vor dem 1. Dezember 2016 erteilt wurde, sind verpflichtet, die Haftpflichtversicherung nach § 6 Absatz 1 der Bewachungsverordnung in der bis zum 31. Mai 2019 geltenden Fassung während der Wirksamkeit der Erlaubnis aufrechtzuerhalten.",
+   "soll": [
+    "gewo 34a/1",
+    "= 6/1"
+   ]
+  },
+  {
+   "gesetz": "bewachv_2019",
+   "vorschrift": "§ 3",
+   "absatz": "1",
+   "text": "Mit einem Antrag auf Erteilung einer Erlaubnis nach § 34a Absatz 1 der Gewerbeordnung hat die den Antrag stellende Person der zuständigen Behörde folgende Angaben zu übermitteln: 1. Angaben zu natürlichen Personen; auch zu den mit der Leitung des Betriebs oder einer Zweigniederlassung zu beauftragenden Personen; bei Antragstellung für eine juristische Person Angaben zur Person jedes gesetzlichen Vertreters, bei Personengesellschaften Angaben zu jedem zur Geschäftsführung berufenen Gesellschafter: a) persönliche Daten: aa) Familienname, Geburtsname, frühere Namen, Vornamen, bb) Geschlecht, cc) Geburtsdatum, Geburtsort, Geburtsland, Staat, dd) Staatsangehörigkeiten, ee) Meldeanschrift bestehend aus Straße, Hausnummer, Postleitzahl, Ort, wenn vorhanden Zusatz, Land, Staat, ff) Telefonnummer, E-Mail-Adresse, b) wenn vorhanden, Identifikationsnummer, die für die antragsstellende Person im Bewacherregister eingetragen ist (Bewacherregisteridentifikationsnummer), c) Art des Ausweisdokuments mit ausstellender Behörde, ausstellendem Staat, Datum der Ausstellung, Ausweisnummer, Ablaufdatum, maschinenlesbarem Namen sowie Inhalt der maschinenlesbaren Zone, d) Wohnorte in den letzten fünf Jahren unter Angabe des Zeitraums sowie Straße, Hausnummer, Postleitzahl, Ort, wenn vorhanden Zusatz, Land, Staat, e) Betriebsanschrift bestehend aus Straße, Hausnummer, Postleitzahl, Ort, wenn vorhanden Zusatz, Land, Staat, sowie Anschriften von Zweigniederlassungen und unselbstständigen Zweigstellen bestehend aus Straße, Hausnummer, Postleitzahl, Ort, wenn vorhanden Zusatz, Land, Staat, 2. Angaben zu juristischen Personen: a) Name des Unternehmens, b) nach Maßgabe der Nummer 1 die persönlichen Daten der zur Vertretung berufenen Person oder Personen, c) Rechtsform, d) Eintrag im Handels-, Genossenschafts- oder Vereinsregister, Registergericht sowie Nummer der Eintragung, e) Anschrift der Hauptniederlassung und sonstiger Betriebsstätten unter Angabe der Straße, Hausnummer, Postleitzahl, Ort, wenn vorhanden Zusatz, Land, Staat, f) Telefonnummer, E-Mail-Adresse.",
+   "soll": [
+    "gewo 34a/1"
+   ]
+  },
+  {
+   "gesetz": "bewachv_2019",
+   "vorschrift": "§ 18",
+   "absatz": "3",
+   "text": "Jede Wachperson, die Tätigkeiten nach § 34a Absatz 1a Satz 2 Nummer 1 und 3 bis 5 der Gewerbeordnung ausübt, hat während dieser Tätigkeiten sichtbar ein Schild mit ihrem Namen oder einer Kennnummer sowie der Bezeichnung des Gewerbebetriebs zu tragen. In den Fällen des § 34a Absatz 1a Satz 2 Nummer 4 und 5 der Gewerbeordnung gilt das auch für jede Wachperson in nicht leitender Funktion. Der Gewerbetreibende hat der Wachperson zu diesem Zweck spätestens vor der ersten Aufnahme der Bewachungstätigkeit ein entsprechendes Schild auszustellen.",
+   "soll": [
+    "gewo 34a/1a"
+   ]
+  },
+  {
+   "gesetz": "bewachv_2019",
+   "vorschrift": "§ 14",
+   "absatz": "1",
+   "text": "Die Versicherung nach § 34a Absatz 1 Satz 3 Nummer 4 der Gewerbeordnung muss bei einem im Inland zum Geschäftsbetrieb zugelassenen Versicherungsunternehmen abgeschlossen werden.",
+   "soll": [
+    "gewo 34a/1"
+   ]
+  },
+  {
+   "gesetz": "bewachv_2019",
+   "vorschrift": "§ 13",
+   "absatz": "2",
+   "text": "Im Fall des § 13a Absatz 3 der Gewerbeordnung unterrichtet die für den Vollzug des § 34a der Gewerbeordnung zuständige Behörde die Anzeige erstattende Person über ihr Wahlrecht nach § 13c Absatz 3 der Gewerbeordnung.",
+   "soll": [
+    "gewo 13a/3",
+    "gewo 34a",
+    "gewo 13c/3"
+   ]
+  },
+  {
+   "gesetz": "bewachv_2019",
+   "vorschrift": "§ 11",
+   "absatz": "4",
+   "text": "Die Leistung des Prüflings ist von dem Prüfungsausschuss mit bestanden oder nicht bestanden zu bewerten. Die Prüfung ist bestanden, wenn die Leistungen des Prüflings im schriftlichen Teil und im mündlichen Teil der Prüfung jeweils mindestens mit ausreichend bewertet wurden.",
+   "soll": []
+  },
+  {
+   "gesetz": "bewachv_2019",
+   "vorschrift": "§ 11",
+   "absatz": "5",
+   "text": "Die Prüfung ist nicht öffentlich. Es können jedoch außer den Mitgliedern des Prüfungsausschusses und den zu prüfenden Personen folgende Personen anwesend sein: 1. beauftragte Vertreter der Aufsichtsbehörden, 2. Mitglieder eines anderen Prüfungsausschusses, 3. Vertreter der Industrie- und Handelskammern, 4. Personen, die beauftragt sind, die Qualität der Prüfungen zu kontrollieren, oder 5. Personen, die dafür vorgesehen sind, in einen Prüfungsausschuss berufen zu werden. Diese Personen dürfen nicht in die laufende Prüfung eingreifen oder in die Beratung über das Prüfungsergebnis einbezogen werden.",
+   "soll": []
+  },
+  {
+   "gesetz": "bewachv_2019",
+   "vorschrift": "§ 23",
+   "absatz": "1",
+   "text": "Personen im Sinne des § 34a Absatz 1a Satz 1 der Gewerbeordnung, die am 31. März 1996 in einem Bewachungsunternehmen beschäftigt waren, sind von der Pflicht zur Unterrichtung nach § 4 befreit. Der Gewerbetreibende bescheinigt diesen Personen, dass sie die Voraussetzungen des Satzes 1 erfüllen.",
+   "soll": [
+    "gewo 34a/1a",
+    "= 4"
+   ]
+  },
+  {
+   "gesetz": "bewachv_2019",
+   "vorschrift": "§ 22",
+   "absatz": "3",
+   "text": "Ordnungswidrig im Sinne des § 146 Absatz 2 Nummer 11 der Gewerbeordnung handelt, wer vorsätzlich oder fahrlässig eine in Absatz 1 bezeichnete Handlung in Ausübung eines Messe-, Ausstellungs- oder Marktgewerbes begeht.",
+   "soll": [
+    "gewo 146/2",
+    "= 22/1"
+   ]
+  },
+  {
+   "gesetz": "bewachv_2019",
+   "vorschrift": "§ 16",
+   "absatz": "6",
+   "text": "Die Abmeldung von Wachpersonen und mit der Leitung des Betriebs oder einer Zweigniederlassung beauftragte Personen richtet sich nach § 11b Absatz 6 Satz 5 der Gewerbeordnung.",
+   "soll": [
+    "gewo 11b/6"
+   ]
+  },
+  {
+   "gesetz": "bewachv_2019",
+   "vorschrift": "§ 4",
+   "absatz": null,
+   "text": "Zweck der Unterrichtung nach § 34a Absatz 1a Satz 1 Nummer 2 der Gewerbeordnung ist es, Wachpersonen so zu befähigen, dass sie mit den für eine eigenverantwortliche Wahrnehmung von Bewachungsaufgaben erforderlichen Rechten und Pflichten sowie den damit verbundenen Befugnissen und deren praktischer Anwendung vertraut sind.",
+   "soll": [
+    "gewo 34a/1a"
+   ]
+  },
+  {
+   "gesetz": "bewachv_2019",
+   "vorschrift": "§ 21",
+   "absatz": "6",
+   "text": "Eine nach anderen Vorschriften bestehende Pflicht zur Buchführung und zur Aufbewahrung von Büchern, Aufzeichnungen, Unterlagen und Belegen bleibt unberührt.",
+   "soll": []
+  },
+  {
+   "gesetz": "bewachv_2019",
+   "vorschrift": "§ 22",
+   "absatz": "2",
+   "text": "Ordnungswidrig im Sinne des § 145 Absatz 2 Nummer 8 der Gewerbeordnung handelt, wer vorsätzlich oder fahrlässig eine in Absatz 1 bezeichnete Handlung in Ausübung eines Reisegewerbes begeht.",
+   "soll": [
+    "gewo 145/2",
+    "= 22/1"
+   ]
+  },
+  {
+   "gesetz": "bewachv_2019",
+   "vorschrift": "§ 6",
+   "absatz": "2",
+   "text": "Die Industrie- und Handelskammer stellt eine Bescheinigung nach Anlage 1 aus, wenn die unterrichtete Person am Unterricht ohne Fehlzeiten teilgenommen hat und sich die Industrie- und Handelskammer durch geeignete Maßnahmen, insbesondere durch einen aktiven Dialog der unterrichtenden Person mit den Unterrichtsteilnehmern sowie durch mündliche und schriftliche Verständnisfragen nach jedem Sachgebiet, davon überzeugt hat, dass die Person mit den für eine eigenverantwortliche Wahrnehmung von Bewachungsaufgaben erforderlichen Rechten und Pflichten sowie den damit verbundenen Befugnissen und deren praktischer Anwendung nach Maßgabe des § 7 vertraut ist.",
+   "soll": [
+    "= Anlage 1",
+    "= 7"
+   ]
+  },
+  {
+   "gesetz": "bewachv_2019",
+   "vorschrift": "§ 23",
+   "absatz": "5",
+   "text": "Der Zeitpunkt, bis zu dem die Regelüberprüfung der Zuverlässigkeit nach § 34a Absatz 1 Satz 10, auch in Verbindung mit § 34a Absatz 1a Satz 7, der Gewerbeordnung durchgeführt werden muss, ist anhand des Datums der letzten Zuverlässigkeitsüberprüfung zu berechnen. Liegt dieses Datum am 1. Juni 2019 mehr als fünf Jahre zurück, muss die nächste Überprüfung der Zuverlässigkeit bis nach der Vollendung des Vielfachen von fünf Jahren durchgeführt werden.",
+   "soll": [
+    "gewo 34a/1",
+    "gewo 34a/1a"
+   ]
+  },
+  {
+   "gesetz": "ifg",
+   "vorschrift": "§ 15",
+   "absatz": null,
+   "text": "Dieses Gesetz tritt am 1. Januar 2006 in Kraft.",
+   "soll": []
+  },
+  {
+   "gesetz": "ifg",
+   "vorschrift": "§ 6",
+   "absatz": null,
+   "text": "Der Anspruch auf Informationszugang besteht nicht, soweit der Schutz geistigen Eigentums entgegensteht. Zugang zu Betriebs- oder Geschäftsgeheimnissen darf nur gewährt werden, soweit der Betroffene eingewilligt hat.",
+   "soll": []
+  },
+  {
+   "gesetz": "ifg",
+   "vorschrift": "§ 1",
+   "absatz": "2",
+   "text": "Die Behörde kann Auskunft erteilen, Akteneinsicht gewähren oder Informationen in sonstiger Weise zur Verfügung stellen. Begehrt der Antragsteller eine bestimmte Art des Informationszugangs, so darf dieser nur aus wichtigem Grund auf andere Art gewährt werden. Als wichtiger Grund gilt insbesondere ein deutlich höherer Verwaltungsaufwand.",
+   "soll": []
+  },
+  {
+   "gesetz": "ifg",
+   "vorschrift": "§ 11",
+   "absatz": "2",
+   "text": "Organisations- und Aktenpläne ohne Angabe personenbezogener Daten sind nach Maßgabe dieses Gesetzes allgemein zugänglich zu machen.",
+   "soll": []
+  },
+  {
+   "gesetz": "ifg",
+   "vorschrift": "§ 10",
+   "absatz": "3",
+   "text": "Das Bundesministerium des Innern, für Bau und Heimat wird ermächtigt, für individuell zurechenbare öffentliche Leistungen nach diesem Gesetz die Gebührentatbestände und Gebührensätze durch Rechtsverordnung ohne Zustimmung des Bundesrates zu bestimmen. § 10 des Bundesgebührengesetzes findet keine Anwendung.",
+   "soll": [
+    "bgebg 10"
+   ]
+  },
+  {
+   "gesetz": "ifg",
+   "vorschrift": "§ 5",
+   "absatz": "4",
+   "text": "Name, Titel, akademischer Grad, Berufs- und Funktionsbezeichnung, Büroanschrift und -telekommunikationsnummer von Bearbeitern sind vom Informationszugang nicht ausgeschlossen, soweit sie Ausdruck und Folge der amtlichen Tätigkeit sind und kein Ausnahmetatbestand erfüllt ist.",
+   "soll": []
+  },
+  {
+   "gesetz": "ifg",
+   "vorschrift": "§ 9",
+   "absatz": "1",
+   "text": "Die Bekanntgabe einer Entscheidung, mit der der Antrag ganz oder teilweise abgelehnt wird, hat innerhalb der Frist nach § 7 Abs. 5 Satz 2 zu erfolgen.",
+   "soll": [
+    "= 7/5"
+   ]
+  },
+  {
+   "gesetz": "ifg",
+   "vorschrift": "§ 5",
+   "absatz": "3",
+   "text": "Das Informationsinteresse des Antragstellers überwiegt das schutzwürdige Interesse des Dritten am Ausschluss des Informationszugangs in der Regel dann, wenn sich die Angabe auf Name, Titel, akademischen Grad, Berufs- und Funktionsbezeichnung, Büroanschrift und -telekommunikationsnummer beschränkt und der Dritte als Gutachter, Sachverständiger oder in vergleichbarer Weise eine Stellungnahme in einem Verfahren abgegeben hat.",
+   "soll": []
+  },
+  {
+   "gesetz": "ifg",
+   "vorschrift": "§ 8",
+   "absatz": "1",
+   "text": "Die Behörde gibt einem Dritten, dessen Belange durch den Antrag auf Informationszugang berührt sind, schriftlich Gelegenheit zur Stellungnahme innerhalb eines Monats, sofern Anhaltspunkte dafür vorliegen, dass er ein schutzwürdiges Interesse am Ausschluss des Informationszugangs haben kann.",
+   "soll": []
+  },
+  {
+   "gesetz": "ifg",
+   "vorschrift": "§ 9",
+   "absatz": "4",
+   "text": "Gegen die ablehnende Entscheidung sind Widerspruch und Verpflichtungsklage zulässig. Ein Widerspruchsverfahren nach den Vorschriften des 8. Abschnitts der Verwaltungsgerichtsordnung ist auch dann durchzuführen, wenn die Entscheidung von einer obersten Bundesbehörde getroffen wurde.",
+   "soll": [
+    "vwgo Abschnitt 8"
+   ]
+  }
+ ]
+}
