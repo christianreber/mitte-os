@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict')
-const {mkdtempSync, readFileSync, readdirSync, rmSync, statSync, existsSync} = require('node:fs')
+const {mkdtempSync, readFileSync, readdirSync, rmSync, statSync, existsSync, writeFileSync} = require('node:fs')
 const {join, resolve} = require('node:path')
 const {tmpdir} = require('node:os')
 const {createHash} = require('node:crypto')
@@ -59,15 +59,27 @@ function programm(datei, prozessor) {
   return entries
 }
 
+async function auspacken(installer, ziel) {
+  // Das mitgelieferte 7za für Windows versteht 7z, aber nicht die NSIS-Ordner.
+  // NSIS bettet das bereits komprimierte Archiv mit vorangestellter Länge ein.
+  const daten = lesen(installer)
+  const start = daten.indexOf(Buffer.from('377abcaf271c', 'hex'))
+  assert.ok(start >= 4 && start + 32 <= daten.length, 'Eingebettetes 7z-Archiv fehlt')
+  const laenge = daten.readUInt32LE(start - 4)
+  const kopfende = 32n + daten.readBigUInt64LE(start + 12) + daten.readBigUInt64LE(start + 20)
+  assert.equal(BigInt(laenge), kopfende, 'Die Längenangaben von NSIS und 7z stimmen nicht überein')
+  assert.ok(start + laenge <= daten.length, 'Unvollständiges Archiv')
+  const datei = join(ziel, 'Mitte.7z')
+  writeFileSync(datei, daten.subarray(start, start + laenge))
+  execFileSync(await getPath7za(), ['x', '-y', '-o' + ziel, datei], {stdio: 'pipe'})
+}
+
 async function pruefen(chip) {
   const test = mkdtempSync(join(tmpdir(), 'mitte-paket-'))
   try {
     const installer = join(basis, chip, 'Mitte-' + mitteVersion + '-' + chip + '.exe')
     programm(installer, 0x14c)
-    const archiv = await getPath7za()
-    const auspacken = (datei, ...filter) => execFileSync(archiv, ['x', '-y', '-o' + test, datei, ...filter], {stdio: 'pipe'})
-    auspacken(installer, '*.7z', '-r')
-    auspacken(join(test, '$PLUGINSDIR', chip === 'arm64' ? 'app-arm64.7z' : 'app-64.7z'))
+    await auspacken(installer, test)
     const app = join(test, 'Mitte.exe')
     const ressourcen = programm(app, chip === 'arm64' ? 0xaa64 : 0x8664)
     const schalter = await getCurrentFuseWire(app)
