@@ -50,4 +50,10 @@ Die [monatliche Probe](../.github/workflows/wiederherstellung.yml) läuft am ers
 
 Für einen echten Tagesstand die lokale Probe mit `npm run sicherung:pruefen -- /pfad/zur/kopie --aufraeumen` starten. Diese Option löscht die von der Probe angelegte Datenbank und ihre Ausgabedateien auch bei einem Prüffehler. Die heruntergeladene Quelle gesondert vom verschlüsselten Rechner entfernen, sobald die Prüfung dokumentiert ist.
 
-Für den Altbestand an Bildern erst nach erfolgreicher Wiederherstellungsprobe den [Bestandsabgleich](../apps/staging/bildbestand.mjs) mit dem entpackten, geprüften Tagesstand und einem befristeten Wartungszugang aufrufen. Ohne Freigabe zählt er die betroffenen Dateien und vergleicht ihre Prüfsummen. Eine Freigabe für genau den Sicherungstag erlaubt einen Austausch. Neue Pfade werden erst nach dem erneuten Lesen der Kopie übernommen. Videos und gesondert normalisierte Profilfotos bleiben unberührt.
+## Bestehende Bilder prüfen (MIT-63)
+
+Erst nach erfolgreicher Wiederherstellungsprobe den [Bestandsabgleich](../apps/staging/bildbestand.mjs) mit dem entpackten Tagesstand und einem befristeten Wartungszugang aufrufen. Die Vorschau ohne Freigabe schreibt keine Dateien. Sie vergleicht alle aktuellen Bilder mit der Sicherung und prüft, ob sie sich bereinigen lassen. Videos und separat aufbereitete Profilfotos bleiben außen vor.
+
+Fehlt ein Bild, hat sich seine Zuordnung geändert oder stimmt eine Prüfsumme nicht, stoppt die Vorprüfung vor dem ersten Austausch. Dann eine aktuelle Sicherung abwarten und erneut prüfen. Der Wert `abweichend` zählt Bilder, deren Dateidaten sich beim erneuten Kodieren ändern. Das allein belegt keine persönlichen Metadaten.
+
+Der Austausch braucht eine gesonderte Freigabe für genau den geprüften Tag. Dabei wird jedes Original nochmals geprüft. Erst wenn die neue Kopie nach dem Speichern unverändert lesbar ist und der bisherige Verweis noch stimmt, wird der Verweis umgestellt und das Original aus dem aktiven Speicher entfernt. Ältere Sicherungen bleiben bis zum regulären Ablauf erhalten.
