@@ -25,6 +25,11 @@ const anleitungMcp='tree/main/apps/mcp#lokal-mit-codex-oder-claude-code-einricht
 function versionsbeitraege() {
   const ersteFassung02=['e99b409ec1841648fa650ca8c19eccc351c84578','christianreber']
   return [
+    {version:'0.3',eintraege:[
+      ['Bei der Bewerbung bestätigst du zuerst deine E-Mail-Adresse. Danach hast du eine Stunde für deinen Text und ein freiwilliges Foto.','348af7bd5eefa425a3a262a8407f7853fb385d61','christianreber'],
+      ['MITTE OS warnt dich, wenn dein neues Passwort aus einem Datenleck bekannt ist.','348af7bd5eefa425a3a262a8407f7853fb385d61','christianreber'],
+      ['Bei neuen Bildanhängen entfernt MITTE OS Standortdaten und berücksichtigt die Ausrichtung der Kamera.','348af7bd5eefa425a3a262a8407f7853fb385d61','christianreber']
+    ]},
     {version:'0.3',tag:'2026-12-24',kurz:'Passkeys, Ersatzcodes, Bewerbungen, Abstimmungen, Karma, KI-Apps per MCP und Morgenüberblick',eintraege:[
       ['Mit MCP können KI-Apps Aufgaben verwalten, Diskussionen kommentieren und Artikel bearbeiten.','7e8560f12d7daa57bf4629f3fab2b2b2f1e531a5','christianreber',{zusatz:'mcp',symbol:'code'}],
       ['Codex und Claude Code auch lokal per MCP verbinden.','77ac712d24ec07cd2b1d6f1712dfe693025890ad','shayansal',{pr:2,zusatz:'anleitung'}],

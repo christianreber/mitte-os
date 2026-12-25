@@ -12,7 +12,7 @@ jobs:
       - name: Tagesstand prüfen und bei einem Kaltstart auf den Abschluss warten
         run: |
           for versuch in {1..8}; do
-            if curl --fail --silent --show-error --max-time 25 https://mitte-os-staging-4ghk.onrender.com/gesundheit/sicherung | grep -Fxq 'Gesichert'; then
+            if curl --fail --silent --show-error --max-time 25 https://mitte.de/gesundheit/sicherung | grep -Fxq 'Gesichert'; then
               exit 0
             fi
             sleep 25

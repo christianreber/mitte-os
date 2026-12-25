@@ -1,3 +1,6 @@
+import { hinweisPlanen } from './versandplan.mjs'
+import { bisherigeZeiten, zeitVergeben } from './zeitangaben.mjs'
+import { bereinigen } from './bildschutz.mjs'
 import { anpassen, persoenlicherBefehl, sofortmail } from '../api/persoenlich.mjs'
 import nachrichtenregeln from '../web/lesestand.js'
 import { randomUUID } from 'node:crypto'
@@ -61,6 +64,21 @@ function ergaenzen(inhalt,zusatz,gegenstimmen) {
   return inhalt
 }
 
+// Die Oberfläche erhält weiter Namen. Freitext, Titel und URLs nie ersetzen.
+export function namenAufloesen(e,bezuege,namen) {
+  if (!bezuege) return e
+  const name=n=>Object.hasOwn(bezuege,n)?namen.get(bezuege[n])??n:n
+  for (const feld of ['person','erstelltVon','von','an','mitglieder','gelesen','zustimmung','ablehnung']) {
+    if (Array.isArray(e[feld])) e[feld]=e[feld].map(name)
+    else if (typeof e[feld]==='string') e[feld]=name(e[feld])
+  }
+  if (e.hilfe) e.hilfe.kontakt=name(e.hilfe.kontakt)
+  for (const feld of ['beitraege','kommentare','fassungen','verlauf']) {
+    for (const b of e[feld]||[]) namenAufloesen(b,bezuege,namen)
+  }
+  return e
+}
+
 const mitNachrichten=profil=>!profil.freigabe || profil.rechte.includes('mitte.nachrichten')
 
 async function datenLesen(db,profil) {
@@ -70,15 +88,16 @@ async function datenLesen(db,profil) {
     WHERE k.aktiv AND k.uid IS NOT NULL ORDER BY k.id`)
   pruefe(konten.some(k=>k.konto===profil.id),401)
   for (const konto of konten) if (!konto.kontakt) delete konto.kontakt
+  const namen=new Map(konten.map(k=>[k.konto,k.name]))
   const daten={fassung:1,konten}
   const fassungen={}
   const eigeneProjekte=[]
   for (const bereich of bereiche) daten[bereich]=[]
-  const {rows}=await db.query(`SELECT bereich,inhalt,zusatz,gegenstimmen,fassung,autor=$1 AS eigen FROM mitte.eintrag WHERE bereich<>'profil'
+  const {rows}=await db.query(`SELECT bereich,inhalt,zusatz,gegenstimmen,fassung,autor=$1 AS eigen,to_jsonb(e)->'bezuege' AS bezuege FROM mitte.eintrag e WHERE bereich<>'profil'
     AND ($2 OR bereich<>'nachrichten') AND ${sichtbar} ORDER BY erstellt`,[profil.id,mitNachrichten(profil)])
-  for (const {bereich,inhalt,zusatz,gegenstimmen,fassung,eigen} of rows) {
+  for (const {bereich,inhalt,zusatz,gegenstimmen,fassung,eigen,bezuege} of rows) {
     if (bereich==='projekte' && eigen) eigeneProjekte.push(inhalt.id)
-    daten[bereich].push(ergaenzen(inhalt,zusatz,gegenstimmen))
+    daten[bereich].push(namenAufloesen(ergaenzen(inhalt,zusatz,gegenstimmen),bezuege,namen))
     fassungen[bereich+'/'+inhalt.id]=fassung
   }
   daten.aufgaben.reverse()
@@ -94,8 +113,10 @@ async function posteingangLesen(db,profil,version) {
   pruefe(konto,401)
   const {rows:[{persoenlich}]}=await db.query('SELECT persoenlich FROM mitte.konto WHERE id=$1',[profil.id])
   const {rows}=await db.query(`SELECT inhalt->>'id' AS id, inhalt->>'von' AS von,
-    inhalt->'an' AS an, inhalt->'gelesen' AS gelesen FROM mitte.eintrag
+    inhalt->'an' AS an, inhalt->'gelesen' AS gelesen,to_jsonb(e)->'bezuege' AS bezuege FROM mitte.eintrag e
     WHERE bereich='nachrichten' AND ${sichtbar} ORDER BY erstellt`,[profil.id])
+  const namen=new Map(konten.map(k=>[k.id,k.name]))
+  for (const m of rows) namenAufloesen(m,m.bezuege,namen)
   return nachrichtenregeln.posteingang({...konto,persoenlich},rows,konten.map(k=>k.name),version)
 }
 
@@ -163,7 +184,7 @@ async function bildPruefen(bild,aenderungen) {
   pruefe(typ?.mime===format)
   const treffer=aenderungen.filter(a=>JSON.stringify(a.wert).includes((video?'video:':'bild:')+id))
   pruefe(treffer.length===1 && (!video || treffer[0].bereich==='feedback'))
-  return {id,format,puffer,pfad:randomUUID(),bereich:treffer[0].bereich,eintrag:treffer[0].wert.id}
+  return {id,format,puffer:video?puffer:await bereinigen(puffer,format),pfad:randomUUID(),bereich:treffer[0].bereich,eintrag:treffer[0].wert.id}
 }
 
 export async function bildLesen(pool,profil,id,speicher,privat=true) {
@@ -183,7 +204,10 @@ async function eintragen(db,profil,aenderung,jetzt,stand,antwort) {
   const liste=jetzt[bereich]
   const i=liste.findIndex(e=>e.id===wert.id)
   const alt=liste[i]
+  bisherigeZeiten(wert,alt)
   const e=validieren(bereich,wert,alt,jetzt,profil)
+  const zeiten=zeitVergeben(e,alt)
+  if (zeiten.length) (antwort.zeiten??={})[key]=zeiten
   if (bereich==='aufgaben' && !alt) {
     e.nummer=(await db.query("SELECT nextval('mitte.aufgabennummer')::integer AS nr")).rows[0].nr
     antwort.nummern[e.id]=e.nummer
@@ -335,11 +359,11 @@ export async function speichern(pool,profil,anfrage,speicher,versand) {
       const mitglieder=daten.konten.map(k=>({...k,abos:nachId.get(k.konto)?.abos,stumm:nachId.get(k.konto)?.stumm}))
       const hinweise=benachrichtigungen(daten,jetzt,profil,mitglieder)
       if (hinweise.length) {
+        const {rows:[{mitplan}]}=await db.query("SELECT to_regclass('mitte.versand_pro_stunde') IS NOT NULL AS mitplan")
         for (const {konto,art,ziel,kontext} of hinweise) {
           const k=nachId.get(konto)
           const senden=k && versand.erlaubt(k.mail) && sofortmail(art,{mail:k.einstellungen})
-          await db.query('INSERT INTO mitte.hinweis(konto,art,ziel,status,kontext) VALUES($1,$2,$3,$4,$5)',
-            [konto,art,ziel,senden?'offen':'vorschau',senden?kontext:null])
+          await hinweisPlanen(db,{konto,art,ziel,kontext},senden,mitplan)
         }
       }
       if (aenderungen.length || ort!==undefined) await db.query('UPDATE mitte.stand SET version=version+1')

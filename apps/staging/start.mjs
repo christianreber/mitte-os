@@ -69,7 +69,7 @@ try {
     if (speicher && env.MITTE_SICHERUNG_SPEICHER) beenden=tageslauf(pool,speicher,ziel(env))
     else console.warn('Datensicherung nicht eingerichtet')
   }
-  const server=dienst({pool,postschluessel:testbetrieb?undefined:env.MITTE_POST_GEHEIMNIS,anbieter:supabase,speicher,versand,testbetrieb,anschrift:env.MITTE_ANSCHRIFT,ursprung,links:'https://mitte.de',
+  const server=dienst({pool,weiterleitung:env.MITTE_WEITERLEITUNG,postschluessel:testbetrieb?undefined:env.MITTE_POST_GEHEIMNIS,anbieter:supabase,speicher,versand,testbetrieb,anschrift:env.MITTE_ANSCHRIFT,ursprung,links:'https://mitte.de',
     // Der Browser sieht die eigene Domain, nicht die Adresse des Dienstes hinter Cloudflare.
     passkeys:{ursprung:testbetrieb?'https://staging.mitte.de':'https://mitte.de',domain:'mitte.de'}})
   const stoppen=!testbetrieb && supabase?rueckblickStarten(pool,versand,server.postausgang):null

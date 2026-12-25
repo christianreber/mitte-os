@@ -6,7 +6,7 @@ services:
     branch: main
     domains: []
     region: frankfurt
-    plan: free
+    plan: starter
     buildCommand: npm ci --omit=dev --ignore-scripts
     startCommand: npm run staging
     healthCheckPath: /gesundheit

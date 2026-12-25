@@ -23,3 +23,6 @@
 ## Hinweise zur Veröffentlichung
 
 <!-- Änderungen an Daten, Kompatibilität, Rückkehr zur vorherigen Version und kurzer Vorschlag für den Changelog. Staging nutzt echte Daten. -->
+
+- [ ] README, Handbuch und Hilfe in MITTE OS geprüft. Geänderte Anleitungen oder Grund für unveränderte Texte angegeben.
+- [ ] Bei Änderungen der Datenstruktur alte und neue Fassung lokal geprüft. Sicherung, Rückkehr und gesonderte Freigabe dokumentiert.

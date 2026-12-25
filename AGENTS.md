@@ -22,3 +22,9 @@ Diese Regeln gelten für das gesamte Repository. Lies vor einer Änderung die [A
 - Prüfe den vollständigen Unterschied auf unbeabsichtigte Änderungen, private Daten und Zugangsdaten. Verwende in Bildern, Protokollen und Tests ausschließlich fiktive Konten.
 - Halte die dauerhaften Zweige `staging` und `main` auseinander. **Staging verwendet echte Daten.** Führe Schreib-, Lösch- und Versandtests lokal aus. Veröffentliche nur im freigegebenen Umfang.
 - Beschreibe im Pull Request die Nachbesserungen und Tests. Unterscheide lokale Vorschau, Staging und Livebetrieb. Nach bestätigter Veröffentlichung den Beitrag würdigen und auf den ausgelieferten Commit und gegebenenfalls den Changelog verweisen. Bereite den Kommentar als Entwurf vor, wenn die Freigabe zum Veröffentlichen fehlt.
+
+## Dokumentation und Betrieb
+
+- Vor jedem Pull Request README, Handbuch, öffentliche Anleitung und betroffene Artikel in MITTE OS prüfen. Im Pull Request den Stand oder die fehlende Auswirkung nennen.
+- Datenbankänderungen als fortlaufende Dateien unter `apps/staging/migrationen/` anlegen. Bestehende Dateien nach der Freigabe unverändert lassen. Alten und neuen Stand mit erfundenen Daten testen.
+- Ein Merge auf Staging gibt keine Änderung der gemeinsamen Datenbank frei. Vor dem Einspielen die separate Freigabe, eine aktuelle Sicherung und den Wiederherstellungsweg prüfen.

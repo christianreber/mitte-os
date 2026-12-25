@@ -6,10 +6,12 @@ export function bewerbungsseite(antwort) {
     `<p>Was möchtest du mit MITTE verändern? Erzähl uns in ein paar Sätzen, wer du bist und wo du mithelfen möchtest.</p>
     <label for="mail">E-Mail-Adresse</label><input id="mail" name="mail" type="email" autocomplete="email" required data-grenze="254">
     <button class="quelle" type="button" id="adresse-aendern" hidden>Adresse ändern</button>
-    <div id="angaben" hidden>
+    <div id="pruefung" hidden>
       <label for="code">Code aus der E-Mail</label>
       <input id="code" name="code" inputmode="numeric" pattern="[0-9]{6}" autocomplete="one-time-code" data-1p-ignore>
       <button type="button" class="quelle" id="nochmal">Neuen Code anfordern</button>
+    </div>
+    <div id="angaben" hidden>
       <label for="name">Name</label><input id="name" name="name" autocomplete="name" data-grenze="100">
       <label for="inhalt">Wie möchtest du mitwirken?</label>
       <textarea id="inhalt" name="inhalt" rows="5" data-grenze="20000"></textarea>

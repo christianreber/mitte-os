@@ -102,3 +102,20 @@ test('Nur MCP-Routen erhalten ihre eigene Autorisierung, die Browser-Sitzung ble
   assert.equal((await aufruf(testseite+'/oauth/freigabe',{method:'POST',headers:{...daten,Origin:testseite}})).status,303)
   assert.equal(weiter.mock.callCount(),7)
 })
+
+test('Die Weiterleitung auf Staging überschreibt fremde Angaben und hält MCP getrennt',async t=>{
+  const wert='x'.repeat(48)
+  t.mock.method(globalThis,'fetch',async(url,{headers})=>{
+    assert.equal(headers.get('X-Mitte-Herkunft'),wert)
+    assert.equal(headers.get('X-Mitte-Besucher'),'192.0.2.3')
+    assert.equal(headers.has('Cookie'),false)
+    assert.equal(headers.get('Authorization'),'Bearer Beispiel')
+    return new Response('OK')
+  })
+  const r=await weiterleitung.fetch(new Request(testseite+'/mcp',{headers:{
+    'CF-Connecting-IP':'192.0.2.3','X-Mitte-Besucher':'192.0.2.4','X-Mitte-Herkunft':'falsch',
+    'Cookie':'__Host-mitte-test-sitzung='+'d'.repeat(64),Authorization:'Bearer Beispiel'
+  }}),{MITTE_WEITERLEITUNG:wert})
+  assert.equal(r.status,200)
+  assert.equal(r.headers.has('X-Mitte-Herkunft'),false)
+})

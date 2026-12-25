@@ -2,6 +2,7 @@ import { pruefumgebung } from './pruefumgebung.mjs'
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
+import neuerungen from '../apps/web/neuerungen.js'
 
 const ende=[],fehler=[]
 const u=await pruefumgebung({after:fn=>ende.push(fn)},4349)
@@ -377,7 +378,10 @@ try {
   assert.match(await vorschau.locator('h2').innerText(),/v0\.3\s+In Entwicklung/)
   assert.equal(await vorschau.getByText('Zugriff verwalten').getAttribute('href'),'/os/verbindungen')
   assert.equal(await vorschau.getByText('Morgenüberblick').getAttribute('href'),'/os/konto/benachrichtigungen')
-  assert.equal(await vorschau.locator('li').count(),10)
+  const erwartet=neuerungen.versionsbeitraege().filter(teil=>teil.version==='0.3').flatMap(teil=>teil.eintraege)
+  const angezeigt=await vorschau.locator('li').allTextContents()
+  assert.equal(angezeigt.length,erwartet.length)
+  for (const [text] of erwartet) assert.ok(angezeigt.some(zeile=>zeile.includes(text)),text)
   assert.equal(await vorschau.locator('li:not(:has(.mitwirkend .person))').count(),0)
   assert.equal(await vorschau.locator('iframe').count(),0)
   for (const nummer of [2,7,8,9,10]) {

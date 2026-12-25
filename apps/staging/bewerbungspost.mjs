@@ -18,7 +18,24 @@ const auftrag=z.strictObject({aktion:z.literal('senden'),id:z.number().int().pos
 export function bewerbungspost(pool,versand,ursprung,geheimnis,begrenzen) {
   const direkt=!!geheimnis
   if (direkt && geheimnis.length<32) throw Error('Empfangsschlüssel zu kurz')
-  const codes=new Map()
+  const codes=new Map(),freigaben=new Map()
+  function bestaetigen(f) {
+    const mail=adresse.parse(f?.mail),v=codes.get(mail)
+    const code=String(f.code).trim()
+    pruefe(v && v.bis>Date.now() && ++v.versuche<=5 && /^\d{6}$/.test(code) && v.wert===hash(code),401)
+    for (const [k,v] of freigaben) if (v.bis<=Date.now() || v.mail===mail) freigaben.delete(k)
+    pruefe(freigaben.size<5000,429)
+    const beleg=randomBytes(32).toString('hex')
+    codes.delete(mail)
+    freigaben.set(hash(beleg),{mail,bis:Date.now()+3600000})
+    return beleg
+  }
+  function freigabe(beleg) {
+    pruefe(typeof beleg==='string' && /^[a-f0-9]{64}$/.test(beleg),401)
+    const v=freigaben.get(hash(beleg))
+    pruefe(v && v.bis>Date.now(),401)
+    return v
+  }
   async function informieren(id,titel) {
     const {rows}=await pool.query('SELECT mail FROM mitte.konto WHERE verwaltung AND aktiv AND uid IS NOT NULL')
     const ziel=ursprung+'/os/mitglieder/bewerbungen/'+id
@@ -31,7 +48,7 @@ export function bewerbungspost(pool,versand,ursprung,geheimnis,begrenzen) {
   }
   async function codeSenden(wert,ip) {
     const mail=adresse.parse(wert)
-    begrenzen('bewerben-ip'+ip,90)
+    begrenzen('bewerben-ip'+ip,20)
     begrenzen('bewerben-mail'+mail,4)
     for (const [k,v] of codes) if (v.bis<Date.now()) codes.delete(k)
     pruefe(codes.size<5000,429)
@@ -47,10 +64,9 @@ export function bewerbungspost(pool,versand,ursprung,geheimnis,begrenzen) {
     try { await versand.senden(mail,titel,'Dein Code für die Bewerbung ist '+code+'. Er gilt zehn Minuten.',html) }
     catch (e) { codes.delete(mail); throw e }
   }
-  async function einreichen(f) {
-    const mail=adresse.parse(f.mail),v=codes.get(mail)
-    const code=String(f.code).trim()
-    pruefe(v && v.bis>Date.now() && ++v.versuche<=5 && /^\d{6}$/.test(code) && v.wert===hash(code),401)
+  async function einreichen(f,beleg) {
+    const mail=adresse.parse(f.mail),v=freigabe(beleg)
+    pruefe(v.mail===mail,401)
     const name=z.string().trim().min(1).max(100).parse(f.name)
     const text=inhalt.parse(f.inhalt)
     const kontakte=kontaktAenderung({x:f.x||'',linkedin:f.linkedin||'','bisher-x':'','bisher-linkedin':''})
@@ -62,8 +78,9 @@ export function bewerbungspost(pool,versand,ursprung,geheimnis,begrenzen) {
       pruefe(!bild.fehler,415)
       profil.foto=bild.puffer.toString('base64')
     }
-    pruefe(codes.get(mail)===v && v.bis>Date.now(),401)
-    codes.delete(mail)
+    // Nach der Bildprüfung erneut prüfen und vor dem ersten Datenbankzugriff verbrauchen.
+    pruefe(freigabe(beleg)===v,401)
+    freigaben.delete(hash(beleg))
     const id=await transaktion(pool,async db=>{
       const {rows:[b]}=await db.query('INSERT INTO mitte.bewerbung(name,mail,inhalt,eingang,profil) VALUES($1,$2,$3,$4,$5) RETURNING id',[name,mail,text,tag(),profil])
       await db.query("INSERT INTO mitte.bewerbungsverlauf(bewerbung,aktion) VALUES($1,'eingereicht')",[b.id])
@@ -134,6 +151,6 @@ export function bewerbungspost(pool,versand,ursprung,geheimnis,begrenzen) {
     pruefe(Number.isSafeInteger(m.zeit) && Math.abs(Date.now()-m.zeit)<300000,403)
     await antworten(m.token,m.text,z.string().min(1).max(256).parse(m.id),adresse.parse(m.von))
   }
-  return {direkt,weg,senden,codeSenden,einreichen,empfangen,
+  return {direkt,weg,senden,codeSenden,bestaetigen,freigabe,einreichen,empfangen,
     antwort:f=>antworten(f.token,f.text,z.uuid().parse(f.id))}
 }

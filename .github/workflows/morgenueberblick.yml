@@ -10,12 +10,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      # Die historische Render-Adresse gehört zum Produktivdienst. Eine Prüfung
-      # liest nur den Dienststatus. Die Empfängerauswahl bleibt in MITTE OS.
       - name: Anwendung und Datenbank vor dem Tagesrückblick prüfen
         run: |
           for versuch in {1..3}; do
-            if curl --fail --silent --show-error --max-time 60 https://mitte-os-staging-4ghk.onrender.com/gesundheit | grep -Fxq 'Bereit'; then
+            if curl --fail --silent --show-error --max-time 60 https://mitte.de/gesundheit | grep -Fxq 'Bereit'; then
               exit 0
             fi
             sleep 15

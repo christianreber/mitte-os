@@ -173,7 +173,18 @@ test('Die Website bietet je nach Sitzung den Zugang oder das Dashboard an',async
 })
 
 const lesen=async b=>(await b('/api/stand')).json()
-const schreiben=async (b,id,bereich,wert,fassung=0,bilder=[])=>b('/api/stand',{aenderungen:[{bereich,wert,fassung}],bilder},id)
+async function schreiben(b,id,bereich,wert,fassung=0,bilder=[]) {
+  const r=await b('/api/stand',{aenderungen:[{bereich,wert,fassung}],bilder},id)
+  if (r.ok) {
+    const {zeiten}=await r.clone().json()
+    for (const [feld,i,vorher,zeit] of zeiten?.[bereich+'/'+wert.id]||[]) {
+      const o=!feld?wert:feld==='hilfe'?wert.hilfe:wert[feld][i]
+      assert.equal(o.zeit,vorher)
+      o.zeit=zeit
+    }
+  }
+  return r
+}
 const aufgabe=()=>({id:randomUUID(),nummer:1,titel:'Termin abstimmen',person:'Kai',erstelltVon:'Kim',kommentare:[],
   projekt:'',inhalt:'',status:'offen',prioritaet:'normal',fertig:false})
 
@@ -387,7 +398,7 @@ test('Staging teilt Inhalte, lässt offene Versandaufträge in Ruhe und versende
 test('Nachricht, Anhang und Benachrichtigung bleiben privat. Fremde Profilkennung wird abgelehnt',async t=>{
   const {a,b,c,post,ursprung}=await starten(t)
   const id='1234567812345678'
-  const bild={id,format:'image/png',inhalt:'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIW2P4//8/AwAI/AL+KDvNAAAAAElFTkSuQmCC'}
+  const bild={id,format:'image/png',inhalt:'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAADElEQVQImWP4//8/AAX+Av5Y8msOAAAAAElFTkSuQmCC'}
   const m={id:randomUUID(),von:'Kai',an:'Lea',inhalt:'privat @Kim ![Foto](bild:'+id+')',zeit:Date.now(),gelesen:[]}
   assert.equal((await schreiben(b,1,'nachrichten',m)).status,401)
   assert.equal((await schreiben(b,2,'nachrichten',m,0,[{...bild,format:'image/jpeg'}])).status,400)
@@ -420,7 +431,7 @@ test('Gruppennachrichten, Bilder und E-Mails sind auf die gewählte Runde beschr
   await d('/anmelden',{mail:adresse,passwort})
   await d('/zweiter-faktor',{code:'123456'})
   assert.equal((await d('/api/mailvorschau',{aktiv:false},konto)).status,200)
-  const bild={id:'1234567812345678',format:'image/png',inhalt:'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIW2P4//8/AwAI/AL+KDvNAAAAAElFTkSuQmCC'}
+  const bild={id:'1234567812345678',format:'image/png',inhalt:'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAADElEQVQImWP4//8/AAX+Av5Y8msOAAAAAElFTkSuQmCC'}
   const m={id:randomUUID(),von:'Kai',an:['Lea','Noa'],inhalt:'Ideenrunde @Kim ![Foto](bild:'+bild.id+')',zeit:Date.now(),gelesen:[]}
   for (const an of [['Lea','Lea'],['Lea','Kai'],['Lea','Unbekannt']]) {
     assert.equal((await schreiben(b,2,'nachrichten',{...m,an})).status,403)
@@ -1255,7 +1266,7 @@ test('v0.1 kann gemeinsame Inhalte bearbeiten, ohne Merkmale von v0.2 zu verlier
   assert.ok(!('vorstellung' in await alt(f.id)))
   const wert=await alt(x.id)
   assert.ok(!('hilfe' in wert))
-  assert.deepEqual(wert.kommentare,[{person:'Kim',zeit,inhalt:'Zweite Fassung'}])
+  assert.deepEqual(wert.kommentare,[{person:'Kim',zeit:kommentar.zeit,inhalt:'Zweite Fassung'}])
   wert.kommentare.push({person:'Kai',zeit:zeit+1,inhalt:'Ich helfe mit.'})
   await pool.query('UPDATE mitte.eintrag SET inhalt=$1,fassung=fassung+1 WHERE id=$2',[wert,x.id])
   const {daten}=await lesen(a)

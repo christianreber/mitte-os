@@ -522,7 +522,14 @@ async function pruefen() {
     await knopf.getByText(/Änderungen gespeichert/).waitFor({timeout: 5000})
     assert.equal(await programm.evaluate(() => globalThis.neustarts), 0)
     await inhalt('window.onbeforeunload = null')
-    await knopf.locator('#neustart').click()
+    try {
+      await knopf.locator('#neustart').click()
+    } catch (fehler) {
+      // Der Neustart schließt die separate Meldung manchmal schon während des Klicks.
+      // Das Hauptfenster muss bestehen bleiben und der Test unten genau einen Aufruf sehen.
+      if (knopf === fenster || !knopf.isClosed() || fenster.isClosed() ||
+          !fehler.message.includes('Target page, context or browser has been closed')) throw fehler
+    }
     await bis(() => programm.evaluate(() => globalThis.neustarts === 1), 'direktem Neustart')
     console.log('Update-Schaltfläche und Schutz vor ungespeicherten Änderungen geprüft.')
   } finally {

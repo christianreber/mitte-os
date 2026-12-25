@@ -1,4 +1,4 @@
-# Datensicherung und Wiederherstellung · v0.1
+# Datensicherung und Wiederherstellung · v0.3
 
 MITTE OS und Staging teilen sich einen Datenbestand. Ein Fehler auf einer der beiden Domains betrifft beide. Die tägliche Sicherung liegt unabhängig von Supabase in einem privaten Amazon-S3-Speicher in Frankfurt.
 
@@ -16,8 +16,8 @@ Der Export enthält personenbezogene Angaben, Bewerbungen und Direktnachrichten.
 ## Ablauf und Kontrolle
 
 1. Der [Sicherungslauf](../apps/staging/sicherung.mjs) prüft beim Start und alle 30 Minuten, ob für den Berliner Kalendertag bereits ein erfolgreicher Stand vorliegt. Zusätzlich zur Datenbanksperre reserviert er den Tag vor dem ersten Upload. Erst nach vollständiger Übertragung wird dieser Eintrag sichtbar. Bei einem Fehler gibt die Datenbank den Tag wieder frei. So kann auch bei zwei zeitgleichen Starts nur ein Lauf den Stand hochladen.
-2. Er schreibt Dateien einzeln, dann die komprimierte Datei `stand.json.gz` in einen eigenen Ordner unter `mitte/JJJJ-MM-TT/`. S3 bestätigt die SHA-256-Prüfsumme jeder Übertragung. Erst anschließend vermerkt die Datenbank den abgeschlossenen Ordner in `mitte.sicherung`. Bei einem Abbruch ignorieren wir den Teilstand und starten beim nächsten Lauf neu.
-3. [GitHub prüft zweimal pro Tag](../.github/workflows/sicherung.yml) um 03:17 und 09:17 Uhr Weltzeit direkt am Produktivdienst den [Tagesstand](https://mitte-os-staging-4ghk.onrender.com/gesundheit/sicherung). Der Aufruf weckt bei Bedarf den Dienst. Die Antwort enthält keine Daten. Bei einer fehlgeschlagenen Prüfung die Meldung in GitHub Actions beachten, die Render-Protokolle auf „Datensicherung fehlgeschlagen“ prüfen, Datenbankzugriff, Dateispeicher und Schreibrechte kontrollieren und den Lauf durch Neustart erneut anstoßen. Danach den Tagesstand nochmals prüfen. Benachrichtigungen für fehlgeschlagene Läufe in GitHub aktivieren.
+2. Er schreibt Dateien einzeln, dann die komprimierte Datei `stand.json.gz` in einen eigenen Ordner unter `mitte/JJJJ-MM-TT/`. S3 bestätigt die SHA-256-Prüfsumme jeder Übertragung. Erst anschließend vermerkt die Datenbank den abgeschlossenen Ordner in `mitte.sicherung`. Fehlt ein Anhang, schreibt der Dienst die übrigen Daten mit der Kennzeichnung `unvollstaendig.json.gz`. Das zählt als Fehler. Bei einem Abbruch ignorieren wir den Teilstand und starten beim nächsten Lauf neu.
+3. [GitHub prüft zweimal pro Tag](../.github/workflows/sicherung.yml) um 03:17 und 09:17 Uhr Weltzeit über die Weiterleitung von mitte.de den [Tagesstand](https://mitte.de/gesundheit/sicherung). Der Aufruf weckt bei Bedarf den Dienst. Die Antwort enthält keine Daten. Bei einer fehlgeschlagenen Prüfung die Meldung in GitHub Actions beachten, die Render-Protokolle auf „Datensicherung fehlgeschlagen“ prüfen, Datenbankzugriff, Dateispeicher und Schreibrechte kontrollieren und den Lauf durch Neustart erneut anstoßen. Danach den Tagesstand nochmals prüfen. Benachrichtigungen für fehlgeschlagene Läufe in GitHub aktivieren.
 4. Ziel ist ein Stand je Tag. Änderungen seit dem letzten erfolgreichen Lauf können verloren gehen. Zeitpläne können sich verzögern. Vor kritischen Umbauten einen gesonderten bestätigten Stand einplanen.
 
 ## Einrichtung
@@ -41,3 +41,13 @@ Die [Probe](../apps/staging/wiederherstellen.mjs) legt eine neue Datenbank mit P
 4. Anzahl der Konten, Einträge und Dateien vergleichen. Beispielhaft eine Aufgabe, zwei Fassungen eines Artikels und einen Anhang prüfen. Bei Abweichungen einen älteren Stand in einer weiteren leeren Umgebung prüfen.
 5. Die Probe überschreibt den laufenden Dienst nie. Erst nach fachlicher Freigabe den geprüften Stand in eine neue Umgebung übernehmen, Medien unter den ursprünglichen Pfaden in einen privaten Speicher zurückspielen und die Anmeldezuordnungen einzeln prüfen. Konten nur entsprechend ihrem vorherigen Status freigeben. Alte Sitzungen und Codes bleiben ungültig. Anmeldung und Zugriffsgrenzen prüfen, dann den Dienst umstellen und zuletzt den Mailversand starten.
 6. Zeitpunkt, Ergebnis und Dauer festhalten. Temporäre Kopien anschließend geschützt entfernen. Monatlich und nach Schemaänderungen wiederholen. `npm run test:staging` prüft zusätzlich mit erfundenen Daten den vollständigen Import, beschädigte Anhänge und erneute Aufrufe.
+
+## Laufende Kontrolle für v0.3
+
+Der [Betriebstest](../.github/workflows/betrieb.yml) prüft zweimal pro Stunde die öffentliche Seite, die Betriebsbereitschaft mit Datenbank und die letzte vollständige Sicherung. Nach 36 Stunden ohne Erfolg schlägt die Prüfung fehl. Für eine E-Mail bei Fehlern in den persönlichen GitHub-Einstellungen Benachrichtigungen für fehlgeschlagene Actions aktivieren und den Empfang prüfen.
+
+Die [monatliche Probe](../.github/workflows/wiederherstellung.yml) läuft am ersten Tag des Monats auf GitHub mit erfundenen Daten. Sie prüft auch einen fehlenden Anhang, einen beschädigten Stand und den Schutz vor einem erneuten Mailversand. Sie kann keine Aussage über den tatsächlichen Inhalt eines S3-Ordners treffen. Der Sicherungsdienst behält reine Schreibrechte.
+
+Für einen echten Tagesstand die lokale Probe mit `npm run sicherung:pruefen -- /pfad/zur/kopie --aufraeumen` starten. Diese Option löscht die von der Probe angelegte Datenbank und ihre Ausgabedateien auch bei einem Prüffehler. Die heruntergeladene Quelle gesondert vom verschlüsselten Rechner entfernen, sobald die Prüfung dokumentiert ist.
+
+Für den Altbestand an Bildern erst nach erfolgreicher Wiederherstellungsprobe den [Bestandsabgleich](../apps/staging/bildbestand.mjs) mit dem entpackten, geprüften Tagesstand und einem befristeten Wartungszugang aufrufen. Ohne Freigabe zählt er die betroffenen Dateien und vergleicht ihre Prüfsummen. Eine Freigabe für genau den Sicherungstag erlaubt einen Austausch. Neue Pfade werden erst nach dem erneuten Lesen der Kopie übernommen. Videos und gesondert normalisierte Profilfotos bleiben unberührt.

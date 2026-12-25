@@ -90,7 +90,7 @@ const gemeinsam = (() => {
     if (vorstellung) angaben.push(['Vorstellung',`<a class="textlink" href="/os/frage/${vorstellung.id}/vorstellungen">${text(vorstellung.titel)}</a>`])
     const kontakt = kontaktliste(konto.kontakt)
     const aktion = konto.konto === profil().id
-      ? profilBearbeiten(icon('stift',16) + 'Profil bearbeiten', 'zeile sekundaer')
+      ? profilBearbeiten(icon('stift',16) + 'Mein Profil bearbeiten', 'zeile sekundaer')
       : `<a class="zeile sekundaer" href="/os/${direkt(konto.name)}">${icon('post',16)}Nachricht schreiben</a>`
     return kopf(`<span class="zeile mitgliedsname">${bild(konto.name)}<span>${text(konto.name)}</span></span>`, aktion) +
       liste(angaben) + (kontakt.length ? abschnitt('Kontakt und Links') + liste(kontakt) : '')
@@ -121,7 +121,7 @@ const gemeinsam = (() => {
     return `<table class="mitgliederliste${zuordnung ? ' mit-teams' : ''}" aria-label="Mitglieder">
       <thead><tr><th scope="col">Name</th>
         ${spalten.map(titel => `<th scope="col">${titel}</th>`).join('')}
-        ${mitPost ? `<th scope="col" class="postspalte" aria-label="${zuordnung ? 'Aktion' : 'Nachricht'}"></th>` : ''}
+        ${mitPost ? `<th scope="col" class="postspalte"><span class="nur-vorlesen">${zuordnung ? 'Aktion' : 'Nachricht'}</span></th>` : ''}
       </tr></thead>
       <tbody>${zeilen}</tbody>
     </table>`

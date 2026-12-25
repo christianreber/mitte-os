@@ -54,7 +54,8 @@ export function hinweismail(ursprung,h,m) {
   const thema=betreff(typ,m,vorname)
   const markierung=typ==='erwaehnung'?h.empfaenger:null
   const titel=direkt?thema:thema+' · '+titelzeile
-  const ziel=ursprung+'/os/'+h.ziel
+  const ziel=ursprung+'/os/'+(m.sammelziel??h.ziel)
+  const sammlung=m.anzahl>1?m.anzahl+(direkt?' neue Nachrichten':' neue Erwähnungen')+' in fünf Minuten. Hier ist die letzte.':''
   const projekt=m.projekt?ursprung+'/os/projekt/'+m.projekt.id:''
   const kontext=projekt?`Projekt <a href="${sicher(projekt)}" style="color:#196858;text-underline-offset:3px">${sicher(m.projekt.titel)}</a> &nbsp; / &nbsp; `:''
   const objekt=direkt?(m.gruppe?'Gruppennachricht':'Direktnachricht'):m.objekt
@@ -67,11 +68,12 @@ export function hinweismail(ursprung,h,m) {
   if (h.art==='antwort' && objekt.startsWith('Feedback')) grund='Du erhältst diese Mail, weil du am Ticket beteiligt bist oder Feedback verwaltest.'
   const ende=fusszeile(ursprung,grund)
   const anhang=m.anhang?m.anhang+' in MITTE OS':''
-  const text=[objekt,projekt && m.projekt.titel+' · '+projekt,titelzeile,
+  const text=[objekt,sammlung,projekt && m.projekt.titel+' · '+projekt,titelzeile,
     [m.name,handlung].filter(Boolean).join(' ')+' · '+datum,m.ergebnis,m.text,anhang,
     ...wechsel.map(([feld,von,nach])=>nach?feld+' · '+von+' → '+nach:feld),
     ...angaben.map(p=>p.join(' · ')),label+' → '+ziel,ende.text].filter(Boolean).join('\n\n')
   const inhalt=`<div style="overflow-wrap:anywhere;word-break:break-word">
+    ${sammlung?'<p>'+sicher(sammlung)+'</p>':''}
     ${titelzeile?`<h1 class="titel" style="font-size:29px;line-height:34px;letter-spacing:-1px;margin:21px 0 23px">${wortlaut(titelzeile,markierung)}</h1>`:'<div style="margin:20px 0 23px;border-top:1px solid #e9e5db"></div>'}
     <table width="100%" role="presentation" cellpadding="0" cellspacing="0"><tr>
       <td style="vertical-align:top;padding-right:13px" width="44">${portraet(m.name,m.foto && 'profil@mitte.de')}</td>

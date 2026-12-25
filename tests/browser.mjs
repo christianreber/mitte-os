@@ -765,7 +765,7 @@ try {
   assert.equal(await a.getAttribute('.profilfoto img:visible','src'),neuesFoto)
   await weg(b,'mitglieder')
   const liste=b.getByRole('table',{name:'Mitglieder'})
-  assert.deepEqual(await liste.getByRole('columnheader').allTextContents(),['Name','Rolle','Karma','Ort','Teams','Unterstützung (optional)',''])
+  assert.deepEqual(await liste.getByRole('columnheader').allTextContents(),['Name','Rolle','Karma','Ort','Teams','Unterstützung (optional)','Aktion'])
   const kim=b.locator('.personenreihe').filter({hasText:'Münster'})
   assert.equal(await kim.locator('img').getAttribute('src'),neuesFoto)
   assert.equal(await kim.locator('a:has(img.person)').getAttribute('href'),'/os/mitglieder/1')

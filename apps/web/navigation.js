@@ -223,7 +223,7 @@ function appLaden() {
 function profilmenue(konto) {
   const punkt = (aktion,symbol,titel)=>knopf(aktion,icon(symbol,16)+titel,'','menuepunkt')
   return `<div class="personenwahl">
-    <button id="profilknopf" data-aktion="profil" aria-label="Kontomenü" aria-expanded="false" aria-controls="profilmenue">
+    <button id="profilknopf" data-aktion="profil" aria-label="${text(konto.name)} · Kontomenü" aria-expanded="false" aria-controls="profilmenue">
       ${bild(konto.name)}<span class="kurz">${text(konto.name)}</span>${icon('obenunten',16)}
     </button>
     <div id="profilmenue" aria-label="Profil" hidden>
@@ -291,7 +291,7 @@ function leisteAufbauen(navigation,konto) {
   }
   navigation.innerHTML=`<div class="marke">
     <a href="/#anfang" aria-label="Mitte, Startseite"><img src="/os/medien/zeichen.webp" alt="">Mitte</a>
-    <button class="suche" data-aktion="suche" aria-haspopup="dialog" aria-keyshortcuts="Meta+k Control+k" title="Suchen und Befehle" aria-label="Suchen und Befehle">${icon('suche',16)} <kbd>⌘ K</kbd></button>
+    <button class="suche" data-aktion="suche" aria-haspopup="dialog" aria-keyshortcuts="Meta+k Control+k" title="Suchen und Befehle" aria-label="Suchen und Befehle · ⌘ K">${icon('suche',16)} <kbd>⌘ K</kbd></button>
     ${taste('menue','seite','Seitenleiste schließen')}</div>
     <div class="gruppen">
       <nav aria-label="Arbeitsbereich">${['start','aufgaben','fragen','entscheidungen','wissen','mitglieder','feedback'].map(ziel=>eintrag(ziel)).join('')}</nav>

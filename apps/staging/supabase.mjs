@@ -1,3 +1,4 @@
+import { bekanntesPasswort } from './passwortschutz.mjs'
 import { randomUUID } from 'node:crypto'
 import { createClient } from '@supabase/supabase-js'
 import { pruefe } from './regeln.mjs'
@@ -13,6 +14,7 @@ export function anbieter(url,oeffentlich,geheim) {
   const dienst=createClient(url,geheim,optionen)
   const admin=dienst.auth.admin
   return {
+    bekanntesPasswort,
     async registrieren(email,password) {
       return daten(await admin.createUser({email,password,email_confirm:true})).user.id
     },

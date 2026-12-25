@@ -228,3 +228,26 @@ test('Der Anwendungsdienst darf Bewerbungen bearbeiten, den Verlauf aber nicht �
     db.release()
   }
 })
+
+test('Bewerbungsformular prüft die Adresse vor dem Upload und verbraucht jeden Beleg einmal',async t=>{
+  const u=await pruefumgebung(t)
+  const mail='testperson@example.org'
+  const senden=(weg,felder,beleg)=>fetch(u.ort+'/api/bewerben/'+weg,{method:'POST',
+    headers:{origin:u.ursprung,...(felder instanceof FormData?{}:{'content-type':'application/json'}),...(beleg?{'X-Mitte-Bewerbung':beleg}:{})},
+    body:felder instanceof FormData?felder:JSON.stringify(felder)})
+  const f=new FormData()
+  f.set('mail',mail)
+  f.set('name','Testperson')
+  f.set('inhalt','Ich möchte beim Testen helfen.')
+  assert.equal((await senden('einreichen',f)).status,401)
+  assert.equal((await senden('code',{mail})).status,204)
+  const code=u.post.at(-1).text.match(/\d{6}/)[0]
+  assert.equal((await senden('pruefen',{mail,code:'000000'})).status,401)
+  const {beleg}=await (await senden('pruefen',{mail,code})).json()
+  assert.equal((await senden('pruefen',{mail,code})).status,401)
+  f.set('mail','andere@example.org')
+  assert.equal((await senden('einreichen',f,beleg)).status,401)
+  f.set('mail',mail)
+  const beide=await Promise.all([senden('einreichen',f,beleg),senden('einreichen',f,beleg)])
+  assert.deepEqual(beide.map(r=>r.status).sort(),[204,401])
+})

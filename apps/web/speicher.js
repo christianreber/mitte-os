@@ -339,6 +339,11 @@ async function speichern() {
         },'Neu laden')
         return
       }
+      if (antwort.status===503 && antwort.headers?.get('X-Mitte-Referenz')) {
+        offen=true
+        fehlerZeigen('Änderungen noch nicht gespeichert. Referenz '+antwort.headers.get('X-Mitte-Referenz'),sichern,'Erneut versuchen')
+        return
+      }
       if (!antwort.ok) throw new Error('Speichern fehlgeschlagen')
       const ergebnis=await antwort.json()
       abgleich++
@@ -349,7 +354,17 @@ async function speichern() {
             wert.nummer=ergebnis.nummern[wert.id]
             aufgaben.find(a=>a.id===wert.id).nummer=wert.nummer
           }
-          grundstand.set(bereich+'/'+wert.id,JSON.stringify(wert))
+          // Eine weitere Eingabe während der Übertragung darf nicht verloren gehen.
+          const key=bereich+'/'+wert.id
+          const zeiten=ergebnis.zeiten?.[key]
+          if (zeiten) {
+            const lokal=daten[bereich].find(e=>e.id===wert.id)
+            for (const [feld,i,vorher,zeit] of zeiten) for (const eintrag of [wert,lokal]) {
+              const ziel=!feld?eintrag:feld==='hilfe'?eintrag?.hilfe:eintrag?.[feld]?.[i]
+              if (ziel?.zeit===vorher) ziel.zeit=zeit
+            }
+          }
+          grundstand.set(key,JSON.stringify(wert))
         }
         // Erst nach dem nächsten vollständigen Lesen sind auch parallele Änderungen sichtbar.
       } else version=ergebnis.version

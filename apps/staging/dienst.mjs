@@ -1,3 +1,4 @@
+import { besucher, protokoll } from './anfrageschutz.mjs'
 import { appDownloads } from '../api/app-download.mjs'
 import { mcpZugang, maschinenwege } from './mcp-zugang.mjs'
 import { mcpAnfrage } from './mcp.mjs'
@@ -43,7 +44,7 @@ const meldungen={
   429:'Zu viele Versuche. Bitte warte zehn Minuten.'
 }
 
-export function dienst({pool,postschluessel,anbieter,speicher,versand,anschrift,ursprung,links=ursprung,testbetrieb=false,
+export function dienst({pool,weiterleitung,postschluessel,anbieter,speicher,versand,anschrift,ursprung,links=ursprung,testbetrieb=false,
   passkeys={ursprung,domain:new URL(ursprung).hostname}}) {
   // Im Testbetrieb weder neue Versandaufträge erzeugen noch den gemeinsamen Postausgang abarbeiten.
   if (testbetrieb) versand={erlaubt:()=>false}
@@ -78,9 +79,16 @@ export function dienst({pool,postschluessel,anbieter,speicher,versand,anschrift,
       const {method,headers}=req
       const lesenAnfrage=method==='GET' || method==='HEAD'
       pruefe(url.origin===ursprung,403)
+      // Nur die lesende Betriebsprüfung des Hosts bleibt ohne Weiterleitung erreichbar.
+      const ip=pfad==='/gesundheit' && lesenAnfrage?undefined:besucher(req,weiterleitung)
       const maschine=maschinenwege.has(pfad)
       if (maschine) pruefe(headers.origin===undefined || headers.origin===ursprung,403)
       else pruefe(lesenAnfrage || (['POST','PUT'].includes(method) && headers.origin===ursprung),403)
+      if (pfad==='/gesundheit/letzte-sicherung' && lesenAnfrage) {
+        pruefe(!testbetrieb,404)
+        const {rowCount}=await pool.query("SELECT 1 FROM mitte.sicherung WHERE abgeschlossen>now()-interval '36 hours' LIMIT 1")
+        return rowCount?antwort(200,'Gesichert'):antwort(503,'Ausstehend')
+      }
       if (pfad==='/gesundheit/sicherung' && lesenAnfrage) {
         pruefe(!testbetrieb,404)
         const {rowCount}=await pool.query("SELECT 1 FROM mitte.sicherung WHERE tag=(now() AT TIME ZONE 'Europe/Berlin')::date")
@@ -160,7 +168,7 @@ export function dienst({pool,postschluessel,anbieter,speicher,versand,anschrift,
       }
       if (pfad==='/api/passkeys/anmelden') {
         pruefe(method==='PUT')
-        const {optionen,vorstufe}=await konto.passkeyBeginnen(req.socket.remoteAddress)
+        const {optionen,vorstufe}=await konto.passkeyBeginnen(ip)
         // Passkey-Vorschläge dürfen einen bereits angeforderten App-Code nicht verdrängen.
         res.setHeader('Set-Cookie',cookie('passkey',vorstufe,300))
         return json(optionen)
@@ -176,12 +184,15 @@ export function dienst({pool,postschluessel,anbieter,speicher,versand,anschrift,
         pruefe(method==='POST')
         if (pfad==='/api/bewerben/einreichen') {
           pruefe(headers['content-type']?.startsWith('multipart/form-data'))
-          await post.einreichen(Object.fromEntries(await profilFormular(req)))
+          const beleg=headers['x-mitte-bewerbung']
+          post.freigabe(beleg)
+          await post.einreichen(Object.fromEntries(await profilFormular(req)),beleg)
         } else {
           pruefe(headers['content-type']?.split(';')[0]==='application/json')
           let f
-          try { f=JSON.parse(await lesen(req,192*1024)) } catch { pruefe(false) }
-          if (pfad==='/api/bewerben/code') await post.codeSenden(f?.mail,req.socket.remoteAddress)
+          try { f=JSON.parse(await lesen(req,pfad==='/api/bewerben/post'?192*1024:pfad==='/api/bewerben/antwort'?128*1024:2048)) } catch { pruefe(false) }
+          if (pfad==='/api/bewerben/code') await post.codeSenden(f?.mail,ip)
+          else if (pfad==='/api/bewerben/pruefen') return json({beleg:post.bestaetigen(f)})
           else if (pfad==='/api/bewerben/antwort') await post.antwort(f)
           else if (pfad==='/api/bewerben/post') await post.empfangen(f)
           else pruefe(false,404)
@@ -331,7 +342,7 @@ export function dienst({pool,postschluessel,anbieter,speicher,versand,anschrift,
       if (mitBild && !lesenAnfrage) pruefe(wert('bestaetigung'),401)
       const felder=lesenAnfrage?null:Object.fromEntries(mitBild?await profilFormular(req):new URLSearchParams(await lesen(req,8192)))
       if (felder && pfad==='/verwaltung') pruefe((await konto.sitzung(keks))?.verwaltung,403)
-      const ergebnis=await konto.bearbeiten({url,profil,felder,keks,vorstufe,passkeyAbfrage:wert('passkey'),nachweis:wert('bestaetigung'),ip:req.socket.remoteAddress,browser:headers['user-agent']})
+      const ergebnis=await konto.bearbeiten({url,profil,felder,keks,vorstufe,passkeyAbfrage:wert('passkey'),nachweis:wert('bestaetigung'),ip,browser:headers['user-agent']})
       if (typeof ergebnis==='string') return html(ergebnis)
       const cookies=[]
       for (const [feld,name,dauer] of [['keks','sitzung',sitzungsdauer],['vorstufe','anmeldung',300],['nachweis','bestaetigung',600]]) {
@@ -344,8 +355,9 @@ export function dienst({pool,postschluessel,anbieter,speicher,versand,anschrift,
       return weiter(ergebnis.ziel)
     } catch (e) {
       const status=e instanceof ZodError?400:e.code==='ENOENT'?404:e.code==='23505'?409:meldungen[e.status]?e.status:503
-      if (status===503) console.error('Staging-Anfrage fehlgeschlagen',e.name)
-      const meldung=meldungen[status]||'Der Dienst ist vorübergehend nicht erreichbar.'
+      const referenz=status===503?protokoll(req,e,testbetrieb):null
+      if (referenz) res.setHeader('X-Mitte-Referenz',referenz)
+      const meldung=meldungen[status]||'Der Dienst ist vorübergehend nicht erreichbar. Referenz '+referenz
       if (req.url.startsWith('/api/')) return antwort(status,meldung)
       return html(seite('Bitte prüfen',`<p role="alert">${meldung}</p><p><a href="/">Zur Startseite</a></p>`),status)
     }

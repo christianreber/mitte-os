@@ -1,4 +1,5 @@
 import { registrierung } from './profil.mjs'
+import {migrationen} from '../apps/staging/migrationen.mjs'
 import pg from 'pg'
 import { randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
@@ -30,6 +31,7 @@ export async function pruefumgebung(t,port=0,geschlossen=false,testbetrieb=false
   const schema=await readFile(new URL('../apps/staging/schema.sql',import.meta.url),'utf8')
   await pool.query(schema)
   await pool.query(schema)
+  await migrationen(pool,{anwenden:true})
   const post=[],konten=new Map(),dateien=new Map(),faktoren=new Set()
   const speicher={
     async schreiben(b){dateien.set(b.pfad,b.puffer)},

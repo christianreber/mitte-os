@@ -119,3 +119,11 @@ Die dauerhaften Zweige sind `main` und `staging`. Benenne kurzlebige Arbeitszwei
 [GitHub Actions](.github/workflows/pruefen.yml) prüft Pull Requests und beide Zweige mit einer eigenen Datenbank und Chrome. Nur ein erfolgreicher Lauf auf `staging` darf die Testversion veröffentlichen. Die [Betriebsanleitung](dokumentation/staging.md) erklärt die Versionskontrolle und den getrennten Schritt für den Livebetrieb.
 
 Welche Aufgabe würdest du mit MITTE OS gern gemeinsam lösen? [Teile deine Idee oder deinen Einwand auf GitHub.](https://github.com/christianreber/mitte-os/issues)
+
+## Lizenz
+
+Die Lizenz von MITTE OS ist noch offen. Das Kernteam entscheidet darüber in MIT-03. Für eingebundene Bibliotheken und andere fremde Inhalte gelten deren eigene Lizenzen.
+
+## Größere Änderungen prüfen
+
+Die [Freigabecheckliste](dokumentation/freigabe.md) beschreibt den Prüfweg für beide Dienste und die gemeinsame Datenbank. Die freiwillige Lastprobe verwendet ausschließlich erfundene Daten.

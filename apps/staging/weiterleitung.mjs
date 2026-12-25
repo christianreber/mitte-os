@@ -14,7 +14,7 @@ function ruecksprung(url, method, ort) {
 }
 
 export default {
-  async fetch(anfrage) {
+  async fetch(anfrage,umgebung={}) {
     const url=new URL(anfrage.url)
     const {method,body}=anfrage
     const schreiben=method==='POST'||method==='PUT'
@@ -27,6 +27,11 @@ export default {
     const headers=new Headers()
     for (const name of mcp?['Accept','Content-Type','Authorization','MCP-Protocol-Version','Mcp-Method','Mcp-Name']:['Content-Type','Range','X-Mitte-Profil']) {
       if (anfrage.headers.has(name)) headers.set(name,anfrage.headers.get(name))
+    }
+    if (umgebung.MITTE_WEITERLEITUNG) {
+      headers.set('X-Mitte-Herkunft',umgebung.MITTE_WEITERLEITUNG)
+      const ip=anfrage.headers.get('CF-Connecting-IP')
+      if (ip) headers.set('X-Mitte-Besucher',ip)
     }
     if (schreiben) headers.set('Origin',ziel)
     const statisch = !schreiben && /^\/os\/(?:[\w-]+\/)*[\w.-]+\.(js|css|svg|woff2|webp|png)$/.test(url.pathname) &&

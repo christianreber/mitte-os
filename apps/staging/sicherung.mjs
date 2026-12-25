@@ -41,11 +41,19 @@ export function sichern(pool,speicher,schreiben) {
     // deshalb vor dem ersten Upload reservieren. Sichtbar wird er erst mit COMMIT.
     await db.query('INSERT INTO mitte.sicherung(tag,pfad,dateien,eintraege) VALUES ($1,$2,$3,$4)',
       [tag,pfad,daten.bild.length,daten.eintrag.length])
+    const fehlend=[]
     for (const b of daten.bild) {
-      const inhalt=await speicher.lesen(b.pfad)
-      if (!inhalt?.length) throw new Error('Anhang fehlt.')
+      let inhalt
+      try { inhalt=await speicher.lesen(b.pfad) }
+      catch { /* Andere Anhänge weiterhin sichern. */ }
+      if (!inhalt?.length) { fehlend.push(b.id); continue }
       await schreiben(pfad+'dateien/'+b.id,inhalt)
       daten.pruefsummen[b.id]=pruefsumme(inhalt)
+    }
+    if (fehlend.length) {
+      await schreiben(pfad+'unvollstaendig.json.gz',gzipSync(JSON.stringify({...daten,fehlend})))
+      // Die Reservierung wird zurückgenommen. Der Tageslauf versucht es erneut.
+      throw new Error('Anhang fehlt. Sicherung unvollständig.')
     }
     // Erst diese Datei macht den Ordner zu einem vollständigen Wiederherstellungspunkt.
     await schreiben(pfad+'stand.json.gz',gzipSync(JSON.stringify(daten)))

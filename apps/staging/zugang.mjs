@@ -1,3 +1,4 @@
+import { wartezeiten } from './anfrageschutz.mjs'
 import { einladung } from '../api/einladung.mjs'
 import { codemail } from '../api/kontomails.mjs'
 import { profilFelder, profilPruefen } from '../api/profil.mjs'
@@ -111,6 +112,7 @@ export function seite(titel,inhalt) {
 export function zugang(pool,anbieter,versand,ursprung,speicher,testbetrieb=false,webauthn={ursprung,domain:new URL(ursprung).hostname}) {
   const offen=new Map()
   const versuche=new Map()
+  const versuchen=wartezeiten()
   function begrenzen(schluessel,maximum) {
     const jetzt=Date.now()
     for (const liste of [offen,versuche]) for (const [k,v] of liste) if (jetzt>=v.bis) liste.delete(k)
@@ -259,6 +261,13 @@ export function zugang(pool,anbieter,versand,ursprung,speicher,testbetrieb=false
     if (!pw.success) return erneut(400,'Dein Passwort muss 12 bis 256 Zeichen lang sein.')
     const profil=neu?await profilPruefen(felder):null
     if (profil?.fehler) return erneut(400,profil.fehler)
+    if (anbieter.bekanntesPasswort) {
+      try {
+        if (await anbieter.bekanntesPasswort(pw.data)) return erneut(400,'Dieses Passwort ist aus einem Datenleck bekannt. Bitte wähle ein anderes.')
+      } catch {
+        return erneut(503,'Die Passwortprüfung ist gerade nicht erreichbar. Bitte versuche es gleich noch einmal.')
+      }
+    }
     const foto=neu?{id:kennung().slice(0,16),pfad:kennung(),format:'image/jpeg',puffer:profil.puffer}:null
     let hochgeladen=false
     try {
@@ -394,10 +403,10 @@ export function zugang(pool,anbieter,versand,ursprung,speicher,testbetrieb=false
       const mail=adresse.parse(felder.mail)
       begrenzen('ip'+ip,90)
       try {
-        return await anmeldungBeginnen(mail,felder.passwort,felder.weiter)
+        return await versuchen(ip+'|'+mail,()=>anmeldungBeginnen(mail,felder.passwort,felder.weiter))
       } catch (e) {
         if (![401,429].includes(e.status)) throw e
-        const grund=e.status===429?'Zu viele Versuche. Bitte warte zehn Minuten.':'Prüfe deine E-Mail-Adresse und dein Passwort.'
+        const grund=e.sekunden?'Bitte warte noch '+e.sekunden+(e.sekunden===1?' Sekunde.':' Sekunden.'):e.status===429?'Zu viele Versuche. Bitte warte zehn Minuten.':'Prüfe deine E-Mail-Adresse und dein Passwort.'
         return {status:e.status,html:anmelden(felder.weiter,mail,grund)}
       }
     }
@@ -407,8 +416,8 @@ export function zugang(pool,anbieter,versand,ursprung,speicher,testbetrieb=false
       if (v?.challenge || (!v && offen.get(passkeyAbfrage)?.challenge)) return {ziel:'/anmelden'}
       const neustart=()=>{
         offen.delete(vorstufe)
-        const grund=v?.versuche>=5?'Zu viele falsche Codes.':'Die Anmeldung ist abgelaufen.'
-        return {status:401,html:anmelden(v?.weiter,v?.k.mail,grund+' Bitte melde dich erneut an.')}
+        const grund=!v?'Die Anmeldung wurde unterbrochen.':v.versuche>=5?'Zu viele falsche Codes.':'Die Anmeldung ist abgelaufen.'
+        return {status:401,vorstufe:'',html:anmelden(v?.weiter,v?.k.mail,grund+' Bitte melde dich erneut an.')}
       }
       if (!v || v.bis<=Date.now() || v.versuche>=5) return neustart()
       if (!felder) return !testbetrieb && !v.tausch && (v.k.wechsel || url.searchParams.has('hilfe'))?hilfe():appcode(v,'',testbetrieb)

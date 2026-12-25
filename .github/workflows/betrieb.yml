@@ -1,0 +1,25 @@
+name: Website, Anwendung und letzte Sicherung prüfen
+on:
+  schedule:
+    - cron: '12,42 * * * *'
+  workflow_dispatch:
+permissions: {}
+jobs:
+  pruefen:
+    if: github.repository == 'christianreber/mitte-os' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Öffentliche Seite, Datenbank und Alter der Sicherung kontrollieren
+        run: |
+          for versuch in {1..3}; do
+            if curl -fsS --max-time 15 https://mitte.de/ > "$RUNNER_TEMP/seite" &&
+               grep -qi '<title>.*mitte' "$RUNNER_TEMP/seite" &&
+               curl -fsS --max-time 25 https://mitte.de/gesundheit | grep -Fxq 'Bereit' &&
+               curl -fsS --max-time 25 https://mitte.de/gesundheit/letzte-sicherung | grep -Fxq 'Gesichert'; then
+              exit 0
+            fi
+            sleep 10
+          done
+          echo 'Website oder Datenbank nicht bereit oder seit 36 Stunden keine vollständige Sicherung.'
+          exit 1
