@@ -5,7 +5,7 @@ const {mkdtempSync, writeFileSync, existsSync, mkdirSync, rmSync} = require('nod
 const {join} = require('node:path')
 const {tmpdir} = require('node:os')
 const {zuruecksetzen} = require('../profil.cjs')
-const {registrieren, altTaste, passkeyAuswahl, startadresse, verknuepfungen, kennung, mitteilungsId, beschreibung} = require('../windows.cjs')
+const {registrieren, altTaste, passkeyAuswahl, startadresse, verknuepfungen, kennung, mitteilungsId, beschreibung, fenstersymbol} = require('../windows.cjs')
 const {aktualisierung} = require('../aktualisierung.cjs')
 
 test('Die Windows-Taskleiste trennt Electron-Testfenster von der installierten App', () => {
@@ -23,6 +23,57 @@ test('Die Windows-Taskleiste trennt Electron-Testfenster von der installierten A
   assert.ok(entwicklung.kennung)
   assert.notEqual(entwicklung.kennung, kennung)
   assert.equal(entwicklung.mitteilungsId, undefined)
+})
+
+test('Die Taskleiste zeigt die Vorschau und nach Abbruch das bisherige Symbol samt Nachrichten', () => {
+  const schritte = []
+  let sichtbar = false
+  const anzeige = fenstersymbol({
+    isVisible: () => sichtbar, isMinimized: () => false,
+    setSkipTaskbar: wert => schritte.push(wert),
+    setAppDetails({appId, appIconPath, appIconIndex}) {
+      assert.equal(appId, 'mitte.test')
+      assert.equal(appIconIndex, 0)
+      schritte.push('Leiste ' + appIconPath)
+    },
+    setIcon: pfad => schritte.push('Fenster ' + pfad),
+    setOverlayIcon: (bild, text) => schritte.push([bild, text])
+  }, 'mitte.test')
+  anzeige.setzen('6.ico')
+  assert.deepEqual(schritte.splice(0), ['Leiste 6.ico', 'Fenster 6.ico'])
+  sichtbar = true
+  anzeige.markieren('neu.png', 'Eine Nachricht')
+  for (const bild of ['2.ico', '3.ico', '4.ico', '5.ico', '6.ico']) {
+    schritte.length = 0
+    anzeige.setzen(bild)
+    anzeige.setzen(bild)
+    assert.deepEqual(schritte, [true, 'Leiste ' + bild, 'Fenster ' + bild, false, ['neu.png', 'Eine Nachricht']])
+  }
+  anzeige.markieren(null, '')
+  schritte.length = 0
+  anzeige.setzen('2.ico')
+  assert.deepEqual(schritte, [true, 'Leiste 2.ico', 'Fenster 2.ico', false])
+})
+
+test('Auch bei fehlenden Rechten bleibt das Fenster in der Taskleiste und die Vorschau lässt sich wiederholen', () => {
+  const schritte = []
+  let gesperrt = false
+  const fenster = {
+    isVisible: () => true, isMinimized: () => false,
+    setSkipTaskbar: wert => schritte.push(wert),
+    setAppDetails() { if (gesperrt) throw new Error('Zugriff fehlt') },
+    setIcon: bild => schritte.push(bild)
+  }
+  const anzeige = fenstersymbol(fenster, 'mitte.test')
+  anzeige.setzen('6.ico')
+  gesperrt = true
+  assert.throws(() => anzeige.setzen('3.ico'), /Zugriff fehlt/)
+  gesperrt = false
+  anzeige.setzen('3.ico')
+  assert.deepEqual(schritte, ['6.ico', true, false, true, '3.ico', false])
+  gesperrt = true
+  fenstersymbol(fenster).setzen('4.ico')
+  assert.equal(schritte.at(-1), '4.ico')
 })
 
 test('Nur Alt allein öffnet das Menü, auch bei Tastenwiederholung nur einmal', () => {
