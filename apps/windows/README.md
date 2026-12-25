@@ -82,12 +82,32 @@ Die Windows-Prüfung in GitHub Actions ist für [x64 und ARM64](https://docs.git
 
 Die lokale Testversion ist unsigniert. Der kleine Starter arbeitet mit den beigelegten Dateien. Die Windows-Updateprüfung ist deaktiviert.
 
-Der normale Paketbau bleibt auch auf einem eingerichteten Signierrechner unsigniert. Für die signierte Fassung auf Windows mit PowerShell 7 den exakten Zertifikatsnamen (CN) als `MITTE_WINDOWS_HERAUSGEBER` setzen. Zwei Wege stehen zur Verfügung.
+Der normale Paketbau bleibt auch auf einem eingerichteten Signierrechner unsigniert. Die Windows-Signatur und der Schlüssel für die Versionsliste der Beta haben getrennte Aufgaben. Der Windows-Signaturdienst benötigt keinen Zugriff auf den Beta-Schlüssel.
+
+### Certum mit SimplySign
+
+Für [Standard Code Signing in the Cloud](https://shop.certum.eu/standard-code-signing-in-the-cloud.html?___store=certum_en) die [Identität bei Certum bestätigen](https://support.certum.eu/en/code-signing-required-documents/) und [SimplySign auf dem Telefon und SimplySign Desktop auf Windows einrichten](https://support.certum.eu/en/installation-of-the-simplysign-applications/). Bei einer Ausstellung auf eine Privatperson erscheint deren Name als Herausgeber. Vor einem späteren Wechsel zu einer Organisation den Übergang für die Updateprüfung planen.
+
+Nach der Anmeldung in SimplySign Desktop im Stammverzeichnis mit PowerShell 7 ausführen.
+
+```powershell
+& .\apps\windows\certum-vorbereiten.ps1
+```
+
+Das Skript sucht im persönlichen Windows-Speicher ein zeitlich gültiges Certum-Zertifikat für Codesignaturen mit privatem Schlüssel. Bei mehreren Treffern den gewünschten Fingerabdruck aus `certmgr.msc` mit `-Fingerabdruck` angeben. Den angezeigten Herausgeber kontrollieren. Die Auswahl gilt nur für diese PowerShell. Der Befehl erzeugt keine Pakete und löst keine Signatur aus.
+
+Der Paketbau verwendet `MITTE_WINDOWS_ZERTIFIKAT` zur Auswahl und zur Prüfung der fertigen Dateien. Die Signatur verwendet SHA-256. Die App prüft bei Updates den Herausgeber aus `MITTE_WINDOWS_HERAUSGEBER`. Damit kann das Zertifikat unter demselben Namen erneuert werden.
+
+### Weitere Signaturwege
+
+Für andere Signaturwege in einer neuen PowerShell den exakten Zertifikatsnamen (CN) als `MITTE_WINDOWS_HERAUSGEBER` setzen.
 
 - Für [Microsoft Artifact Signing](https://learn.microsoft.com/en-us/azure/artifact-signing/quickstart) die Identität des Herausgebers bestätigen, ein öffentlich vertrauenswürdiges Zertifikatsprofil einrichten und der Build-Identität das Signieren für dieses Profil erlauben. Die authentifizierte Build-Umgebung stellt `MITTE_SIGNATUR_ENDPUNKT`, `MITTE_SIGNATUR_KONTO` und `MITTE_SIGNATUR_PROFIL` bereit. Electron Builder verwendet dafür sein Azure-Signaturmodul.
 - Für ein lokales Zertifikat die drei Dienstvariablen weglassen. Der Paketbau sucht den Herausgeber im Windows-Zertifikatsspeicher. Alternativ unterstützt Electron Builder `WIN_CSC_LINK` mit `WIN_CSC_KEY_PASSWORD`. Geheimnisse gehören ausschließlich in die geschützte Build-Umgebung.
 
-Vor dem Bau in [package.json](package.json) die dreiteilige technische `version` und die öffentliche `mitteVersion` kontrollieren. Für jedes Update muss die technische Version steigen. In `apps/desktop` mit `npm run paket:windows-signiert` beide Architekturen zusammen bauen. Dieser Befehl startet die Signierung. Er veröffentlicht nichts. Der Paketbau verlangt signierte Apps, Deinstallationsprogramme, beide NSIS-Installer und den Starter. Anschließend prüft er Paketinhalt, Updatekanal, Herausgeber, Signaturen und Zeitstempel von Apps, Installern und Starter. Das Ergebnis liegt unter `ausgabe/windows/Signiert/Freigabe-<Version>`.
+### Signierte Pakete erstellen
+
+Vor dem Bau in [package.json](package.json) die dreiteilige technische `version` und die öffentliche `mitteVersion` kontrollieren. Für jedes Update muss die technische Version steigen. In derselben PowerShell in `apps/desktop` mit `npm run paket:windows-signiert` beide Architekturen zusammen bauen. Dieser Befehl startet die Signierung. Er veröffentlicht nichts. Der Paketbau verlangt signierte Apps, Deinstallationsprogramme, beide NSIS-Installer und den Starter. Anschließend prüft er Paketinhalt, Updatekanal, Herausgeber, Signaturen und Zeitstempel von Apps, Installern und Starter. Das Ergebnis liegt unter `ausgabe/windows/Signiert/Freigabe-<Version>`.
 
 Für die Abnahme zwei signierte Versionen in einer isolierten Prüfung verwenden. Auf x64 und ARM64 mit einem Testkonto Installation, Versionswechsel, Downloadabbruch, Wiederholung, Deinstallation und erneute Installation prüfen. Auch den Herausgeber der installierten `Uninstall Mitte.exe` prüfen. Bei minimierter App und nach Klick auf das X müssen Benachrichtigungen ohne Nachrichteninhalt eintreffen. Der Klick soll das richtige Gespräch öffnen. Die lokalen Update-Tests verwenden einen HTTP-Dienst auf 127.0.0.1 und simulieren die Zertifikatsprüfung. Sie führen keine heruntergeladene Datei aus.
 
