@@ -35,6 +35,21 @@ test('Ein fehlgeschlagener Upload gibt den Tag für den nächsten Versuch frei',
   assert.equal(await sichern(u.pool,u.speicher,async()=>{}),true)
 })
 
+test('Wiederherstellung behält die Kontokennung bei einem neu vergebenen Namen',async t=>{
+  const u=await pruefumgebung(t),ziel=await pruefumgebung(t)
+  await u.pool.query("INSERT INTO mitte.konto(mail,name,uid) VALUES ('ada@example.org','Ada',$1)",[randomUUID()])
+  const id=randomUUID()
+  await u.pool.query("INSERT INTO mitte.eintrag(bereich,id,fassung,autor,inhalt) VALUES ('fragen',$1,1,1,$2)",
+    [id,{id,person:'Ada',titel:'Ada'}])
+  await u.pool.query("UPDATE mitte.konto SET name='Ada Neu' WHERE id=1")
+  await u.pool.query("INSERT INTO mitte.konto(mail,name,uid) VALUES ('neu@example.org','Ada',$1)",[randomUUID()])
+  const archiv=new Map()
+  await sichern(u.pool,u.speicher,async (name,puffer)=>archiv.set(name.split('/').at(-1),puffer))
+  await wiederherstellen(ziel.pool,name=>archiv.get(name),ziel.speicher)
+  const {rows:[eintrag]}=await ziel.pool.query('SELECT bezuege FROM mitte.eintrag WHERE id=$1',[id])
+  assert.deepEqual(eintrag.bezuege,{Ada:1})
+})
+
 test('Tagesstand mit Historie, Medien und Konten ist vollständig und nur getrennt wiederherstellbar',async t=>{
   const u=await pruefumgebung(t)
   const ziel=await pruefumgebung(t)
@@ -84,6 +99,45 @@ test('Tagesstand mit Historie, Medien und Konten ist vollständig und nur getren
   assert.equal((await wert("INSERT INTO mitte.konto(mail) VALUES('neu@example.org') RETURNING id")).id,3)
 })
 
+test('Ein neues Bild oder eine falsche Prüfsumme stoppt den Lauf vor dem ersten Austausch',async t=>{
+  const {bildbestand}=await import('../apps/staging/bildbestand.mjs')
+  const {default:sharp}=await import('sharp')
+  const {gunzipSync}=await import('node:zlib')
+  const {pool,speicher,dateien}=await pruefumgebung(t)
+  await pool.query("INSERT INTO mitte.konto(mail) VALUES('probe@example.org')")
+  const id=randomUUID()
+  await pool.query("INSERT INTO mitte.eintrag(bereich,id,autor,inhalt,fassung) VALUES('fragen',$1,1,'{}',1)",[id])
+  const png=await sharp({create:{width:8,height:5,channels:4,background:'blue'}})
+    .withMetadata().png().toBuffer()
+  const hinzufuegen=async nr=>{
+    const pfad=randomUUID()
+    dateien.set(pfad,png)
+    await pool.query("INSERT INTO mitte.bild(id,bereich,eintrag,format,pfad) VALUES($1,'fragen',$2,'image/png',$3)",
+      [nr.repeat(16),id,pfad])
+  }
+  await hinzufuegen('a')
+  await hinzufuegen('b')
+  let stand
+  await sichern(pool,speicher,async (name,bytes)=>{if (name.endsWith('stand.json.gz')) stand=JSON.parse(gunzipSync(bytes))})
+  const freigabe=stand.tag
+  const vorher=new Map(dateien)
+  const falsch={...stand.pruefsummen,['b'.repeat(16)]:'abweichend'}
+  await assert.rejects(bildbestand(pool,speicher,{...stand,pruefsummen:falsch},{freigabe}),/stimmt nicht/)
+  assert.deepEqual(dateien,vorher)
+  // Ein späteres Profilfoto und ein Video gehören nicht zur Bildbereinigung.
+  await pool.query("INSERT INTO mitte.eintrag(bereich,id,autor,inhalt,fassung) VALUES('profil',$1,1,'{}',1)",[id])
+  await pool.query(`INSERT INTO mitte.bild(id,bereich,eintrag,format,pfad) VALUES
+    ('1111111111111111','profil',$1,'image/jpeg',$2),('2222222222222222','fragen',$1,'video/mp4',$3)`,
+    [id,randomUUID(),randomUUID()])
+  assert.deepEqual(await bildbestand(pool,speicher,stand),{geprueft:2,abweichend:2,ersetzt:0,uebersprungen:0})
+  assert.deepEqual(dateien,vorher)
+  await hinzufuegen('c')
+  const aktuell=new Map(dateien)
+  await assert.rejects(bildbestand(pool,speicher,stand),/nicht gesichert/)
+  await assert.rejects(bildbestand(pool,speicher,stand,{freigabe}),/nicht gesichert/)
+  assert.deepEqual(dateien,aktuell)
+})
+
 test('Bilder erst nach passender Freigabe austauschen und Sicherung vorab vergleichen',async t=>{
   const {bildbestand}=await import('../apps/staging/bildbestand.mjs')
   const {default:sharp}=await import('sharp')
@@ -98,7 +152,7 @@ test('Bilder erst nach passender Freigabe austauschen und Sicherung vorab vergle
   let stand
   await sichern(pool,speicher,async (name,bytes)=>{if (name.endsWith('stand.json.gz')) stand=JSON.parse(gunzipSync(bytes))})
   const freigabe=stand.tag
-  assert.equal((await bildbestand(pool,speicher,stand)).ersetzt,0)
+  assert.deepEqual(await bildbestand(pool,speicher,stand),{geprueft:1,abweichend:1,ersetzt:0,uebersprungen:0})
   await assert.rejects(bildbestand(pool,speicher,stand,{freigabe:'falscher Tag'}),/Freigabe/)
   await assert.rejects(bildbestand(pool,speicher,{...stand,pruefsummen:{}},{freigabe}),/stimmt nicht/)
   assert.equal(dateien.get(pfad),datei)
@@ -107,5 +161,6 @@ test('Bilder erst nach passender Freigabe austauschen und Sicherung vorab vergle
   const neu=(await pool.query('SELECT pfad FROM mitte.bild')).rows[0].pfad
   const meta=await sharp(dateien.get(neu)).metadata()
   assert.deepEqual([meta.width,meta.height,meta.exif],[15,12,undefined])
-  assert.equal((await bildbestand(pool,speicher,stand,{freigabe})).uebersprungen,1)
+  await assert.rejects(bildbestand(pool,speicher,stand,{freigabe}),/nicht gesichert/)
+  assert.deepEqual([...dateien.keys()],[neu])
 })
