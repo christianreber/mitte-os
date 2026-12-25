@@ -56,7 +56,7 @@ Unter [MCP-Verbindungen](https://mitte.de/os/verbindungen) kannst du jede App ei
 
 **Ohne Teammitgliedschaft.** Bist du verantwortlich, aber nicht im Team, kannst du das Projekt weder bearbeiten noch die Verantwortung zurückgeben. Bitte jemanden aus dem Team oder die Verwaltung darum. Bei einem Projekt ohne Team hilft die Person, die es erstellt hat, oder die Verwaltung.
 
-**Aufgaben.** Alle Mitglieder können Aufgaben übernehmen, weitergeben und wieder abgeben.
+**Aufgaben.** Alle Mitglieder können Aufgaben übernehmen und weitergeben. Für „In Arbeit“ muss ein aktives Mitglied verantwortlich sein. Wer die Zuweisung ganz entfernen möchte, setzt die Aufgabe zuerst auf „Offen“ oder „Erledigt“.
 
 **Gesperrte Konten.** Wird ein Konto gesperrt, bleibt der Name in Projekten, Aufgaben und Teams stehen. Das Team kann ein Projekt an eine andere Person übertragen. Hat das Projekt kein Team und ist das Konto der Person gesperrt, die es erstellt hat, kann nur die Verwaltung es bearbeiten.
 

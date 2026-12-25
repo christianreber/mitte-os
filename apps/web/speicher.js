@@ -368,7 +368,7 @@ async function speichern() {
 function abgleichMoeglich() {
   return !verlassen && !document.hidden && !ausstehend && !schreibt && !offen && !konflikt &&
     !document.querySelector('.schreibfeld[aria-busy="true"], #passkeybereich[aria-busy="true"], #passkeybereich[data-bereit]') &&
-    !document.querySelector(':is(select:open)') &&
+    !document.querySelector(':is(select:open), #aufgabenstart[open]') &&
     !document.querySelector('#nachweis:not(:empty), #einladungslink, #passkey-bestaetigung:not([hidden]), #konto-formular[data-geaendert], [data-abbruch]:not([hidden])') && !document.activeElement.closest('#konto-formular input, #passkeybereich input')
 }
 

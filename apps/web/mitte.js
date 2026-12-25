@@ -456,6 +456,7 @@ function zeichnen(abgleich=false) {
   const bleibt=abgleich && seite==='frage' && diskussionAbgleichen(html)
   if (!bleibt) $('#seite').innerHTML=html
   auswahlGestalten()
+  if (seite==='aufgabe') aufgabenFelderVerbinden()
   eingabenPruefen(hauptteil)
   if (seite==='konto') profilVerbinden()
   const h1=$('#seite>.kopf h1, #seite>:is(form,.kontosicherheit)>.kopf h1, .doku-artikel>.kopf h1')
@@ -579,7 +580,6 @@ document.addEventListener('input',e=>{
 })
 document.addEventListener('change',e=>{
   if(e.target.matches('#filter')) navigieren(seite+(e.target.value?'/'+e.target.value:''))
-  if(seite==='aufgabe' && e.target.matches('.eigenschaften select')) eigenschaftAendern(e.target)
   if(e.target.matches('#fragen-editor select[name=projekt]')) {
     const bezug=$('input[name="bezug"]')
     if (bezug) bezug.parentElement.hidden=e.target.value!=='agenten'
@@ -708,10 +708,15 @@ document.addEventListener('click',e=>{
     case 'beschluss': navigieren(mitEinstieg('beschluss/'+frage.id)); break
     case 'fertig': {
       const a=aufgaben.find(a=>a.id===wert)
-      a.status=({offen:'arbeit',arbeit:'fertig',fertig:'offen'})[a.status]
-      a.fertig=a.status==='fertig'
-      sichern()
-      zeichnen()
+      const wechseln=person=>{
+        a.person=person
+        a.status=({offen:'arbeit',arbeit:'fertig',fertig:'offen'})[a.status]
+        a.fertig=a.status==='fertig'
+        sichern()
+        zeichnen()
+      }
+      if (zuweisungNoetig(a)) startpersonWaehlen(a.titel,false,wechseln)
+      else wechseln(a.person)
       break
     }
     case 'zustimmen':
