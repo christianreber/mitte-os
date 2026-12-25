@@ -82,13 +82,17 @@ export function namenAufloesen(e,bezuege,namen) {
 const mitNachrichten=profil=>!profil.freigabe || profil.rechte.includes('mitte.nachrichten')
 
 async function datenLesen(db,profil) {
-  const {rows:konten}=await db.query(`SELECT k.id AS konto,k.name,k.ort,k.verwaltung,k.beitragskonto,'aktiv' AS status,
+  const {rows:personen}=await db.query(`SELECT k.id AS konto,k.name,k.ort,k.verwaltung,k.beitragskonto,
+    CASE WHEN k.aktiv THEN 'aktiv' END AS status,
     p.inhalt->>'foto' AS foto,p.inhalt->>'beitrag' AS beitrag,NULLIF(p.inhalt->'kontakt','{}') AS kontakt FROM mitte.konto k
-    LEFT JOIN mitte.eintrag p ON p.bereich='profil' AND p.autor=k.id
-    WHERE k.aktiv AND k.uid IS NOT NULL ORDER BY k.id`)
+    LEFT JOIN mitte.eintrag p ON k.aktiv AND p.bereich='profil' AND p.autor=k.id
+    WHERE k.uid IS NOT NULL ORDER BY k.id`)
+  // Auch frühere Mitglieder können Beiträge verfasst haben. Ihre Namen lösen
+  // nur bestehende Bezüge auf. Die Mitgliederliste enthält nur aktive Konten.
+  const namen=new Map(personen.map(k=>[k.konto,k.name]))
+  const konten=personen.filter(k=>k.status==='aktiv')
   pruefe(konten.some(k=>k.konto===profil.id),401)
   for (const konto of konten) if (!konto.kontakt) delete konto.kontakt
-  const namen=new Map(konten.map(k=>[k.konto,k.name]))
   const daten={fassung:1,konten}
   const fassungen={}
   const eigeneProjekte=[]
@@ -107,15 +111,16 @@ async function datenLesen(db,profil) {
 
 // Kein kompletter Arbeitsbereich für ein ausgeblendetes Desktop-Fenster.
 async function posteingangLesen(db,profil,version) {
-  const {rows:konten}=await db.query(`SELECT id,name FROM mitte.konto
-    WHERE aktiv AND uid IS NOT NULL ORDER BY id`)
+  const {rows:personen}=await db.query(`SELECT id,name,aktiv FROM mitte.konto
+    WHERE uid IS NOT NULL ORDER BY id`)
+  const konten=personen.filter(k=>k.aktiv)
   const konto=konten.find(k=>k.id===profil.id)
   pruefe(konto,401)
   const {rows:[{persoenlich}]}=await db.query('SELECT persoenlich FROM mitte.konto WHERE id=$1',[profil.id])
   const {rows}=await db.query(`SELECT inhalt->>'id' AS id, inhalt->>'von' AS von,
     inhalt->'an' AS an, inhalt->'gelesen' AS gelesen,to_jsonb(e)->'bezuege' AS bezuege FROM mitte.eintrag e
     WHERE bereich='nachrichten' AND ${sichtbar} ORDER BY erstellt`,[profil.id])
-  const namen=new Map(konten.map(k=>[k.id,k.name]))
+  const namen=new Map(personen.map(k=>[k.id,k.name]))
   for (const m of rows) namenAufloesen(m,m.bezuege,namen)
   return nachrichtenregeln.posteingang({...konto,persoenlich},rows,konten.map(k=>k.name),version)
 }
@@ -347,6 +352,9 @@ export async function speichern(pool,profil,anfrage,speicher,versand) {
       const jetzt=structuredClone(daten)
       const antwort={fassungen:{},nummern:{}}
       const bearbeiter={...profil,eigeneProjekte}
+      // Nur in dieser Transaktion stammen die vollständigen Einträge aus der
+      // aktuellen Zuordnung. Ältere Dienste teilen sich dieselbe Datenbank.
+      if (aenderungen.some(a=>a.fassung)) await db.query("SET LOCAL mitte.aktuelle_namen='ja'")
       for (const a of aenderungen) await eintragen(db,bearbeiter,a,jetzt,fassungen,antwort)
       if (ort!==undefined) await db.query('UPDATE mitte.konto SET ort=$1 WHERE id=$2',[ort,profil.id])
       for (const b of hochgeladen) {
