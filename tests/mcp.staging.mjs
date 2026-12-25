@@ -61,10 +61,12 @@ test('Der veröffentlichte Dienst nimmt alle Änderungen des MCP-Servers an',asy
   await Kai.rufen('projekt_bearbeiten',{id:projekt.id,team:'Technikteam',person:'ich',phase:'In Arbeit',symbol:'code'})
   await Kai.scheitert('projekt_bearbeiten',{id:projekt.id,team:''},/Verwaltung|Team/)
 
+  await Kai.scheitert('aufgabe_erstellen',{titel:'Ohne Person',status:'arbeit'},/verantwortliche Person/)
   const aufgabe=await Kai.rufen('aufgabe_erstellen',{titel:'Mit Bild',inhalt:'Siehe',projekt:'Eigenes',person:'Kim',dateien:[pfad]})
   assert.equal(aufgabe.code,'MIT-01')
   const {stand}=await Kim.rufen('lesen',{bereich:'aufgaben',id:aufgabe.code})
   await Kim.rufen('aufgabe_bearbeiten',{id:aufgabe.code,titel:'Ohne Bild',inhalt:'Text',stand,status:'arbeit',prioritaet:'hoch'})
+  await Kim.scheitert('aufgabe_bearbeiten',{id:aufgabe.code,person:''},/verantwortliche Person/)
   for (const p of [Kim,Kai]) await p.rufen('kommentieren',{bereich:'aufgaben',id:aufgabe.id,inhalt:'Gut'})
   await Kai.rufen('aufgabe_bearbeiten',{id:aufgabe.id,status:'fertig',person:''})
 

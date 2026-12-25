@@ -1,5 +1,6 @@
 import { nachricht, neueNachrichtGueltig } from '../api/nachrichten.mjs'
 import { geplant, projektstatusGueltig } from '../api/projektstatus.mjs'
+import { aufgabenstatusGueltig } from '../api/aufgabenstatus.mjs'
 import { stimmenErgaenzen, stimmenGueltig, mitStimmenVon } from '../api/zustimmung.mjs'
 import { antwortbezugGueltig, kommentarGueltig } from '../api/kommentare.mjs'
 import { z } from 'zod'
@@ -131,6 +132,7 @@ export function validieren(bereich,wert,alt,daten,profil) {
     }
   } else if (bereich==='aufgaben') {
     pruefe(!e.person || alt?.person===e.person || bekannt(e.person))
+    pruefe(aufgabenstatusGueltig(e,alt,daten))
     if (e.hilfe) {
       pruefe(!e.hilfe.kontakt || e.hilfe.kontakt===alt?.hilfe?.kontakt || bekannt(e.hilfe.kontakt))
       if (alt?.hilfe) pruefe(alt.hilfe.zeit===e.hilfe.zeit)

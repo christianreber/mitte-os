@@ -637,6 +637,23 @@ test('Verwaltung und Abschluss einer Frage prüfen die Rolle auch beim Speichern
   assert.equal((await schreiben(a,1,'fragen',{...f,verlauf:[...schliessen('Kai').verlauf,{zeit:3,person:'Kim',abgeschlossen:false}]},2)).status,200)
 })
 
+test('Nur eine zugewiesene Aufgabe darf in Arbeit sein',async t=>{
+  const {a,b}=await starten(t)
+  const neu={...aufgabe(),status:'arbeit',person:''}
+  assert.equal((await schreiben(a,1,'aufgaben',neu)).status,400)
+  assert.equal((await schreiben(a,1,'aufgaben',{...neu,person:'Unbekannt'})).status,400)
+  assert.equal((await schreiben(a,1,'aufgaben',{...neu,status:'offen'})).status,200)
+  const [basis]=(await lesen(a)).daten.aufgaben
+  const laufend={...basis,status:'arbeit'}
+  assert.equal((await schreiben(a,1,'aufgaben',laufend,1)).status,400)
+  assert.equal((await schreiben(a,1,'aufgaben',{...laufend,person:'Kai'},1)).status,200)
+  assert.equal((await schreiben(b,2,'aufgaben',laufend,2)).status,400)
+  assert.equal((await lesen(a)).daten.aufgaben[0].person,'Kai')
+  assert.equal((await schreiben(b,2,'aufgaben',{...laufend,person:'Kim'},2)).status,200)
+  assert.equal((await schreiben(a,1,'aufgaben',basis,3)).status,200)
+  assert.equal((await lesen(b)).daten.aufgaben[0].person,'')
+})
+
 test('Gleichzeitige Aufgaben, Konflikte, keine doppelten Hinweise bei Wiederholung',async t=>{
   const {a,b}=await starten(t)
   const x=aufgabe(),y=aufgabe()

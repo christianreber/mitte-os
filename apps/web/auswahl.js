@@ -35,9 +35,9 @@ function symbolNavigieren(e) {
   feld.options[ziel]?.focus()
 }
 
-function auswahlGestalten() {
+function auswahlGestalten(felder=alle('#seite select')) {
   if (!CSS.supports('appearance','base-select')) return
-  for (const feld of alle('#seite select')) {
+  for (const feld of felder) {
     const raster = feld.matches('.symbolwahl')
     if (raster) feld.addEventListener('keydown',symbolNavigieren)
     for (const eintrag of feld.options) {

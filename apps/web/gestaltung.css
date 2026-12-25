@@ -193,12 +193,15 @@ nav a[aria-current] {background:var(--aktiv);color:var(--schrift)}
 #profilmenue .menuepunkt {display:flex;align-items:center;font-size:13px;font-weight:465;border-radius:8px;padding:8px 9px;min-height:34px;color:var(--schrift)}
 #profilmenue svg {color:var(--leise)}
 #profilmenue button:last-child {margin-top:5px}
-#app-laden {
+#app-laden,#aufgabenstart {
   width:min(390px,calc(100vw - 28px));max-height:calc(100dvh - 28px);overflow:auto;padding:20px 22px;
   border:1px solid var(--linie);border-radius:17px;background:var(--rechts);color:var(--schrift);
   box-shadow:0 24px 70px -12px #291f1240,0 6px 16px -4px #291f1214
 }
-#app-laden::backdrop {background:rgb(37 32 23 / .20);backdrop-filter:blur(2px)}
+#app-laden::backdrop,#aufgabenstart::backdrop {background:rgb(37 32 23 / .20);backdrop-filter:blur(2px)}
+#aufgabenstart p {margin:6px 0 16px;color:var(--leise);overflow-wrap:anywhere}
+#aufgabenstart select {width:100%;min-height:36px}
+#aufgabenstart .aktionen {margin-top:18px}
 #app-laden .symbol {margin-right:-6px;color:var(--leise)}
 #app-laden h3 {margin:18px 0 6px}
 #app-laden h3 ~ h3 {border-top:1px solid var(--linie);padding-top:16px}
