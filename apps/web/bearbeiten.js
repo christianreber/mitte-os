@@ -185,24 +185,79 @@ const eigenschaft = (name,titel,optionen) =>
   `<select name="${name}" aria-label="${titel}">${optionen}</select>`
 function aufgabenFelder(a) {
   const auswahl = (name,liste) => Object.entries(liste).map(([k,t])=>option(k,t,a[name])).join('')
+  const bisher=a.person && !mitgliedskonto(a.person)?option(a.person,a.person+' (inaktiv)',a.person):''
   return eigenschaft('status','Status',auswahl('status',aufgabenStatus))+
     eigenschaft('prioritaet','Priorität',auswahl('prioritaet',prioritaeten))+
-    eigenschaft('person','Verantwortlich',option('','Nicht zugewiesen',a.person)+teamnamen().map(n=>option(n,n,a.person)).join(''))+
+    eigenschaft('person','Verantwortlich',option('','Nicht zugewiesen',a.person)+bisher+teamnamen().map(n=>option(n,n,a.person)).join(''))+
     eigenschaft('projekt','Projekt',option('','Ohne Projekt',a.projekt)+projektOptionen(a.projekt))
 }
-function eigenschaftAendern(feld) {
-  // Entwürfe sichert das Formular. In der Detailansicht gilt die Auswahl sofort.
-  if (feld.form) return
-  const aufgabe=aufgaben.find(a=>a.id===id)
-  if (!aufgabe) return
-  aufgabe[feld.name]=feld.value
-  aufgabe.fertig=aufgabe.status==='fertig'
-  if (aufgabe.hilfe && feld.name==='status') {
+function startpersonWaehlen(titel,entwurf,uebernehmen) {
+  const dialog=document.createElement('dialog')
+  dialog.id='aufgabenstart'
+  dialog.setAttribute('aria-labelledby','starttitel')
+  dialog.innerHTML=`<form>
+    <h2 id="starttitel">Wer übernimmt die Aufgabe?</h2>
+    <p>${text(titel || 'Neue Aufgabe')}</p>
+    <select name="person" aria-label="Verantwortlich" required autofocus>
+      <option value="" disabled selected>Mitglied auswählen</option>
+      ${teamnamen().map(n=>option(n,n,'')).join('')}
+    </select>
+    <div class="aktionen">
+      <button type="button" class="weiter">Abbrechen</button>
+      <button type="submit" class="primaer" disabled>${entwurf?'Übernehmen':'Zuweisen und starten'}</button>
+    </div>
+  </form>`
+  $('#seite').append(dialog)
+  const form=dialog.querySelector('form'), feld=form.elements.person
+  auswahlGestalten([feld])
+  feld.onchange=()=>{form.querySelector('[type=submit]').disabled=!feld.value}
+  form.querySelector('.weiter').onclick=()=>dialog.close()
+  dialog.onclose=()=>dialog.remove()
+  form.onsubmit=e=>{
+    e.preventDefault()
+    if (!mitgliedskonto(feld.value)) return
+    dialog.close()
+    uebernehmen(feld.value)
+  }
+  dialog.showModal()
+}
+
+function aufgabenFelderVerbinden() {
+  const felder=$('.eigenschaften')
+  if (!felder) return
+  const status=felder.querySelector('[name=status]'), person=felder.querySelector('[name=person]')
+  const form=status.form, aufgabe=aufgaben.find(a=>a.id===id)
+  let bisher=status.value, wer=person.value
+  function anwenden(feld) {
+    bisher=status.value
+    wer=person.value
+    // Im Editor bleibt auch die gemeinsame Auswahl bis zum Speichern ein Entwurf.
+    if (form) return form.dispatchEvent(new Event('input'))
+    aufgabe[feld.name]=feld.value
+    aufgabe.person=wer
+    aufgabe.fertig=aufgabe.status==='fertig'
     const angabe=$('.hilfeangabe')
     if (angabe) angabe.hidden=aufgabe.fertig
+    sichern()
+    leiste()
   }
-  sichern()
-  leiste()
+  felder.onchange=({target:feld})=>{
+    if (feld===status && status.value==='arbeit' && !mitgliedskonto(person.value)) {
+      status.value=bisher
+      form?.dispatchEvent(new Event('input'))
+      return startpersonWaehlen(form?form.elements.titel.value:aufgabe.titel,!!form,name=>{
+        person.value=name
+        status.value='arbeit'
+        anwenden(status)
+      })
+    }
+    if (feld===person && !person.value && status.value==='arbeit') {
+      person.value=wer
+      form?.dispatchEvent(new Event('input'))
+      return hinweis('Wähle zuerst „Offen“ oder „Erledigt“, um die Zuweisung zu entfernen.')
+    }
+    anwenden(feld)
+  }
 }
 function hilfeFelder(a) {
   const h=typeof a.hilfe==='object'?a.hilfe:a
@@ -227,7 +282,7 @@ function aufgabenEditor() {
   const a=vorlage()||alt||{
     hilfe:filter[1]==='mithelfen',projekt:p?.id||quelle?.projekt||'',prioritaet:'normal',
     person:filter[0]==='aufgaben' && filter[1]==='meine'?profil().name:'',
-    status:filter[0]==='aufgaben' && filter[1]==='arbeit'?'arbeit':'offen'
+    status:'offen'
   }
   const ziel=alt?mitEinstieg('aufgabe/'+id):einstieg() || (p?'projekt/'+p.id+'/arbeit':quelle?(beschluss(quelle)?'entscheidung/':'frage/')+quelle.id:'aufgaben')
   return `<form class="objekt-editor" data-editor id="aufgaben-editor" data-zurueck="${ziel}">
@@ -241,6 +296,9 @@ function aufgabenEditor() {
 }
 function speichereAufgabe({titel,inhalt,projekt,prioritaet,status,person,hilfe,faehigkeiten='',aufwand='',kontakt='',einstieg}) {
   let a=aufgaben.find(a=>a.id===id)
+  if (status==='arbeit' && !mitgliedskonto(person) && !(person && a?.status==='arbeit' && a.person===person)) {
+    return hinweis('Wähle für „In Arbeit“ eine verantwortliche Person aus.')
+  }
   if (!a) {
     const ursprung=reiter?.startsWith('aus-') && findeFrage(reiter.slice(4))
     a={id:neuId(),nummer:Math.max(0,...aufgaben.map(a=>a.nummer))+1,erstelltVon:profil().name,kommentare:[],frage:ursprung?.id}

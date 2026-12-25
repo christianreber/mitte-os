@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import { kontaktfelder } from '../api/kontakt.mjs'
 import { projektstatusGueltig } from '../api/projektstatus.mjs'
+import { aufgabenstatusGueltig } from '../api/aufgabenstatus.mjs'
 import { Hinweis } from './sitzung.mjs'
 import { abgeschlossen, abonniert, beschluss, code, dieselbe, eigeneNachrichten, finden, gegenueber, gemerkt, gespraeche, link, person, phasen, runde, schlicht, stand, ungelesen } from './darstellung.mjs'
 import { anhaengen, datei } from './dateien.mjs'
@@ -46,24 +47,31 @@ export function schreibwerkzeuge(werkzeug,{v}) {
     return profil
   }
 
+  const aufgabenstatus=z.enum(['offen','arbeit','fertig']).describe('Für „arbeit“ muss eine aktive Person zugewiesen sein. Status und Person lassen sich gemeinsam ändern.')
+  const aufgabePruefen=(alles,a,alt)=>{
+    if (!aufgabenstatusGueltig(a,alt,alles.daten)) throw new Hinweis('„In Arbeit“ braucht eine verantwortliche Person. Gib person an oder ändere den Status auf „offen“ oder „fertig“.')
+    return a
+  }
   werkzeug('aufgabe_erstellen',{title:'Aufgabe erstellen',description:'Legt eine Aufgabe an.'+sehen,annotations:neu,inputSchema:z.object({
     titel,inhalt:text.default(''),projekt:z.string().optional().describe('Titel oder id'),person:zustaendig.optional(),prioritaet:z.enum(['hoch','normal','niedrig']).default('normal'),
-    status:z.enum(['offen','arbeit','fertig']).default('offen'),aus_entscheidung:z.string().optional().describe('Entschiedene Diskussion, aus der die Aufgabe folgt'),dateien})},async w=>{
+    status:aufgabenstatus.default('offen'),aus_entscheidung:z.string().optional().describe('Entschiedene Diskussion, aus der die Aufgabe folgt'),dateien})},async w=>{
     const {text:inhalt,bilder}=await anhaengen(w.inhalt,w.dateien), eigene=randomUUID()
-    return speichern('aufgaben',alles=>({id:eigene,nummer:Math.max(0,...alles.daten.aufgaben.map(a=>a.nummer))+1,titel:w.titel,inhalt,person:wer(alles,w.person),erstelltVon:alles.ich,
+    return speichern('aufgaben',alles=>aufgabePruefen(alles,{id:eigene,nummer:Math.max(0,...alles.daten.aufgaben.map(a=>a.nummer))+1,titel:w.titel,inhalt,person:wer(alles,w.person),erstelltVon:alles.ich,
       projekt:bezug(alles,'projekte',w.projekt),prioritaet:w.prioritaet,status:w.status,fertig:w.status==='fertig',...w.aus_entscheidung && {frage:entscheidung(alles,w.aus_entscheidung)},kommentare:[]}),bilder)
   })
   werkzeug('aufgabe_bearbeiten',{title:'Aufgabe bearbeiten',description:'Ändert nur die angegebenen Felder einer Aufgabe. Für neuen Titel oder Inhalt vorher lesen und stand mitgeben.'+sichtbar,annotations:aendernd,inputSchema:z.object({
     id:z.string().min(1).describe('„MIT-12“, id oder genauer Titel'),titel:titel.optional(),inhalt:text.optional(),projekt:z.string().optional().describe('Titel oder id, leer für kein Projekt'),person:zustaendig.optional(),
-    prioritaet:z.enum(['hoch','normal','niedrig']).optional(),status:z.enum(['offen','arbeit','fertig']).optional(),stand:pruefstand,dateien})},async w=>{
+    prioritaet:z.enum(['hoch','normal','niedrig']).optional(),status:aufgabenstatus.optional(),stand:pruefstand,dateien})},async w=>{
     felder(w,['titel','inhalt','projekt','person','prioritaet','status'])
     if (w.dateien?.length && w.inhalt===undefined) throw new Hinweis('Dateien gehören zum Inhalt. Bitte gib inhalt mit an oder nutze kommentieren.')
     const {text:inhalt,bilder}=await anhaengen(w.inhalt??'',w.dateien)
     return speichern('aufgaben',alles=>{
       const a=finden(alles.daten,'aufgaben',w.id)
       unveraendert(a,w)
-      return Object.assign(a,ohneLeere({titel:w.titel,inhalt:w.inhalt===undefined?undefined:inhalt,prioritaet:w.prioritaet,status:w.status,
-        projekt:w.projekt===undefined?undefined:bezug(alles,'projekte',w.projekt),person:w.person===undefined?undefined:wer(alles,w.person),fertig:w.status && w.status==='fertig'}))
+      const neu=ohneLeere({titel:w.titel,inhalt:w.inhalt===undefined?undefined:inhalt,prioritaet:w.prioritaet,status:w.status,
+        projekt:w.projekt===undefined?undefined:bezug(alles,'projekte',w.projekt),person:w.person===undefined?undefined:wer(alles,w.person),fertig:w.status && w.status==='fertig'})
+      aufgabePruefen(alles,{...a,...neu},a)
+      return Object.assign(a,neu)
     },bilder)
   })
 

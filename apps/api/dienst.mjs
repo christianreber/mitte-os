@@ -3,6 +3,7 @@ import nachrichtenregeln from '../web/lesestand.js'
 import { beteiligt, empfaenger, lokaleNachrichten } from './nachrichten.mjs'
 import { anpassen, persoenlicherBefehl } from './persoenlich.mjs'
 import { projektstatusGueltig } from './projektstatus.mjs'
+import { aufgabenstatusGueltig } from './aufgabenstatus.mjs'
 import { zustimmungenGueltig } from './zustimmung.mjs'
 import { lokaleKommentareGueltig } from './kommentare.mjs'
 import { einladung } from './einladung.mjs'
@@ -145,6 +146,8 @@ export function lokalerDienst(datei,website=nachbarseite) {
     })
     const projekte=new Map(alt?.projekte.map(p=>[p.id,p]))
     if (!paket.daten.projekte.every(p=>projektstatusGueltig(p,projekte.get(p.id),paket.daten))) return 400
+    const aufgaben=new Map(alt?.aufgaben.map(a=>[a.id,a]))
+    if (!paket.daten.aufgaben.every(a=>aufgabenstatusGueltig(a,aufgaben.get(a.id),paket.daten))) return 400
     // Ein veralteter Stand ist ein Konflikt und kein Eingriff in fremde Stimmen.
     if (paket.version!==vorher.version) return 409
     if (!zustimmungenGueltig(paket.daten.fragen,alt?.fragen,profil.name)) return 403

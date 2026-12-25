@@ -54,6 +54,22 @@ async function starten(t,datei=':memory:',neuesKonto=true,passwort=randomUUID())
   return {ort,lesen,schreiben,beenden,holen,senden,cookie,konto,anmeldung}
 }
 
+test('Auch lokal brauchen laufende Aufgaben eine verantwortliche Person',async t=>{
+  const {schreiben,lesen}=await starten(t)
+  const {daten}=arbeitsbereich()
+  const a=daten.aufgaben[1]
+  a.status='arbeit'
+  for (const person of ['',null,'Anna Beispiel','Unbekannt']) {
+    a.person=person
+    assert.equal((await schreiben(daten)).status,400)
+  }
+  a.person='Kim Beispiel'
+  assert.equal((await schreiben(daten)).status,200)
+  a.person=''
+  assert.equal((await schreiben(daten,1)).status,400)
+  assert.equal((await lesen()).daten.aufgaben[1].person,'Kim Beispiel')
+})
+
 test('Aufgabe, Kommentar und Bild überstehen einen Neustart',async t=>{
   const ordner=await mkdtemp(join(tmpdir(),'mitte-test-'))
   const datei=join(ordner,'test.sqlite')

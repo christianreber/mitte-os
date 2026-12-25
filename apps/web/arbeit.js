@@ -68,14 +68,15 @@ function projektuebersicht() {
   return kopf('Projekte',knopf('projekt',icon('plus',16)+' Neues Projekt','','primaer'))+projektliste()
 }
 const aufgabenStatus={offen:'Offen',arbeit:'In Arbeit',fertig:'Erledigt'}
+const zuweisungNoetig=a=>a.status==='offen' && !mitgliedskonto(a.person)
 const statusRang={arbeit:0,offen:1,fertig:2}
 const prioritaeten={hoch:'Hoch',normal:'Normal',niedrig:'Niedrig'}
 function aufgabenliste(liste) {
   const sortiert=[...liste].sort((a,b)=>statusRang[a.status]-statusRang[b.status])
   const naechster = {offen:'In Arbeit',arbeit:'Erledigt',fertig:'Offen'}
-  const beschriftung = a=>`${aufgabenStatus[a.status]} · Auf „${naechster[a.status]}“ setzen`
+  const beschriftung = a=>zuweisungNoetig(a)?'Offen · Person auswählen und starten':`${aufgabenStatus[a.status]} · Auf „${naechster[a.status]}“ setzen`
   return `<div class="liste vorgaenge">${sortiert.map(a=>`<div class="vorgang">
-    <button class="symbol" data-aktion="fertig" data-wert="${a.id}" data-fertig="${a.fertig}" data-hilfe="${beschriftung(a)}" aria-label="${beschriftung(a)} · ${text(a.titel)}">${standSymbol({offen:1,arbeit:0,fertig:3}[a.status])}</button>
+    <button class="symbol" data-aktion="fertig" data-wert="${a.id}" data-fertig="${a.fertig}" ${zuweisungNoetig(a)?'aria-haspopup="dialog"':''} data-hilfe="${beschriftung(a)}" aria-label="${beschriftung(a)} · ${text(a.titel)}">${standSymbol({offen:1,arbeit:0,fertig:3}[a.status])}</button>
     <a href="/os/${ausListe('aufgabe/'+a.id)}">
       <span class="nummer">${kuerzel(a)}</span><strong>${text(a.titel)}</strong>
       <span class="zuordnung">${seite==='projekt'?aufgabenStatus[a.status]:a.projekt?projektname(a.projekt):'Ohne Projekt'}</span>
