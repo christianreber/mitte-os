@@ -9,29 +9,31 @@ body[data-seite=start] #seite {font-synthesis-weight:none}
 .startinhalt h2,.mailwahl h2 {font-size:16px}
 .startinhalt .weiter,.merkaktionen .weiter {font-size:12px}
 .eingang h2 span {font-size:14px;color:var(--leise);font-weight:420;margin-left:5px}
+/* Punkt und Symbol teilen sich den Platz des Profilbilds in der Diskussionsliste. */
+.startinhalt {--bildbreite:27px}
 .postthema {
-  display:grid;grid-template-columns:8px 18px minmax(0,1fr) max-content;gap:0 12px;
-  position:relative;isolation:isolate;align-items:center;padding:11px 0
+  display:grid;grid-template-columns:var(--bildbreite) minmax(0,1fr) max-content;column-gap:13px;
+  position:relative;isolation:isolate;align-items:center
 }
 .postthema:before {content:"";grid-area:1/1/3/2;width:7px;height:7px;border-radius:50%;background:var(--mitteilung)}
-.postthema>svg {grid-area:1/2/3/3;color:var(--leise)}
+.postthema>svg {grid-area:1/1/3/2;justify-self:end;width:16px;height:16px;color:var(--leise)}
 /* Der Titellink umfasst die ganze Zeile. Die Erwähnung bleibt ein eigenes Sprungziel. */
 .eingang .postthema .reihe {
-  grid-area:1/3;display:block;position:static;isolation:auto;padding:0;
-  overflow-wrap:anywhere;font-weight:550;font-size:14px
+  grid-area:1/2;display:block;position:static;isolation:auto;padding:0;
+  overflow-wrap:anywhere;font-size:1rem;line-height:1.38
 }
 .postthema .reihe:before {z-index:0;inset:2px -10px}
 .postthema .reihe:focus-visible {outline:none}
 .postthema .reihe:focus-visible:before {outline:2px solid var(--fokus)}
-.postthema small {grid-area:1/4/3/5;white-space:nowrap;margin:0}
-.postinfo {grid-area:2/3;display:flex;flex-wrap:wrap;align-items:center;gap:3px 9px;margin-top:3px;color:var(--leise);font-size:12.5px}
-.postmarke {position:relative;z-index:1;white-space:nowrap;background:#daeae1;color:#15664d;font-weight:550;font-size:12px;border-radius:6px;padding:0 7px}
+.postthema small {grid-area:1/3/3/4;white-space:nowrap;margin:0}
+.postinfo {grid-area:2/2;display:flex;flex-wrap:wrap;align-items:center;gap:3px 9px;margin-top:3px;color:var(--leise);font-size:12px;font-weight:420}
+.postmarke {position:relative;z-index:1;white-space:nowrap;background:#daeae1;color:#15664d;font-weight:550;font-size:11px;line-height:19px;border-radius:10px;padding:0 7px}
 .postmarke:after {content:"";position:absolute;inset:-5px -3px}
 .postmarke:hover {background:#c2dfd0}
 .eingang>[data-aktion=post-mehr] {color:var(--blau);width:100%;min-height:46px;border-top:1px solid var(--linie);font-size:13px;font-weight:500}
 .eingang>.weiter:hover {text-decoration:underline;text-underline-offset:3px}
-.startinhalt .reihe {padding:11px 0}
-.startinhalt .reihe .person {width:27px;height:27px}
+.startinhalt .reihe,.postthema {padding:11px 0}
+.startinhalt .reihe .person {width:var(--bildbreite);height:var(--bildbreite)}
 .einstieg {padding:16px 20px}
 .einstieg .startlinks {gap:8px}
 .einstieg .startlinks a {
@@ -126,11 +128,8 @@ body[data-seite=start] #seite {font-synthesis-weight:none}
   :is([data-seite=fragen],[data-seite=abgeschlossen],[data-seite=gespeichert]) .reiter a {justify-self:center;padding:8px 0}
 }
 @container(max-width:610px) {
-  .postthema {grid-template-columns:7px minmax(0,1fr) max-content;column-gap:9px}
-  .postthema>svg {display:none}
-  .eingang .postthema .reihe {grid-column:2;font-size:13.5px}
-  .postinfo {grid-column:2/4;font-size:12px}
-  .postthema small {grid-area:1/3;align-self:start;font-size:11.5px}
+  .postinfo {grid-column:2/4}
+  .postthema small {grid-area:1/3;align-self:start;line-height:1.38}
   .hilfefelder {grid-template-columns:minmax(0,1fr)}
   .postliste .reihe {gap:9px}
   .postliste .reihe>small {font-size:11px}

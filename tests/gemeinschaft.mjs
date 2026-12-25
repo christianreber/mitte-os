@@ -295,6 +295,13 @@ try {
     for (const ziel of ['.eingang h2','.postthema .reihe','.postmarke']) {
       assert.equal(await b.locator(ziel).evaluate(el=>getComputedStyle(el).fontSynthesisWeight),'none',ziel)
     }
+    const masse=ziel=>b.locator(ziel).first().evaluate(el=>{
+      const stil=getComputedStyle(el)
+      return [stil.fontSize,stil.fontWeight,stil.lineHeight,stil.marginTop,el.getBoundingClientRect().left]
+    })
+    const fragen='.eingang + section .fragenzeile '
+    assert.deepEqual(await masse('.postthema .reihe'),await masse(fragen+'.fragentitel strong'))
+    assert.deepEqual(await masse('.postinfo'),await masse(fragen+'.frageninfo'))
   }
   await pruefePostschrift()
   await foto(b,'dashboard')
