@@ -75,15 +75,17 @@ test('PR #10 zeigt das Foto aus dem Kurzprofil und weiterhin den vollständigen 
   assert.match(eintrag(),/Peer Richelsen/)
 })
 
-test('Die Vorschau von v0.3 meldet keine neue Veröffentlichung und nennt die Mitwirkenden',()=>{
+test('v0.3 ist veröffentlicht und nennt die Beiträge zu beiden Desktop-Apps',()=>{
   const {ausfuehren}=arbeitsbereich()
   const vorschau=ausfuehren('neuigkeiten()').split('</section>')[0]
-  assert.equal(ausfuehren('aktuelleVersion'),'0.2')
-  assert.match(vorschau,/v0\.3 .*In Entwicklung/)
+  assert.equal(ausfuehren('aktuelleVersion'),'0.3')
+  assert.match(vorschau,/<h2>v0\.3/)
+  assert.doesNotMatch(vorschau,/In Entwicklung/)
+  assert.match(vorschau,/signierte Installationsprogramm für Windows[\s\S]*pull\/49"[\s\S]*commit\/ddc5ab4/)
   assert.match(vorschau,/Peer Richelsen[\s\S]*pull\/10"/)
   const mac=vorschau.split('<li>').filter(zeile=>zeile.includes('Mac-App'))
   assert.equal(mac.length,1)
-  assert.match(mac[0],/Christian Reber[\s\S]*Neue Mac-App für mitte\.de[\s\S]*commit\/3b52dd0[\s\S]*commit\/498b495/)
+  assert.match(mac[0],/Christian Reber[\s\S]*Mac-App zeigt ungelesene Nachrichten[\s\S]*commit\/3b52dd0[\s\S]*commit\/498b495/)
   assert.match(vorschau,/https:\/\/mitte\.de\/mcp</)
   assert.match(vorschau,/Schayan Salehi[\s\S]*lokal per MCP[\s\S]*pull\/2"/)
   assert.ok(vorschau.includes('href="/os/verbindungen" target="_self"'))
@@ -285,7 +287,7 @@ test('Der Changelog bleibt auffindbar und verweist nur bei bekanntem Stand auf d
   ausfuehren('document.documentElement={dataset:{stand:"ungültig"}}')
   assert.doesNotMatch(ausfuehren('neuigkeiten()'),/\/compare\//)
   ausfuehren('document.documentElement.dataset.stand="a".repeat(40)')
-  assert.match(ausfuehren('neuigkeiten()'),/\/compare\/[a-f0-9]{40}\.\.\.a{40}"/)
+  assert.match(ausfuehren('neuigkeiten()'),/\/compare\/b6465e705be9eaf731ae05e6e2e996e2d1f9de78\.\.\.a{40}"/)
 })
 
 test('Öffnen bestätigt alle bisherigen Hinweise des sichtbaren Themas und lässt spätere Hinweise stehen',()=>{

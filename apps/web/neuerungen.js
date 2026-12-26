@@ -12,9 +12,9 @@ const versionsfilme=new Map([
 ])
 
 // Die Freigabe für die Website gilt unabhängig von der Versionsmeldung im OS.
-const aktuelleVersion='0.2'
+const aktuelleVersion='0.3'
 const versionsfolge=[
-  {nummer:'0.3',oeffentlich:true,vorschau:true,auswahl:['rechner','schloss','code']},
+  {nummer:'0.3',oeffentlich:true,auswahl:['rechner','schloss','code']},
   {nummer:'0.2',oeffentlich:true,auswahl:['start','team','lesezeichen']},
   {nummer:'0.1',oeffentlich:true,auswahl:['aufgaben','person','diskussion']}
 ]
@@ -25,7 +25,14 @@ const anleitungMcp='tree/main/apps/mcp#lokal-mit-codex-oder-claude-code-einricht
 function versionsbeitraege() {
   const ersteFassung02=['e99b409ec1841648fa650ca8c19eccc351c84578','christianreber']
   return [
-    {version:'0.3',eintraege:[
+    {version:'0.3',tag:'2026-12-26',kurz:'MITTE OS für Mac und Windows mit automatischen Updates',eintraege:[
+      ['MITTE OS gibt es für Mac und Windows. Beide Apps laden Updates automatisch.','ec85e8de7b4686470e0a93fbf83b5b719c3e6ee9','christianreber',{symbol:'rechner'}],
+      ['Das signierte Installationsprogramm für Windows erkennt, welche Version dein PC braucht.','ddc5ab430429cca75f1d34e667cfb80002e5ce5b','christianreber',{pr:49}],
+      ['Im Kontomenü findest du unter „Mitte App laden“ die Anleitung für deinen Computer.','a27466ffbdea8d9dfaca9fdced3d76d7b508f6fc','christianreber'],
+      ['Im Posteingang siehst du Antworten und Erwähnungen zu einem Thema in einer Zeile.','6d9ce702f25ed76530f8ab4da1ce234cabea5922','christianreber'],
+      ['Ein Klick auf das Profilbild oder den Namen öffnet das Mitgliedsprofil.','f72d44bd7bc0e5610e2ce8d3d39aa03260a90609','christianreber'],
+      ['Der Wochenrückblick verlinkt direkt zu den Vorstellungen neuer Mitglieder.','419cfd371232310168300796b6ebfc1067f10f64','christianreber'],
+      ['Erwähnungen bleiben mit dem richtigen Profil verbunden, auch wenn jemand den Namen ändert.','0451ab693c8cd8e93cf024cacfc9ae8427f3d4ab','christianreber'],
       ['Bei der Bewerbung bestätigst du zuerst deine E-Mail-Adresse. Danach hast du eine Stunde für deinen Text und ein freiwilliges Foto.','348af7bd5eefa425a3a262a8407f7853fb385d61','christianreber'],
       ['MITTE OS warnt dich, wenn dein neues Passwort aus einem Datenleck bekannt ist.','348af7bd5eefa425a3a262a8407f7853fb385d61','christianreber'],
       ['Bei neuen Bildanhängen entfernt MITTE OS Standortdaten und berücksichtigt die Ausrichtung der Kamera.','348af7bd5eefa425a3a262a8407f7853fb385d61','christianreber']
@@ -42,7 +49,7 @@ function versionsbeitraege() {
       ['Neue Übersicht auf GitHub zu Rollen und Rechten bei MITTE.','b93a632bdcb2b856112d03de69487d18932d558b','shayansal',{pr:7}],
     ]},
     {version:'0.3',tag:'2026-12-23',kurz:'Mac-App mit automatischen Updates und Benachrichtigungen',eintraege:[
-      ['Neue Mac-App für mitte.de mit Mitteilungen. Updates lädt sie automatisch.',['3b52dd03867028d8b21ba801282d51941759bdf5','498b495cb08001776dc07b44c4a6db25cddfc7b1'],'christianreber',{symbol:'rechner'}],
+      ['Die Mac-App zeigt ungelesene Nachrichten im Dock und meldet neue Nachrichten.',['3b52dd03867028d8b21ba801282d51941759bdf5','498b495cb08001776dc07b44c4a6db25cddfc7b1'],'christianreber'],
     ]},
     {version:'0.2',tag:'2026-12-23',kurz:'Gruppenchat, Startseite, Vorstellungsrunde und Mithelfen',eintraege:[
       ['Deine Aufgaben und ungelesenen Hinweise stehen auf der Startseite.',...ersteFassung02,{symbol:'start'}],
