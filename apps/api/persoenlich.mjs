@@ -12,6 +12,7 @@ export const persoenlicherBefehl=z.discriminatedUnion('art',[
   z.strictObject({art:z.literal('post'),nummern:z.array(z.string().regex(/^\d{1,20}$/)).min(1).max(100)}),
   z.strictObject({art:z.literal('mail'),schalter,aktiv}),
   z.strictObject({art:z.literal('neuigkeiten'),version:z.string().regex(/^\d{1,4}\.\d{1,4}$/)}),
+  z.strictObject({art:z.literal('apphinweis'),app:z.literal('desktop')}),
   z.strictObject({art:z.literal('einstieg'),aktiv})
 ])
 
@@ -53,6 +54,10 @@ export function anpassen(bisher,befehl,frage) {
     if (befehl.schalter==='tag' && !aktiv) p.mail.morgen=false
   } else if (art==='neuigkeiten') p.neuigkeiten=befehl.version
   else if (art==='einstieg') p.einstieg=aktiv
+  else if (art==='apphinweis') {
+    if (p.apphinweise?.includes(befehl.app)) return bisher
+    p.apphinweise=[...(p.apphinweise||[]),befehl.app]
+  }
   p.stand=(p.stand||0)+1
   return p
 }

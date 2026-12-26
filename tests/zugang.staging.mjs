@@ -188,6 +188,18 @@ async function schreiben(b,id,bereich,wert,fassung=0,bilder=[]) {
 const aufgabe=()=>({id:randomUUID(),nummer:1,titel:'Termin abstimmen',person:'Kai',erstelltVon:'Kim',kommentare:[],
   projekt:'',inhalt:'',status:'offen',prioritaet:'normal',fertig:false})
 
+test('Der Desktop-Hinweis erscheint pro Konto einmal, auch bei gleichzeitigem Öffnen',async t=>{
+  const {a,b}=await starten(t)
+  const hinweis=(browser,id)=>browser('/api/persoenlich',{art:'apphinweis',app:'desktop'},id)
+  const antworten=await Promise.all([hinweis(a,1),hinweis(a,1)])
+  const anzeigen=await Promise.all(antworten.map(r=>r.json().then(p=>p.anzeigen)))
+  assert.deepEqual(anzeigen.sort(),[false,true])
+  assert.equal((await hinweis(a,2)).status,401)
+  assert.equal((await (await hinweis(b,2)).json()).anzeigen,true)
+  const {profil}=await lesen(a)
+  assert.deepEqual(profil.persoenlich.apphinweise,['desktop'])
+})
+
 test('Geschlossene Registrierung, Einmalcode, zweiter Faktor, sichere Weiterleitung und Abmeldung',async t=>{
   const {browser,pool,post}=await pruefumgebung(t)
   const b=browser()

@@ -219,7 +219,20 @@ header {grid-area:1/2/2/3;padding:0 23px;gap:8px;color:var(--leise);font-size:13
 .pfad a:first-of-type {flex:none;max-width:38vw}
 .pfad a {font-weight:425}
 .pfad>svg {opacity:.7}
-.oben {gap:4px}
+.oben {gap:4px;margin-left:auto}
+#apphinweis {display:flex;align-items:center;justify-content:flex-end;gap:9px;font-size:12px;line-height:16px;color:var(--schrift)}
+#apphinweis .sekundaer {font-size:12px;min-height:28px;padding:4px 10px;border-radius:8px}
+#apphinweis .symbol {color:var(--leise)}
+@media (max-width:1100px) {
+  body:has(#apphinweis) {grid-template-rows:auto minmax(0,1fr)}
+  header:has(#apphinweis) {flex-wrap:wrap;row-gap:0}
+  header:has(#apphinweis) .pfad {height:var(--oben)}
+  #apphinweis {width:100%;gap:6px;padding-bottom:8px}
+}
+@media (max-width:480px) {
+  #apphinweis .symbol {width:28px}
+  #apphinweis img {width:24px;height:24px}
+}
 .oben .testbetrieb {white-space:nowrap;line-height:18px;color:#704715;background:#fff0cd;border-color:#e4c990}
 @media(max-width:480px) {
   header:has(.testbetrieb) .pfad a,header:has(.testbetrieb) .pfad>svg {display:none}

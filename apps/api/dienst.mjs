@@ -272,9 +272,11 @@ export function lokalerDienst(datei,website=nachbarseite) {
           Array.isArray(m.an) && beteiligt(m,profil.name))) return senden(404)
         const frage=befehl.id && daten?.fragen.find(f=>f.id===befehl.id)
         if (befehl.id && !frage) return senden(404)
-        const p=anpassen(privat(profil.id),befehl,frage)
+        const alt=privat(profil.id)
+        const p=anpassen(alt,befehl,frage)
+        if (befehl.art==='apphinweis' && p===alt) return json({anzeigen:false,stand:p.stand})
         db.prepare('INSERT OR REPLACE INTO persoenlich(konto,wert) VALUES (?,?)').run(profil.id,JSON.stringify(p))
-        return json(p)
+        return json(befehl.art==='apphinweis'?{anzeigen:true,stand:p.stand}:p)
       }
       if (anfrage.method==='PUT' && pfad==='/api/profil') {
         if (anfrage.headers['x-mitte-profil']!==String(profil.id)) return senden(401)

@@ -171,6 +171,54 @@ function profilSchliessen() {
   $('#profilknopf').ariaExpanded='false'
 }
 
+const inDesktopApp=()=>navigator.userAgent.includes('Electron/') || !!$('#mac-verlauf')
+let appAnfrage,hinweisKonto
+async function desktopHinweis() {
+  const konto=profil().id
+  if (!konto || document.hidden || inDesktopApp() || appAnfrage===konto || persoenlich().apphinweise?.includes('desktop')) return
+  appAnfrage=konto
+  try {
+    const antwort=await fetch('/api/persoenlich',{
+      method:'PUT',headers:{'Content-Type':'application/json','X-Mitte-Profil':String(konto)},
+      body:JSON.stringify({art:'apphinweis',app:'desktop'})
+    })
+    if (!antwort.ok) throw new Error()
+    const {anzeigen,stand}=await antwort.json()
+    if (!anzeigen || profil().id!==konto || inDesktopApp()) return
+    // Der Hinweis allein soll beim nächsten Abgleich keinen offenen Editor neu zeichnen.
+    const bisher=persoenlich()
+    if (stand===(bisher.stand||0)+1) {
+      profil().persoenlich={...bisher,stand,apphinweise:[...(bisher.apphinweise||[]),'desktop']}
+    }
+    hinweisKonto=konto
+    appHinweisEinsetzen()
+  } catch {
+    // Ohne Verbindung beim nächsten Seitenwechsel erneut versuchen.
+    appAnfrage=undefined
+  }
+}
+function appHinweisEinsetzen() {
+  if (!hinweisKonto || hinweisKonto!==profil().id || $('#apphinweis')) return
+  const zeile=document.createElement('div')
+  zeile.id='apphinweis'
+  zeile.innerHTML=`<img width="28" height="28" src="/os/medien/desktop.png" alt="">
+    <span>Möchtest du die Desktop-App herunterladen?</span>
+    <button class="sekundaer" type="button" aria-haspopup="dialog">Download</button>
+    <button class="symbol" type="button" aria-label="App-Hinweis schließen">${icon('schliessen',15)}</button>`
+  zeile.onclick=e=>{
+    const taste=e.target.closest('button')
+    if (!taste) return
+    hinweisKonto=undefined
+    zeile.remove()
+    if (taste.matches('.sekundaer')) appLaden()
+    else hauptteil.focus({preventScroll:true})
+  }
+  $('header').append(zeile)
+}
+document.addEventListener('visibilitychange',()=>{
+  if (daten && angemeldet()) void desktopHinweis()
+})
+
 function appLaden() {
   const bisher=$('#app-laden')
   if (bisher?.open) return
@@ -232,7 +280,7 @@ function profilmenue(konto) {
       ${punkt('konto-sicherheit','schloss','Sicherheit')}
       ${punkt('konto-benachrichtigungen','post','Benachrichtigungen')}
       ${konto.verwaltung && !konto.testbetrieb?punkt('konto-verwaltung','einstellungen','Verwaltung'):''}
-      ${navigator.userAgent.includes('Electron/') || $('#mac-verlauf') ? '' :
+      ${inDesktopApp() ? '' :
         `<button type="button" class="menuepunkt" data-aktion="app-laden" aria-haspopup="dialog">${icon('herunterladen',16)}Mitte App laden</button>`}
       ${punkt('info','info','Über MITTE OS')}
       ${punkt('konto-abmelden','aus','Abmelden')}
@@ -375,4 +423,6 @@ function leiste() {
   <div class="zeile oben">
     ${profil().testbetrieb?'<span class="markierung testbetrieb" title="Änderungen sind auch auf mitte.de sichtbar und können in Rückblicken erscheinen. Staging selbst verschickt keine E-Mails.">Staging · Echte Daten</span>':''}
     ${taste('suche','suche','Suchen')}</div>`
+  appHinweisEinsetzen()
+  void desktopHinweis()
 }
