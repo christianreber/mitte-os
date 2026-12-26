@@ -3,6 +3,7 @@ import nachrichtenregeln from '../web/lesestand.js'
 import { beteiligt, empfaenger, lokaleNachrichten } from './nachrichten.mjs'
 import { anpassen, persoenlicherBefehl } from './persoenlich.mjs'
 import { projektstatusGueltig } from './projektstatus.mjs'
+import { releaseplanungPruefen } from './releaseplanung.mjs'
 import { aufgabenstatusGueltig } from './aufgabenstatus.mjs'
 import { zustimmungenGueltig } from './zustimmung.mjs'
 import { lokaleKommentareGueltig } from './kommentare.mjs'
@@ -146,6 +147,10 @@ export function lokalerDienst(datei,website=nachbarseite) {
     })
     const projekte=new Map(alt?.projekte.map(p=>[p.id,p]))
     if (!paket.daten.projekte.every(p=>projektstatusGueltig(p,projekte.get(p.id),paket.daten))) return 400
+    for (const p of paket.daten.projekte) {
+      const status=releaseplanungPruefen(p,projekte.get(p.id),profil)
+      if (status!==200) return status
+    }
     const aufgaben=new Map(alt?.aufgaben.map(a=>[a.id,a]))
     if (!paket.daten.aufgaben.every(a=>aufgabenstatusGueltig(a,aufgaben.get(a.id),paket.daten))) return 400
     // Ein veralteter Stand ist ein Konflikt und kein Eingriff in fremde Stimmen.
@@ -272,9 +277,11 @@ export function lokalerDienst(datei,website=nachbarseite) {
           Array.isArray(m.an) && beteiligt(m,profil.name))) return senden(404)
         const frage=befehl.id && daten?.fragen.find(f=>f.id===befehl.id)
         if (befehl.id && !frage) return senden(404)
-        const p=anpassen(privat(profil.id),befehl,frage)
+        const alt=privat(profil.id)
+        const p=anpassen(alt,befehl,frage)
+        if (befehl.art==='apphinweis' && p===alt) return json({anzeigen:false,stand:p.stand})
         db.prepare('INSERT OR REPLACE INTO persoenlich(konto,wert) VALUES (?,?)').run(profil.id,JSON.stringify(p))
-        return json(p)
+        return json(befehl.art==='apphinweis'?{anzeigen:true,stand:p.stand}:p)
       }
       if (anfrage.method==='PUT' && pfad==='/api/profil') {
         if (anfrage.headers['x-mitte-profil']!==String(profil.id)) return senden(401)

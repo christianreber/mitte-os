@@ -47,22 +47,32 @@ export function schreibwerkzeuge(werkzeug,{v}) {
     return profil
   }
 
-  const aufgabenstatus=z.enum(['offen','arbeit','fertig']).describe('Für „arbeit“ muss eine aktive Person zugewiesen sein. Status und Person lassen sich gemeinsam ändern.')
+  const release=z.string().optional().describe('Version aus dem Projekt, z. B. v0.4, leer für keine Zuordnung. Beim Projektwechsel entfällt die bisherige Zuordnung.')
+  const releaseId=(alles,projekt,wert)=>{
+    if (!wert) return ''
+    const r=alles.daten.projekte.find(p=>p.id===projekt)?.releases?.find(r=>r.version===wert || r.id===wert)
+    if (!r) throw new Hinweis('Dieses Release gibt es in diesem Projekt nicht. Lies zuerst die Releases des Projekts.')
+    return r.id
+  }
+  const aufgabenstatus=z.enum(['offen','arbeit','fertig','abgelehnt']).describe('Für „arbeit“ muss eine aktive Person zugewiesen sein. Status und Person lassen sich gemeinsam ändern.')
   const aufgabePruefen=(alles,a,alt)=>{
     if (!aufgabenstatusGueltig(a,alt,alles.daten)) throw new Hinweis('„In Arbeit“ braucht eine verantwortliche Person. Gib person an oder ändere den Status auf „offen“ oder „fertig“.')
     return a
   }
   werkzeug('aufgabe_erstellen',{title:'Aufgabe erstellen',description:'Legt eine Aufgabe an.'+sehen,annotations:neu,inputSchema:z.object({
     titel,inhalt:text.default(''),projekt:z.string().optional().describe('Titel oder id'),person:zustaendig.optional(),prioritaet:z.enum(['hoch','normal','niedrig']).default('normal'),
-    status:aufgabenstatus.default('offen'),aus_entscheidung:z.string().optional().describe('Entschiedene Diskussion, aus der die Aufgabe folgt'),dateien})},async w=>{
+    release,status:aufgabenstatus.default('offen'),aus_entscheidung:z.string().optional().describe('Entschiedene Diskussion, aus der die Aufgabe folgt'),dateien})},async w=>{
     const {text:inhalt,bilder}=await anhaengen(w.inhalt,w.dateien), eigene=randomUUID()
-    return speichern('aufgaben',alles=>aufgabePruefen(alles,{id:eigene,nummer:Math.max(0,...alles.daten.aufgaben.map(a=>a.nummer))+1,titel:w.titel,inhalt,person:wer(alles,w.person),erstelltVon:alles.ich,
-      projekt:bezug(alles,'projekte',w.projekt),prioritaet:w.prioritaet,status:w.status,fertig:w.status==='fertig',...w.aus_entscheidung && {frage:entscheidung(alles,w.aus_entscheidung)},kommentare:[]}),bilder)
+    return speichern('aufgaben',alles=>{
+      const projekt=bezug(alles,'projekte',w.projekt)
+      return aufgabePruefen(alles,{id:eigene,nummer:Math.max(0,...alles.daten.aufgaben.map(a=>a.nummer))+1,titel:w.titel,inhalt,person:wer(alles,w.person),erstelltVon:alles.ich,
+        projekt,release:releaseId(alles,projekt,w.release),prioritaet:w.prioritaet,status:w.status,fertig:w.status==='fertig',...w.aus_entscheidung && {frage:entscheidung(alles,w.aus_entscheidung)},kommentare:[]})
+    },bilder)
   })
   werkzeug('aufgabe_bearbeiten',{title:'Aufgabe bearbeiten',description:'Ändert nur die angegebenen Felder einer Aufgabe. Für neuen Titel oder Inhalt vorher lesen und stand mitgeben.'+sichtbar,annotations:aendernd,inputSchema:z.object({
     id:z.string().min(1).describe('„MIT-12“, id oder genauer Titel'),titel:titel.optional(),inhalt:text.optional(),projekt:z.string().optional().describe('Titel oder id, leer für kein Projekt'),person:zustaendig.optional(),
-    prioritaet:z.enum(['hoch','normal','niedrig']).optional(),status:aufgabenstatus.optional(),stand:pruefstand,dateien})},async w=>{
-    felder(w,['titel','inhalt','projekt','person','prioritaet','status'])
+    release,prioritaet:z.enum(['hoch','normal','niedrig']).optional(),status:aufgabenstatus.optional(),stand:pruefstand,dateien})},async w=>{
+    felder(w,['titel','inhalt','projekt','release','person','prioritaet','status'])
     if (w.dateien?.length && w.inhalt===undefined) throw new Hinweis('Dateien gehören zum Inhalt. Bitte gib inhalt mit an oder nutze kommentieren.')
     const {text:inhalt,bilder}=await anhaengen(w.inhalt??'',w.dateien)
     return speichern('aufgaben',alles=>{
@@ -70,6 +80,9 @@ export function schreibwerkzeuge(werkzeug,{v}) {
       unveraendert(a,w)
       const neu=ohneLeere({titel:w.titel,inhalt:w.inhalt===undefined?undefined:inhalt,prioritaet:w.prioritaet,status:w.status,
         projekt:w.projekt===undefined?undefined:bezug(alles,'projekte',w.projekt),person:w.person===undefined?undefined:wer(alles,w.person),fertig:w.status && w.status==='fertig'})
+      if (w.release!==undefined || (neu.projekt!==undefined && neu.projekt!==a.projekt)) {
+        neu.release=releaseId(alles,neu.projekt??a.projekt,w.release)
+      }
       aufgabePruefen(alles,{...a,...neu},a)
       return Object.assign(a,neu)
     },bilder)

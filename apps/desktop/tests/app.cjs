@@ -244,6 +244,7 @@ async function pruefen() {
       console.log('Die Desktop-App wartet auf Entwürfe und lädt die neue Oberfläche genau einmal.')
     }
     if (!vorab) {
+      assert.equal(await inhalt('document.querySelector("#apphinweis") === null'), true)
       await inhalt('document.querySelector("#profilknopf").click()')
       await inhalt('document.querySelector("#profilmenue [data-aktion=info]").click()')
       await webseite('location.pathname === "/os/info" && document.title === "Über Mitte"')

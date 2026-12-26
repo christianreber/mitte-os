@@ -138,6 +138,35 @@ test('Alle Bereiche lassen sich finden, filtern und lesen',async t=>{
   assert.equal((await rufen('suchen',{suche:'Welche Quellen nehmen wir für den ersten Vergleich'})).gesamt,0)
 })
 
+test('Release über MCP lesen, zuordnen und filtern, abgelehnte Aufgaben ausblenden und wieder öffnen',async t=>{
+  const u=await starten(t)
+  const {daten,version}=await u.stand()
+  const projekt=daten.projekte[0]
+  projekt.releases=[{id:randomUUID(),version:'v0.4',titel:'Planung',status:'entwicklung',ziel:'',datum:''}]
+  assert.equal((await u.schreiben(daten,version)).status,200)
+  await u.anmelden()
+  const {rufen,scheitert}=await mcp(t,u.ort,u.konfiguration,{MITTE_SCHREIBEN:'1'})
+  const lesen=()=>rufen('lesen',{bereich:'projekte',id:projekt.id})
+  assert.equal((await lesen()).releases[0].gesamt,0)
+  const auftrag={projekt:projekt.id,titel:'Version testen',release:'v0.4'}
+  await scheitert('aufgabe_erstellen',{...auftrag,projekt:daten.projekte[1].id},/Release/)
+  const {id}=await rufen('aufgabe_erstellen',auftrag)
+  const filtern=filter=>rufen('auflisten',{bereich:'aufgaben',release:'v0.4',...filter})
+  assert.equal((await filtern()).eintraege[0].id,id)
+  await rufen('aufgabe_bearbeiten',{id,status:'fertig'})
+  assert.equal((await lesen()).releases[0].erledigt,1)
+  await rufen('aufgabe_bearbeiten',{id,status:'abgelehnt'})
+  assert.equal((await filtern()).gesamt,0)
+  assert.equal((await filtern({status:'abgelehnt'})).gesamt,1)
+  assert.equal((await lesen()).releases[0].gesamt,0)
+  await rufen('aufgabe_bearbeiten',{id,status:'offen',projekt:daten.projekte[1].id})
+  assert.equal((await rufen('lesen',{bereich:'aufgaben',id})).release,undefined)
+  await rufen('aufgabe_bearbeiten',{id,projekt:projekt.id,release:'v0.4'})
+  assert.equal((await filtern()).gesamt,1)
+  await rufen('aufgabe_bearbeiten',{id,release:''})
+  assert.equal((await filtern()).gesamt,0)
+})
+
 test('Ein ganzer Arbeitsablauf bleibt gespeichert',async t=>{
   const u=await starten(t)
   await u.anmelden()

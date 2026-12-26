@@ -280,6 +280,8 @@ export function persoenlichSpeichern(pool,profil,wert) {
     }
     const p=anpassen(konto.persoenlich,befehl,frage)
     if (p!==konto.persoenlich) await db.query('UPDATE mitte.konto SET persoenlich=$2 WHERE id=$1',[profil.id,p])
+    // Durch FOR UPDATE erhält nur der erste Tab den Hinweis.
+    if (befehl.art==='apphinweis') return {anzeigen:p!==konto.persoenlich,stand:p.stand}
     return p||{}
   })
 }

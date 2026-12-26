@@ -1,7 +1,7 @@
 function mitmachen() {
   const faehigkeiten=(mitgliedskonto(profil().name)?.beitrag||'').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(w=>w.length>=3)
   const passt=a=>a.hilfe.faehigkeiten.toLowerCase().split(/[^\p{L}\p{N}]+/u).some(w=>faehigkeiten.includes(w))
-  return aufgaben.filter(a=>a.hilfe && !a.fertig)
+  return aufgaben.filter(a=>a.hilfe && !a.fertig && a.status!=='abgelehnt')
     .sort((a,b)=>passt(b)-passt(a) || Number(b.hilfe.einstieg)-Number(a.hilfe.einstieg) || b.hilfe.zeit-a.hilfe.zeit)
 }
 function kontaktdaten(h) {
