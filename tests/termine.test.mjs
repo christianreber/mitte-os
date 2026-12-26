@@ -41,6 +41,21 @@ test('Terminvorschläge, Orte und Einladungen werden serverseitig geprüft',()=>
   assert.throws(()=>anlegen({quelle},{nachrichten:[]}),{status:404})
 })
 
+test('Ein fester Termin ist sofort bestätigt, ein einzelner Vorschlag bleibt offen',()=>{
+  const quelle={art:'wissen',id:'artikel'}
+  const daten={dokumente:[{id:quelle.id}]}
+  const einzeln={zeiten:[zeit],quelle}
+  const t=anlegen({...einzeln,fest:true},daten)
+  assert.equal(t.zeit,zeit)
+  assert.equal(anlegen(einzeln,daten).zeit,undefined)
+  assert.equal(t.folge,0)
+  assert.match(kalender(t,'https://example.org','test@example.org'),/STATUS:CONFIRMED/)
+  assert.throws(()=>anlegen({fest:true}),{status:400})
+  assert.throws(()=>anlegen({...einzeln,fest:true},{}),{status:404})
+  assert.throws(()=>terminAendern(t,{aktion:'antwort',version:0,werte:['ja']},2),{status:409})
+  assert.equal(terminAendern(t,{...festlegen,zeit:zeit+60000},1).folge,1)
+})
+
 test('Gleichzeitige Antworten bleiben erhalten. Nur die einladende Person darf den aktuellen Stand bestätigen',()=>{
   const t=anlegen()
   const b={aktion:'antwort',version:0,werte:['ja','nein'],vorher:null}

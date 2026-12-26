@@ -30,6 +30,9 @@ function vorbereiten() {
   dokumentation.initialisieren()
 }
 
+function hauptbereiche(konto) {
+  return ['start',...(konto.konferenz?['termine']:[]),'abstimmungen','fragen','aufgaben','wissen','mitglieder']
+}
 const bereiche = {
   start:['Start','start'], neuigkeiten:['Changelog','verlauf'],
   projekte:['Projekte','projekte'], aufgaben:['Aufgaben','aufgaben'],
@@ -163,7 +166,6 @@ function aufgabenseite() {
     ${a.hilfe?`<section class="hilfeangabe" ${a.fertig || a.status==='abgelehnt'?'hidden':''}><strong>Hier wird Unterstützung gesucht</strong><small>${kontaktdaten(a.hilfe)}</small></section>`:''}
     ${a.inhalt?beitraege.lesen(a.inhalt):knopf('aufgabe','Beschreibung hinzufügen',a.id,'weiter')}
     ${umfragen.rahmen(a,'aufgaben/'+a.id)}
-    ${termine.bezug('aufgabe',a)}
     ${ursprung?`<a class="weiter ursprung" href="/os/${beschluss(ursprung)?'entscheidung':'frage'}/${ursprung.id}">Zur Begründung ${icon('rechts',16)}</a>`:''}
     ${diskussionsverlauf(a.kommentare)}`
 }

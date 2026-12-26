@@ -344,7 +344,7 @@ function leisteAufbauen(navigation,konto) {
     <button class="suche" data-aktion="suche" aria-haspopup="dialog" aria-keyshortcuts="Meta+k Control+k" title="Suchen und Befehle" aria-label="Suchen und Befehle · ⌘ K">${icon('suche',16)} <kbd>⌘ K</kbd></button>
     ${taste('menue','seite','Seitenleiste schließen')}</div>
     <div class="gruppen">
-      <nav aria-label="Arbeitsbereich">${['start','aufgaben','fragen','abstimmungen',...(konto.konferenz?['termine']:[]),'wissen','mitglieder','feedback'].map(ziel=>eintrag(ziel)).join('')}</nav>
+      <nav aria-label="Arbeitsbereich">${hauptbereiche(konto).map(ziel=>eintrag(ziel)).join('')}</nav>
       ${rubrik('projekte','projekt','Neues Projekt')}
       ${rubrik('teams','team-neu','Team erstellen')}
     </div>

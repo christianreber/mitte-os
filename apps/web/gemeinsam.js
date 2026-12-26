@@ -331,7 +331,7 @@ const gemeinsam = (() => {
     const zeit = new Date(m.zeit)
     const tag = zeit.toDateString() === new Date().toDateString() ? '' : datum(m.zeit) + ' · '
     const uhr = zeit.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})
-    return `<div class="nachricht" data-nachricht="${text(m.id||'')}">
+    return `<div class="nachricht" data-verlauf-zeit="${Number(m.zeit)}" data-nachricht="${text(m.id||'')}">
       <div>
         ${profilverweis(m.von,m.von === profil().name ? 'Du' : text(m.von))} <time datetime="${zeit.toISOString()}">${tag}${uhr}</time>
         ${m.umfrage && m.inhalt===m.umfrage.titel?'':beitraege.lesen(m.inhalt)}
@@ -373,9 +373,9 @@ const gemeinsam = (() => {
     const feld = `<textarea name="inhalt" aria-label="${g ? 'Nachricht an '+text(g.name) : 'Nachricht'}" placeholder="Nachricht schreiben …" rows="1" required>${text(eingabe.inhalt || '')}</textarea>`
     const senden = `<button type="submit" class="primaer" aria-label="Senden" title="Senden (⌘ oder Strg + Eingabe)" ${eingabe.inhalt?.trim() && (g || eingabe.an?.length)?'':'disabled'}>${icon('hoch',17)}</button>`
     return kopf(g ? text(g.name) : 'Neue Nachricht', g ? '' : knopf('nachricht-abbrechen','Abbrechen','','weiter')) +
-      `${g?termine.chat(g):''}<div class="unterhaltung">
+      `<div class="unterhaltung">
         ${g?.start ? gruppeZeigen(g) : ''}
-        ${g ? `<div id="nachrichtenverlauf" role="log" aria-label="Verlauf" tabindex="0">${g.verlauf.map(nachricht).join('') || '<p class="leer">Schreibe die erste Nachricht.</p>'}</div>` : ''}
+        ${g ? `<div id="nachrichtenverlauf" role="log" aria-label="Verlauf" tabindex="0">${g.verlauf.map(nachricht).join('') || '<p class="leer">Schreibe die erste Nachricht.</p>'}${termine.verlauf('chat',g.verlauf.find(m=>m.id)?.id)}</div>` : ''}
         <form id="direktnachricht" data-ziel="${ziel}">
           ${an}${beitraege.feld(feld,senden)}
         </form>

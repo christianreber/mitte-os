@@ -8,16 +8,16 @@ function palettenEintraege(wert='') {
     ['projekt/neu','Neues Projekt','projekte','Projekt erstellen'],
     ['teams/neu','Neues Team','team','Team erstellen'],
     ['wissen/neu','Neuer Artikel','buch','Dokumentation hinzufügen'],
-    ['feedback/neu','Neues Ticket','chat','Fehler melden Funktionswunsch Feedback'],
     ['mitglieder/einladen','Mitglied einladen','team','Einladung Einladungslink E-Mail'],
     ...(bewerbungen.verfuegbar()?[['mitglieder/bewerbungen/neu','Bewerbung eintragen','team','Bewerbungen Aufnahme']]:[]),
     ['nachrichten/neu','Neue Nachricht','post','Nachricht schreiben']
   ].filter(([,titel,,begriffe])=>passt(titel,begriffe))
     .map(([ziel,titel,symbol])=>({ziel,titel,symbol,art:'Befehl',gruppe:'Erstellen'}))
-  const seiten=['start','aufgaben','fragen','entscheidungen','wissen','mitglieder','feedback','projekte','teams','nachrichten','neuigkeiten']
+  const seiten=[...hauptbereiche(profil()),'entscheidungen','projekte','teams','nachrichten','neuigkeiten']
     .map(ziel=>({ziel,titel:bereiche[ziel][0],symbol:bereiche[ziel][1],art:'Bereich',gruppe:'Bereiche'}))
-  seiten.splice(2,0,{ziel:'aufgaben/roadmap',titel:'Roadmap',symbol:'verlauf',art:'Bereich',gruppe:'Bereiche'})
-  seiten.splice(2,0,{ziel:'aufgaben/meine',titel:'Meine Aufgaben',symbol:'person',art:'Bereich',gruppe:'Bereiche'})
+  const nachAufgaben=seiten.findIndex(e=>e.ziel==='aufgaben')+1
+  seiten.splice(nachAufgaben,0,{ziel:'aufgaben/roadmap',titel:'Roadmap',symbol:'verlauf',art:'Bereich',gruppe:'Bereiche'})
+  seiten.splice(nachAufgaben,0,{ziel:'aufgaben/meine',titel:'Meine Aufgaben',symbol:'person',art:'Bereich',gruppe:'Bereiche'})
   if (!suche) return [...aktionen,...seiten]
 
   const liste=[...aktionen,...seiten.filter(e=>passt(e.titel))]
@@ -29,9 +29,6 @@ function palettenEintraege(wert='') {
     if (passt(kuerzel(a),a.titel,a.person,a.inhalt,...a.kommentare.map(k=>k.inhalt))) {
       hinzufuegen('aufgabe/'+a.id,a.titel,'aufgaben',kuerzel(a)+(a.status==='abgelehnt'?' · Abgelehnt':''))
     }
-  }
-  for (const t of daten.feedback||[]) {
-    if (passt(t.titel,t.person,t.inhalt,...t.kommentare.map(k=>k.inhalt))) hinzufuegen('feedback/'+t.id,t.titel,'chat','Feedback')
   }
   for (const f of fragen) {
     if (!passt(f.titel,f.grund,f.person,...f.beitraege.map(a=>a.inhalt),...f.verlauf.map(b=>b.ergebnis+' '+b.grund))) continue

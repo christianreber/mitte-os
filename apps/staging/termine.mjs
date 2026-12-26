@@ -16,7 +16,7 @@ async function terminLesen(db,konto,id,sperren=false) {
 // Auch bei Namenswechseln entscheiden nur die Kontonummern der ursprünglichen Nachricht.
 async function bezug(db,quelle,konto,personen) {
   if (!quelle) return {}
-  const feld={frage:'fragen',aufgabe:'aufgaben',chat:'nachrichten'}[quelle.art]
+  const feld={frage:'fragen',aufgabe:'aufgaben',wissen:'dokumente',chat:'nachrichten'}[quelle.art]
   pruefe(typeof feld==='string' && z.uuid().safeParse(quelle.id).success)
   const {rows:[e]}=await db.query(`SELECT autor,empfang,weitere FROM mitte.eintrag WHERE bereich=$2 AND id=$3
     AND (empfang IS NULL OR autor=$1 OR empfang=$1 OR $1=ANY(weitere))`,[konto,feld,quelle.id])

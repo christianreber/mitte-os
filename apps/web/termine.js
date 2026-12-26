@@ -17,19 +17,68 @@ const termine=(()=>{
   function start() {
     return host()?rahmen('start'):''
   }
-  function bezug(art,e) {
-    if (!host() || !e?.id) return ''
-    return `<div class="termin-bezug">${rahmen(art,e.id)}
-      <button type="button" class="weiter" data-planen="${art}" data-quelle="${text(e.id)}">${icon('kalender',15)} Termin finden</button></div>`
+  // Der private Termin bleibt getrennt vom gemeinsamen Kommentartext und dessen Nummerierung.
+  function verlauf(art,nr) {
+    return host() && nr?rahmen(art,nr):''
   }
-  function chat(g) {
-    return bezug('chat',g.verlauf.find(m=>m.id))
+  const erstelltAm=t=>t.erstellt??t.geaendert
+  function karte(t) {
+    const von=name(t.von)
+    const beendet=abgelaufen(t)
+    const aktion=beendet || t.zeit?'Termin ansehen':t.antworten[profil().id]?'Antwort ändern':'Verfügbarkeit angeben'
+    const wann=t.zeit?datum(t.zeit):t.zeiten.length===1?'Vorschlag für '+datum(t.zeiten[0]):t.zeiten.length+' Terminvorschläge'
+    const status=t.abgesagt?'Abgesagt':beendet?'Vorbei':t.zeit?'Fester Termin':'Terminfindung'
+    const erstellt=erstelltAm(t)
+    return `<article class="termin-beitrag" data-terminbeitrag="${t.id}">
+      <div class="beitragskopf">${profilverweis(von,`<strong>${text(von)}</strong>`)}
+        <time datetime="${new Date(erstellt).toISOString()}" title="${datum(erstellt)}">${abstand(erstellt)}</time>
+      </div>
+      <a class="termin-karte" href="/os/termine/${t.id}">
+        <span class="termin-art">${icon('kalender',16)} ${status} · Nur für Eingeladene</span>
+        <strong>${text(t.titel)}</strong>
+        <span>${wann} · ${t.dauer} Min.${t.abgesagt?'':' · '+ortText(t.ort)}</span>
+        <span class="termin-ziel">${aktion} ${icon('rechts',14)}</span>
+      </a>
+    </article>`
+  }
+  function verlaufZeichnen(feld) {
+    const eltern=feld.parentElement
+    const passend=liste.filter(t=>t.quelle?.art===feld.dataset.termine && t.quelle.id===feld.dataset.quelle)
+      .sort((a,b)=>erstelltAm(a)-erstelltAm(b))
+    const vorhandene=new Map([...eltern.querySelectorAll(':scope > [data-terminbeitrag]')].map(e=>[e.dataset.terminbeitrag,e]))
+    const zeilen=eltern.querySelectorAll(':scope > [data-verlauf-zeit]')
+    let i=zeilen.length-1,anker=feld
+    const unten=eltern.id==='nachrichtenverlauf' && eltern.scrollHeight-eltern.clientHeight-eltern.scrollTop<4
+    for (const t of passend.reverse()) {
+      while (i>=0 && Number(zeilen[i].dataset.verlaufZeit)>erstelltAm(t)) {
+        const danach=zeilen[i--]
+        anker=danach.previousElementSibling?.classList.contains('leselinie')?danach.previousElementSibling:danach
+      }
+      const alt=vorhandene.get(t.id)
+      vorhandene.delete(t.id)
+      const html=karte(t)
+      if (alt && stand.get(alt)===html) {
+        anker=alt
+        continue
+      }
+      const fokus=alt?.querySelector(':focus')?.className
+      alt?.remove()
+      anker.insertAdjacentHTML('beforebegin',html)
+      anker=anker.previousElementSibling
+      stand.set(anker,html)
+      if (fokus) anker.querySelector(fokus==='profilverweis'?'.profilverweis':'.termin-karte')?.focus({preventScroll:true})
+    }
+    for (const alt of vorhandene.values()) alt.remove()
+    feld.hidden=true
+    feld.replaceChildren()
+    if (unten) eltern.scrollTop=eltern.scrollHeight
   }
   function ansicht() {
     if (!host()) return kopf('Termine')+'<p class="leer">Termine sind hier noch nicht verfügbar.</p>'
     const detail=id && id!=='archiv'
     return kopf('Termine',detail?'<a class="weiter" href="/os/termine">Alle Termine</a>':
-      `<button type="button" class="primaer" data-planen="">${icon('plus',16)} Termin finden</button>`)+
+      `<div class="termin-aktionen"><button type="button" class="sekundaer" data-planen="">${icon('kalender',16)} Termin finden</button>
+       <button type="button" class="primaer" data-planen="" data-fest>${icon('plus',16)} Fester Termin</button></div>`)+
       (detail?'':`<div class="reiter"><a href="/os/termine" ${!id?'aria-current="page"':''}>Anstehend</a>
         <a href="/os/termine/archiv" ${id?'aria-current="page"':''}>Vergangen &amp; abgesagt</a></div>`)+rahmen('liste')
   }
@@ -45,7 +94,7 @@ const termine=(()=>{
       const g=gemeinsam.gespraeche().find(g=>g.verlauf.some(m=>m.id===q.id))
       return g?`<a class="weiter" href="/os/${text(g.ziel)}">Zum Gespräch →</a>`:''
     }
-    return `<a class="weiter" href="/os/${q.art}/${q.id}">${q.art==='frage'?'Zur Diskussion':'Zur Aufgabe'} →</a>`
+    return `<a class="weiter" href="/os/${q.art}/${q.id}">${q.art==='frage'?'Zur Diskussion':q.art==='wissen'?'Zum Artikel':'Zur Aufgabe'} →</a>`
   }
   function verfuegbarkeit(t) {
     const ich=profil().id
@@ -60,7 +109,7 @@ const termine=(()=>{
       return `<fieldset><legend>${zeitpunkt}${alt?' · vorbei':''}</legend><div class="termin-wahl">${antworten}</div>
         <small>${t.kreis.filter(k=>t.antworten[k]?.[i]).map(k=>text(name(k))+' – '+auswahl[t.antworten[k][i]]).join(' · ')}</small></fieldset>`
     }).join('')
-    return `<p>Wann kannst du? Alle Eingeladenen sehen die Antworten. ${text(name(t.von))} legt den Termin fest.</p>
+    return `<p>${abgelaufen(t)?'Die Terminfindung ist beendet.':'Wann kannst du? Alle Eingeladenen sehen deine Antwort.'}</p>
       <form data-terminantwort>${zeilen}${abgelaufen(t)?'':`<button class="sekundaer">${t.antworten[ich]?'Antwort ändern':'Verfügbarkeit speichern'}</button>`}
       <p class="termin-fehler" role="status"></p></form>`
   }
@@ -75,7 +124,7 @@ const termine=(()=>{
       <strong>${t.abgesagt?'Termin abgesagt':datum(t.zeit)}</strong>
       ${t.abgesagt?'':`<p>${ort}</p>`}
       <a class="weiter" download href="/api/termine/${t.id}/kalender.ics">${t.abgesagt?'Absage':t.folge?'Änderung':'Kalendereinladung'} herunterladen (.ics) ↓</a>
-      <small>Keine E-Mail verschickt. Die Datei enthält nur deine eigene E-Mail-Adresse.</small>
+      <small>Die Datei enthält nur deine eigene E-Mail-Adresse.</small>
       </section>`
   }
   function details(t) {
@@ -84,12 +133,11 @@ const termine=(()=>{
     return `<article class="termin-detail" data-termin="${t.id}" data-version="${t.version}">
       <p class="termin-status">${kennung(t)} · ${t.dauer} Minuten · ${zone}</p>
       <h2>${text(t.titel)}</h2>
-      <p>${text(name(t.von))} · ${ortText(t.ort)}</p>
+      <div class="termin-autor">${profilverweis(name(t.von))}${t.zeit?'':` · ${ortText(t.ort)}`}</div>
       ${quelle(t)}
-      ${!t.zeit && !t.abgesagt?'<small class="termin-hinweis">Die Einladung erscheint unter „Termine“. Es werden keine E-Mails verschickt.</small>':''}
       ${t.zeit?bestaetigt(t):t.abgesagt?'':verfuegbarkeit(t)}
       <p class="leise">Eingeladen (${t.kreis.length}) · ${alleNamen(t)}</p>
-      <a class="weiter" href="/api/termine/${t.id}/vorschau" target="_blank" rel="noopener">Vorschau der E-Mail ↗</a>
+      ${t.von===profil().id?`<small class="termin-hinweis">Einladung nur in MITTE OS · <a class="weiter" href="/api/termine/${t.id}/vorschau" target="_blank" rel="noopener">Mailvorschau ↗</a></small>`:''}
       ${planen?`<div class="termin-aktionen"><button class="primaer" data-bestaetigen>${t.zeit?'Termin ändern':'Termin festlegen'}</button>
       <button class="weiter" data-absagen>${t.zeit?'Termin absagen':'Terminfindung beenden'}</button></div>`:''}
       </article>`
@@ -101,10 +149,6 @@ const termine=(()=>{
     if (art==='start') {
       const meine=aktuell.filter(t=>t.zeit || t.von===profil().id || !t.antworten[profil().id])
       return meine.length?`<section>${abschnitt('Deine Termine','<a class="weiter" href="/os/termine">Alle ansehen →</a>')}${zeilen(meine.slice(0,3))}</section>`:''
-    }
-    if (art!=='liste') {
-      const treffend=aktuell.filter(t=>t.quelle?.art===art && t.quelle.id===feld.dataset.quelle)
-      return treffend.length?zeilen(treffend):''
     }
     if (id && id!=='archiv') return details(liste.find(t=>t.id===id))
     const sicht=id?liste.filter(abgelaufen).reverse():aktuell
@@ -118,6 +162,7 @@ const termine=(()=>{
     return antwort.json()
   }
   function zeichne(feld) {
+    if (!['liste','start'].includes(feld.dataset.termine)) return verlaufZeichnen(feld)
     const html=anzeigenIn(feld)
     if (stand.get(feld)===html) return
     stand.set(feld,html)
@@ -143,7 +188,7 @@ const termine=(()=>{
     clearTimeout(uhr)
     const nr=++abfrage
     if (!host()) return
-    for (const taste of alle('[data-planen]')) taste.onclick=()=>erstellen(taste.dataset.planen,taste.dataset.quelle)
+    for (const taste of alle('[data-planen]')) taste.onclick=()=>erstellen(taste.dataset.planen,taste.dataset.quelle,{fest:taste.hasAttribute('data-fest')})
     const felder=alle('[data-termine]')
     if (!felder.length) return
     if (konto!==profil().id) { liste=[]; konto=profil().id }
@@ -154,6 +199,7 @@ const termine=(()=>{
       for (const feld of felder) if (feld.isConnected) zeichne(feld)
     } catch {
       if (nr===abfrage) for (const feld of felder) if (feld.isConnected && !feld.firstChild) {
+        feld.hidden=false
         feld.innerHTML='<p class="leise">Termine konnten nicht geladen werden. <button class="weiter">Erneut versuchen</button></p>'
         feld.querySelector('button').onclick=anzeigen
       }
@@ -173,12 +219,20 @@ const termine=(()=>{
     try {
       const ziel=await senden(t?'/'+t.id:'',t?'PUT':'POST',t?{...befehl,version:t.version}:befehl)
       ++abfrage
-      if (!form.isConnected) return anzeigen()
+      if (!form.isConnected || konto!==profil().id) return anzeigen()
       form.closest('dialog')?.close()
       if (weg()==='termine/'+ziel.id) {
         liste=[ziel]
         zeichne($('[data-termine="liste"]'))
         hinweis(befehl.aktion==='antwort'?'Deine Antwort ist gespeichert.':ziel.abgesagt?'Abgesagt.':'Termin gespeichert.')
+      } else if (!t && befehl.quelle && form.dataset.ausKommentar) {
+        liste=[...liste.filter(t=>t.id!==ziel.id),ziel]
+        const feld=alle('[data-termine]').find(f=>f.dataset.termine===ziel.quelle.art && f.dataset.quelle===ziel.quelle.id)
+        if (feld) {
+          verlaufZeichnen(feld)
+          feld.parentElement.querySelector(`[data-terminbeitrag="${ziel.id}"]`)?.scrollIntoView({block:'nearest'})
+        }
+        hinweis(ziel.kreis.length===2?'Eine Person in MITTE OS eingeladen.':(ziel.kreis.length-1)+' Personen in MITTE OS eingeladen.')
       } else navigieren('termine/'+ziel.id)
       await anzeigen()
     } catch (e) {
@@ -202,12 +256,12 @@ const termine=(()=>{
     const fenster=document.createElement('dialog')
     fenster.className='termin-dialog'
     fenster.setAttribute('aria-labelledby','termin-kopf')
-    fenster.innerHTML=`<form><h2 id="termin-kopf">${titel}</h2>${inhalt}
+    fenster.innerHTML=`<form><div class="termin-inhalt"><h2 id="termin-kopf">${titel}</h2>${inhalt}</div>
       <p class="termin-fehler" role="alert"></p>
       <div class="termin-aktionen"><button type="button" class="weiter">Abbrechen</button><button type="submit" class="primaer">${aktion}</button></div></form>`
     document.body.append(fenster)
     const form=fenster.querySelector('form')
-    form.querySelector('button.weiter').onclick=()=>fenster.close()
+    form.querySelector('.termin-aktionen .weiter').onclick=()=>fenster.close()
     fenster.onclose=()=>fenster.remove()
     fenster.showModal()
     return form
@@ -234,20 +288,116 @@ const termine=(()=>{
     wechseln()
     return ()=>({art:art.value,...!ort.disabled && {wert:ort.value.trim()}})
   }
-  function erstellen(art,nr) {
-    const f=art==='frage'?findeFrage(nr):art==='aufgabe'?aufgaben.find(a=>a.id===nr):null
+  function gaesteVerbinden(form,personen,teams,voraus) {
+    const gruppe=form.elements.gruppe
+    const gewaehlt=new Set()
+    const namen=form.querySelector('.ausgewaehlt')
+    const feld=form.querySelector('[role=combobox]')
+    const liste=form.querySelector('#termin-treffer')
+    const leer=form.querySelector('[data-leer]')
+    const hinweis=form.querySelector('[data-teamhinweis]')
+    let treffer=[],index=-1
+    function schliessen() {
+      index=-1
+      liste.hidden=leer.hidden=true
+      feld.setAttribute('aria-expanded','false')
+      feld.removeAttribute('aria-activedescendant')
+    }
+    function anzeigen() {
+      schliessen()
+      feld.value=''
+      namen.innerHTML=personen.filter(p=>gewaehlt.has(p.konto)).map(p=>
+        `<button type="button" data-konto="${p.konto}" aria-label="${text(p.name)} entfernen">
+          ${bild(p.name)}<span>${text(p.name)}</span>${icon('schliessen',13)}</button>`).join('')
+      namen.parentElement.hidden=!gewaehlt.size
+      hinweis.textContent=gruppe?.value.startsWith('team-') && !gewaehlt.size?'Keine weiteren aktiven Mitglieder in diesem Team.':''
+      form.querySelector('.termin-fehler').textContent=''
+    }
+    function vorauswaehlen() {
+      const wert=gruppe?.value??'beteiligte'
+      const team=wert.startsWith('team-')?teams[Number(wert.slice(5))]:null
+      const auswahl=new Set(wert==='beteiligte'?voraus:team?.mitglieder)
+      gewaehlt.clear()
+      for (const p of personen) if (wert==='alle' || auswahl.has(p.name)) gewaehlt.add(p.konto)
+      anzeigen()
+    }
+    if (gruppe) gruppe.onchange=vorauswaehlen
+    vorauswaehlen()
+    function einzeln(konto) {
+      if (gruppe) gruppe.value=''
+      if (gewaehlt.has(konto)) gewaehlt.delete(konto)
+      else gewaehlt.add(konto)
+      anzeigen()
+      feld.focus()
+    }
+    namen.onclick=e=>{
+      const taste=e.target.closest('button')
+      if (taste) einzeln(Number(taste.dataset.konto))
+    }
+    function suchen() {
+      schliessen()
+      const suche=feld.value.trim().toLowerCase()
+      if (!suche) return
+      treffer=personen.filter(p=>!gewaehlt.has(p.konto) && p.name.toLowerCase().includes(suche)).slice(0,6)
+      leer.hidden=!!treffer.length
+      if (!treffer.length) return
+      liste.innerHTML=treffer.map((p,i)=>`<div role="option" aria-selected="false" id="termin-gast-${i}" data-index="${i}">
+        ${bild(p.name)}${text(p.name)}</div>`).join('')
+      liste.hidden=false
+      feld.setAttribute('aria-expanded','true')
+      liste.scrollIntoView({block:'nearest'})
+    }
+    feld.oninput=feld.onfocus=suchen
+    feld.onblur=schliessen
+    feld.onkeydown=e=>{
+      if (e.isComposing) return
+      if (e.key==='Escape' && feld.value) {
+        e.preventDefault()
+        feld.value=''
+        return schliessen()
+      }
+      if (e.key==='Enter') {
+        e.preventDefault()
+        if (!liste.hidden && (index>=0 || treffer.length===1)) einzeln(treffer[Math.max(0,index)].konto)
+        return
+      }
+      if (liste.hidden || !['ArrowUp','ArrowDown'].includes(e.key)) return
+      e.preventDefault()
+      if (index>=0) liste.children[index].setAttribute('aria-selected','false')
+      if (e.key==='ArrowDown') index=(index+1)%treffer.length
+      else index=index<=0?treffer.length-1:index-1
+      const aktiv=liste.children[index]
+      aktiv.setAttribute('aria-selected','true')
+      feld.setAttribute('aria-activedescendant',aktiv.id)
+      aktiv.scrollIntoView({block:'nearest'})
+    }
+    liste.onmousedown=e=>e.preventDefault()
+    liste.onclick=e=>{
+      const option=e.target.closest('[data-index]')
+      if (option) einzeln(treffer[option.dataset.index].konto)
+    }
+    return gewaehlt
+  }
+  function erstellen(art,nr,{fest=false,ausKommentar=false}={}) {
+    const f=({frage:fragen,aufgabe:aufgaben,wissen:daten.dokumente})[art]?.find(e=>e.id===nr)
     const g=art==='chat'?gemeinsam.gespraeche().find(g=>g.verlauf.some(m=>m.id===nr)):null
-    const voraus=g?g.an:f?[f.person,f.erstelltVon,...(f.beitraege??f.kommentare??[]).map(b=>b.person)]:[]
+    if (art && !g && !f) return hinweis('Dieser Beitrag ist nicht mehr verfügbar.')
+    const quelle=f?.fassungen?.at(-1)??f
+    const voraus=g?g.an:f?[quelle.person,f.erstelltVon,...(f.beitraege??f.kommentare??[]).map(b=>b.person)]:[]
     const personen=mitglieder().filter(p=>!g || voraus.includes(p.name))
     const beteiligt=personen.some(p=>voraus.includes(p.name))
-    const teams=g?[]:daten.teams.filter(t=>personen.some(p=>t.mitglieder.includes(p.name)))
+    const teams=g?[]:daten.teams
     const vorschlag=Math.ceil(Date.now()/3600000)*3600000+3600000
     const feld=zeit=>`<div class="termin-zeit"><input name="zeit" type="datetime-local" aria-label="Terminvorschlag" value="${lokal(zeit)}" required>
       <button type="button" class="symbol" aria-label="Vorschlag entfernen">${icon('schliessen',16)}</button></div>`
     const vorgang=neuId()
-    const form=dialog('Termin finden',`
-      <label>Titel<input name="titel" autofocus required maxlength="160" placeholder="Worum geht es?" value="${text(f?.titel??'')}"></label>
-      <fieldset><legend>Vorschläge · ${zone}</legend><div data-zeiten>${feld(vorschlag)}${feld(vorschlag+86400000)}</div>
+    const form=dialog('Termin planen',`
+      <fieldset class="termin-modus" aria-label="Art des Termins">
+        <label><input type="radio" name="modus" value="fest" ${fest?'checked':''}><span>Fester Termin</span></label>
+        <label><input type="radio" name="modus" value="suche" ${fest?'':'checked'}><span>Termin finden</span></label>
+      </fieldset>
+      <label>Titel<input name="titel" autofocus required maxlength="160" placeholder="Worum geht es?" value="${text(quelle?.titel??'')}"></label>
+      <fieldset><legend><span data-beginn></span> · ${zone}</legend><div data-zeiten>${feld(vorschlag)}${feld(vorschlag+86400000)}</div>
       <button type="button" class="termin-mehr">+ Weitere Zeit</button></fieldset>
       <div class="termin-zeile"><label>Dauer (Min.)<input type="number" name="dauer" min="5" max="480" step="1" value="45" required></label>
       ${ortFeld()}</div>
@@ -256,15 +406,33 @@ const termine=(()=>{
         <option value="">Einzelne Mitglieder</option>${beteiligt?'<option value="beteiligte" selected>Beteiligte aus dem Beitrag</option>':''}
         ${teams.map((t,i)=>`<option value="team-${i}">Team ${text(t.name)}</option>`).join('')}
         ${profil().verwaltung?'<option value="alle">Alle Mitglieder</option>':''}</select>`}
-      <div class="termin-gaeste">${personen.map(p=>`<label><input type="checkbox" name="gast" value="${p.konto}" ${voraus.includes(p.name)?'checked':''}>${text(p.name)}</label>`).join('')}</div>
-      <small>Du bist dabei. Nur die ausgewählten Personen sehen den Termin und alle Antworten. Der Kreis bleibt nach dem Start fest.</small></fieldset>`,'Terminfindung starten')
+      <div class="empfangswahl termin-gaeste"><div class="ausgewaehlt" aria-live="polite"></div></div>
+      <small data-teamhinweis role="status"></small>
+      <input type="text" role="combobox" aria-label="Mitglied suchen" placeholder="Name eingeben …" autocomplete="off"
+        aria-autocomplete="list" aria-controls="termin-treffer" aria-expanded="false" data-1p-ignore>
+      <div id="termin-treffer" role="listbox" aria-label="Passende Mitglieder" hidden></div>
+      <small data-leer role="status" hidden>Keine weiteren Treffer.</small>
+      <small>Du bist dabei. Nur Eingeladene sehen den Termin und alle Antworten. Die Gästeliste bleibt fest. MITTE OS verschickt keine E-Mail.</small></fieldset>
+      ${ausKommentar?'<small>Die Einladung erscheint im Verlauf und unter „Termine“. Dein Text bleibt als Entwurf erhalten.</small>':''}`,'Terminfindung starten')
+    if (ausKommentar) form.dataset.ausKommentar='1'
+    const gaesteAuswahl=gaesteVerbinden(form,personen,teams,voraus)
     const ort=ortVerbinden(form)
     const zeiten=form.querySelector('[data-zeiten]')
     const mehr=form.querySelector('.termin-mehr')
     function abgleichen() {
-      mehr.hidden=zeiten.children.length>=12
-      for (const b of zeiten.querySelectorAll('button')) b.hidden=zeiten.children.length===1
+      fest=form.elements.modus.value==='fest'
+      form.querySelector('[data-beginn]').textContent=fest?'Beginn':'Vorschläge'
+      form.querySelector('[type=submit]').textContent=fest?'Termin anlegen':'Terminfindung starten'
+      mehr.hidden=fest || zeiten.children.length>=12
+      for (const [i,zeile] of [...zeiten.children].entries()) {
+        const input=zeile.querySelector('input')
+        zeile.hidden=input.disabled=fest && i>0
+        input.setAttribute('aria-label',fest?'Beginn':'Terminvorschlag '+(i+1))
+        zeile.querySelector('button').hidden=fest || zeiten.children.length===1
+      }
     }
+    form.querySelector('.termin-modus').onchange=abgleichen
+    abgleichen()
     mehr.onclick=()=>{
       const letzter=zeiten.lastElementChild.querySelector('input').value
       zeiten.insertAdjacentHTML('beforeend',feld((Date.parse(letzter)||vorschlag)+86400000))
@@ -276,24 +444,17 @@ const termine=(()=>{
       abgleichen()
     }
     const gruppe=form.elements.gruppe
-    if (gruppe) {
-      gruppe.onchange=()=>{
-        const wert=gruppe.value
-        const auswahl=wert==='beteiligte'?voraus:teams[Number(wert.split('-')[1])]?.mitglieder??[]
-        for (const [i,k] of form.querySelectorAll('[name=gast]').entries()) k.checked=wert==='alle'||auswahl.includes(personen[i].name)
-      }
-      form.querySelector('.termin-gaeste').onchange=()=>{gruppe.value=''}
-    }
     form.onsubmit=e=>{
       e.preventDefault()
       const d=new FormData(form)
-      const gaeste=d.getAll('gast').map(Number)
+      const gaeste=[...gaesteAuswahl]
       const zeiten=d.getAll('zeit').map(s=>Date.parse(s))
       const warnung=form.querySelector('.termin-fehler')
+      if (form.querySelector('[role=combobox]').value.trim()) return warnung.textContent='Wähle einen Namen aus oder leere das Suchfeld.'
       if (!g && !profil().verwaltung && gaeste.length>1 && gaeste.length===personen.length) return warnung.textContent='Nur die Verwaltung kann alle Mitglieder gleichzeitig einladen.'
       if (!gaeste.length) return warnung.textContent='Wähle mindestens eine weitere Person aus.'
-      if (zeiten.some((z,i)=>!(z>Date.now()) || lokal(z)!==d.getAll('zeit')[i]) || new Set(zeiten).size!==zeiten.length) return warnung.textContent='Wähle unterschiedliche, gültige Zeiten in der Zukunft.'
-      speichern(form,null,{vorgang,titel:d.get('titel'),dauer:Number(d.get('dauer')),zeiten,ort:ort(),gaeste,alle:gruppe?.value==='alle',...art && {quelle:{art,id:nr}}})
+      if (zeiten.some((z,i)=>!(z>Date.now()) || lokal(z)!==d.getAll('zeit')[i]) || new Set(zeiten).size!==zeiten.length) return warnung.textContent=fest?'Wähle eine gültige Zeit in der Zukunft.':'Wähle unterschiedliche, gültige Zeiten in der Zukunft.'
+      speichern(form,null,{vorgang,...fest && {fest:true},titel:d.get('titel'),dauer:Number(d.get('dauer')),zeiten,ort:ort(),gaeste,alle:gruppe?.value==='alle',...art && {quelle:{art,id:nr}}})
     }
   }
   function festlegen(t,absage=false) {
@@ -316,5 +477,15 @@ const termine=(()=>{
       speichern(form,t,absage?{aktion:'absagen'}:{aktion:'festlegen',zeit:t.zeit?Date.parse(wert):Number(wert),ort:ort()})
     }
   }
-  return {start,seite:ansicht,bezug,chat,anzeigen}
+  function ausKommentar(form) {
+    if (!host()) return
+    if (form.id==='beitrag') return ()=>erstellen('frage',id,{ausKommentar:true})
+    if (form.id==='kommentar' && ['aufgabe','wissen'].includes(seite)) return ()=>erstellen(seite,id,{ausKommentar:true})
+    if (form.id==='direktnachricht') {
+      const g=gemeinsam.gespraeche().find(g=>g.ziel===form.dataset.ziel)
+      const quelle=g?.verlauf.find(m=>m.id)
+      if (quelle) return ()=>erstellen('chat',quelle.id,{ausKommentar:true})
+    }
+  }
+  return {start,seite:ansicht,verlauf,anzeigen,ausKommentar}
 })()
