@@ -280,7 +280,10 @@ export async function sitzungPruefen(db,profil) {
 
 // Abstimmungen sperren nur die betroffene Diskussion und verändern weder Lesestand noch Beitragsfassung.
 export function umfrageErgebnis(pool,profil,id,befehl,bereich='fragen',nr=0) {
-  pruefe(!profil.freigabe,403)
+  if (profil.freigabe) {
+    pruefe(befehl===undefined && profil.rechte?.includes('mitte.umfragen'),403)
+    if (bereich==='nachrichten') pruefe(mitNachrichten(profil),403)
+  }
   pruefe(/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(id))
   return transaktion(pool,async db=>{
     const schreiben=befehl!==undefined

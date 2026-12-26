@@ -15,6 +15,7 @@ export function releaseplanungPruefen(p,alt,profil) {
   // Ältere Clients dürfen bestehende Zuordnungen beim Bearbeiten nicht verlieren.
   if (!p.releases && alt?.releases) p.releases=alt.releases
   if (gleich(p.releases,alt?.releases)) return 200
+  if (profil.freigabe && (!profil.rechte?.includes('mitte.releases') || !profil.rechte.includes('mitte.schreiben'))) return 403
   if (!profil.verwaltung && alt?.person!==profil.name) return 403
   const liste=releases.safeParse(p.releases)
   if (!liste.success) return 400

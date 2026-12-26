@@ -13,13 +13,15 @@ const filter={
 const persoenlich=bereich=>['diskussionen','gespraeche'].includes(bereich)
 const zustaende={aufgaben:['offen','arbeit','fertig','abgelehnt'],projekte:phasen,diskussionen:['offen','abgeschlossen','entschieden'],feedback:['offen','erledigt']}
 
-export function lesewerkzeuge(werkzeug,{v,quellen,nurLesen}) {
+export function lesewerkzeuge(werkzeug,{v,quellen,umfragen,chatUmfragen,nurLesen}) {
   werkzeug('automationen',{title:'Automationen entdecken',description:'Zeigt Vorschläge für den Einstieg und die E-Mail-Einstellungen. Richtet nichts ein.',inputSchema:z.object({})},async()=>({
     einstellungen:v.ursprung+'/os/konto/benachrichtigungen',
     hinweis:'MITTE verschickt Rückblicke per E-Mail. Für Nachrichten im Chat ist die Zeitplanung der KI-App nötig. Vorher nachfragen, um doppelte Nachrichten zu vermeiden.',
     vorschlaege:[
       {wann:'Täglich 08:00 Europe/Berlin',auftrag:'Rufe morgenueberblick ab. Zeige mir nur bei Neuigkeiten eine kurze Nachricht mit Links zu neuen Mitgliedern, Vorstellungen, Funktionen und Diskussionen.'},
-      {wann:'Montags 08:00 Europe/Berlin',auftrag:'Liste offene Aufgaben auf und schlage drei Aufgaben vor, bei denen ich mithelfen kann. Ändere nichts.'}
+      {wann:'Montags 08:00 Europe/Berlin',auftrag:'Liste offene Aufgaben auf und schlage drei Aufgaben vor, bei denen ich mithelfen kann. Ändere nichts.'},
+      {wann:'Montags 08:00 Europe/Berlin',auftrag:'Rufe roadmap ab. Zeige Fortschritt, Zieltermine und offene Aufgaben für laufende Releases mit Links. Ändere nichts.'},
+      ...umfragen?[{wann:'Täglich 08:00 Europe/Berlin',auftrag:'Rufe umfragen_auflisten für gemeinsame Inhalte ab. Verlinke nur offene Umfragen, deren Frist in den nächsten 48 Stunden endet. Gib keine Stimme ab.'}]:[]
     ]
   }))
   werkzeug('morgenueberblick',{title:'Morgenüberblick',description:'Neuigkeiten des gestrigen Kalendertags in Berlin mit Links. Enthält keine privaten Nachrichten. Bei leeren Abschnitten keine Benachrichtigung schicken.',inputSchema:z.object({})},async()=>{
@@ -77,12 +79,12 @@ export function lesewerkzeuge(werkzeug,{v,quellen,nurLesen}) {
       zeichen_ab:z.number().int().nonnegative().optional().describe('Langen Text ab diesem Zeichen weiterlesen'),fassung:z.number().int().positive().optional().describe('Nur Artikel: ältere Fassung lesen')})},
   async({bereich,id,...auswahl})=>{
     const alles=await v.lesen(persoenlich(bereich))
-    if (bereich!=='gespraeche') return ausfuehrlich(alles,v.ursprung,bereich,finden(alles.daten,bereich,id),auswahl)
+    if (bereich!=='gespraeche') return ausfuehrlich(alles,v.ursprung,bereich,finden(alles.daten,bereich,id),{...auswahl,umfragen})
     const mit=gegenueber(alles,id), gespraech=gespraeche(alles,v.ursprung).find(g=>dieselbe(g.mit,mit))
     if (!gespraech && Array.isArray(mit)) throw new Hinweis('Mit genau diesen Mitgliedern gibt es kein Gruppengespräch. auflisten zeigt alle Gespräche.')
     const alle=eigeneNachrichten(alles).filter(n=>dieselbe(runde(n,alles.ich),mit)).sort((a,b)=>a.zeit-b.zeit)
     return {mit,ungelesen:gespraech?.ungelesen??0,link:gespraech?.link??v.ursprung+'/os/nachrichten/mitglied-'+encodeURIComponent(mit),
-      nachrichten:abschnitt(alle.map(n=>({...n,person:n.von})),auswahl.beitraege_ab??Math.max(1,alle.length-19))}
+      nachrichten:abschnitt(alle.map(n=>({...n,person:n.von})),auswahl.beitraege_ab??Math.max(1,alle.length-19),undefined,chatUmfragen?'gespraeche':undefined)}
   })
 
   werkzeug('medium_lesen',{title:'Medium ansehen',description:nurLesen?'Zeigt ein Bild aus einem Beitrag. Speichern ist deaktiviert.':'Zeigt ein Bild aus einem Beitrag (bild:<id>). Mit ziel wird das Original als neue Datei gespeichert. Bei Videos (video:<id>) ist ziel nötig.',

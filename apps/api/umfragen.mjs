@@ -40,7 +40,11 @@ function anhangPruefen(e,alt,profil,art) {
   e.umfrage=vorgabe.data
   if (!alt?.umfrage) {
     const autor=art==='nachrichten'?e.von:art==='aufgaben'?e.erstelltVon:e.person
-    pruefen(!profil.freigabe && (autor===profil.name || (alt && ergaenzen)),403)
+    if (profil.freigabe) {
+      pruefen(profil.rechte?.includes('mitte.umfragen') && profil.rechte.includes('mitte.schreiben'),403)
+      if (art==='nachrichten') pruefen(profil.rechte.includes('mitte.nachrichten'),403)
+    }
+    pruefen(autor===profil.name || (alt && ergaenzen),403)
     pruefen(!e.umfrage.frist || e.umfrage.frist>Date.now())
   }
 }

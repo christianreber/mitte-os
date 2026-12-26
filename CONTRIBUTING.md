@@ -61,6 +61,8 @@ Die [automatische Qualitätssicherung](.github/workflows/pruefen.yml) prüft die
 | [KI-Apps über MCP](apps/mcp/) | Prüfe bei jeder Codeänderung beide Zugänge (lokal und per Link). Bleiben Ergebnisse, Links und Rechte korrekt? Teste bei Änderungen auch den reinen Lesezugriff, getrennte Freigaben und den Widerruf. Dokumentiere die Auswirkungen oder begründe kurz, warum es keine gibt. |
 | Desktop | Eine geöffnete App erkennt Änderungen an der Oberfläche. Entwürfe, laufende Übertragungen und die Sitzung bleiben geschützt. |
 
+Der Abschnitt **Auswirkungen auf KI-Apps (MCP)** in der [Vorlage](.github/pull_request_template.md) ist bei jeder Codeänderung Pflicht. Nenne für beide Zugänge die Änderung oder kurz den Grund, warum sie unberührt bleiben. Prüfe neue Werkzeuge mit den bisherigen Freigaben und danach mit den neuen. Ergänze bei Bedarf die [Anleitung](apps/mcp/README.md), den [lokalen Test](tests/mcp.test.mjs) und die [Prüfung des Webzugangs](tests/mcp-zugang.staging.mjs). Die regulären Tests führen diese Prüfungen bei jedem Pull Request aus.
+
 Beschreibe im Pull Request die zutreffenden Fälle mit kurzen Testschritten und Ergebnis. Ein Vorher-Nachher-Bild mit Beispieldaten hilft bei visuellen Änderungen. Melde Sicherheitsprobleme vertraulich an die Projektverwaltung. Persönliche Daten, Schlüssel und echte Bewerbungen bleiben außerhalb von GitHub.
 
 ## Staging und Veröffentlichung

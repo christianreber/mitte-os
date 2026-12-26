@@ -11,6 +11,22 @@ Starte `node tests/roadmap-vorschau.mjs 4318 --umfragen` und öffne die [Beispie
 3. Schließe die Diskussion ab. Beide Konten können das Ergebnis weiter ansehen. Beim Wiederöffnen ist eine Teilnahme nur vor Ablauf der Frist möglich.
 4. Wähle im Eingabefeld einer Antwort, einer Aufgabe, eines Aufgabenkommentars oder eines Chats **+ → Umfrage hinzufügen**. Gib eine eigene Frage ein. Bearbeite die Umfrage vor dem Abschicken und prüfe sie mit dem zweiten Konto. Für den Gruppenchat kannst du Lea oder Jonas hinzufügen.
 
+### Dieselbe Vorschau per MCP testen
+
+Lass die Vorschau auf Port 4318 laufen. Melde dich im Projektordner über `node apps/mcp/start.mjs anmelden http://127.0.0.1:4318` mit einem der Testkonten an. Verwende für die [lokale Verbindung](../apps/mcp/README.md#mit-testdaten-ausprobieren) einen eigenen Servernamen und die Beispieladresse mit **4318**. Bei Codex kannst du dafür folgenden Abschnitt nutzen. Ersetze den Pfad durch den tatsächlichen Projektordner.
+
+```toml
+[mcp_servers.mitte-vorschau]
+command = "node"
+args = ["/pfad/zu/mitte-os/apps/mcp/start.mjs"]
+env = { MITTE_ADRESSE = "http://127.0.0.1:4318", MITTE_UMFRAGEN = "1" }
+default_tools_approval_mode = "writes"
+```
+
+- Frage „Welche Aufgaben sind in v0.4 offen?“ und „Wer hat bei der Beispielumfrage welche Antwort gewählt?“ Vergleiche die Links mit der Vorschau.
+- Um Schreibvorgänge zu testen, ergänze im selben `env` die Werte `MITTE_SCHREIBEN = "1"` und `MITTE_RELEASES = "1"`. Plane als Kim eine neue Version. Max darf sie lesen und Aufgaben zuordnen. Das Ändern der Version muss für Max scheitern.
+- Erstelle als Kim eine Umfrage ohne Namen und stimme im Browser ab. Die KI erhält nur die Stimmenzahlen. Erst mit `MITTE_PRIVATE_UMFRAGEN = "1"` kann sie Umfragen in deinen Chats auf gesonderte Anfrage lesen. Starte die Verbindung nach jeder Änderung der Optionen neu.
+
 ## Registrierung und Anmeldung
 
 1. Wähle **Registrieren**. Wähle ein Testbild, gib einen Ort an und ergänze auf Wunsch, wo du mithelfen möchtest. Nutze einen freien Anzeigenamen, eine erfundene E-Mail-Adresse und ein eigenes Testpasswort mit mindestens zwölf Zeichen. Eine Adresse von MITTE ist nicht erforderlich.

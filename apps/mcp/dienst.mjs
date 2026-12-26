@@ -2,6 +2,8 @@ import { McpServer } from '@modelcontextprotocol/server'
 import { bibliothek } from './bibliothek.mjs'
 import { lesewerkzeuge } from './lesen.mjs'
 import { schreibwerkzeuge } from './schreiben.mjs'
+import { fahrplan } from './roadmap.mjs'
+import { umfrageWerkzeuge } from './umfragen.mjs'
 import { Hinweis } from './sitzung.mjs'
 import { verbindung } from './verbindung.mjs'
 
@@ -11,6 +13,7 @@ const anleitung=`MITTE OS ist der gemeinsame Arbeitsbereich von MITTE. Beginne m
 - Schreibe nur, wenn die Person es möchte. Zeige ihr längere Texte vorher. Alles geschieht in ihrem Namen und kann andere per E-Mail benachrichtigen.
 - Was einmal angelegt ist, lässt sich nicht löschen.
 - Menschen entscheiden. Vergleiche Argumente und nenne übersehene Einwände. Stimme niemals eigenständig ab und halte keine Entscheidung fest, die niemand getroffen hat.
+- Nimm nie an einer Umfrage teil. Verlinke sie zur persönlichen Abstimmung. Zeige vor dem Anlegen die Empfänger, Frage, Optionen, Frist und Sichtbarkeit der Namen und warte auf Bestätigung.
 - Frage nie nach Passwort, Code oder Sitzung.
 - Biete beim Einstieg mit automationen den Morgenüberblick an. Erst nach ausdrücklichem Wunsch eine Erinnerung einrichten. E-Mails aktiviert die Person selbst.
 - MITTE spricht Deutsch. Schreibe dort auf Deutsch, klar und kurz.`
@@ -21,13 +24,14 @@ const vorlagen=[
   ['automationen','Welche Rückblicke kann ich bekommen?','Rufe automationen ab. Zeige mir Zeitplan und Kanal für jeden Vorschlag. Richte nichts ohne meine Zustimmung ein.'],
   ['mithelfen','Wo kann ich mithelfen?','Vergleiche meine freiwilligen Profilangaben mit offenen Aufgaben. Verlinke bis zu drei passende Aufgaben und erkläre kurz, was zu tun ist.'],
   ['diskussionen','Was ist noch offen?','Fasse offene Diskussionen mit unterschiedlichen Standpunkten zusammen und verlinke die Beiträge. Trenne Beschlüsse von Vorschlägen.'],
-  ['fahrplan','Woran arbeiten wir als Nächstes?','Erstelle aus Projekten und Aufgaben einen kurzen Fahrplan mit Links. Unterscheide laufende, geplante und noch nicht zugewiesene Arbeit.']
+  ['fahrplan','Woran arbeiten wir als Nächstes?','Rufe roadmap ab und zeige Fortschritt, offene Aufgaben und Zieltermine mit Links. Unterscheide laufende, geplante und noch nicht zugewiesene Arbeit.']
 ]
 
-export function mcpDienst({ursprung,ablage,nurLesen=true,quellen=bibliothek(),v=verbindung(ursprung,ablage),erlaubt,privat=true}) {
+export function mcpDienst({ursprung,ablage,nurLesen=true,quellen=bibliothek(),v=verbindung(ursprung,ablage),erlaubt,privat=true,umfragen=false,releases=false,privateUmfragen=false}) {
   return ()=>{
     const server=new McpServer({name:'mitte-os',title:'MITTE OS',version:'0.1.0'},{instructions:nurLesen?anleitung+'\n- Diese Verbindung erlaubt nur Lesen.':anleitung})
-    for (const [name,title,auftrag] of vorlagen) {
+    const einstiege=umfragen?[...vorlagen,['umfragen','Welche Umfragen enden bald?','Rufe umfragen_auflisten für gemeinsame Inhalte ab. Zeige die nächsten Fristen und verlinke die Umfragen zur persönlichen Teilnahme.']]:vorlagen
+    for (const [name,title,auftrag] of einstiege) {
       server.registerPrompt(name,{title,description:auftrag},async()=>({
         messages:[{role:'user',content:{type:'text',text:auftrag+' Lies nur. Ändere nichts in MITTE OS.'}}]
       }))
@@ -52,8 +56,11 @@ export function mcpDienst({ursprung,ablage,nurLesen=true,quellen=bibliothek(),v=
         }
       })
     }
-    lesewerkzeuge(werkzeug,{v,quellen,nurLesen:nurLesen || !!erlaubt})
-    if (!nurLesen) schreibwerkzeuge(werkzeug,{v})
+    const chatUmfragen=umfragen && privat && privateUmfragen
+    lesewerkzeuge(werkzeug,{v,quellen,umfragen,chatUmfragen,nurLesen:nurLesen || !!erlaubt})
+    fahrplan(werkzeug,{v,planen:releases && !nurLesen})
+    if (umfragen) umfrageWerkzeuge(werkzeug,{v,privat:chatUmfragen})
+    if (!nurLesen) schreibwerkzeuge(werkzeug,{v,umfragen,chatUmfragen})
     return server
   }
 }

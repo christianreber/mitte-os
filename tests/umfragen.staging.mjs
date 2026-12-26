@@ -31,6 +31,9 @@ test('Umfragen trennen Stimmen vom Diskussionsverlauf, auch bei gleichzeitiger T
   assert.deepEqual(await umfrageErgebnis(pool,nora,id),ergebnis)
   await assert.rejects(abstimmen({...nora,kennung:'abgelaufen'},[1]),{status:401})
   await assert.rejects(async()=>abstimmen({...nora,freigabe:'App'},[1]),{status:403})
+  const app={...nora,freigabe:randomUUID(),rechte:['mitte.lesen','mitte.umfragen','mitte.schreiben']}
+  await assert.rejects(async()=>abstimmen(app,[1]),{status:403})
+  await assert.rejects(async()=>umfrageErgebnis(pool,app,id),{status:403})
   await assert.rejects(setzen({...frage,umfrage:{...umfrage,ohneNamen:false}},1),{status:403})
   const alt={...vorher[0],zustimmung:[lea.name]}
   delete alt.umfrage

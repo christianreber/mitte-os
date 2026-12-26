@@ -128,5 +128,6 @@ header .aktionen form {margin:0}
 .zugang .mcp-ziel {background:#fffefa;border:1px solid #dedbd4;border-radius:14px;padding:14px 16px;margin:16px 0;overflow-wrap:anywhere}
 .zugang .mcp-ziel button {color:#a73524;padding:8px 0 2px;font-size:14px}
 .zugang .mcp-wahl {display:flex;align-items:start;gap:12px;padding:14px 0 10px;margin:6px 0;border-top:1px solid #e6e2d9;cursor:pointer;font-size:15px}
+.mcp form:has([name=schreiben]:not(:checked)) .mcp-wahl:has([name=releases]) {display:none}
 .zugang .mcp input[type=checkbox] {width:18px;height:18px;flex-shrink:0;margin:2px 0;box-shadow:none;accent-color:#19191b;cursor:pointer}
 .zugang .mcp .hell {margin-top:10px}

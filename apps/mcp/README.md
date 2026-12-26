@@ -8,8 +8,10 @@ Die Adresse findest du unter **[MCP-Verbindungen](https://mitte.de/os/verbindung
 
 1. Füge in deiner KI-App einen eigenen MCP-Server hinzu. Verwende für MITTE OS die Adresse `https://mitte.de/mcp`. Wähle, falls gefragt, „Streamable HTTP“ für die Übertragung und „OAuth“ für die Freigabe im Browser. Die App muss sich selbst registrieren können. Es gibt keinen persönlichen Schlüssel zum Einfügen.
 2. Melde dich auf MITTE an. Prüfe, ob die angezeigte Rücksprungadresse zu deiner KI-App gehört. Gib dein Passwort oder deinen Anmeldecode nie im Chat ein.
-3. Über **Verbinden** erlaubst du der App, gemeinsame Inhalte und Mitgliederprofile einschließlich freiwillig hinterlegter Kontaktangaben zu lesen. Wähle **Private Nachrichten einbeziehen** nur, wenn auch deine Direkt- und Gruppengespräche an den Anbieter gehen dürfen. Mit **In meinem Namen schreiben** kann die App gemeinsame Einträge und Stimmen ändern. Privat schreiben kann sie nur mit beiden Freigaben.
+3. Über **Verbinden** erlaubst du der App, gemeinsame Inhalte und Mitgliederprofile einschließlich freiwillig hinterlegter Kontaktangaben zu lesen. Wähle **Private Nachrichten einbeziehen** nur, wenn auch deine Direkt- und Gruppengespräche an den Anbieter gehen dürfen. Mit **In meinem Namen schreiben** kann die App gemeinsame Einträge ändern und Beiträge bewerten. Privat schreiben kann sie nur mit beiden Freigaben.
 4. Zum Testen kannst du fragen „Welche Aufgaben habe ich offen? Bitte verlinke die Einträge.“ Eine App lässt sich unter **MCP-Verbindungen** einzeln trennen. Die Freigabe endet spätestens nach 31 Tagen oder bei Abmeldung der zugehörigen Browsersitzung.
+
+**Umfragen einbeziehen** erlaubt das Lesen der Fragen und Ergebnisse einschließlich sichtbarer Namen. Mit Schreibrecht kannst du die App auch Umfragen erstellen lassen. Im Chat braucht sie zusätzlich Zugriff auf private Nachrichten. **Releases planen** erfordert Schreibrecht und gilt für Projekte, die du leitest, sowie für die Verwaltung. Beide Optionen sind zunächst ausgeschaltet. Bestehende Verbindungen behalten ihre Rechte. Wenn du eine Option ergänzen möchtest, verbinde die App neu. Fordert sie nur die bisherigen Rechte an, richte den Server in der App erneut ein.
 
 Über den Webzugang bleiben Einladungen, Kontoverwaltung, eigene Profileinstellungen, das Festhalten und Aufheben von Entscheidungen sowie der Zugriff auf lokale Dateien gesperrt. Die unten beschriebene lokale Verbindung verwendet die Rechte deiner Sitzung und hat einen größeren Funktionsumfang.
 
@@ -17,10 +19,12 @@ Die Adresse findest du unter **[MCP-Verbindungen](https://mitte.de/os/verbindung
 
 Beim Verbinden kannst du freiwillig den **Morgenüberblick** per E-Mail wählen. Er aktiviert und erweitert deine bisherige Tagesmail. Du erhältst nur bei Neuigkeiten ab 8 Uhr Berliner Zeit einen Rückblick auf gestern. Links führen zu neuen Mitgliedern, Vorstellungen, veröffentlichten Funktionen, Diskussionen, Antworten, Entscheidungen, erledigten Aufgaben und Projekten. Private Nachrichten bleiben außen vor. Unter **Benachrichtigungen** kannst du den Zusatz oder den ganzen Tagesrückblick wieder ausschalten. Diese persönliche Einstellung bleibt unabhängig von der App erhalten.
 
-Frage im Chat „Welche Automationen schlägst du für MITTE vor?“ Das Werkzeug `automationen` liefert zwei Vorschläge. Apps mit Vorlagenauswahl bieten auch Einstiege für Mithelfen, Diskussionen und den Fahrplan an.
+Frage im Chat „Welche Automationen schlägst du für MITTE vor?“ Das Werkzeug `automationen` zeigt die Vorschläge passend zu deinen Freigaben. Apps mit Vorlagenauswahl bieten auch Einstiege für Mithelfen, Diskussionen und den Fahrplan an.
 
 - **Täglich um 8 Uhr** „Rufe `morgenueberblick` ab und zeige mir nur bei Neuigkeiten eine kurze Nachricht mit Links.“
 - **Montags um 8 Uhr** „Schlage mir drei offene Aufgaben vor, bei denen ich mithelfen kann. Ändere nichts.“
+- **Montags um 8 Uhr** „Zeig mir den Fortschritt laufender Releases und die nächsten offenen Aufgaben mit Links.“
+- **Täglich um 8 Uhr mit Umfragezugriff** „Welche gemeinsamen Umfragen enden in den nächsten 48 Stunden? Schick mir nur bei Treffern die Links.“
 
 Für einen festen Termin im Chat muss die KI-App geplante Aufträge mit MCP-Zugriff unterstützen. MITTE richtet in der App keinen Zeitplan ein. Zur einmaligen Vorschau genügt „Was war gestern bei MITTE los?“ Der Morgenüberblick setzt den Webdienst mit PostgreSQL voraus. Der vereinfachte lokale Prototyp hat keinen Tagesrückblick.
 
@@ -69,6 +73,8 @@ Die Anmeldung gilt 31 Tage und verlängert sich, wenn dein Agent auf MITTE OS zu
 | --- | --- |
 | Automationen und Rückblick | `automationen`, `morgenueberblick` |
 | Lesen und suchen | `ueberblick`, `suchen`, `auflisten`, `lesen`, `medium_lesen` |
+| Roadmap | `roadmap`, `release_erstellen`, `release_bearbeiten` |
+| Umfragen | `umfragen_auflisten`, `umfrage_lesen`. Neue Umfragen werden direkt an Beiträge, Aufgaben oder Nachrichten angehängt. |
 | Aufgaben und Projekte | `aufgabe_erstellen`, `aufgabe_bearbeiten`, `projekt_erstellen`, `projekt_bearbeiten` |
 | Diskussionen | `diskussion_starten`, `beitrag_schreiben`, `stimme_setzen`, `diskussion_verfolgen`, `diskussion_umschalten` |
 | Entscheidungen (nur Verwaltung) | `entscheidung_festhalten`, `entscheidung_aufheben` |
@@ -92,7 +98,36 @@ Du musst dir die Namen nicht merken. Beschreibe dein Anliegen, der Agent wählt 
 - **Bilder und Videos.** Nenne dem Agenten den vollständigen Pfad der Datei. Bilder kannst du in Aufgaben, Diskussionen, Artikeln, Kommentaren, Nachrichten und Feedback verwenden, Videos nur im Feedback.
 - **Quellen für die Bibliothek.** `quelle_vorschlagen` bereitet einen Link zu GitHub vor. Den Vorschlag reichst du dort selbst ein.
 
+### Umfragen
+
+„Welche Umfragen enden diese Woche?“ Mit `umfragen_auflisten` erhältst du zuerst die nächsten Fristen. Die Übersicht enthält gemeinsame Umfragen aus Diskussionen und Aufgaben einschließlich Antworten und Kommentaren. Mit `status` kannst du `offen`, `beendet` oder `alle` wählen. `frist_bis` erwartet einen Zeitpunkt mit Zeitzone. Private Umfragen musst du mit `bereich: "gespraeche"` getrennt abrufen. Dafür brauchst du Zugriff auf den Chat.
+
+`umfrage_lesen` verwendet die Kennung aus der Liste oder `umfrage.id` aus `lesen`. Du erhältst die Optionen, die Zahl der Teilnehmenden und die Stimmen pro Option. Bei Mehrfachauswahl kann die Summe höher sein als die Zahl der Personen. Bei ausgeblendeten Namen erhält die KI nur die Zahlen. Du stimmst über den Link selbst ab. `stimme_setzen` bewertet ausschließlich Diskussionsbeiträge.
+
+Zum Erstellen unterstützt `diskussion_starten` das Feld `umfrage`. Der Titel der Diskussion ist die Frage. Bei `beitrag_schreiben`, `aufgabe_erstellen`, `aufgabe_bearbeiten` (nur beim ersten Anhängen mit aktuellem `stand`), `kommentieren` (nur Aufgaben) und `nachricht_senden` für Direkt- und Gruppenchats gehört ein eigener `titel` in die Umfrage. In Vorstellungen sind keine Umfragen vorgesehen.
+
+Beispiel für einen Aufgabenkommentar mit verdeckten Namen und mehreren möglichen Antworten
+
+```json
+{
+  "bereich": "aufgaben",
+  "id": "MIT-12",
+  "umfrage": {
+    "titel": "Wann passt dir unser Treffen?",
+    "optionen": ["Samstag", "Sonntag"],
+    "mehrfach": true,
+    "ohne_namen": true
+  }
+}
+```
+
+Ohne weitere Angaben ist eine Antwort möglich, die Namen sind sichtbar und es gibt keine Frist. Eine optionale `frist` muss in der Zukunft liegen und eine Zeitzone enthalten. Prüfe vor dem Senden die Empfänger und diese Einstellungen. Nach dem Anlegen lässt sich die Umfrage nicht mehr ändern.
+
 ### Releases und Aufgaben
+
+„Was ist für v0.4 noch offen?“ Mit `roadmap` erhältst du die Releases von MITTE OS oder dem gewählten `projekt`, auf Wunsch gefiltert nach `version`. Die Übersicht zeigt Status, Fortschritt, Zieltermin und bis zu fünf offene Aufgaben je Release. Über `auflisten` bekommst du alle Aufgaben.
+
+Mit `release_erstellen` setzt du `projekt`, `version` wie `v0.4`, `titel` und auf Wunsch `ziel`, `datum` und `status`. Möglich sind `geplant`, `entwicklung`, `pausiert` und `veroeffentlicht`. Der Status ändert nur den Plan. Für `release_bearbeiten` gib zusätzlich zum Projekt die `id` und den `stand` des Releases aus `roadmap` sowie die gewünschten Änderungen an. Eine neue Versionsnummer behält alle Aufgaben. Bei einem Konflikt lies den Plan neu.
 
 Mit `lesen` für ein Projekt erhältst du dessen Releases samt Ziel, Status und Fortschritt. Bei `auflisten` für Aufgaben kannst du mit `projekt` und `release` nach einer Version wie `v0.4` filtern. Der leere Wert steht für Aufgaben ohne Release. Abgelehnte Aufgaben erscheinen nur mit `status: "abgelehnt"`.
 
@@ -121,6 +156,12 @@ Ist `mitte` dort schon eingerichtet, entferne den Eintrag vorher mit `claude mcp
 env = { MITTE_SCHREIBEN = "1" }
 ```
 
+Für die neuen Werkzeuge setzt du beim lokalen Start nur die benötigten Optionen. Die folgenden Schalter gelten für den lokalen MCP. Die Webanbindung hat eigene Freigaben.
+
+- `MITTE_RELEASES=1` erlaubt mit Schreibrecht und entsprechender Rolle die Releaseplanung. Lesen kannst du die Roadmap ohne diesen Schalter.
+- `MITTE_UMFRAGEN=1` aktiviert gemeinsame Umfragen. Zum Anlegen ist zusätzlich Schreibrecht nötig.
+- `MITTE_PRIVATE_UMFRAGEN=1` erweitert den Umfragezugriff auf deine Chats. Der bisherige lokale Zugriff auf Nachrichtentexte bleibt unverändert.
+
 Entferne `MITTE_SCHREIBEN` und starte den Agenten neu, um den Schreibzugriff wieder auszuschalten. Eine vorhandene Einstellung `MITTE_NUR_LESEN=1` hat immer Vorrang.
 
 ## Wenn etwas nicht funktioniert
@@ -130,6 +171,8 @@ Entferne `MITTE_SCHREIBEN` und starte den Agenten neu, um den Schreibzugriff wie
 - **„Titel oder Text wurden inzwischen geändert.“** Jemand war schneller. Bitte den Agenten, den Eintrag neu zu lesen und deine Änderung in die aktuelle Fassung zu übernehmen.
 
 ## Mit Testdaten ausprobieren
+
+Für die [Roadmap und Umfragen mit vorbereiteten Testkonten](../../dokumentation/lokaler-test.md#dieselbe-vorschau-per-mcp-testen) gibt es eine eigene lokale Vorschau auf Port 4318.
 
 Starte im Projektordner den [lokalen Dienst](../api/README.md) mit `npm start` und registriere dich auf der [lokalen Website](http://127.0.0.1:4322/) mit erfundenen Angaben. Melde dich danach in einem zweiten Terminal an:
 

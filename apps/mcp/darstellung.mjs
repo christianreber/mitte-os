@@ -93,15 +93,21 @@ export function zeile(alles,ursprung,bereich,e) {
   return {...kopf,art:e.art,erledigt:e.erledigt,person:e.person,zeit:zeitpunkt(e.zeit),kommentare:e.kommentare.length||undefined}
 }
 
+export function umfrageVerweis(art,id,e,nr=0) {
+  if (!art || !e.umfrage) return {}
+  const pfad=art==='gespraeche'?'nachrichten/':art==='diskussionen'?(nr?'fragen/':''):'aufgaben/'
+  return {umfrage:{id:pfad+id+(nr?'/'+nr:''),titel:e.umfrage.titel??e.titel,frist:zeitpunkt(e.umfrage.frist)??null}}
+}
+
 // Beiträge erscheinen immer ganz. Die Fortsetzung beginnt beim nächsten Beitrag.
 // Eigene Beiträge tragen ihren Stand, damit die Person sie korrigieren kann.
-export function abschnitt(liste,ab=1,ich) {
+export function abschnitt(liste,ab=1,ich,art,id) {
   const teile=[]
   let i=ab-1, platz=grenze
   for (;i<liste.length;i++) {
     platz-=liste[i].inhalt.length+120
     if (platz<0 && teile.length) break
-    teile.push({nummer:i+1,person:liste[i].person,zeit:zeitpunkt(liste[i].zeit),inhalt:liste[i].inhalt,
+    teile.push({nummer:i+1,...umfrageVerweis(art,id??liste[i].id,liste[i],id?i+1:0),person:liste[i].person,zeit:zeitpunkt(liste[i].zeit),inhalt:liste[i].inhalt,
       ...liste[i].antwortAuf && {antwort_auf:liste[i].antwortAuf},...liste[i].bearbeitet && {bearbeitet:true},
       ...liste[i].zustimmung && bewertung(liste[i],ich),...liste[i].zustimmung?.length && {zustimmung:liste[i].zustimmung},...ich && liste[i].person===ich && {stand:stand(liste[i])}})
   }
@@ -112,12 +118,14 @@ export function textteil(text='',ab=0) {
   return {inhalt:teil,...(ab || ab+grenze<text.length) && {zeichen_gesamt:text.length},...ab+grenze<text.length && {weiter_ab_zeichen:ab+grenze}}
 }
 
-export function ausfuehrlich(alles,ursprung,bereich,e,{beitraege_ab,zeichen_ab=0,fassung}={}) {
+export function ausfuehrlich(alles,ursprung,bereich,e,{beitraege_ab,zeichen_ab=0,fassung,umfragen}={}) {
   const {daten,ich}=alles
   const basis={...zeile(alles,ursprung,bereich,e),link:link(ursprung,bereich,e)}
+  const art=umfragen && ['aufgaben','diskussionen'].includes(bereich)?bereich:undefined
+  if (art) Object.assign(basis,umfrageVerweis(art,e.id,e))
   const ursprungsfrage=e.frage && daten.fragen.find(f=>f.id===e.frage)
   if (ursprungsfrage) basis.aus_entscheidung={id:ursprungsfrage.id,titel:ursprungsfrage.titel}
-  if (bereich==='aufgaben') return {...basis,erstellt_von:e.erstelltVon,stand:stand(e),...textteil(e.inhalt,zeichen_ab),kommentare:abschnitt(e.kommentare,beitraege_ab,ich)}
+  if (bereich==='aufgaben') return {...basis,erstellt_von:e.erstelltVon,stand:stand(e),...textteil(e.inhalt,zeichen_ab),kommentare:abschnitt(e.kommentare,beitraege_ab,ich,art,e.id)}
   if (bereich==='projekte') return {...basis,symbol:e.symbol,stand:stand(e),...textteil(e.ziel,zeichen_ab),
     releases:e.releases?.map(r=>{
       const liste=daten.aufgaben.filter(a=>a.projekt===e.id && a.release===r.id && a.status!=='abgelehnt')
@@ -125,7 +133,7 @@ export function ausfuehrlich(alles,ursprung,bereich,e,{beitraege_ab,zeichen_ab=0
     }),
     aufgaben:daten.aufgaben.filter(a=>a.projekt===e.id).map(a=>({code:code(a),titel:a.titel,status:a.status,release:releaseVon(daten,a),person:a.person||undefined})),
     diskussionen:daten.fragen.filter(f=>f.projekt===e.id).map(f=>({id:f.id,titel:f.titel,zustand:zustand(f)}))}
-  if (bereich==='diskussionen') return {...basis,gemerkt:gemerkt(alles,e),abonniert:abonniert(alles,e),grund:textteil(e.grund,zeichen_ab),zustimmung:e.zustimmung?.length?e.zustimmung:undefined,beitraege:abschnitt(e.beitraege,beitraege_ab,ich),
+  if (bereich==='diskussionen') return {...basis,gemerkt:gemerkt(alles,e),abonniert:abonniert(alles,e),grund:textteil(e.grund,zeichen_ab),zustimmung:e.zustimmung?.length?e.zustimmung:undefined,beitraege:abschnitt(e.beitraege,beitraege_ab,ich,art,e.id),
     verlauf:e.verlauf.map(s=>({person:s.person,zeit:zeitpunkt(s.zeit),schritt:s.ergebnis?'entschieden':s.abgeschlossen?'abgeschlossen':'wieder geöffnet',ergebnis:s.ergebnis,begruendung:s.grund})),
     folgen:{projekte:daten.projekte.filter(p=>p.frage===e.id).map(p=>p.titel),aufgaben:daten.aufgaben.filter(a=>a.frage===e.id).map(code)}}
   if (bereich==='artikel') {
