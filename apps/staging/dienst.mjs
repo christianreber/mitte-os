@@ -12,7 +12,7 @@ import { mediumSenden } from '../api/medien.mjs'
 import { createServer } from 'node:http'
 import { ZodError } from 'zod'
 import { dateiLesen, integrieren, stagingseite } from '../api/website.mjs'
-import { umfragePfad } from '../api/umfragen.mjs'
+import { umfrageOrt } from '../api/umfragen.mjs'
 import { umfrageErgebnis, abgleichErstellen, bildLesen, laden, persoenlichSpeichern, profilSpeichern, speichern, vorschauSpeichern } from './daten.mjs'
 import { bewerbungspost } from './bewerbungspost.mjs'
 import { bewerbungsseite } from './bewerbungsseite.mjs'
@@ -245,14 +245,14 @@ export function dienst({pool,weiterleitung,postschluessel,anbieter,speicher,vers
           }
           return antwort(204)
         }
-        const umfrage=umfragePfad.exec(pfad)
+        const umfrage=umfrageOrt(pfad)
         if (umfrage) {
           let befehl
           if (!lesenAnfrage) {
             pruefe(method==='PUT' && headers['content-type']?.split(';')[0]==='application/json')
             try { befehl=JSON.parse(await lesen(req,2048)) } catch { pruefe(false) }
           }
-          return json(await umfrageErgebnis(pool,profil,umfrage[1],befehl))
+          return json(await umfrageErgebnis(pool,profil,umfrage.id,befehl,umfrage.bereich,umfrage.nr))
         }
         if (pfad==='/api/persoenlich') {
           pruefe(method==='PUT' && headers['content-type']?.split(';')[0]==='application/json')

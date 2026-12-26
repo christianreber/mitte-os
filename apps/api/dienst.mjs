@@ -1,4 +1,4 @@
-import { auswerten, lokaleUmfragen, umfragePfad } from './umfragen.mjs'
+import { auswerten, lokaleUmfragen, umfrageOrt } from './umfragen.mjs'
 import { appDownloads } from './app-download.mjs'
 import nachrichtenregeln from '../web/lesestand.js'
 import { beteiligt, empfaenger, lokaleNachrichten } from './nachrichten.mjs'
@@ -157,7 +157,7 @@ export function lokalerDienst(datei,website=nachbarseite) {
     if (!paket.daten.aufgaben.every(a=>aufgabenstatusGueltig(a,aufgaben.get(a.id),paket.daten))) return 400
     // Ein veralteter Stand ist ein Konflikt und kein Eingriff in fremde Stimmen.
     if (paket.version!==vorher.version) return 409
-    lokaleUmfragen(paket.daten.fragen,alt?.fragen,profil)
+    lokaleUmfragen(paket.daten,alt,profil)
     if (!zustimmungenGueltig(paket.daten.fragen,alt?.fragen,profil.name)) return 403
     if (!lokaleKommentareGueltig(alt,paket.daten,profil.name)) return 403
     const nachrichten=lokaleNachrichten(alt?.nachrichten||[],paket.daten.nachrichten,profil.name,paket.daten.konten)
@@ -251,9 +251,9 @@ export function lokalerDienst(datei,website=nachbarseite) {
       }
       if (pfad==='/api/sitzung' && anfrage.method==='GET') return json({id:profil?.id || 0})
       if (pfad.startsWith('/api/') && !profil) return senden(401)
-      const umfrage=umfragePfad.exec(pfad)
+      const umfrage=umfrageOrt(pfad)
       if (umfrage) {
-        const id=umfrage[1]
+        const {id,bereich,nr,schluessel}=umfrage
         const schreiben=anfrage.method==='PUT'
         if (!schreiben && anfrage.method!=='GET') return senden(405)
         const konto=anfrage.headers['x-mitte-profil']
@@ -261,12 +261,14 @@ export function lokalerDienst(datei,website=nachbarseite) {
         if (schreiben && anfrage.headers['content-type']!=='application/json') return senden(415)
         const befehl=schreiben?JSON.parse(await lesen(anfrage,2048)):undefined
         if (!sitzung.gueltig()) return senden(401)
-        const frage=JSON.parse(stand.get().inhalt)?.fragen.find(f=>f.id===id)
-        if (!frage?.umfrage) return senden(404)
-        const stimmen=JSON.parse(db.prepare('SELECT stimmen FROM umfragestimmen WHERE frage=?').get(id)?.stimmen??'{}')
+        const e=JSON.parse(stand.get().inhalt)?.[bereich].find(e=>e.id===id)
+        if (!e || (bereich==='nachrichten' && !beteiligt(e,profil.name))) return senden(404)
+        const anhang=nr?(e.beitraege??e.kommentare)?.[nr-1]:e
+        if (!anhang?.umfrage) return senden(404)
+        const stimmen=JSON.parse(db.prepare('SELECT stimmen FROM umfragestimmen WHERE frage=?').get(schluessel)?.stimmen??'{}')
         const namen=new Map(konten.mitglieder().map(k=>[k.konto,k.name]))
-        const ergebnis=auswerten(frage.umfrage,frage.verlauf,stimmen,profil.id,befehl,namen)
-        if (schreiben) db.prepare('INSERT OR REPLACE INTO umfragestimmen VALUES (?,?)').run(id,JSON.stringify(stimmen))
+        const ergebnis=auswerten(anhang.umfrage,e.verlauf??[],stimmen,profil.id,befehl,namen)
+        if (schreiben) db.prepare('INSERT OR REPLACE INTO umfragestimmen VALUES (?,?)').run(schluessel,JSON.stringify(stimmen))
         return json(ergebnis)
       }
       if (pfad==='/api/sitzungen' || abmeldepfad.test(pfad)) {

@@ -11,16 +11,16 @@ const umfragen=(()=>{
       ${icon('vergleich',16)} Umfrage ${icon(f.mitUmfrage?'haken':'plus',14)}</button>`
   }
 
-  function editor(f) {
+  function editor(f,anhang=false) {
     const werte=f.antworten??['','']
     return `<fieldset id="umfrage-felder" class="umfrage" ${f.mitUmfrage?'':'hidden disabled'}>
       <legend>Antwortmöglichkeiten</legend>
-      <p class="leise">Der Titel ist deine Frage. Nach dem Veröffentlichen bleiben die Optionen und Einstellungen fest.</p>
+      <p class="leise">${anhang?'':'Der Titel ist deine Frage. '}Nach dem Veröffentlichen bleiben die Optionen und Einstellungen fest.</p>
       <div class="wahlfelder">${optionen(werte)}</div>
       <button type="button" class="weitere-wahl" ${werte.length>=10?'hidden':''}>${icon('plus',15)} Option hinzufügen</button>
       <div class="wahlregeln">
         <label><input name="mehrfach" type="checkbox" ${f.mehrfach?'checked':''}> Mehrere Antworten erlauben</label>
-        <label><input name="mitNamen" type="checkbox" ${f.mitNamen?'checked':''}> Namen im Ergebnis anzeigen</label>
+        <label><input name="ohneNamen" type="checkbox" ${f.ohneNamen?'checked':''}> Namen im Ergebnis ausblenden</label>
         <label>Frist (optional)<input type="datetime-local" name="frist" value="${text(f.frist||'')}"></label>
       </div>
       <small>Unverbindliches Meinungsbild. Ohne Namensanzeige sehen Mitglieder nur die Anzahl je Option. MITTE speichert die Auswahl pro Konto, damit du sie ändern kannst.</small>
@@ -29,12 +29,12 @@ const umfragen=(()=>{
 
   function verbinden(form) {
     const schalter=form.querySelector('#umfrage-schalter')
-    if (!schalter) return
     const felder=form.querySelector('#umfrage-felder')
+    if (!felder) return
     const liste=felder.querySelector('.wahlfelder')
     const mehr=felder.querySelector('.weitere-wahl')
     const sichern=()=>form.dispatchEvent(new Event('input'))
-    schalter.onclick=()=>{
+    if (schalter) schalter.onclick=()=>{
       felder.disabled=felder.hidden=!felder.hidden
       schalter.setAttribute('aria-expanded',String(!felder.hidden))
       schalter.lastElementChild.outerHTML=icon(felder.hidden?'plus':'haken',14)
@@ -71,19 +71,19 @@ const umfragen=(()=>{
     daten.mitUmfrage=!felder.disabled
     daten.antworten=[...felder.querySelectorAll('[name=antwortoption]')].map(f=>f.value)
     daten.mehrfach=form.elements.mehrfach.checked
-    daten.mitNamen=form.elements.mitNamen.checked
+    daten.ohneNamen=form.elements.ohneNamen.checked
     daten.frist=form.elements.frist.value
     delete daten.antwortoption
   }
 
-  function vorgabe(f) {
+  function vorgabe(f,melden=hinweis) {
     const optionen=f.antworten.map(s=>s.trim())
     const gesehen=new Set()
     for (const [i,wert] of optionen.entries()) {
       const key=wert.replace(/\s+/gu,' ').normalize('NFC').toLocaleLowerCase('de')
       if (!wert || gesehen.has(key)) {
         alle('#umfrage-felder [name=antwortoption]')[i].focus()
-        hinweis(wert?'Diese Antwort gibt es schon.':'Bitte fülle die Option aus oder entferne sie.')
+        melden(wert?'Diese Antwort gibt es schon.':'Bitte fülle die Option aus oder entferne sie.')
         return
       }
       gesehen.add(key)
@@ -91,41 +91,82 @@ const umfragen=(()=>{
     const frist=f.frist?new Date(f.frist).getTime():null
     if (f.frist && !(frist>Date.now())) {
       $('#umfrage-felder [name=frist]').focus()
-      hinweis('Bitte wähle eine Frist in der Zukunft.')
+      melden('Bitte wähle eine Frist in der Zukunft.')
       return
     }
-    return {optionen,mehrfach:f.mehrfach,ohneNamen:!f.mitNamen,frist}
+    return {optionen,mehrfach:f.mehrfach,ohneNamen:f.ohneNamen,frist}
   }
 
   const ende=u=>u.frist?new Date(u.frist).toLocaleString('de-DE',{dateStyle:'medium',timeStyle:'short'}):''
-  function rahmen(f) {
-    const u=f.umfrage
+
+  function rahmen(e,pfad=e.id) {
+    const u=e.umfrage
     if (!u) return ''
-    return `<section id="umfrage" class="umfrage" aria-labelledby="umfragetitel">
-      <div class="wahlkopf"><h2 id="umfragetitel">${icon('vergleich',17)} Umfrage</h2><span>Unverbindliches Meinungsbild</span></div>
+    const titel='umfragetitel-'+pfad.replaceAll('/','-')
+    const haupt=!pfad.includes('/') || /^aufgaben\/[^/]+$/.test(pfad)
+    return `<section ${haupt?'id="umfrage" ':''}class="umfrage" data-umfrage="${text(pfad)}" aria-labelledby="${text(titel)}">
+      <div class="wahlkopf"><h2 id="${text(titel)}">${icon('vergleich',17)} ${text(u.titel||'Umfrage')}</h2><span>Unverbindliches Meinungsbild</span></div>
       <p class="leise">${u.mehrfach?'Mehrfachauswahl':'Eine Antwort'} · ${u.ohneNamen?'Ergebnis ohne Namen':'Dein Name ist im Ergebnis sichtbar'}${u.frist?' · Bis '+ende(u)+' Uhr':''}</p>
       <div class="wahlstand" aria-live="polite">Umfrage wird geladen …</div>
     </section>`
   }
 
-  let aktiv
-  function anzeigen(f) {
-    const ziel=$('#umfrage .wahlstand')
-    if (!ziel || !f?.umfrage) {
-      clearTimeout(aktiv?.timer)
-      aktiv=null
-      return
+  function personen(werte) {
+    if (!werte?.length) return ''
+    function verweis(k) {
+      if (!k) return '<span class="wahlperson" title="Ehemaliges Mitglied" aria-label="Ehemaliges Mitglied">–</span>'
+      const name=daten.konten.find(p=>p.konto===k.konto)?.name??k.name
+      const foto=mitgliedskonto(name)?.konto===k.konto?bild(name):bild('')
+      return `<a class="wahlperson" href="/os/mitglieder/${k.konto}" aria-label="${text(name)}">${foto}<span>${text(name)}</span></a>`
     }
-    const u=f.umfrage
-    if (aktiv?.id!==f.id || aktiv.konto!==profil().id) {
-      clearTimeout(aktiv?.timer)
-      aktiv={id:f.id,konto:profil().id}
+    const rest=werte.length-5
+    return `<div class="wahlpersonen">${werte.slice(0,5).map(verweis).join('')}${rest>0?`<details>
+      <summary aria-label="${rest} weitere Personen">+${rest}</summary>
+      <div>${werte.slice(5).map(verweis).join('')}</div></details>`:''}</div>`
+  }
+
+  const offenJeOrt=new Map()
+  // In langen Verläufen nur Umfragen nahe am sichtbaren Ausschnitt anfordern.
+  let beobachter
+  function anzeigen() {
+    beobachter?.disconnect()
+    const felder=alle('#seite [data-umfrage]')
+    const aktuell=new Set(felder.map(el=>el.dataset.umfrage))
+    for (const [pfad,stand] of offenJeOrt) {
+      if (aktuell.has(pfad) && stand.konto===profil().id) continue
+      clearTimeout(stand.timer)
+      offenJeOrt.delete(pfad)
     }
-    const stand=aktiv
-    stand.ziel=ziel
-    stand.fertig=istAbgeschlossen(f)
+    if (!felder.length) return
+    beobachter=new IntersectionObserver(eintraege=>{
+      for (const eintrag of eintraege) {
+        if (!eintrag.isIntersecting) continue
+        const stand=offenJeOrt.get(eintrag.target.dataset.umfrage)
+        if (stand?.ziel.parentElement!==eintrag.target) continue
+        beobachter.unobserve(eintrag.target)
+        stand.starten()
+      }
+    },{rootMargin:'500px 0px'})
+    for (const el of felder) {
+      const pfad=el.dataset.umfrage
+      const [art,id,nr]=pfad.includes('/')?pfad.split('/'):['fragen',pfad]
+      const e=daten[art].find(e=>e.id===id)
+      const u=(nr?(e.beitraege??e.kommentare)[nr-1]:e).umfrage
+      const stand=offenJeOrt.get(pfad)??{konto:profil().id}
+      offenJeOrt.set(pfad,stand)
+      stand.ziel=el.querySelector('.wahlstand')
+      stand.fertig=art==='fragen' && istAbgeschlossen(e)
+      stand.starten=verbindenStand(pfad,u,stand)
+      beobachter.observe(el)
+    }
+  }
+
+  function verbindenStand(pfad,u,stand) {
+    const ziel=stand.ziel
+    const aktiv=()=>offenJeOrt.get(pfad)===stand
+    const kennung=pfad.replaceAll('/','-')
     function zeichnen(meldung='') {
-      if (aktiv!==stand || !stand.ziel.isConnected) return
+      if (!aktiv() || !stand.ziel.isConnected) return
       const {eigene,teilnahmen,ergebnis,beendet}=stand.daten
       const zu=stand.fertig || beendet
       const zeigt=zu || (stand.zeigt??!!eigene.length)
@@ -137,10 +178,10 @@ const umfragen=(()=>{
           <div class="wahlkopf"><span>${text(option)}${eigene.includes(i)?` <span class="gewaehlt">${icon('haken',14)} Deine Wahl</span>`:''}</span>
             <span>${wert.anzahl} · ${prozent} %</span></div>
           <progress aria-label="${text(option)}" value="${wert.anzahl}" max="${teilnahmen||1}"></progress>
-          ${wert.namen?.length?`<small>${wert.namen.map(text).join(', ')}</small>`:''}</div>`
-        return `<label class="wahloption"><input name="wahl" id="wahl-${i}" type="${u.mehrfach?'checkbox':'radio'}" value="${i}" ${auswahl.includes(i)?'checked':''}>${text(option)}</label>`
+          ${personen(wert.personen)}</div>`
+        return `<label class="wahloption"><input name="wahl" id="wahl-${kennung}-${i}" type="${u.mehrfach?'checkbox':'radio'}" value="${i}" ${auswahl.includes(i)?'checked':''}>${text(option)}</label>`
       }).join('')
-      stand.ziel.innerHTML=`<form id="umfrage-teilnahme" aria-labelledby="umfragetitel">${inhalt}
+      stand.ziel.innerHTML=`<form id="umfrage-teilnahme-${kennung}" aria-labelledby="umfragetitel-${kennung}">${inhalt}
         <div class="wahlfuss">
           <span>${!teilnahmen?'Noch keine Stimmen':teilnahmen===1?'1 Person hat abgestimmt':teilnahmen+' Personen haben abgestimmt'}${zu?' · Beendet':''}</span>
           <div>
@@ -161,6 +202,7 @@ const umfragen=(()=>{
       }
       form.onsubmit=e=>{
         e.preventDefault()
+        e.stopPropagation()
         if (!zeigt && wahl().length) laden(wahl())
       }
       form.onclick=e=>{
@@ -175,12 +217,13 @@ const umfragen=(()=>{
         }
       }
       if (stand.laeuft) sperren()
+      stand.ziel.dispatchEvent(new Event('umfragengroesse',{bubbles:true}))
     }
     function sperren() {
       for (const el of stand.ziel.querySelectorAll('button,input')) el.disabled=true
     }
     async function laden(auswahl) {
-      if (stand.laeuft || aktiv!==stand) return
+      if (stand.laeuft || !aktiv()) return
       const schreiben=auswahl!==undefined
       stand.laeuft=true
       sperren()
@@ -192,19 +235,21 @@ const umfragen=(()=>{
           optionen.method='PUT'
           optionen.body=JSON.stringify({auswahl,vorher:stand.daten.eigene})
         }
-        const antwort=await fetch('/api/umfragen/'+f.id,optionen)
+        const antwort=await fetch('/api/umfragen/'+pfad,optionen)
         if (antwort.status===401) return zurStartseite()
         if (antwort.status===409 && schreiben) {
           stand.wahl=stand.zeigt=undefined
           stand.laeuft=false
           await laden()
-          if (aktiv===stand) hinweis('Die Umfrage hat sich geändert. Bitte prüfe den aktuellen Stand.')
+          if (aktiv()) hinweis('Die Umfrage hat sich geändert. Bitte prüfe den aktuellen Stand.')
           return
         }
         if (!antwort.ok) throw new Error()
         const vorher=stand.daten?.eigene
         stand.daten=await antwort.json()
-        if (aktiv!==stand) return
+        stand.geladen=Date.now()
+        stand.zuletztGeschlossen=stand.fertig
+        if (!aktiv()) return
         if (schreiben || (vorher && String(vorher)!==String(stand.daten.eigene))) {
           stand.wahl=stand.zeigt=undefined
         }
@@ -216,7 +261,7 @@ const umfragen=(()=>{
           if (rest>0) stand.timer=setTimeout(()=>laden(),Math.min(rest+100,2147483647))
         }
       } catch {
-        if (aktiv!==stand) return
+        if (!aktiv()) return
         stand.laeuft=false
         const meldung='Verbindung unterbrochen. Bitte versuche es erneut.'
         if (stand.daten) zeichnen(meldung)
@@ -229,14 +274,14 @@ const umfragen=(()=>{
     if (stand.daten) zeichnen()
     // Die Frage kann schon angezeigt werden, während ihre erste Speicherung noch läuft.
     function starten() {
-      if (aktiv!==stand || ziel!==stand.ziel || !ziel.isConnected) return
+      if (!aktiv() || ziel!==stand.ziel || !ziel.isConnected) return
       if (schreibt || offen) {
         if (!stand.daten) ziel.textContent='Die Frage wird gespeichert …'
         return setTimeout(starten,300)
       }
-      if (!stand.wahl || stand.fertig || stand.daten?.beendet) laden()
+      if (!stand.daten || stand.fertig!==stand.zuletztGeschlossen || (!stand.wahl && Date.now()-stand.geladen>15000)) laden()
     }
-    starten()
+    return starten
   }
   return {schalter,editor,verbinden,entwurf,vorgabe,rahmen,anzeigen}
 })()

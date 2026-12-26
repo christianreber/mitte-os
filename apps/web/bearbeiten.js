@@ -59,11 +59,15 @@ function editorStart() {
         return hinweis('Bitte fülle das Feld aus.')
       }
     }
+    if (!umfrageanhaenge.pruefen(form)) return
     const inhalt=werte()
+    const umfrage=umfrageanhaenge.holen(form)
+    if (umfrage) inhalt.umfrage=umfrage
     for (const key of Object.keys(inhalt)) if (typeof inhalt[key]==='string' && key!=='ziel') inhalt[key]=['inhalt','grund'].includes(key)?inhalt[key].trimEnd():inhalt[key].trim()
     const ziel=({feedback:speichereTicket,aufgabe:speichereAufgabe,frage:speichereFrage,projekt:speichereProjekt,beschluss:speichereBeschluss})[seite](inhalt)
     if (!ziel) return
     sichern()
+    umfrageanhaenge.entfernen(form)
     objektEntwuerfe.delete(key)
     ersetzeSeite(ziel)
   }
@@ -75,6 +79,7 @@ function verwerfen() {
   const zurueck=$('form[data-editor]')?.dataset.zurueck
   if (!zurueck) return
   if (seite==='feedback') beitraege.ticketLeeren(true)
+  umfrageanhaenge.entfernen($('form[data-editor]'))
   objektEntwuerfe.delete(entwurfSchluessel())
   ersetzeSeite(zurueck)
 }
@@ -303,12 +308,13 @@ function aufgabenEditor() {
     ${titelFeld('Aufgabentitel',a.titel)}
     <div class="metadaten eigenschaften">${aufgabenFelder(a)}</div>
     ${editorText('inhalt','Was möchtest du erreichen?',a.inhalt)}
+    ${alt?.umfrage?`<p class="leise">Die Umfrage „${text(alt.umfrage.titel)}“ bleibt unverändert.</p>`:''}
     ${hilfeFelder(a)}
     ${quelle?`<a class="weiter ursprung" href="/os/${beschluss(quelle)?'entscheidung':'frage'}/${quelle.id}">${icon('diskussion',16)}${text(quelle.titel)}</a>`:''}
     ${editorAktionen(alt?'Speichern':'Aufgabe erstellen')}
   </form>`
 }
-function speichereAufgabe({titel,inhalt,projekt,release='',prioritaet,status,person,hilfe,faehigkeiten='',aufwand='',kontakt='',einstieg}) {
+function speichereAufgabe({titel,inhalt,umfrage,projekt,release='',prioritaet,status,person,hilfe,faehigkeiten='',aufwand='',kontakt='',einstieg}) {
   let a=aufgaben.find(a=>a.id===id)
   if (status==='arbeit' && !mitgliedskonto(person) && !(person && a?.status==='arbeit' && a.person===person)) {
     return hinweis('Wähle für „In Arbeit“ eine verantwortliche Person aus.')
@@ -318,6 +324,7 @@ function speichereAufgabe({titel,inhalt,projekt,release='',prioritaet,status,per
     a={id:neuId(),nummer:Math.max(0,...aufgaben.map(a=>a.nummer))+1,erstelltVon:profil().name,kommentare:[],frage:ursprung?.id}
     aufgaben.unshift(a)
   }
+  if (umfrage) a.umfrage=umfrage
   Object.assign(a,{titel,inhalt,projekt,release,prioritaet,status,person,fertig:status==='fertig'})
   if (hilfe && typeof hilfe==='boolean') {
     a.hilfe={faehigkeiten,aufwand,kontakt,einstieg:!!einstieg,zeit:a.hilfe?.zeit||Date.now()}

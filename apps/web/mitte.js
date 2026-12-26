@@ -224,7 +224,7 @@ function frageVerlauf(e) {
   return `<small>${e.abgeschlossen?'Abgeschlossen':'Wieder geöffnet'} von ${angabe}</small>`
 }
 function darfFrageSchliessen(f) {
-  return (!profil().staging && !f.umfrage) || profil().verwaltung || f.person===profil().name
+  return (!profil().staging && !f.umfrage && !f.beitraege.some(b=>b.umfrage)) || profil().verwaltung || f.person===profil().name
 }
 function gespraech() {
   const f=frage, b=beschluss(f)
@@ -336,6 +336,7 @@ function diskussionsverlauf(eintraege,diskussion=false,geschlossen=false) {
         ${zurueck && von.antwortAuf===i+1?`<button class="zum-antworttext" data-aktion="antwort-zurueck">${icon('unten',14)} Zurück zur Antwort von ${text(von.person)}</button>`:''}
         ${diskussion && a.antwortAuf>0 && a.antwortAuf<=i?zitat(a.antwortAuf,i+1):''}
         ${inhalt}
+        ${a.umfrage?umfragen.rahmen(a,(diskussion?'fragen/':'aufgaben/')+id+'/'+(i+1)):''}
         ${erwaehnungWeiter(i+1)}
         ${reaktionen?`<div class="reaktionen unten">${reaktionen}</div>`:''}
       </div>
@@ -473,7 +474,7 @@ function zeichnen(abgleich=false) {
   gemeinsam.nachher()
   dokumentation.nachher()
   editorStart()
-  umfragen.anzeigen(frage)
+  umfragen.anzeigen()
   beitraege.nachher(bleibt)
   if (stelle) weiterlesen(stelle)
   lesenBeobachten()
@@ -585,7 +586,7 @@ document.addEventListener('input',e=>{
   if(e.target.matches('.austausch > form textarea')) {
     const schluessel=notizSchluessel()
     notizen.set(schluessel,{...notizen.get(schluessel),wert:e.target.value})
-    e.target.form.querySelector('[type=submit]').disabled=!beitraege.mitAnhaengen(e.target.value).trim()
+    e.target.form.querySelector('[type=submit]').disabled=!beitraege.mitAnhaengen(e.target.value).trim() && !umfrageanhaenge.holen(e.target.form)
   }
 })
 document.addEventListener('change',e=>{
@@ -604,9 +605,11 @@ hauptteil.addEventListener('submit',e=>{
     }
     return kontoAktion?.(new FormData(form,e.submitter))
   }
-  if (!form.closest('.austausch')) return
+  if (!form.closest('.austausch') || form.closest('.umfrage')) return
   if (form.hasAttribute('data-korrektur')) return beitraege.speichern(form)
-  const person=profil().name, inhalt=beitraege.mitAnhaengen(form.elements.inhalt.value.trimEnd())
+  if (!umfrageanhaenge.pruefen(form)) return
+  const umfrage=umfrageanhaenge.holen(form)
+  const person=profil().name, inhalt=beitraege.mitAnhaengen(form.elements.inhalt.value.trimEnd()) || umfrage?.titel || ''
   if (!inhalt.trim()) return
   const zeit=Date.now()
   if (form.id==='kommentar') {
@@ -614,16 +617,17 @@ hauptteil.addEventListener('submit',e=>{
     const eintrag=liste?.find(a=>a.id===id)
     if (!eintrag) return hinweis('Der Eintrag ist nicht mehr verfügbar.')
     eintrag.kommentare??=[]
-    eintrag.kommentare.push({zeit,person,inhalt})
+    eintrag.kommentare.push({zeit,person,inhalt,...umfrage && {umfrage}})
   } else {
     if (!frage || istAbgeschlossen(frage)) return
     frage.zeit=zeit
     const antwortAuf=notizen.get(notizSchluessel())?.antwortAuf
-    const beitrag={person,inhalt,zeit,anzahl:0,zustimmung:[]}
+    const beitrag={person,inhalt,zeit,anzahl:0,zustimmung:[],...umfrage && {umfrage}}
     if (antwortAuf) beitrag.antwortAuf=antwortAuf
     frage.beitraege.push(beitrag)
   }
   if (seite==='feedback') beitraege.ticketLeeren()
+  umfrageanhaenge.entfernen(form)
   notizen.delete(notizSchluessel())
   sichern()
   zeichnen()

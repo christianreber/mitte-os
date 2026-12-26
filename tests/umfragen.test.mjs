@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {auswerten,umfragePruefen} from '../apps/api/umfragen.mjs'
+import {auswerten,umfragePruefen,umfrageOrt} from '../apps/api/umfragen.mjs'
 
 const umfrage={optionen:['Ja','Nein'],mehrfach:false,ohneNamen:true,frist:null}
 const profil={name:'Nora',id:1}
@@ -38,4 +38,24 @@ test('Mit Fristablauf oder Abschluss bleibt das Ergebnis lesbar und die Auswahl 
     assert.deepEqual(lesen(),{beendet:true,teilnahmen:1,eigene:[],ergebnis:[{anzahl:1},{anzahl:0}]})
     assert.throws(()=>lesen({vorher:[],auswahl:[0]}),{status:409})
   }
+})
+
+test('Für jedes Ziel gibt es einen eindeutigen Zugang zu den Stimmen',()=>{
+  for (const [weg,bereich,nr] of [['id','fragen',0],['fragen/id/2','fragen',2],['aufgaben/id','aufgaben',0],
+    ['aufgaben/id/1','aufgaben',1],['nachrichten/id','nachrichten',0]]) {
+    assert.deepEqual(umfrageOrt('/api/umfragen/'+weg),{bereich,id:'id',nr,schluessel:weg})
+  }
+  for (const weg of ['fragen/id','id/1','fragen/id/0','aufgaben/id/01','nachrichten/id/1','wissen/id']) {
+    assert.equal(umfrageOrt('/api/umfragen/'+weg),undefined)
+  }
+})
+
+test('Umfragen in Antworten brauchen eine eigene Frage und sind in Vorstellungen ausgeschlossen',()=>{
+  const antwort={person:profil.name,umfrage:{...umfrage,titel:'Wann?'}}
+  const neu={person:'Eine andere Person',beitraege:[antwort]}
+  umfragePruefen(neu,{beitraege:[]},profil)
+  assert.throws(()=>umfragePruefen({...neu,vorstellung:true},{beitraege:[]},profil),{status:400})
+  assert.throws(()=>umfragePruefen(neu,{beitraege:[{person:profil.name}]},profil),{status:403})
+  assert.throws(()=>umfragePruefen(neu,{beitraege:[]},{...profil,freigabe:'App'}),{status:403})
+  assert.throws(()=>umfragePruefen({...neu,beitraege:[frage]},{beitraege:[]},profil),{status:400})
 })

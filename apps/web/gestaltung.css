@@ -484,8 +484,8 @@ a.zitat:hover {background:var(--aktiv)}
     min-height:44px;min-width:44px;justify-content:center;padding-inline:6px
   }
 }
-#seite:has(.austausch form) {padding-bottom:0}
-.austausch form {
+#seite:has(.austausch > form) {padding-bottom:0}
+.austausch > form {
   position:sticky;
   bottom:0;
   margin-top:3px;

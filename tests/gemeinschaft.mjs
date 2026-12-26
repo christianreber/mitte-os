@@ -186,6 +186,64 @@ async function antwortenPruefen(a,b) {
   await a.waitForFunction(y=>Math.abs(hauptteil.scrollTop-y)<=1,stelle)
   assert.equal(await a.locator('article').last().locator('.lesefassung').innerText(),entwurf)
 }
+async function anhangPruefen(a,b) {
+  async function anhaengen(form,titel) {
+    await a.click(form+' .anhangwahl')
+    await a.click(form+' [data-umfrage-wahl]')
+    const dialog=a.locator('.umfragedialog[open]')
+    await dialog.locator('[name=titel]').fill(titel)
+    await dialog.locator('[name=antwortoption]').first().fill('Dienstag')
+    await dialog.locator('[name=antwortoption]').last().fill('Mittwoch')
+    assert.equal(await dialog.locator('[name=ohneNamen]').isChecked(),false)
+    assert.equal(await dialog.evaluate(el=>el.clientWidth>=el.scrollWidth),true)
+    await dialog.locator('[type=submit]').click()
+    await a.locator(form+' .umfrageanhang [data-bearbeiten]').waitFor()
+    await speichern(a,()=>a.click(form+' [type=submit]'))
+  }
+  async function stimmen(p,pfad) {
+    const feld=p.locator('[data-umfrage="'+pfad+'"]')
+    await feld.locator('[name=wahl]').first().check()
+    await speichern(p,()=>feld.locator('[type=submit]').click(),'umfragen/'+pfad)
+    const foto=feld.locator('.wahlperson').first()
+    await foto.waitFor()
+    assert.equal(await foto.getAttribute('aria-label'),p===a?'Kim':'Mira')
+    assert.match(await foto.getAttribute('href'),/^\/os\/mitglieder\/\d+$/)
+    await foto.focus()
+    assert.equal(await foto.locator('span').last().isVisible(),true)
+  }
+  const idFrage=await a.evaluate(()=>id)
+  await anhaengen('#beitrag','Wann sollen wir anfangen?')
+  await oeffnen(b,'frage/'+idFrage)
+  await stimmen(b,'fragen/'+idFrage+'/1')
+  assert.equal(await b.locator('.beitragszeile').count(),1)
+  await b.waitForSelector('#umfrage .gewaehlt')
+  await a.setViewportSize({width:375,height:840})
+  await oeffnen(a,'aufgabe/neu')
+  await a.fill('#aufgaben-editor [name=titel]','Treffen vorbereiten')
+  await anhaengen('#aufgaben-editor','Wann besprechen wir die Aufgabe?')
+  const aufgabe=await a.evaluate(()=>id)
+  await stimmen(a,'aufgaben/'+aufgabe)
+  await anhaengen('#kommentar','Wann ist die Probe?')
+  await oeffnen(b,'aufgabe/'+aufgabe)
+  await stimmen(b,'aufgaben/'+aufgabe+'/1')
+  assert.equal(await b.locator('.beitragszeile').count(),1)
+  await oeffnen(a,'aufgabe/'+aufgabe)
+  await a.waitForSelector('#umfrage .gewaehlt')
+  for (const namen of [['Mira'],['Mira','Lea']]) {
+    await oeffnen(a,'nachrichten/neu')
+    for (const name of namen) await a.selectOption('#empfang',name)
+    await anhaengen('#direktnachricht','Wann passt es '+(namen.length===1?'dir':'euch')+'?')
+    const nr=await a.locator('.nachricht').last().getAttribute('data-nachricht')
+    await oeffnen(b,'nachrichten?nachricht='+nr)
+    await stimmen(b,'nachrichten/'+nr)
+    await oeffnen(a,'nachrichten?nachricht='+nr)
+    const neu=a.locator('[data-nachricht="'+nr+'"]')
+    await neu.locator('[data-ergebnis]').click()
+    await neu.locator('.wahlperson[aria-label="Mira"]').waitFor()
+    assert.equal(await neu.locator('.umfrage').evaluate(e=>e.scrollWidth<=e.clientWidth),true)
+  }
+}
+
 async function umfragePruefen(a,b) {
   await oeffnen(a,'frage/neu')
   await a.fill('[name=titel]','Was hilft beim nächsten Treffen?')
@@ -203,6 +261,7 @@ async function umfragePruefen(a,b) {
   assert.equal(await optionen.count(),3)
   await a.click('[data-entfernen="2"]')
   await a.check('[name=mehrfach]')
+  await a.check('#umfrage-felder [name=ohneNamen]')
   await speichern(a,()=>a.click('#fragen-editor [type=submit]'))
   const nr=await a.evaluate(()=>id)
   const pfad='umfragen/'+nr
@@ -248,7 +307,7 @@ async function umfragePruefen(a,b) {
   await a.click('#umfrage-schalter')
   await optionen.first().fill('Dienstag')
   await optionen.last().fill('Mittwoch')
-  await a.check('#umfrage-felder [name=mitNamen]')
+  assert.equal(await a.isChecked('#umfrage-felder [name=ohneNamen]'),false)
   await a.fill('#umfrage-felder [name=frist]','2020-01-01T10:00')
   await a.click('#fragen-editor [type=submit]')
   assert.equal(await a.evaluate(()=>document.activeElement.name),'frist')
@@ -262,7 +321,7 @@ async function umfragePruefen(a,b) {
   assert.match(await b.innerText('#umfrage'),/Dein Name ist im Ergebnis sichtbar.*2099/)
   await speichern(b,()=>b.click(absenden),'umfragen/'+tag)
   await b.waitForSelector('#umfrage .wahlergebnis')
-  assert.equal(await b.locator('#umfrage .wahlergebnis small').innerText(),'Mira')
+  assert.equal(await b.locator('#umfrage .wahlperson').getAttribute('aria-label'),'Mira')
 }
 
 try {
@@ -668,6 +727,7 @@ try {
   assert.equal(await a.evaluate(()=>document.documentElement.dataset.oberflaeche),'alt')
   assert.equal(await a.evaluate(()=>sessionStorage.getItem('mitte-neuladen')),null)
   await umfragePruefen(a,b)
+  await anhangPruefen(a,b)
   assert.deepEqual(fehler,[])
   console.log('Start, Vorstellungen, Lesezeichen, Abo, Lesestand, Hilfe, Posteingang, E-Mail-Wahl, Neuigkeiten, Gruppenchats und Umfragen geprüft.')
 } finally {

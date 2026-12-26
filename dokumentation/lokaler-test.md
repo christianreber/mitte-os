@@ -1,14 +1,15 @@
-# MITTE OS 0.1 lokal testen
+# MITTE OS lokal testen
 
 Starte im Projektordner `npm start` und öffne [die lokale Website](http://127.0.0.1:4322/). MITTE OS liest die öffentliche Website aus dem benachbarten Ordner `../mitte/website`. Mit der Umgebungsvariable `MITTE_WEBSITE` kannst du einen anderen lokalen Website-Ordner angeben. Ohne diese Dateien erscheint eine einfache Startseite mit den Kontofunktionen. Das Testen ändert die öffentliche Website nicht.
 
-## Umfragen in Diskussionen testen
+## Umfragen in Diskussionen, Aufgaben und Chats testen
 
-Starte `node tests/roadmap-vorschau.mjs 4316 --umfragen` und öffne die [Beispielumfrage](http://127.0.0.1:4316/os/frage/04abcde0-1234-41bc-beef-001122334455). Die erfundenen Testkonten `kim@example.org` und `max@example.org` verwenden ausschließlich hier das Passwort `Mitte-Roadmap-2026!`. Max hat schon für zwei Themen gestimmt. Öffne das zweite Konto in einem privaten Fenster. Beim Beenden der Vorschau gehen alle Eingaben verloren.
+Starte `node tests/roadmap-vorschau.mjs 4318 --umfragen` und öffne die [Beispielumfrage](http://127.0.0.1:4318/os/frage/04abcde0-1234-41bc-beef-001122334456). Die erfundenen Testkonten `kim@example.org` und `max@example.org` verwenden ausschließlich hier das Passwort `Mitte-Roadmap-2026!`. Max, Lea und Jonas haben schon abgestimmt. Klicke auf **Ergebnis ansehen** und öffne eines der Profile. Öffne das zweite Konto in einem privaten Fenster. Beim Beenden der Vorschau gehen alle Eingaben verloren.
 
 1. Wähle als Kim ein Thema und stimme ab. Prüfe mit **Auswahl ändern** eine Änderung und das Zurückziehen. Bei Mehrfachauswahl bezieht sich jeder Prozentwert auf die Zahl der Teilnehmenden.
-2. Erstelle über **Diskussionen → Neue Frage → Umfrage** eine eigene Frage. Probiere eine Frist und die Namensanzeige aus. Vergleiche beide Ergebnisse. Ohne Namensanzeige sehen Mitglieder neben der eigenen Auswahl nur die Summen. Der Dienst speichert die Auswahl pro Konto.
+2. Erstelle über **Diskussionen → Neue Frage → Umfrage** eine eigene Frage. Setze eine Frist und blende die Namen aus. Vergleiche beide Ergebnisse. Ohne Namensanzeige sehen Mitglieder neben der eigenen Auswahl nur die Summen. Der Dienst speichert die Auswahl pro Konto.
 3. Schließe die Diskussion ab. Beide Konten können das Ergebnis weiter ansehen. Beim Wiederöffnen ist eine Teilnahme nur vor Ablauf der Frist möglich.
+4. Wähle im Eingabefeld einer Antwort, einer Aufgabe, eines Aufgabenkommentars oder eines Chats **+ → Umfrage hinzufügen**. Gib eine eigene Frage ein. Bearbeite die Umfrage vor dem Abschicken und prüfe sie mit dem zweiten Konto. Für den Gruppenchat kannst du Lea oder Jonas hinzufügen.
 
 ## Registrierung und Anmeldung
 

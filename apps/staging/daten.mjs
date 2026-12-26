@@ -28,20 +28,19 @@ const sichtbar='(empfang IS NULL OR autor=$1 OR empfang=$1 OR $1=ANY(weitere))'
 // Beide Dienste teilen die Datenbank. Die ältere Version akzeptiert in „inhalt“
 // nur bekannte Felder. Beiträge können ergänzt, aber nicht umsortiert werden.
 function aufteilen(e) {
-  const {hilfe,vorstellung,...inhalt}=e
+  const {hilfe,vorstellung,umfrage,...inhalt}=e
   const zusatz={}
   const gegenstimmen={}
   if (e.beitraege) {
     // Auch eine leere Liste wäre für die ältere Version ein unbekanntes Feld.
     if (e.ablehnung?.length) gegenstimmen[0]=e.ablehnung
     delete inhalt.ablehnung
-    delete inhalt.umfrage
   }
   if (hilfe) zusatz.hilfe=hilfe
   if (vorstellung) zusatz.vorstellung=true
   const feld=e.beitraege?'beitraege':'kommentare'
-  if (e[feld]?.some(k=>k.bearbeitet || k.antwortAuf || k.ablehnung)) {
-    inhalt[feld]=e[feld].map(({bearbeitet,antwortAuf,ablehnung,...k},i)=>{
+  if (e[feld]?.some(k=>k.bearbeitet || k.antwortAuf || k.ablehnung || k.umfrage)) {
+    inhalt[feld]=e[feld].map(({bearbeitet,antwortAuf,ablehnung,umfrage,...k},i)=>{
       if (bearbeitet) (zusatz.bearbeitet??=[]).push(i)
       if (antwortAuf) (zusatz.antworten??=[]).push([i,antwortAuf])
       if (ablehnung?.length) gegenstimmen[i+1]=ablehnung
@@ -100,11 +99,12 @@ async function datenLesen(db,profil) {
   const eigeneProjekte=[]
   for (const bereich of bereiche) daten[bereich]=[]
   const {rows}=await db.query(`SELECT bereich,inhalt,zusatz,gegenstimmen,fassung,autor=$1 AS eigen,to_jsonb(e)->'bezuege' AS bezuege,
-    CASE WHEN bereich='fragen' THEN to_jsonb(e)#>'{umfrage,vorgabe}' END AS vorgabe
+    to_jsonb(e)#>'{umfrage,vorgabe}' AS vorgabe,to_jsonb(e)#>'{umfrage,antworten}' AS antworten
     FROM mitte.eintrag e WHERE bereich<>'profil'
     AND ($2 OR bereich<>'nachrichten') AND ${sichtbar} ORDER BY erstellt`,[profil.id,mitNachrichten(profil)])
-  for (const {bereich,inhalt,zusatz,gegenstimmen,fassung,eigen,bezuege,vorgabe} of rows) {
+  for (const {bereich,inhalt,zusatz,gegenstimmen,fassung,eigen,bezuege,vorgabe,antworten} of rows) {
     if (vorgabe) inhalt.umfrage=vorgabe
+    for (const [nr,u] of Object.entries(antworten??{})) (inhalt.beitraege??inhalt.kommentare)[nr-1].umfrage=u
     if (bereich==='projekte' && eigen) eigeneProjekte.push(inhalt.id)
     daten[bereich].push(namenAufloesen(ergaenzen(inhalt,zusatz,gegenstimmen),bezuege,namen))
     fassungen[bereich+'/'+inhalt.id]=fassung
@@ -243,9 +243,18 @@ async function eintragen(db,profil,aenderung,jetzt,stand,antwort) {
       VALUES ($1,$2,$3,$4,$5,1,CASE WHEN $6 THEN now() END,$7,$8) ON CONFLICT DO NOTHING`,
       [bereich,e.id,profil.id,an,inhalt,bereich==='aufgaben' && e.fertig,weitere.length?weitere:null,zusatz])
     pruefe(r.rowCount,409)
-    if (e.umfrage) await db.query("UPDATE mitte.eintrag SET umfrage=$2 WHERE bereich='fragen' AND id=$1",
-      [e.id,{vorgabe:e.umfrage,stimmen:{}}])
   }
+  // Nur neue Vorgaben ergänzen. Gleichzeitige Stimmen bleiben in ihren eigenen Feldern.
+  const neu={}
+  if (e.umfrage && !alt?.umfrage) neu.vorgabe=e.umfrage
+  const feld=bereich==='fragen'?'beitraege':'kommentare'
+  const anhaenge=e[feld]??[]
+  if (anhaenge.slice(alt?.[feld]?.length??0).some(k=>k.umfrage)) {
+    neu.antworten={}
+    anhaenge.forEach((k,i)=>{ if (k.umfrage) neu.antworten[i+1]=k.umfrage })
+  }
+  if (Object.keys(neu).length) await db.query(`UPDATE mitte.eintrag SET umfrage=coalesce(umfrage,'{}'::jsonb) || $3::jsonb
+    WHERE bereich=$1 AND id=$2`,[bereich,e.id,neu])
   antwort.fassungen[key]=fassung+1
 }
 
@@ -270,24 +279,26 @@ export async function sitzungPruefen(db,profil) {
 }
 
 // Abstimmungen sperren nur die betroffene Diskussion und verändern weder Lesestand noch Beitragsfassung.
-export function umfrageErgebnis(pool,profil,id,befehl) {
+export function umfrageErgebnis(pool,profil,id,befehl,bereich='fragen',nr=0) {
   pruefe(!profil.freigabe,403)
   pruefe(/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(id))
   return transaktion(pool,async db=>{
     const schreiben=befehl!==undefined
-    const {rows:[frage]}=await db.query(`SELECT umfrage,inhalt->'verlauf' AS verlauf FROM mitte.eintrag
-      WHERE bereich='fragen' AND id=$2 AND ${sichtbar} ${schreiben?'FOR UPDATE':''}`,[profil.id,id])
+    const {rows:[eintrag]}=await db.query(`SELECT umfrage,inhalt->'verlauf' AS verlauf FROM mitte.eintrag
+      WHERE bereich=$3 AND id=$2 AND ${sichtbar} ${schreiben?'FOR UPDATE':''}`,[profil.id,id,bereich])
     await sitzungPruefen(db,profil)
-    pruefe(frage?.umfrage,404)
-    const {vorgabe,stimmen}=frage.umfrage
+    const daten=eintrag?.umfrage
+    const vorgabe=nr?daten?.antworten?.[nr]:daten?.vorgabe
+    pruefe(vorgabe,404)
+    const stimmen=nr?((daten.antwortstimmen??={})[nr]??={}):(daten.stimmen??={})
     const namen=new Map()
     if (!vorgabe.ohneNamen) {
       const konten=await db.query('SELECT id,name FROM mitte.konto WHERE aktiv AND id=ANY($1::int[])',
         [[...Object.keys(stimmen).map(Number),profil.id]])
       for (const k of konten.rows) namen.set(k.id,k.name)
     }
-    const ergebnis=auswerten(vorgabe,frage.verlauf,stimmen,profil.id,befehl,namen)
-    if (schreiben) await db.query("UPDATE mitte.eintrag SET umfrage=$2 WHERE bereich='fragen' AND id=$1",[id,{vorgabe,stimmen}])
+    const ergebnis=auswerten(vorgabe,eintrag.verlauf??[],stimmen,profil.id,befehl,namen)
+    if (schreiben) await db.query('UPDATE mitte.eintrag SET umfrage=$2 WHERE bereich=$3 AND id=$1',[id,daten,bereich])
     return ergebnis
   })
 }

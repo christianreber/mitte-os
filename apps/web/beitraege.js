@@ -167,6 +167,7 @@ const beitraege = (() => {
     const anhaenge = rahmen.querySelector('.anhaenge')
     const vorschau = rahmen.querySelector('.schreibvorschau')
     const vorschauKnopf = rahmen.querySelector('[data-format=vorschau]')
+    umfrageanhaenge.verbinden(rahmen,feld)
     const formatierung = rahmen.querySelectorAll('[data-format]:not([data-format=vorschau])')
     const formatwahl = rahmen.querySelector('.formatwahl')
     const leiste = rahmen.querySelector('.schreibleiste')
@@ -374,7 +375,7 @@ const beitraege = (() => {
     const entwurf=eigen && korrekturen.get(schluessel(i))
     if (!entwurf) {
       const stift=eigen && !geschlossen?taste('kommentar-aendern','stift','Kommentar bearbeiten',i):''
-      return {stift,inhalt:lesen(k.inhalt)}
+      return {stift,inhalt:k.umfrage && k.umfrage.titel===k.inhalt?'':lesen(k.inhalt)}
     }
     const konflikt=geschlossen || k.inhalt!==entwurf.basis
     const meldung=geschlossen?'Die Diskussion wurde inzwischen abgeschlossen.':'Dieser Kommentar wurde inzwischen geändert.'
@@ -423,6 +424,6 @@ const beitraege = (() => {
     }
     bilderAnzeigen()
   }
-  const hatEntwurf=()=>korrekturen.size>0 || vorlaeufig.size>0
+  const hatEntwurf=()=>umfrageanhaenge.hatEntwurf() || korrekturen.size>0 || vorlaeufig.size>0
   return {hatEntwurf,lesen,mitLinks,kurz,feld,nachher,bildpaket,bestaetigen,mitAnhaengen,ticketLeeren,korrektur,bearbeiten,beenden,speichern}
 })()
