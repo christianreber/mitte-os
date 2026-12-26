@@ -1,3 +1,4 @@
+import { umfrage, umfragePruefen } from '../api/umfragen.mjs'
 import { nachricht, neueNachrichtGueltig } from '../api/nachrichten.mjs'
 import { geplant, projektstatusGueltig } from '../api/projektstatus.mjs'
 import { releases, releaseplanungPruefen } from '../api/releaseplanung.mjs'
@@ -34,7 +35,7 @@ const formate={
   aufgaben:z.strictObject({id,nummer:z.number().int().positive(),titel,inhalt,person,erstelltVon:person,projekt:optionalerBezug,
     prioritaet:z.enum(['hoch','normal','niedrig']),status:z.enum(['offen','arbeit','fertig','abgelehnt']),release:optionalerBezug.optional(),
     fertig:z.boolean(),hilfe:hilfe.optional(),frage:bezug,kommentare:z.array(kommentar)}),
-  fragen:z.strictObject({id,titel,grund:inhalt,vorstellung:z.literal(true).optional(),projekt:optionalerBezug,person,zeit,entwurf:z.literal(''),
+  fragen:z.strictObject({id,titel,umfrage:umfrage.optional(),grund:inhalt,vorstellung:z.literal(true).optional(),projekt:optionalerBezug,person,zeit,entwurf:z.literal(''),
     verlauf:z.array(schritt),beitraege:z.array(beitrag),zustimmung:z.array(person).optional(),ablehnung:z.array(person).optional()}),
   feedback:z.strictObject({id,titel,person,zeit,art:z.enum(['fehler','wunsch']),inhalt:inhalt.min(1),
     erledigt:z.boolean(),kommentare:z.array(kommentar)}),
@@ -61,6 +62,7 @@ function kommentarePruefen(alt,neu,ich) {
   }
 }
 function fragePruefen(f,alt,profil) {
+  umfragePruefen(f,alt,profil)
   const ich=profil.name
   if (f.vorstellung) pruefe(!f.projekt && f.grund.trim())
   if (!alt) {

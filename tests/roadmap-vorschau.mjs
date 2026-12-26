@@ -54,8 +54,23 @@ planen('v0.7','Mobile Apps','MITTE unterwegs auf iOS und Android nutzen.','gepla
 aufgabe('Lizenz mit dem Kernteam festlegen')
 aufgabe('Anmeldung mit X prüfen')
 aufgabe('Beispiel einer verworfenen Idee','abgelehnt')
+const umfrage=process.argv.includes('--umfragen')
+const frageId='04abcde0-1234-41bc-beef-001122334455'
+if (umfrage) daten.fragen.unshift({
+  id:frageId,titel:'Was wollen wir beim nächsten Treffen vertiefen?',projekt:projekt.id,
+  grund:'Wählt alle Themen, die euch interessieren. Wir nehmen die beiden beliebtesten auf die Tagesordnung.',
+  person:name,zeit:Date.now(),entwurf:'',beitraege:[],verlauf:[],
+  umfrage:{optionen:['Weniger Bürokratie im Alltag','KI für eine verständliche Verwaltung','Neue Formen der Bürgerbeteiligung'],
+    mehrfach:true,ohneNamen:true,frist:null}
+})
 const r=await fetch(ort+'/api/stand',{method:'PUT',headers:{origin:ort,cookie,'X-Mitte-Profil':'1','Content-Type':'application/json'},
   body:JSON.stringify({daten,version:0,bilder:[]})})
 if (!r.ok) throw new Error('Beispieldaten konnten nicht gespeichert werden ('+r.status+').')
-await testkonto('Max Beispiel','max@example.org')
-console.log(ort+'/os/aufgaben/roadmap')
+const max=await testkonto('Max Beispiel','max@example.org')
+if (umfrage) {
+  const stimme=await fetch(ort+'/api/umfragen/'+frageId,{method:'PUT',
+    headers:{origin:ort,cookie:max.headers.get('set-cookie').split(';')[0],'X-Mitte-Profil':'2','Content-Type':'application/json'},
+    body:JSON.stringify({vorher:[],auswahl:[0,1]})})
+  if (!stimme.ok) throw new Error('Die Beispielstimme konnte nicht gespeichert werden ('+stimme.status+').')
+}
+console.log(ort+'/os/'+(umfrage?'frage/'+frageId:'aufgaben/roadmap'))

@@ -15,6 +15,7 @@ function editorStart() {
   groessenbeobachter?.disconnect()
   const form=$('form[data-editor]')
   if (!form) return
+  if (seite==='frage') umfragen.verbinden(form)
   if (seite==='projekt') projektEingabe(form)
   if (form.elements.hilfe) {
     const schalter=form.elements.hilfe
@@ -32,6 +33,7 @@ function editorStart() {
     const daten=Object.fromEntries(new FormData(form))
     // Deaktivierte Felder fehlen sonst in den Formulardaten und im Entwurf.
     for (const feld of form.querySelectorAll('select:disabled')) daten[feld.name]=feld.value
+    if (seite==='frage') umfragen.entwurf(form,daten)
     if (form.elements.hilfe) daten.hilfe=form.elements.hilfe.checked
     if (form.elements.bezug) daten.bezug=form.elements.bezug.checked
     return daten
@@ -345,6 +347,7 @@ function fragenEditor() {
     ${titelFeld(vorstellung?'Titel deiner Vorstellung':'Was möchtest du klären?',f.titel??(vorstellung?'Hallo, ich bin '+profil().name:''))}
     <div class="metadaten eigenschaften">
       ${vorstellung?'<span>Vorstellungen · Für alle Mitglieder sichtbar</span>':eigenschaft('projekt','Projekt',option('','Allgemein',f.projekt)+projektOptionen(f.projekt))}
+      ${vorstellung?'':umfragen.schalter(f)}
       ${bezug?`<label class="zeile" ${f.projekt!=='agenten'?'hidden':''}><input type="checkbox" name="bezug" ${f.bezug?'checked':''}> Mit Entwurf „${beispiele[g][t][0]}“ verbinden</label>`:''}
     </div>
     ${vorstellung?`<section id="vorstellungsfragen">
@@ -357,14 +360,20 @@ function fragenEditor() {
       </ul>
     </section>`:''}
     ${vorstellung?editorText('grund','Deine Vorstellung …',f.grund,true,'vorstellungsfragen'):editorText('grund','Hintergrund der Frage (optional)',f.grund)}
+    ${vorstellung?'':umfragen.editor(f)}
     ${editorAktionen(vorstellung?'Vorstellung teilen':'Frage stellen')}
   </form>`
 }
-function speichereFrage({titel,grund,projekt,bezug}) {
+function speichereFrage(eingabe) {
+  const {titel,grund,projekt,bezug}=eingabe
   const quelle=frageQuelle()
   const f={id:neuId(),titel,grund,projekt,entwurf:bezug && projekt==='agenten'?quelle.bezug:'',
     person:profil().name,zeit:Date.now(),beitraege:[],verlauf:[]}
   if (quelle.thema==='vorstellungen') { f.vorstellung=true; f.projekt='' }
+  if (eingabe.mitUmfrage && !f.vorstellung) {
+    f.umfrage=umfragen.vorgabe(eingabe)
+    if (!f.umfrage) return
+  }
   if (quelle.ansicht && projekt==='werkstatt') f.ansicht=true
   fragen.unshift(f)
   return mitEinstieg('frage/'+f.id+(zumThema(quelle.thema)(f)?themenpfad(quelle.thema):''))

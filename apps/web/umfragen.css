@@ -1,0 +1,58 @@
+#fragen-editor .eigenschaften {flex-wrap:wrap}
+#umfrage-schalter {gap:7px;min-height:30px;background:transparent;border-radius:9px;padding:5px 9px}
+#umfrage-schalter[aria-expanded=true] {color:var(--gruen);background:#16754c0d}
+#umfrage-schalter:hover {background:var(--hover)}
+.umfrage-marke {color:var(--gruen);font-weight:460}
+.umfrage {
+  min-width:0;margin:20px 0;padding:17px 19px;border:1px solid var(--linie);
+  border-radius:14px;background:#fffdf880;overflow-wrap:anywhere
+}
+.umfrage h2,.umfrage legend {font-size:14px;font-weight:550;letter-spacing:normal;margin:0}
+.umfrage legend {padding:0 6px;margin-left:-6px}
+.umfrage p.leise {margin:4px 0 15px;font-size:12px;line-height:1.55}
+#umfrage-felder {padding-top:7px}
+.wahlfeld,.wahlregeln,.wahlregeln label,.wahlkopf,.wahlkopf h2,.wahlfuss,.wahlfuss>div,.gewaehlt,.wahloption {
+  display:flex;align-items:center;gap:8px
+}
+.wahlfeld {margin-bottom:7px;flex-wrap:wrap}
+.wahlfeld .laengenhinweis {flex-basis:100%}
+.wahlfeld input[name=antwortoption],.wahlregeln input[name=frist] {
+  flex:1;background:var(--eingabe);border:1px solid var(--linie);padding:9px 10px;
+  margin:0;font:inherit;min-height:39px
+}
+.wahlfeld .symbol {flex:none;color:var(--leise)}
+.weitere-wahl {gap:6px;color:var(--gruen);min-height:32px}
+.wahlregeln {flex-wrap:wrap;gap:10px 20px;margin:12px 0;padding-top:12px;border-top:1px solid var(--linie)}
+.wahlregeln label,.umfrage .wahloption {font-size:13px;font-weight:400;margin:0}
+.wahlregeln input[type=checkbox],.umfrage .wahloption input {
+  flex:none;width:17px;height:17px;accent-color:var(--gruen);margin:0;padding:0;cursor:pointer
+}
+.wahlkopf,.wahlfuss {justify-content:space-between}
+.wahlkopf {align-items:baseline}
+.wahlkopf h2 {align-self:center}
+.wahlkopf>span:last-child,.wahlfuss>span {color:var(--leise);font-size:12px;line-height:1.45}
+.wahlkopf>span:last-child {font-variant-numeric:tabular-nums;flex:none}
+.umfrage>.wahlkopf {flex-wrap:wrap;gap:2px 12px}
+.umfrage .wahloption {
+  border:1px solid var(--linie);border-radius:9px;min-height:44px;background:var(--eingabe);
+  gap:11px;padding:10px 12px;margin:7px 0;cursor:pointer;line-height:1.55
+}
+.umfrage .wahloption:hover {border-color:var(--kontur)}
+.umfrage .wahloption:has(:checked) {border-color:var(--gruen);background:#16754c0a}
+.wahlergebnis+.wahlergebnis {margin-top:14px}
+.wahlergebnis progress {width:100%;height:6px;appearance:none;border:0;border-radius:6px;overflow:hidden;display:block;margin:6px 0;background:var(--linie)}
+.wahlergebnis progress::-webkit-progress-bar {background:transparent}
+.wahlergebnis progress::-webkit-progress-value {background:var(--gruen);border-radius:6px}
+.wahlergebnis progress::-moz-progress-bar {background:var(--gruen);border-radius:6px}
+.wahlergebnis small {display:block;margin-top:5px}
+.gewaehlt {display:inline-flex;font-size:12px;color:var(--gruen);gap:3px;margin-left:4px}
+.wahlfuss {gap:4px 12px;flex-wrap:wrap;margin-top:15px}
+.wahlfuss>div {margin-left:auto;justify-content:flex-end;flex-wrap:wrap;gap:6px 14px}
+.wahlmeldung:not(:empty) {margin-top:6px;font-size:12px;color:var(--leise)}
+@media(max-width:600px) {
+  .umfrage {padding:14px}
+  .wahlregeln {display:grid;grid-template-columns:minmax(0,1fr)}
+  .wahlregeln label:last-child {display:grid;grid-template-columns:minmax(0,1fr)}
+  .wahlfuss button,.wahlfeld button.symbol,.weitere-wahl,#umfrage-schalter {min-height:44px}
+  .wahlfeld button.symbol {width:44px}
+}

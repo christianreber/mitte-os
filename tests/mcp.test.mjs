@@ -297,6 +297,22 @@ test('Eigene Beiträge lassen sich gezielt schreiben und korrigieren',async t=>{
   }
 })
 
+test('KI-Apps können weiterhin antworten und Beiträge bewerten, ohne Umfragestimmen zu erhalten oder zu ändern',async t=>{
+  const u=await starten(t)
+  const {daten,version}=await u.stand()
+  const id=randomUUID(),umfrage={optionen:['Vormittags','Nachmittags'],mehrfach:false,ohneNamen:true,frist:null}
+  daten.fragen.unshift({id,umfrage,titel:'Wann treffen wir uns?',person:u.konto.name,grund:'',zeit:Date.now(),projekt:'',entwurf:'',verlauf:[],beitraege:[]})
+  assert.equal((await u.schreiben(daten,version)).status,200)
+  await u.anmelden()
+  const {rufen}=await mcp(t,u.ort,u.konfiguration,{MITTE_SCHREIBEN:'1'})
+  await rufen('beitrag_schreiben',{id,inhalt:'Ich kann an beiden Terminen.'})
+  await rufen('stimme_setzen',{id,beitrag:0,stimme:'dafuer'})
+  const f=await rufen('lesen',{bereich:'diskussionen',id})
+  assert.equal(f.eigene_stimme,'dafuer')
+  assert.equal(f.umfrage,undefined)
+  assert.deepEqual((await u.stand()).daten.fragen.find(f=>f.id===id).umfrage,umfrage)
+})
+
 test('Diskussionen lassen sich merken und abonnieren',async t=>{
   const u=await starten(t)
   await u.anmelden()

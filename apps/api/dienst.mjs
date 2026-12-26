@@ -1,3 +1,4 @@
+import { auswerten, lokaleUmfragen, umfragePfad } from './umfragen.mjs'
 import { appDownloads } from './app-download.mjs'
 import nachrichtenregeln from '../web/lesestand.js'
 import { beteiligt, empfaenger, lokaleNachrichten } from './nachrichten.mjs'
@@ -64,6 +65,7 @@ export function lokalerDienst(datei,website=nachbarseite) {
     );
     INSERT OR IGNORE INTO arbeitsbereich VALUES (1,0,NULL);
     CREATE TABLE IF NOT EXISTS bilder (id TEXT PRIMARY KEY, format TEXT NOT NULL, inhalt BLOB NOT NULL, beteiligte TEXT);
+    CREATE TABLE IF NOT EXISTS umfragestimmen (frage TEXT PRIMARY KEY, stimmen TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS persoenlich (konto INTEGER PRIMARY KEY, wert TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS vorschau (konto INTEGER,art TEXT,ziel TEXT,zeit INTEGER);
     CREATE INDEX IF NOT EXISTS vorschau_konto ON vorschau(konto);
@@ -155,6 +157,7 @@ export function lokalerDienst(datei,website=nachbarseite) {
     if (!paket.daten.aufgaben.every(a=>aufgabenstatusGueltig(a,aufgaben.get(a.id),paket.daten))) return 400
     // Ein veralteter Stand ist ein Konflikt und kein Eingriff in fremde Stimmen.
     if (paket.version!==vorher.version) return 409
+    lokaleUmfragen(paket.daten.fragen,alt?.fragen,profil)
     if (!zustimmungenGueltig(paket.daten.fragen,alt?.fragen,profil.name)) return 403
     if (!lokaleKommentareGueltig(alt,paket.daten,profil.name)) return 403
     const nachrichten=lokaleNachrichten(alt?.nachrichten||[],paket.daten.nachrichten,profil.name,paket.daten.konten)
@@ -248,6 +251,24 @@ export function lokalerDienst(datei,website=nachbarseite) {
       }
       if (pfad==='/api/sitzung' && anfrage.method==='GET') return json({id:profil?.id || 0})
       if (pfad.startsWith('/api/') && !profil) return senden(401)
+      const umfrage=umfragePfad.exec(pfad)
+      if (umfrage) {
+        const id=umfrage[1]
+        const schreiben=anfrage.method==='PUT'
+        if (!schreiben && anfrage.method!=='GET') return senden(405)
+        const konto=anfrage.headers['x-mitte-profil']
+        if ((schreiben || konto) && konto!==String(profil.id)) return senden(401)
+        if (schreiben && anfrage.headers['content-type']!=='application/json') return senden(415)
+        const befehl=schreiben?JSON.parse(await lesen(anfrage,2048)):undefined
+        if (!sitzung.gueltig()) return senden(401)
+        const frage=JSON.parse(stand.get().inhalt)?.fragen.find(f=>f.id===id)
+        if (!frage?.umfrage) return senden(404)
+        const stimmen=JSON.parse(db.prepare('SELECT stimmen FROM umfragestimmen WHERE frage=?').get(id)?.stimmen??'{}')
+        const namen=new Map(konten.mitglieder().map(k=>[k.konto,k.name]))
+        const ergebnis=auswerten(frage.umfrage,frage.verlauf,stimmen,profil.id,befehl,namen)
+        if (schreiben) db.prepare('INSERT OR REPLACE INTO umfragestimmen VALUES (?,?)').run(id,JSON.stringify(stimmen))
+        return json(ergebnis)
+      }
       if (pfad==='/api/sitzungen' || abmeldepfad.test(pfad)) {
         const id=anfrage.headers['x-mitte-profil']
         if ((id || anfrage.method==='PUT') && id!==String(profil.id)) return senden(401)
@@ -344,6 +365,7 @@ export function lokalerDienst(datei,website=nachbarseite) {
       return senden(200,datei.inhalt,datei.format)
     } catch (fehler) {
       if (fehler.code==='ENOENT') return senden(404)
+      if ([403,409].includes(fehler.status)) return senden(fehler.status)
       if (fehler instanceof SyntaxError || fehler.status===400) return senden(400)
       if (fehler instanceof RangeError) return senden(413)
       senden(500)

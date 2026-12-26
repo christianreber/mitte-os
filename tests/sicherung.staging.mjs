@@ -61,8 +61,9 @@ test('Tagesstand mit Historie, Medien und Konten ist vollständig und nur getren
   await u.pool.query("INSERT INTO mitte.konto(mail,name,uid) VALUES ('ada@example.org','Ada',$1)",[randomUUID()])
   await u.pool.query("INSERT INTO mitte.eintrag(bereich,id,fassung,autor,inhalt) VALUES ('dokumente',$1,2,1,$2)",[id,artikel])
   const gegenstimmen={0:['Ada'],1:['Ada']}
-  await u.pool.query("INSERT INTO mitte.eintrag(bereich,id,fassung,autor,inhalt,gegenstimmen) VALUES ('fragen',$1,2,1,$2,$3)",
-    [randomUUID(),{titel:'Was fehlt?',beitraege:[{inhalt:'Ein Test.'}]},gegenstimmen])
+  const umfrage={vorgabe:{optionen:['Ja','Nein'],mehrfach:false,ohneNamen:true,frist:null},stimmen:{1:[0]}}
+  await u.pool.query("INSERT INTO mitte.eintrag(bereich,id,fassung,autor,inhalt,gegenstimmen,umfrage) VALUES ('fragen',$1,2,1,$2,$3,$4)",
+    [randomUUID(),{titel:'Was fehlt?',beitraege:[{inhalt:'Ein Test.'}]},gegenstimmen,umfrage])
   await u.pool.query("INSERT INTO mitte.bild VALUES ($1,'dokumente',$2,'image/jpeg',$3)",[bild,id,pfad])
   await u.pool.query("INSERT INTO mitte.hinweis(konto,art,ziel,status) VALUES (1,'test','beispiel','offen')")
   await u.pool.query("INSERT INTO mitte.sitzung VALUES ('beispiel',1,now())")
@@ -91,6 +92,7 @@ test('Tagesstand mit Historie, Medien und Konten ist vollständig und nur getren
   const wert=async sql=>(await ziel.pool.query(sql)).rows[0]
   assert.deepEqual((await wert("SELECT inhalt FROM mitte.eintrag WHERE bereich='dokumente'")).inhalt,artikel)
   assert.deepEqual((await wert("SELECT gegenstimmen FROM mitte.eintrag WHERE bereich='fragen'")).gegenstimmen,gegenstimmen)
+  assert.deepEqual((await wert("SELECT umfrage FROM mitte.eintrag WHERE bereich='fragen'")).umfrage,umfrage)
   assert.equal((await wert('SELECT aktiv FROM mitte.konto')).aktiv,false)
   assert.equal((await wert('SELECT status FROM mitte.hinweis')).status,'gesperrt')
   assert.equal((await ziel.pool.query('SELECT * FROM mitte.sitzung')).rowCount,0)

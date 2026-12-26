@@ -103,7 +103,7 @@ function fragenliste(liste,leer='Keine offenen Fragen',thema='') {
         <span class="fragentitel"><strong>${text(f.titel)}</strong>
           ${neu?`<span class="neue-antworten" aria-hidden="true">${neu} neu</span><span class="nur-vorlesen">${neu} ${neu===1?'neue Antwort':'neue Antworten'}</span>`:''}
         </span>
-        <small class="frageninfo"><span${!f.vorstellung && !f.projekt?' class="allgemein"':''}>${f.vorstellung?'Vorstellungen':projektname(f.projekt)} ${punkt} </span>${aktivitaet} <span class="wann">${punkt} ${abstand(zeit)}</span></small>
+        <small class="frageninfo">${f.umfrage?`<span class="umfrage-marke">Umfrage ${punkt} </span>`:''}<span${!f.vorstellung && !f.projekt?' class="allgemein"':''}>${f.vorstellung?'Vorstellungen':projektname(f.projekt)} ${punkt} </span>${aktivitaet} <span class="wann">${punkt} ${abstand(zeit)}</span></small>
       </span>
     </a>
     <div class="fragenleiste">${stimmknoepfe(f,fertig,'',f.id)}
@@ -223,6 +223,9 @@ function frageVerlauf(e) {
     <p><strong>${beitraege.mitLinks(e.ergebnis)}</strong></p><p>${beitraege.mitLinks(e.grund)}</p><small>${angabe}</small></section>`
   return `<small>${e.abgeschlossen?'Abgeschlossen':'Wieder geöffnet'} von ${angabe}</small>`
 }
+function darfFrageSchliessen(f) {
+  return (!profil().staging && !f.umfrage) || profil().verwaltung || f.person===profil().name
+}
 function gespraech() {
   const f=frage, b=beschluss(f)
   const fertig=istAbgeschlossen(f)
@@ -237,10 +240,11 @@ function gespraech() {
       ${frageMerken(f)}
     </div>
     ${f.grund?beitraege.lesen(f.grund):''}
+    ${umfragen.rahmen(f)}
     <div class="fragenaktionen">
       <div class="ausgang">${stimmknoepfe(f,fertig)}</div>
       ${f.vorstellung || b?'':`<div class="optionen">
-        ${!profil().staging || profil().verwaltung || f.person===profil().name?
+        ${darfFrageSchliessen(f)?
           (fertig?aktion('frage-status','Wieder öffnen','verlauf'):aktion('frage-status','Abschließen','haken','primaer')):''}
         ${profil().verwaltung?aktion('beschluss','Entscheidung festhalten','beschluss'):''}
         ${aktion('aufgabe','Aufgabe','plus')}
@@ -346,7 +350,7 @@ function diskussionsverlauf(eintraege,diskussion=false,geschlossen=false) {
   </section>`
 }
 function frageUmschalten() {
-  if (!frage || beschluss(frage) || (profil().staging && !profil().verwaltung && frage.person!==profil().name)) return
+  if (!frage || beschluss(frage) || !darfFrageSchliessen(frage)) return
   const abgeschlossen=!istAbgeschlossen(frage)
   frage.zeit=Date.now()
   frage.verlauf.push({person:profil().name,zeit:frage.zeit,abgeschlossen})
@@ -469,6 +473,7 @@ function zeichnen(abgleich=false) {
   gemeinsam.nachher()
   dokumentation.nachher()
   editorStart()
+  umfragen.anzeigen(frage)
   beitraege.nachher(bleibt)
   if (stelle) weiterlesen(stelle)
   lesenBeobachten()
@@ -786,7 +791,8 @@ function uebernehmen(stand,konto) {
     if (neu) neu.open=details.open
   }
   if (feld && !fokus.isConnected && ['TEXTAREA','INPUT','SELECT'].includes(fokus.tagName)) {
-    const eingabe=fokus.name?$('#'+feld)?.elements.namedItem(fokus.name):$('#'+feld+' textarea')
+    // Bei mehreren gleichnamigen Feldern die konkrete Option wieder fokussieren.
+    const eingabe=fokus.name?$('#'+feld)?.elements.namedItem(fokus.id||fokus.name):$('#'+feld+' textarea')
     if (fokus.type==='checkbox' && eingabe && !eingabe.focus) {
       Array.from(eingabe).find(f=>f.value===fokus.value)?.focus({preventScroll:true})
     } else eingabe?.focus({preventScroll:true})
