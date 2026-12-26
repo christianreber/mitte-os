@@ -120,7 +120,7 @@ In der [Anleitung für Beiträge](CONTRIBUTING.md) findest du die lokalen Tests,
 
 Die dauerhaften Zweige sind `main` und `staging`. Benenne kurzlebige Arbeitszweige nach der Änderung, ohne Werkzeugpräfix. Übernimm geprüfte Änderungen zeitnah aus `staging` in `main` und entferne vollständig übernommene Arbeitszweige. Offene Beiträge bleiben bis zur Prüfung getrennt.
 
-[GitHub Actions](.github/workflows/pruefen.yml) prüft Pull Requests und beide Zweige mit einer eigenen Datenbank und Chrome. Nur ein erfolgreicher Lauf auf `staging` darf die Testversion veröffentlichen. Die [Betriebsanleitung](dokumentation/staging.md) erklärt die Versionskontrolle und den getrennten Schritt für den Livebetrieb.
+[GitHub Actions](.github/workflows/pruefen.yml) wählt den [Prüfumfang](dokumentation/staging.md#automatische-prüfung-und-testversion) anhand der geänderten Dateien. Die Zusammenfassung des Laufs zeigt, welche Tests nötig sind oder von welchem identischen Stand die Ergebnisse stammen. Erst nach erfolgreicher Prüfung auf `staging` wird die Testversion veröffentlicht. Für `main` und [offizielle Releases](dokumentation/freigabe.md#veröffentlichung) gelten eigene Freigabeschritte.
 
 Welche Aufgabe würdest du mit MITTE OS gern gemeinsam lösen? [Teile deine Idee oder deinen Einwand auf GitHub.](https://github.com/christianreber/mitte-os/issues)
 
