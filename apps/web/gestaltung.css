@@ -61,6 +61,7 @@ button:active:not(:disabled, .planinhalt):not(#navigation button) {transform:sca
 button:disabled {opacity:.42;cursor:default}
 :focus-visible {outline:2px solid var(--fokus);outline-offset:2px}
 svg, img {flex:none;display:block}
+/* Listentitel in Aufgaben, Roadmap und Posteingang gemeinsam steuern. Siehe CONTRIBUTING.md. */
 strong {font-weight:460}
 h1,h2,h3 {font-weight:550;line-height:1.2; text-wrap:pretty}
 h1 {font-size:26px}
