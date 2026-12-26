@@ -145,11 +145,11 @@ async function mcpAdresseKopieren(adresse) {
 
 function neuigkeiten() {
   const basis='https://github.com/christianreber/mitte-os/'
-  const vorher='d18e3aeb54b4926d1ae8f5a869383a6bf3e55b7b'
+  const vorher='b6465e705be9eaf731ae05e6e2e996e2d1f9de78'
   const stand=document.documentElement?.dataset.stand
   const link=(pfad,label,titel)=>`<a class="quellverweis" href="${basis}${pfad}" target="_blank" rel="noopener noreferrer" aria-label="${titel}">${label}${icon('pfeil',12)}</a>`
   const vergleich=/^[a-f0-9]{40}$/.test(stand) && stand!==vorher
-    ?link('compare/'+vorher+'...'+stand,'Commits auf GitHub','Alle Änderungen seit v0.1 auf GitHub'):''
+    ?link('compare/'+vorher+'...'+stand,'Commits auf GitHub','Alle Änderungen seit v0.2 auf GitHub'):''
   function punkte(eintraege) {
     return eintraege.map(([satz,commit,kennung,{pr,zusatz}={}])=>{
       let inhalt=text(satz)

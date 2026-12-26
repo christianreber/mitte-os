@@ -6,15 +6,15 @@ Mit MITTE OS wollen wir einen gemeinsamen Arbeitsraum für [MITTE](https://mitte
 
 KI-Agenten sollen bei der Recherche helfen, Vorschläge vergleichen und auf übersehene Einwände hinweisen. Die Entscheidungen treffen Menschen.
 
-## MITTE OS v0.3 · In Entwicklung
+## MITTE OS v0.3 · MITTE auf dem Desktop
 
-v0.2 ist die letzte abgeschlossene Version. Diese Neuerungen von v0.3 kannst du auf [mitte.de](https://mitte.de/) schon nutzen.
+Seit dem 26. Dezember 2026 gibt es MITTE OS für Mac und Windows. Im Kontomenü unter **Mitte App laden** findest du die passende Version und die Anleitung zur Installation.
 
 - **Anmeldung.** Richte einen optionalen Passkey ein oder melde dich weiter mit Passwort und App-Code an. Unter [Sicherheit](https://mitte.de/os/konto/sicherheit) kannst du außerdem Ersatzcodes anlegen.
 - **Diskussionen.** Bewerte einzelne Beiträge mit den Pfeilen. Die Punkte daraus ergeben das Karma im Profil. Entscheidungen hält die Verwaltung separat mit einer Begründung fest.
 - **Bewerbungen.** Die Verwaltung kann Bewerbungen prüfen, Rückfragen stellen und zu- oder absagen. Nach einer Zusage folgt die Einladung separat.
 - **KI-Apps.** [MCP](apps/mcp/) ist ein Standard, über den du deine KI-App mit MITTE OS verbinden kannst. Frage sie zum Beispiel nach deinen offenen Aufgaben. Beim Verbinden kannst du den Morgenüberblick per E-Mail wählen. Unter [MCP-Verbindungen](https://mitte.de/os/verbindungen) verwaltest du die [Freigaben](dokumentation/rechte.md#welche-rechte-haben-verbundene-ki-apps).
-- **Desktop-Apps.** Auf dem Mac siehst du ungelesene Nachrichten im Dock, unter [Windows](apps/windows/) in der Taskleiste. Beide Apps laden Updates automatisch.
+- **Desktop-Apps.** Auf dem Mac siehst du ungelesene Nachrichten im Dock, unter [Windows](apps/windows/) in der Taskleiste. Das [signierte Installationsprogramm](https://mitte.de/os/download/windows) wählt automatisch die passende Windows-Version. Beide Apps laden Updates automatisch.
 
 [Öffentliche Updates](https://mitte.de/updates/) · [Changelog für Mitglieder](https://mitte.de/os/neuigkeiten) · [Video zu v0.2](https://www.youtube.com/watch?v=OHd31crdyTs)
 
