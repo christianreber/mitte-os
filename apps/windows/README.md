@@ -76,7 +76,7 @@ try {
 }
 ```
 
-Die Windows-Prüfung in GitHub Actions ist für [x64 und ARM64](https://docs.github.com/en/actions/reference/runners/github-hosted-runners) eingerichtet. Sie prüft den Arbeitsstand und alle mit `windows-vX.Y.Z.N` oder `windows-vX.Y.Z.N-beta.B` markierten Fassungen mit dem aktuellen Webdienst, jeweils eigenem Testprofil und lokaler PostgreSQL-Datenbank. Die Anmeldung verwendet einen virtuellen Passkey. Der Nachrichtentest fängt Systemmitteilungen ab und simuliert den Klick. Zusätzlich prüft sie beide Archive und installiert auf jeder Maschine das vom Starter gewählte Paket. Der Test vergleicht den Prozessor der installierten EXE mit dem der Maschine und prüft das Verhalten nach Update und Neuinstallation.
+Die Windows-Prüfung in GitHub Actions ist für [x64 und ARM64](https://docs.github.com/en/actions/reference/runners/github-hosted-runners) eingerichtet. Sie prüft den Arbeitsstand und ab dem [Standardumfang](../../dokumentation/staging.md#automatische-prüfung-und-testversion) alle mit `windows-vX.Y.Z.N` oder `windows-vX.Y.Z.N-beta.B` markierten Fassungen mit dem aktuellen Webdienst, jeweils eigenem Testprofil und lokaler PostgreSQL-Datenbank. Die Anmeldung verwendet einen virtuellen Passkey. Der Nachrichtentest fängt Systemmitteilungen ab und simuliert den Klick. Im vollständigen Lauf prüft sie zusätzlich beide Archive und installiert auf jeder Maschine das vom Starter gewählte Paket. Der Test vergleicht den Prozessor der installierten EXE mit dem der Maschine und prüft das Verhalten nach Update und Neuinstallation.
 
 ## Signaturen und Updates
 

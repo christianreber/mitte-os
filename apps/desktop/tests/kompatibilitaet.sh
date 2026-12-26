@@ -29,6 +29,12 @@ npm test
 npm run test:app
 node tests/passkey.cjs
 
+# Bei reinen Darstellungsänderungen genügt die aktuelle App auf jeder Plattform.
+if [[ "${MITTE_PRUEFUMFANG:-voll}" == klein ]]; then
+  echo "Aktuelle App und Passkeys geprüft. Ältere Fassungen folgen im Nachtlauf."
+  exit 0
+fi
+
 # Jeweils die damalige App und deren Electron-Version mit dem neuen Web und Dienst.
 marken="$(git tag --list "$system-v*")"
 anzahl=0

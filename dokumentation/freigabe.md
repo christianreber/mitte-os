@@ -19,6 +19,8 @@ Für MIT-62 nur mit [lokalen Testdaten](../tests/umstellung.staging.mjs) prüfen
 
 ## Veröffentlichung
 
+Vor jedem offiziellen Release in [GitHub Actions](https://github.com/christianreber/mitte-os/actions/workflows/pruefen.yml) „Run workflow“ für `main` starten. Erst nach dem vollständigen Erfolg im aktuellen, sauberen Arbeitsverzeichnis mit allen Versionsmarkierungen `node .github/pruefumfang.mjs --freigabe` ausführen. Dafür muss die GitHub-Kommandozeile angemeldet sein. Den ausgegebenen Link zum Prüflauf festhalten. Nur diesen Stand innerhalb von 24 Stunden freigeben. Bei Fehlern oder einem neuen Stand die Freigabe zurückstellen und erneut prüfen.
+
 - Die [Website](https://github.com/christianreber/mitte.de) zuerst aktualisieren. Sie reicht den Nachweis der E-Mail-Bestätigung beim Bewerbungsfoto weiter. Nach der Umstellung müssen HTML und das zugehörige Skript aus derselben Fassung kommen.
 - Für jede Umgebung einen eigenen zufälligen Wert für `MITTE_WEITERLEITUNG` mit mindestens 32 Zeichen erzeugen. Zuerst bei Cloudflare als Geheimnis speichern, anschließend beim zugehörigen Render-Dienst aktivieren. Nur die knappe Bereitschaft unter `/gesundheit` bleibt für die Plattform direkt erreichbar. Über beide Domains jeweils Anmeldung, MCP-Erkennung und geschützte Seiten prüfen. Niemals den Wert protokollieren.
 - Bei Fehlern hilft die Referenznummer der Antwort. Bei einer Rückkehr zur vorherigen Version zuerst die empfangende Anwendung zurücksetzen, dann die Weiterleitung.

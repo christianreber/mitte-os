@@ -3,33 +3,107 @@ on:
   pull_request:
   push:
     branches: [staging, main, windows-testversion]
+    tags: ['v*', 'mac-v*', 'windows-v*']
+  schedule:
+    - cron: '37 1 * * *'
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
+  umfang:
+    name: Prüfumfang bestimmen
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      plan: ${{ steps.auswahl.outputs.plan }}
+      lauf: ${{ steps.auswahl.outputs.lauf }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Geänderte Dateien und vorhandene Ergebnisse vergleichen
+        id: auswahl
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node .github/pruefumfang.mjs
+      - name: Prüfvorschlag ${{ github.event.pull_request.base.sha }} ${{ steps.auswahl.outputs.stufe }} ${{ steps.auswahl.outputs.stand }}
+        if: github.event_name == 'pull_request' && github.base_ref == 'staging' && github.event.pull_request.head.repo.full_name == github.repository
+        run: echo "Prüfnachweis für die Übernahme auf Staging."
+      - name: Freigabe ${{ steps.auswahl.outputs.stand }}
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && steps.auswahl.outputs.plan == 'voll'
+        run: echo "Vollständiger Prüflauf vor der Veröffentlichung."
+      - name: Testzweig ${{ steps.auswahl.outputs.stufe }} ${{ steps.auswahl.outputs.stand }}
+        if: github.event_name == 'push' && github.ref == 'refs/heads/staging'
+        run: echo "Prüfnachweis für die Übernahme auf main."
+
   pruefen:
+    needs: umfang
+    if: always()
     name: Programm, Datenbank und Browser
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
+      - &abgleich
+        name: Prüfumfang oder Nachweis bestätigen
+        shell: bash
+        env:
+          ERGEBNIS: ${{ needs.umfang.result }}
+          PLAN: ${{ needs.umfang.outputs.plan }}
+          LAUF: ${{ needs.umfang.outputs.lauf }}
+        run: |
+          set -eu
+          test "$ERGEBNIS" = success
+          case "$PLAN" in
+            klein|standard|voll) echo "Prüfumfang $PLAN" ;;
+            uebernahme)
+              [[ "$LAUF" =~ ^[0-9]+$ ]] || exit 1
+              echo "Identischer Stand aus https://github.com/$GITHUB_REPOSITORY/actions/runs/$LAUF" >> "$GITHUB_STEP_SUMMARY"
+              ;;
+            *) exit 1 ;;
+          esac
       - name: Quelltext und Website abrufen
+        if: needs.umfang.outputs.plan != 'uebernahme'
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
           submodules: true
       - name: Node.js einrichten
+        if: needs.umfang.outputs.plan != 'uebernahme'
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '24'
           package-manager-cache: false
+      - &pakete
+        name: Ausschließlich heruntergeladene Pakete zwischenspeichern
+        if: needs.umfang.outputs.plan != 'uebernahme'
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: |
+            ${{ runner.temp }}/npm/_cacache
+            ${{ runner.temp }}/electron
+            ${{ runner.temp }}/Postgres-2.9.7-17.dmg
+            ${{ runner.temp }}/postgres-17.12.0-beta.19.tgz
+          key: pakete-1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json', 'apps/desktop/package-lock.json', 'apps/windows/package-lock.json') }}
       - name: Anwendung prüfen
+        if: needs.umfang.outputs.plan != 'uebernahme'
         env:
+          npm_config_cache: ${{ runner.temp }}/npm
           MITTE_WEBSITE: ${{ github.workspace }}/quellen/mitte.de/website
         run: |
           npm ci --ignore-scripts
           npm test
       - name: Mit eigener Testdatenbank und Chrome prüfen
+        if: needs.umfang.outputs.plan != 'uebernahme'
         run: |
           export PATH="$(pg_config --bindir):$PATH"
           export MITTE_TEST_SOCKET="$(mktemp -d)" MITTE_TEST_PORT=55892
@@ -41,26 +115,37 @@ jobs:
           npm run test:browser
 
   macos:
+    needs: umfang
+    if: always()
     name: Mac-App mit dem nächsten Web und Dienst (${{ matrix.system }})
     strategy:
       fail-fast: false
       matrix:
         system: [macos-15, macos-15-intel]
-    runs-on: ${{ matrix.system }}
+    runs-on: ${{ needs.umfang.outputs.plan == 'uebernahme' && 'ubuntu-24.04' || matrix.system }}
     timeout-minutes: 20
     steps:
+      - *abgleich
       - name: Quelltext, Website und bisherige Mac-Versionen abrufen
+        if: needs.umfang.outputs.plan != 'uebernahme'
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
           submodules: true
           fetch-depth: 0
       - name: Node.js einrichten
+        if: needs.umfang.outputs.plan != 'uebernahme'
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '24'
           package-manager-cache: false
+      - *pakete
       - name: Desktop und Dienst mit isolierten Daten prüfen
+        if: needs.umfang.outputs.plan != 'uebernahme'
+        env: &desktop
+          npm_config_cache: ${{ runner.temp }}/npm
+          electron_config_cache: ${{ runner.temp }}/electron
+          MITTE_PRUEFUMFANG: ${{ needs.umfang.outputs.plan }}
         run: |
           npm ci --ignore-scripts
           cd apps/desktop
@@ -69,7 +154,7 @@ jobs:
           # Auf Intel gibt es für diese Version kein vorgefertigtes Homebrew-Paket mehr.
           paket="$RUNNER_TEMP/Postgres-2.9.7-17.dmg"
           laufwerk="$(mktemp -d)"
-          curl -fsSL --retry 3 'https://github.com/PostgresApp/PostgresApp/releases/download/v2.9.7/Postgres-2.9.7-17.dmg' -o "$paket"
+          test -f "$paket" || curl -fsSL --retry 3 'https://github.com/PostgresApp/PostgresApp/releases/download/v2.9.7/Postgres-2.9.7-17.dmg' -o "$paket"
           echo "e1f45cf63f2dfc4120e9ef3caae7ffe70dade56d54b9f0e00235dce347f847c9  $paket" | shasum -a 256 -c -
           hdiutil attach -readonly -nobrowse -noautoopen -mountpoint "$laufwerk" "$paket"
           trap 'hdiutil detach "$laufwerk"' EXIT
@@ -79,27 +164,35 @@ jobs:
           npm run test:kompatibilitaet
 
   windows:
+    needs: umfang
+    if: always()
     name: Windows-App und Installation auf ${{ matrix.system }}
     strategy:
       fail-fast: false
       matrix:
         system: [windows-2025, windows-11-arm]
-    runs-on: ${{ matrix.system }}
+    runs-on: ${{ needs.umfang.outputs.plan == 'uebernahme' && 'ubuntu-24.04' || matrix.system }}
     timeout-minutes: 30
     steps:
+      - *abgleich
       - name: Quelltext, Website und bisherige Windows-Versionen abrufen
+        if: needs.umfang.outputs.plan != 'uebernahme'
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
           submodules: true
           fetch-depth: 0
       - name: Node.js einrichten
+        if: needs.umfang.outputs.plan != 'uebernahme'
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '24'
           package-manager-cache: false
+      - *pakete
       - name: Windows-Versionen mit isoliertem Dienst und Passkeys prüfen
+        if: needs.umfang.outputs.plan != 'uebernahme'
         shell: bash
+        env: *desktop
         run: |
           set -eu
           npm ci --ignore-scripts
@@ -110,19 +203,23 @@ jobs:
           npm run test:windows-update
           # Derselbe lokale PostgreSQL-Dienst auf beiden Rechnern. Die App läuft jeweils nativ.
           ordner="$(mktemp -d)"
-          curl -fsSL --retry 3 'https://registry.npmjs.org/@embedded-postgres/windows-x64/-/windows-x64-17.12.0-beta.19.tgz' -o "$ordner/postgres.tgz"
-          echo "7abb702ed3b9b82fe2807e48938f53638ee61f91f9f79454895c28b9205b956a  $ordner/postgres.tgz" | sha256sum -c -
-          tar -xzf "$ordner/postgres.tgz" -C "$ordner"
+          paket="$(cygpath -u "$RUNNER_TEMP")/postgres-17.12.0-beta.19.tgz"
+          test -f "$paket" || curl -fsSL --retry 3 'https://registry.npmjs.org/@embedded-postgres/windows-x64/-/windows-x64-17.12.0-beta.19.tgz' -o "$paket"
+          echo "7abb702ed3b9b82fe2807e48938f53638ee61f91f9f79454895c28b9205b956a  $paket" | sha256sum -c -
+          tar -xzf "$paket" -C "$ordner"
           export PATH="$ordner/package/native/bin:$PATH"
           bash tests/kompatibilitaet.sh
       - name: Beide Installationspakete prüfen
+        if: needs.umfang.outputs.plan == 'voll'
         shell: bash
+        env: *desktop
         run: |
           set -eu
           cd apps/desktop
           npm run paket:windows
           npm run test:windows-paket
       - name: Installation und Deinstallation prüfen
+        if: needs.umfang.outputs.plan == 'voll'
         shell: pwsh
         run: ./apps/windows/installation-pruefen.ps1
 
