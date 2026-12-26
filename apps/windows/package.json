@@ -1,8 +1,8 @@
 {
   "name": "mitte-desktop",
-  "version": "0.2.3",
-  "mitteVersion": "0.2.0.3",
-  "beta": 2,
+  "version": "0.2.4",
+  "mitteVersion": "0.2.0.4",
+  "beta": 3,
   "private": true,
   "dependencies": {
     "electron-updater": "6.8.11"

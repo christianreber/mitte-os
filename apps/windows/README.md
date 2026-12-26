@@ -2,13 +2,13 @@
 
 Die App verwendet den [gemeinsamen Electron-Code](../desktop/) und lädt [mitte.de/os/](https://mitte.de/os/). Die installierte Version arbeitet mit echten Daten. Anmeldung, geschützte Entwürfe, Verlauf, Benachrichtigungen und Lesestand verwenden dieselben Abläufe wie auf dem Mac.
 
-## Öffentliche Beta
+## Installation und Updates
 
-Im Browser führt „Mitte App laden“ im Kontomenü zur aktuellen Fassung für [Intel und AMD](https://mitte.de/os/download/windows-x64) oder [ARM64](https://mitte.de/os/download/windows-arm64). Unter „Einstellungen → System → Info“ findest du den Systemtyp.
+Im Browser führt „Mitte App laden“ im Kontomenü zur aktuellen Fassung. Ab der signierten Version 0.2.0.4 wählt [Mitte installieren](https://mitte.de/os/download/windows) automatisch das passende Paket. Die Direktlinks für [Intel und AMD](https://mitte.de/os/download/windows-x64) und [ARM64](https://mitte.de/os/download/windows-arm64) bleiben verfügbar.
 
-Die Installer haben noch keine Windows-Codesignatur. Windows kann vor einem unbekannten Herausgeber warnen. Lass den Windows-Schutz eingeschaltet. Die Prüfsummen stehen bei der Veröffentlichung.
+Ab 0.2.0.4 tragen die Windows-App, beide Installer und der Starter eine Windows-Codesignatur. Du kannst sie in den Dateieigenschaften unter „Digitale Signaturen“ prüfen. Lass den Windows-Schutz eingeschaltet.
 
-Wer die erste Beta nutzt, beendet Mitte mit Strg + Q und installiert die neue Fassung einmal über die vorhandene App. Ab Beta 2 sucht Mitte kurz nach dem Start und anschließend etwa alle vier Stunden nach Updates. Im Menü kannst du jederzeit „Nach Updates suchen …“ wählen. Mitte lädt das passende Paket im Hintergrund. Erst „Neu starten“ installiert es. Ungespeicherte Eingaben können den Neustart aufhalten.
+Wer die erste Beta oder eine lokale Testversion nutzt, beendet Mitte mit Strg + Q und installiert die neue Fassung einmal über die vorhandene App. Ab Beta 2 sucht Mitte kurz nach dem Start und anschließend etwa alle vier Stunden nach Updates. Im Menü kannst du jederzeit „Nach Updates suchen …“ wählen. Mitte lädt das passende Paket im Hintergrund. Erst „Neu starten“ installiert es. Ungespeicherte Eingaben können den Neustart aufhalten.
 
 ### Beta-Updates veröffentlichen
 
@@ -111,9 +111,9 @@ Vor dem Bau in [package.json](package.json) die dreiteilige technische `version`
 
 Für die Abnahme zwei signierte Versionen in einer isolierten Prüfung verwenden. Auf x64 und ARM64 mit einem Testkonto Installation, Versionswechsel, Downloadabbruch, Wiederholung, Deinstallation und erneute Installation prüfen. Auch den Herausgeber der installierten `Uninstall Mitte.exe` prüfen. Bei minimierter App und nach Klick auf das X müssen Benachrichtigungen ohne Nachrichteninhalt eintreffen. Der Klick soll das richtige Gespräch öffnen. Die lokalen Update-Tests verwenden einen HTTP-Dienst auf 127.0.0.1 und simulieren die Zertifikatsprüfung. Sie führen keine heruntergeladene Datei aus.
 
-## Reihenfolge für eine spätere signierte Freigabe
+## Reihenfolge für die signierte Freigabe
 
 1. Die drei EXE-Dateien aus `windows-v<Version>` unter der gleichnamigen GitHub-Veröffentlichung bereitstellen. Der Starter kennt die SHA-512-Prüfsummen beider Installer. Er kann die passende Datei aus dem Ordner oder von dieser festen Adresse laden.
 2. Beide Downloadziele prüfen. Dann die zwei geprüften Dateien `windows-x64.yml` und `windows-arm64.yml` aus `windows-aktuell` unter diesem festen Kanal bereitstellen. Sie verweisen direkt auf die signierten vollständigen Pakete der freigegebenen Version. Erst nach erfolgreichem Download und Signaturprüfung erscheint der Neustartknopf.
 3. Sobald die beiden Listen in `windows-aktuell` dieselbe Fassung nennen, wechselt das Kontomenü automatisch vom Beta-Hinweis zum Starter unter `/os/download/windows`. Die bisherigen Prozessorlinks führen ab dann ebenfalls zur regulären Ausgabe. Sind die Listen uneinheitlich, ist der Windows-Download vorübergehend gesperrt. Die Dateien in der Reihenfolge aus Schritt 1 und 2 bereitstellen und alle drei Browserlinks prüfen. Bei einem Wechsel den Beta-Kanal für installierte ältere Fassungen getrennt weiterführen.
-4. Wer die unsignierte Testversion verwendet, muss die erste signierte Version einmal manuell installieren. Eine Installation über die bisherige App behält die Symbolwahl bei.
+4. Für den einmaligen Wechsel von Beta 2 die beiden geprüften, bereits signierten Installer unverändert unter `windows-v0.2.0.4-beta.3` bereitstellen. Für die Beta-Liste dieselben Dateien in die jeweiligen Prozessorordner unter `ausgabe/windows/Beta` kopieren. Nur `node windows-beta-freigabe.cjs` in `apps/desktop` ausführen. Ein erneuter Beta-Bau würde die signierten Dateien ersetzen. Beide Downloads mit der neuen Liste vergleichen und erst danach die Liste unter `windows-beta-aktuell` freigeben. Die installierte Version wechselt mit dem Neustart auf `windows-aktuell`. Den Übergang für zurückkehrende Installationen verfügbar halten.
