@@ -96,7 +96,7 @@ export function zeile(alles,ursprung,bereich,e) {
 export function umfrageVerweis(art,id,e,nr=0) {
   if (!art || !e.umfrage) return {}
   const pfad=art==='gespraeche'?'nachrichten/':art==='diskussionen'?(nr?'fragen/':''):'aufgaben/'
-  return {umfrage:{id:pfad+id+(nr?'/'+nr:''),titel:e.umfrage.titel??e.titel,frist:zeitpunkt(e.umfrage.frist)??null}}
+  return {umfrage:{id:pfad+id+(nr?'/'+nr:''),titel:e.umfrage.titel??e.titel,...e.umfrage.zentral && {zentral:true},frist:zeitpunkt(e.umfrage.frist)??null}}
 }
 
 // Beiträge erscheinen immer ganz. Die Fortsetzung beginnt beim nächsten Beitrag.

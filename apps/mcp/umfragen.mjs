@@ -51,7 +51,7 @@ function* umfragen(alles,ursprung,bereich,jetzt) {
 
 export function umfrageWerkzeuge(werkzeug,{v,privat}) {
   const bereiche=privat?['diskussionen','aufgaben','gespraeche']:['diskussionen','aufgaben']
-  werkzeug('umfragen_auflisten',{title:'Umfragen finden',description:'Offene Meinungsbilder einschließlich Antworten und Kommentaren, nächste Frist zuerst. Ohne Bereich nur gemeinsame Inhalte.'+(privat?' Für eigene Chats ausdrücklich gespraeche wählen.':''),
+  werkzeug('umfragen_auflisten',{title:'Umfragen finden',description:'Offene Meinungsbilder einschließlich Antworten und Kommentaren, nächste Frist zuerst. Zentral angezeigte Abstimmungen tragen zentral=true. Ohne Bereich nur gemeinsame Inhalte.'+(privat?' Für eigene Chats ausdrücklich gespraeche wählen.':''),
     inputSchema:z.strictObject({bereich:z.enum(bereiche).optional(),status:z.enum(['offen','beendet','alle']).default('offen'),
       frist_bis:zeit.optional().describe('Nur Fristen bis einschließlich dieses Zeitpunkts mit Zeitzone'),
       ab:z.number().int().nonnegative().default(0),anzahl:z.number().int().min(1).max(50).default(20)})},async w=>{

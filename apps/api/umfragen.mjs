@@ -7,6 +7,7 @@ export const umfrage=z.strictObject({
   titel:z.string().trim().min(1).max(160).optional(),
   optionen:z.array(z.string().trim().min(1).max(100)).min(2).max(10)
     .refine(werte=>einmalig(werte.map(schluessel))),
+  zentral:z.literal(true).optional(),
   mehrfach:z.boolean(),
   ohneNamen:z.boolean(),
   frist:z.number().int().positive().max(8640000000000000).nullable()
@@ -38,6 +39,10 @@ function anhangPruefen(e,alt,profil,art) {
   const vorgabe=umfrage.safeParse(e.umfrage)
   pruefen(vorgabe.success && (art==='fragen'?!vorgabe.data.titel:!!vorgabe.data.titel))
   e.umfrage=vorgabe.data
+  if (e.umfrage.zentral) {
+    pruefen(art==='fragen' && e.umfrage.frist)
+    if (!alt) pruefen(!profil.freigabe,403)
+  }
   if (!alt?.umfrage) {
     const autor=art==='nachrichten'?e.von:art==='aufgaben'?e.erstelltVon:e.person
     if (profil.freigabe) {

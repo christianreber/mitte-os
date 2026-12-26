@@ -144,7 +144,7 @@ function entscheidungsliste(liste) {
   }).join('')||'<p class="leer">Noch keine Entscheidungen</p>'}</div>`
 }
 function entscheidungen() {
-  return kopf('Entscheidungen',themenfilter('Entscheidungen'))+entscheidungsliste(entschieden().filter(zumThema(id)))
+  return abstimmungen.kopf()+themenfilter('Entscheidungen')+entscheidungsliste(entschieden().filter(zumThema(id)))
 }
 function darfProjektAendern(p) {
   const ich=profil()
@@ -241,6 +241,7 @@ function gespraech() {
     </div>
     ${f.grund?beitraege.lesen(f.grund):''}
     ${umfragen.rahmen(f)}
+    ${f.vorstellung?'':termine.bezug("frage",f)}
     <div class="fragenaktionen">
       <div class="ausgang">${stimmknoepfe(f,fertig)}</div>
       ${f.vorstellung || b?'':`<div class="optionen">
@@ -379,7 +380,7 @@ function seiteBestimmen() {
   if (seite==='projekt' && id!=='neu' && !findeProjekt(id) ||
     seite==='entwurf' && !(/^[012]$/.test(id) && /^[0-3]$/.test(reiter))) seite='projekte'
   const ansichten = {
-    start:startseite,neuigkeiten,gespeichert:diskussionen,
+    start:startseite,abstimmungen:abstimmungen.seite,termine:termine.seite,neuigkeiten,gespeichert:diskussionen,
     projekte:projektuebersicht,projekt:projektseite,frage:id==='neu'?fragenEditor:gespraech,entwurf,
     fragen:diskussionen,abgeschlossen:diskussionen,entscheidungen,entscheidung:entscheidungsseite,beschluss:entscheidungsEditor,
     aufgaben:aufgabenSeite,aufgabe:aufgabenseite,teams:()=>gemeinsam.teams(id,reiter),mitglieder:gemeinsam.mitglieder,feedback:feedbackSeite,
@@ -475,6 +476,7 @@ function zeichnen(abgleich=false) {
   dokumentation.nachher()
   editorStart()
   umfragen.anzeigen()
+  termine.anzeigen()
   beitraege.nachher(bleibt)
   if (stelle) weiterlesen(stelle)
   lesenBeobachten()

@@ -347,14 +347,15 @@ function frageQuelle() {
 }
 function fragenEditor() {
   const {bezug,thema,zurueck}=frageQuelle()
-  const f=vorlage() || {projekt:thema,bezug:true}
+  const zentral=thema!=='vorstellungen' && new URLSearchParams(location.search).has('abstimmung')
+  const f=vorlage() || {projekt:thema,bezug:true,mitUmfrage:zentral,zentral}
   const vorstellung=thema==='vorstellungen'
   const [g,t]=bezug.split('/')
   return `<form class="objekt-editor" data-editor id="fragen-editor" data-zurueck="${zurueck}">
-    ${titelFeld(vorstellung?'Titel deiner Vorstellung':'Was möchtest du klären?',f.titel??(vorstellung?'Hallo, ich bin '+profil().name:''))}
+    ${titelFeld(vorstellung?'Titel deiner Vorstellung':zentral?'Worüber möchtest du abstimmen?':'Was möchtest du klären?',f.titel??(vorstellung?'Hallo, ich bin '+profil().name:''))}
     <div class="metadaten eigenschaften">
       ${vorstellung?'<span>Vorstellungen · Für alle Mitglieder sichtbar</span>':eigenschaft('projekt','Projekt',option('','Allgemein',f.projekt)+projektOptionen(f.projekt))}
-      ${vorstellung?'':umfragen.schalter(f)}
+      ${vorstellung || zentral?'':umfragen.schalter(f)}
       ${bezug?`<label class="zeile" ${f.projekt!=='agenten'?'hidden':''}><input type="checkbox" name="bezug" ${f.bezug?'checked':''}> Mit Entwurf „${beispiele[g][t][0]}“ verbinden</label>`:''}
     </div>
     ${vorstellung?`<section id="vorstellungsfragen">
@@ -367,8 +368,8 @@ function fragenEditor() {
       </ul>
     </section>`:''}
     ${vorstellung?editorText('grund','Deine Vorstellung …',f.grund,true,'vorstellungsfragen'):editorText('grund','Hintergrund der Frage (optional)',f.grund)}
-    ${vorstellung?'':umfragen.editor(f)}
-    ${editorAktionen(vorstellung?'Vorstellung teilen':'Frage stellen')}
+    ${vorstellung?'':umfragen.editor(f,false,zentral)}
+    ${editorAktionen(vorstellung?'Vorstellung teilen':zentral?'Abstimmung starten':'Frage stellen')}
   </form>`
 }
 function speichereFrage(eingabe) {

@@ -1,0 +1,62 @@
+.termin-dialog {width:min(510px,calc(100vw - 24px));max-height:90dvh;overflow:auto;overscroll-behavior:contain;
+  padding:24px;border:1px solid var(--linie);border-radius:18px;background:var(--rechts);color:var(--schrift);box-shadow:0 12px 64px #0002}
+.termin-dialog::backdrop {background:#19171445}
+.termin-dialog h2,.termin-detail h2 {margin:0 0 12px;font-size:19px;line-height:1.35;letter-spacing:normal;font-weight:550}
+.termin-dialog form,.termin-dialog label,.termin-dialog fieldset,.termin-detail fieldset {display:grid;min-width:0;gap:7px}
+.termin-dialog form {gap:14px}
+.termin-dialog label,.termin-wahl label {margin:0;font:inherit}
+.termin-dialog .termin-zeit+.termin-zeit {margin-top:7px}
+.termin-dialog .termin-zeit button {color:var(--leise)}
+.termin-dialog .termin-zeit button:hover {color:var(--schrift)}
+.termin-dialog select {appearance:auto}
+.termin-dialog h2 {margin-bottom:2px}
+.termin-dialog input[type=radio] {appearance:auto;width:17px;height:17px;padding:0}
+.termin-dialog .termin-ort:has(label[hidden]) {display:block}
+.termin-dialog .termin-aktionen {position:sticky;bottom:-24px;padding:10px 0 16px;margin-bottom:-14px;background:var(--rechts);border-top:1px solid var(--linie)}
+.termin-dialog .termin-aktionen button {min-height:38px}
+.termin-hinweis {color:var(--leise);font-size:12px}
+.termin-bezug:has([data-termine="chat"]) {flex:none}
+.termin-dialog .termin-fehler {color:var(--orange)}
+.termin-detail .termin-hinweis {display:block;margin:10px 0}
+.termin-detail .termin-aktionen {margin-top:16px}
+.termin-dialog .termin-zeile {display:flex;align-items:end;gap:12px;flex-wrap:wrap}
+.termin-dialog .termin-zeile>label {flex:1}
+.termin-dialog .termin-zeile>.termin-ort {flex:2;min-width:170px}
+.termin-dialog legend,.termin-detail legend {padding:0 0 6px}
+.termin-dialog :is(p,fieldset),.termin-detail fieldset {padding:0;border:0;margin:0}
+.termin-dialog :is(input:not([type=checkbox],[type=radio]),select) {margin:0;min-width:0;width:100%;height:39px;
+  padding:7px 10px;background:var(--eingabe);border:1px solid var(--kontur);border-radius:9px;color:inherit;font:inherit}
+.termin-dialog label:has(input:is([type=checkbox],[type=radio])),.termin-zeit,.termin-wahl,.termin-aktionen {display:flex;align-items:center;gap:8px}
+.termin-dialog input:is([type=checkbox],[type=radio]) {margin:0;accent-color:var(--gruen);flex:none}
+.termin-zeit input {flex:1}
+.termin-dialog label:has(input:is([type=checkbox],[type=radio])) {min-height:32px;cursor:pointer}
+.termin-ort {display:grid;gap:10px}
+.termin-gaeste {max-height:155px;overflow:auto}
+.termin-dialog small,.termin-detail small,.termin-detail .leise {display:block;color:var(--leise);font-size:12px;line-height:1.6}
+.termin-dialog .termin-mehr,.termin-detail .weiter,.termin-status {color:var(--gruen)}
+.termin-dialog .termin-mehr {justify-self:start;min-height:32px}
+.termin-dialog .termin-aktionen {justify-content:flex-end}
+.termin-aktionen {flex-wrap:wrap;gap:16px;margin-top:8px}
+.termin-fehler {color:var(--orange)}
+.termin-fehler:empty {display:none}
+.termin-detail {margin:24px 0;overflow-wrap:anywhere}
+.termin-detail fieldset {border-top:1px solid var(--linie);margin:18px 0}
+.termin-wahl {flex-wrap:wrap}
+.termin-wahl label {position:relative;cursor:pointer}
+.termin-wahl span {display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:5px 12px;
+  border-radius:10px;border:1px solid var(--linie);background:var(--eingabe)}
+.termin-wahl input {position:absolute;width:1px;height:1px;opacity:0}
+.termin-wahl input:checked+span {background:#deede5;border-color:var(--gruen);color:var(--blau)}
+.termin-wahl input:focus-visible+span {outline:2px solid var(--fokus);outline-offset:2px}
+.termin-wahl input:disabled+span {opacity:.55}
+.termin-detail .einladung {border:1px solid var(--linie);padding:19px;border-radius:14px;background:var(--eingabe);margin:18px 0}
+.termin-detail .einladung strong {font-weight:550;display:block;font-size:16px}
+.termin-bezug {margin:8px 0}
+.termin-bezug .weiter {gap:7px}
+.termin-detail a.primaer,body[data-seite=abstimmungen] a.primaer,body[data-seite=entscheidungen] a.primaer {display:inline-flex;align-items:center;gap:6px}
+@media (max-width:620px) {
+  .termin-dialog {padding:18px}
+  .termin-wahl span {padding:5px 8px;min-height:44px}
+  .termin-dialog label:has(input:is([type=checkbox],[type=radio])) {min-height:44px}
+  body:is([data-seite=abstimmungen],[data-seite=entscheidungen],[data-seite=termine]) .kopf {flex-wrap:wrap;gap:12px}
+}

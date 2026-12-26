@@ -94,7 +94,7 @@ function startseite() {
     .sort((a,b)=>statusRang[a.status]-statusRang[b.status]).slice(0,3)
   for (const a of eigene) gezeigt.add('aufgabe/'+a.id)
   const themen=offene().filter(f=>!gezeigt.has('frage/'+f.id))
-  const aktuell=themen.filter(f=>!f.vorstellung)
+  const aktuell=themen.filter(f=>!f.vorstellung && !f.umfrage?.zentral)
   const fragen=aktuell.slice(0,4)
   const still=aktuell.find(f=>!f.beitraege.length && f.person!==profil().name)
   if (still && !fragen.includes(still)) fragen.push(still)
@@ -103,6 +103,8 @@ function startseite() {
   const link=(titel,ziel)=>`<a href="/os/${ziel}" class="weiter">${titel}${icon('rechts',14)}</a>`
   return kopf(begruessung?'Willkommen, '+vorname:'Hallo, '+vorname)+begruessung+
     `<div class="startinhalt">
+      ${abstimmungen.start()}
+      ${termine.start()}
       ${eigene.length?`<section>${abschnitt('Meine Aufgaben',link('Alle ansehen','aufgaben/meine'))}
         ${aufgabenliste(eigene)}</section>`:''}
       ${eingang(post)}

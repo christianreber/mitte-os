@@ -373,7 +373,7 @@ const gemeinsam = (() => {
     const feld = `<textarea name="inhalt" aria-label="${g ? 'Nachricht an '+text(g.name) : 'Nachricht'}" placeholder="Nachricht schreiben …" rows="1" required>${text(eingabe.inhalt || '')}</textarea>`
     const senden = `<button type="submit" class="primaer" aria-label="Senden" title="Senden (⌘ oder Strg + Eingabe)" ${eingabe.inhalt?.trim() && (g || eingabe.an?.length)?'':'disabled'}>${icon('hoch',17)}</button>`
     return kopf(g ? text(g.name) : 'Neue Nachricht', g ? '' : knopf('nachricht-abbrechen','Abbrechen','','weiter')) +
-      `<div class="unterhaltung">
+      `${g?termine.chat(g):''}<div class="unterhaltung">
         ${g?.start ? gruppeZeigen(g) : ''}
         ${g ? `<div id="nachrichtenverlauf" role="log" aria-label="Verlauf" tabindex="0">${g.verlauf.map(nachricht).join('') || '<p class="leer">Schreibe die erste Nachricht.</p>'}</div>` : ''}
         <form id="direktnachricht" data-ziel="${ziel}">

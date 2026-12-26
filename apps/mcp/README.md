@@ -100,6 +100,8 @@ Du musst dir die Namen nicht merken. Beschreibe dein Anliegen, der Agent wählt 
 
 ### Umfragen
 
+Bei einer zentralen Abstimmung erscheint zusätzlich `zentral: true`. Eine KI-App kann mit den bestehenden Rechten weder eine Abstimmung auf die Startseite setzen noch eine Stimme abgeben. Private Terminvorschläge, Verfügbarkeiten und Videozugänge sind über beide MCP-Zugänge ausgeschlossen.
+
 „Welche Umfragen enden diese Woche?“ Mit `umfragen_auflisten` erhältst du zuerst die nächsten Fristen. Die Übersicht enthält gemeinsame Umfragen aus Diskussionen und Aufgaben einschließlich Antworten und Kommentaren. Mit `status` kannst du `offen`, `beendet` oder `alle` wählen. `frist_bis` erwartet einen Zeitpunkt mit Zeitzone. Private Umfragen musst du mit `bereich: "gespraeche"` getrennt abrufen. Dafür brauchst du Zugriff auf den Chat.
 
 `umfrage_lesen` verwendet die Kennung aus der Liste oder `umfrage.id` aus `lesen`. Du erhältst die Optionen, die Zahl der Teilnehmenden und die Stimmen pro Option. Bei Mehrfachauswahl kann die Summe höher sein als die Zahl der Personen. Bei ausgeblendeten Namen erhält die KI nur die Zahlen. Du stimmst über den Link selbst ab. `stimme_setzen` bewertet ausschließlich Diskussionsbeiträge.

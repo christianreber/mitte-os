@@ -1,3 +1,6 @@
+import { readFile } from 'node:fs/promises'
+import { lokaleTermine, kalender, terminVorschau } from './termine.mjs'
+import { konferenzZugang, konferenzKopf, einlass } from './konferenz.mjs'
 import { auswerten, lokaleUmfragen, umfrageOrt } from './umfragen.mjs'
 import { appDownloads } from './app-download.mjs'
 import nachrichtenregeln from '../web/lesestand.js'
@@ -25,7 +28,7 @@ const kennung = /^[a-z0-9-]+$/
 const sammlungen = ['projekte','fragen','teams','aufgaben','dokumente']
 
 // Nur Seiten des Arbeitsbereichs laden die Oberfläche. Fehlende Dateien bleiben 404.
-const osSeite = /^\/os\/(?:aufgaben?|projekte?|fragen?|abgeschlossen|entscheidungen|entscheidung|beschluss|teams|mitglieder|feedback|nachrichten|wissen|konto|suche|info|entwurf|start|posteingang|neuigkeiten|gespeichert|roadmap|architektur|funktionen|technologien|agenten)(?:\/[^/]+){0,2}\/?$/
+const osSeite = /^\/os\/(?:aufgaben?|projekte?|fragen?|abgeschlossen|abstimmungen|termine|konferenz|entscheidungen|entscheidung|beschluss|teams|mitglieder|feedback|nachrichten|wissen|konto|suche|info|entwurf|start|posteingang|neuigkeiten|gespeichert|roadmap|architektur|funktionen|technologien|agenten)(?:\/[^/]+){0,2}\/?$/
 function nachAnmeldung(ziel) {
   if (!ziel?.startsWith('/os/')) return '/os/'
   const {pathname,search}=new URL(ziel,'http://127.0.0.1')
@@ -203,6 +206,8 @@ export function lokalerDienst(datei,website=nachbarseite) {
     }
   }
 
+  const termine=lokaleTermine(db)
+  const zugang=konferenzZugang()
   const download=appDownloads()
   const dienst=createServer(async (anfrage,antwort)=>{
     const senden=(status,inhalt='',format='text/plain; charset=utf-8')=>{
@@ -251,6 +256,33 @@ export function lokalerDienst(datei,website=nachbarseite) {
       }
       if (pfad==='/api/sitzung' && anfrage.method==='GET') return json({id:profil?.id || 0})
       if (pfad.startsWith('/api/') && !profil) return senden(401)
+      const termin=/^\/api\/termine(?:\/([a-f0-9-]{36})(?:\/(einlass|vorschau|kalender\.ics))?)?$/.exec(pfad)
+      if (termin) {
+        const [,id,teil]=termin
+        const methode=anfrage.method
+        const konto=anfrage.headers['x-mitte-profil']
+        if ((konto || methode!=='GET') && konto!==String(profil.id)) return senden(401)
+        if (methode==='GET') {
+          if (!id) return json(termine.liste(profil.id))
+          const t=termine.holen(id,profil.id)
+          if (teil==='vorschau') {
+            mailvorschau(antwort)
+            const person=konten.mitglieder().find(p=>p.konto===t.von)
+            return html(terminVorschau(t,'http://'+host,person?.name??'Ein Mitglied'))
+          }
+          if (teil==='kalender.ics') {
+            antwort.setHeader('Content-Disposition','attachment; filename="mitte.ics"')
+            return senden(200,kalender(t,'http://'+host,profil.mail),'text/calendar; charset=utf-8; method='+(t.abgesagt?'CANCEL':'REQUEST'))
+          }
+          return teil?senden(405):json(t)
+        }
+        if (teil==='einlass' && methode==='POST') return json(await einlass(termine.holen(id,profil.id),profil,zugang))
+        if (teil || methode!==(id?'PUT':'POST')) return senden(405)
+        if (anfrage.headers['content-type']!=='application/json') return senden(415)
+        const befehl=JSON.parse(await lesen(anfrage,16384))
+        if (!sitzung.gueltig()) return senden(401)
+        return json(termine.schreiben(id,befehl,profil,id?null:JSON.parse(stand.get().inhalt),konten.mitglieder()))
+      }
       const umfrage=umfrageOrt(pfad)
       if (umfrage) {
         const {id,bereich,nr,schluessel}=umfrage
@@ -325,6 +357,18 @@ export function lokalerDienst(datei,website=nachbarseite) {
       }
       if (anfrage.method!=='GET') return senden(405)
       if (['/werkstatt','/werkstatt/','/werkstatt/index.html'].includes(pfad)) return weiter('/os/'+url.search)
+      if (pfad==='/os/livekit.js' && profil) {
+        const skript=new URL('../../node_modules/livekit-client/dist/livekit-client.umd.js',import.meta.url)
+        return senden(200,await readFile(skript),'text/javascript; charset=utf-8')
+      }
+      const raum=/^\/os\/konferenz\/([a-f0-9-]{36})$/.exec(pfad)
+      if (raum && profil) {
+        const t=termine.holen(raum[1],profil.id)
+        if (!t.zeit || t.ort.art!=='livekit') return senden(404)
+        konferenzKopf(antwort,zugang)
+        const datei=await dateiLesen('/os/konferenz.html',website)
+        return html(datei.inhalt.toString().replace('data-konto=""','data-konto="'+profil.id+'"'))
+      }
       const unterseite=osSeite.test(pfad)
       if (unterseite || ['/os','/os/','/os/index.html'].includes(pfad)) {
         if (!profil) return weiter(unterseite?'/anmelden?weiter='+encodeURIComponent(pfad+url.search):'/anmelden')
@@ -335,6 +379,7 @@ export function lokalerDienst(datei,website=nachbarseite) {
       }
       if (pfad==='/api/stand') {
         if (anfrage.headers['x-mitte-profil'] && anfrage.headers['x-mitte-profil']!==String(profil.id)) return senden(401)
+        profil.konferenz=zugang?(zugang.lokal?'lokal':'cloud'):'fehlt'
         profil.persoenlich=privat(profil.id)
         const gelesen=url.searchParams.get('privat')
         if ((gelesen===null || gelesen===String(profil.persoenlich.stand||0)) &&
@@ -367,7 +412,7 @@ export function lokalerDienst(datei,website=nachbarseite) {
       return senden(200,datei.inhalt,datei.format)
     } catch (fehler) {
       if (fehler.code==='ENOENT') return senden(404)
-      if ([403,409].includes(fehler.status)) return senden(fehler.status)
+      if ([403,404,409].includes(fehler.status)) return senden(fehler.status)
       if (fehler instanceof SyntaxError || fehler.status===400) return senden(400)
       if (fehler instanceof RangeError) return senden(413)
       senden(500)

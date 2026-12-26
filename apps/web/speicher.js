@@ -383,7 +383,7 @@ async function speichern() {
 function abgleichMoeglich() {
   return !verlassen && !document.hidden && !ausstehend && !schreibt && !offen && !konflikt &&
     !document.querySelector('.schreibfeld[aria-busy="true"], #passkeybereich[aria-busy="true"], #passkeybereich[data-bereit]') &&
-    !document.querySelector('.umfragedialog[open], .anhangmenue:popover-open, :is(select:open), #aufgabenstart[open], #release-editor[open]') &&
+    !document.querySelector('.termin-dialog[open], [data-terminantwort][data-eingabe], .umfragedialog[open], .anhangmenue:popover-open, :is(select:open), #aufgabenstart[open], #release-editor[open]') &&
     !document.querySelector('#nachweis:not(:empty), #einladungslink, #passkey-bestaetigung:not([hidden]), #konto-formular[data-geaendert], [data-abbruch]:not([hidden])') && !document.activeElement.closest('#konto-formular input, #passkeybereich input')
 }
 

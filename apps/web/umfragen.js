@@ -11,7 +11,7 @@ const umfragen=(()=>{
       ${icon('vergleich',16)} Umfrage ${icon(f.mitUmfrage?'haken':'plus',14)}</button>`
   }
 
-  function editor(f,anhang=false) {
+  function editor(f,anhang=false,fest=false) {
     const werte=f.antworten??['','']
     return `<fieldset id="umfrage-felder" class="umfrage" ${f.mitUmfrage?'':'hidden disabled'}>
       <legend>Antwortmöglichkeiten</legend>
@@ -21,7 +21,8 @@ const umfragen=(()=>{
       <div class="wahlregeln">
         <label><input name="mehrfach" type="checkbox" ${f.mehrfach?'checked':''}> Mehrere Antworten erlauben</label>
         <label><input name="ohneNamen" type="checkbox" ${f.ohneNamen?'checked':''}> Namen im Ergebnis ausblenden</label>
-        <label>Frist (optional)<input type="datetime-local" name="frist" value="${text(f.frist||'')}"></label>
+        ${anhang?'':`<label><input name="zentral" type="checkbox" ${fest?'disabled':''} ${f.zentral?'checked':''}> Unter „Abstimmungen“ und auf der Startseite zeigen</label>`}
+        <label><span data-frist>${f.zentral?'Frist':'Frist (optional)'}</span><input type="datetime-local" name="frist" value="${text(f.frist||'')}"></label>
       </div>
       <small>Unverbindliches Meinungsbild. Ohne Namensanzeige sehen Mitglieder nur die Anzahl je Option. MITTE speichert die Auswahl pro Konto, damit du sie ändern kannst.</small>
     </fieldset>`
@@ -31,11 +32,20 @@ const umfragen=(()=>{
     const schalter=form.querySelector('#umfrage-schalter')
     const felder=form.querySelector('#umfrage-felder')
     if (!felder) return
+    const zentral=form.elements.zentral
+    if (zentral) {
+      zentral.onchange=()=>{
+        form.elements.frist.required=zentral.checked && !felder.disabled
+        felder.querySelector('[data-frist]').textContent=zentral.checked?'Frist':'Frist (optional)'
+      }
+      zentral.onchange()
+    }
     const liste=felder.querySelector('.wahlfelder')
     const mehr=felder.querySelector('.weitere-wahl')
     const sichern=()=>form.dispatchEvent(new Event('input'))
     if (schalter) schalter.onclick=()=>{
       felder.disabled=felder.hidden=!felder.hidden
+      zentral?.onchange()
       schalter.setAttribute('aria-expanded',String(!felder.hidden))
       schalter.lastElementChild.outerHTML=icon(felder.hidden?'plus':'haken',14)
       sichern()
@@ -72,6 +82,7 @@ const umfragen=(()=>{
     daten.antworten=[...felder.querySelectorAll('[name=antwortoption]')].map(f=>f.value)
     daten.mehrfach=form.elements.mehrfach.checked
     daten.ohneNamen=form.elements.ohneNamen.checked
+    if (form.elements.zentral) daten.zentral=form.elements.zentral.checked
     daten.frist=form.elements.frist.value
     delete daten.antwortoption
   }
@@ -89,12 +100,12 @@ const umfragen=(()=>{
       gesehen.add(key)
     }
     const frist=f.frist?new Date(f.frist).getTime():null
-    if (f.frist && !(frist>Date.now())) {
+    if ((f.frist || f.zentral) && !(frist>Date.now())) {
       $('#umfrage-felder [name=frist]').focus()
       melden('Bitte wähle eine Frist in der Zukunft.')
       return
     }
-    return {optionen,mehrfach:f.mehrfach,ohneNamen:f.ohneNamen,frist}
+    return {optionen,mehrfach:f.mehrfach,ohneNamen:f.ohneNamen,frist,...f.zentral && {zentral:true}}
   }
 
   const ende=u=>u.frist?new Date(u.frist).toLocaleString('de-DE',{dateStyle:'medium',timeStyle:'short'}):''
@@ -105,7 +116,7 @@ const umfragen=(()=>{
     const titel='umfragetitel-'+pfad.replaceAll('/','-')
     const haupt=!pfad.includes('/') || /^aufgaben\/[^/]+$/.test(pfad)
     return `<section ${haupt?'id="umfrage" ':''}class="umfrage" data-umfrage="${text(pfad)}" aria-labelledby="${text(titel)}">
-      <div class="wahlkopf"><h2 id="${text(titel)}">${icon('vergleich',17)} ${text(u.titel||'Umfrage')}</h2><span>Unverbindliches Meinungsbild</span></div>
+      <div class="wahlkopf"><h2 id="${text(titel)}">${icon('vergleich',17)} ${text(u.zentral?'Abstimmung':u.titel||'Umfrage')}</h2><span>Unverbindliches Meinungsbild</span></div>
       <p class="leise">${u.mehrfach?'Mehrfachauswahl':'Eine Antwort'} · ${u.ohneNamen?'Ergebnis ohne Namen':'Dein Name ist im Ergebnis sichtbar'}${u.frist?' · Bis '+ende(u)+' Uhr':''}</p>
       <div class="wahlstand" aria-live="polite">Umfrage wird geladen …</div>
     </section>`

@@ -10,7 +10,7 @@ const port=Number(process.argv[2]||4314)
 const dienst=lokalerDienst(':memory:',process.env.MITTE_WEBSITE)
 dienst.listen(port,'127.0.0.1')
 await once(dienst,'listening')
-const ort='http://127.0.0.1:'+port
+const ort='http://127.0.0.1:'+dienst.address().port
 const {daten}=arbeitsbereich()
 const name='Kim Beispiel'
 async function testkonto(name,mail,farbe='#16734a') {
@@ -58,15 +58,22 @@ planen('v0.7','Mobile Apps','MITTE unterwegs auf iOS und Android nutzen.','gepla
 aufgabe('Lizenz mit dem Kernteam festlegen')
 aufgabe('Anmeldung mit X prüfen')
 aufgabe('Beispiel einer verworfenen Idee','abgelehnt')
-const umfrage=process.argv.includes('--umfragen')
+const termine=process.argv.includes('--termine')
+const umfrage=termine || process.argv.includes('--umfragen')
 const frageId='04abcde0-1234-41bc-beef-001122334456'
 if (umfrage) daten.fragen.unshift({
   id:frageId,titel:'Was wollen wir beim nächsten Treffen vertiefen?',projekt:projekt.id,
   grund:'Wählt alle Themen, die euch interessieren. Wir nehmen die beiden beliebtesten auf die Tagesordnung.',
   person:name,zeit:Date.now(),entwurf:'',beitraege:[],verlauf:[],
   umfrage:{optionen:['Weniger Bürokratie im Alltag','KI für eine verständliche Verwaltung','Neue Formen der Bürgerbeteiligung'],
-    mehrfach:true,ohneNamen:false,frist:null}
+    mehrfach:true,ohneNamen:false,frist:termine?Date.now()+3*86400000:null,...termine && {zentral:true}}
 })
+if (termine) {
+  daten.teams.push({id:'runde',name:'Offene Runde',mitglieder:[name,'Max Beispiel','Lea Beispiel']})
+  daten.fragen.push({id:randomUUID(),titel:'In welchem Format wollt ihr den Wochenrückblick lesen?',projekt:projekt.id,
+    grund:'Eine kurze Umfrage für alle, die hier mitlesen.',person:name,zeit:Date.now()-86400000,
+    entwurf:'',beitraege:[],verlauf:[],umfrage:{optionen:['Kurz und knapp','Mit mehr Hintergrund'],mehrfach:false,ohneNamen:true,frist:null}})
+}
 const r=await fetch(ort+'/api/stand',{method:'PUT',headers:{origin:ort,cookie,'X-Mitte-Profil':'1','Content-Type':'application/json'},
   body:JSON.stringify({daten,version:0,bilder:[]})})
 if (!r.ok) throw new Error('Beispieldaten konnten nicht gespeichert werden ('+r.status+').')
@@ -80,5 +87,22 @@ if (umfrage) {
       body:JSON.stringify({vorher:[],auswahl})})
     if (!stimme.ok) throw new Error('Die Beispielstimme konnte nicht gespeichert werden ('+stimme.status+').')
   }
+}
+if (termine) {
+  const basis=Math.ceil(Date.now()/60000)*60000
+  const anlegen=async(pfad,profil,konto,befehl)=>{
+    const r=await fetch(ort+'/api/termine'+pfad,{method:pfad?'PUT':'POST',
+      headers:{origin:ort,cookie:profil.headers.get('set-cookie').split(';')[0],'X-Mitte-Profil':String(konto),'Content-Type':'application/json'},
+      body:JSON.stringify(befehl)})
+    if (!r.ok) throw new Error('Testtermin nicht angelegt ('+r.status+').')
+    return r.json()
+  }
+  const plan={titel:'Offene Runde zur Bürgerbeteiligung',zeiten:[basis+86400000,basis+172800000],
+    dauer:45,gaeste:[2,3],ort:{art:'livekit'},quelle:{art:'frage',id:frageId}}
+  const t=await anlegen('',antwort,1,plan)
+  await anlegen('/'+t.id,max,2,{aktion:'antwort',version:0,werte:['ja','vielleicht']})
+  const sofort=await anlegen('',antwort,1,{titel:'Videoraum ausprobieren',dauer:240,zeiten:[basis+300000],gaeste:[2],ort:plan.ort})
+  await anlegen('/'+sofort.id,antwort,1,{aktion:'festlegen',version:0,zeit:sofort.zeiten[0],ort:plan.ort})
+  console.log(ort+'/os/termine/'+sofort.id)
 }
 console.log(ort+'/os/'+(umfrage?'frage/'+frageId:'aufgaben/roadmap'))
