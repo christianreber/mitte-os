@@ -90,7 +90,7 @@ test('v0.3 ist veröffentlicht und nennt die Beiträge zu beiden Desktop-Apps',(
   assert.match(vorschau,/Schayan Salehi[\s\S]*lokal per MCP[\s\S]*pull\/2"/)
   assert.ok(vorschau.includes('href="/os/verbindungen" target="_self"'))
   assert.ok(vorschau.includes('href="/os/konto/benachrichtigungen">Morgenüberblick'))
-  assert.doesNotMatch(vorschau,/iframe/)
+  assert.ok(vorschau.includes('src="https://www.youtube-nocookie.com/embed/Vm3iKtfdOWU?'))
 })
 
 test('Die ersten neun Änderungen von v0.2 zeigen jeweils Profilfoto, Namen und den gemeinsamen Commit',()=>{
