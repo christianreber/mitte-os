@@ -16,12 +16,12 @@ const ort=z.discriminatedUnion('art',[
     return ziel.protocol==='https:' && !ziel.username && !ziel.password
   })})
 ])
-const quelle=z.strictObject({art:z.enum(['frage','aufgabe','chat']),id:z.string().regex(/^[a-z0-9-]{1,80}$/)})
+const quelle=z.strictObject({art:z.enum(['frage','aufgabe','wissen','chat']),id:z.string().regex(/^[a-z0-9-]{1,80}$/)})
 const plan=z.strictObject({
   vorgang:z.uuid().optional(),titel:zeile,quelle:quelle.optional(),ort,dauer:z.number().int().min(5).max(480),
   zeiten:z.array(zeit).min(1).max(12).refine(verschieden),
   gaeste:z.array(konto).min(1).max(500).refine(verschieden),
-  alle:z.boolean().optional()
+  alle:z.boolean().optional(),fest:z.boolean().optional()
 })
 const stand={version:z.number().int().nonnegative()}
 const antworten=z.array(z.enum(['ja','vielleicht','nein']).nullable()).min(1).max(12)
@@ -39,12 +39,13 @@ export function neuerTermin(eingabe,ich,daten,mitglieder,jetzt=Date.now()) {
   pruefe(p.success)
   const {zeiten,gaeste,titel,ort,dauer,quelle,alle}=p.data
   const aktiv=new Map(mitglieder.filter(k=>k.status==='aktiv').map(k=>[k.konto,k.name]))
+  pruefe(!p.data.fest || zeiten.length===1)
   pruefe(zeiten.every(t=>t>jetzt && t%60000===0))
   pruefe(!gaeste.includes(ich.id) && gaeste.every(k=>aktiv.has(k)))
   if (alle) pruefe(ich.verwaltung && gaeste.length===aktiv.size-1,403)
   if (aktiv.size>2 && gaeste.length===aktiv.size-1 && quelle?.art!=='chat') pruefe(ich.verwaltung,403)
   if (quelle) {
-    const feld={frage:'fragen',aufgabe:'aufgaben',chat:'nachrichten'}[quelle.art]
+    const feld={frage:'fragen',aufgabe:'aufgaben',wissen:'dokumente',chat:'nachrichten'}[quelle.art]
     const eintrag=daten?.[feld]?.find(e=>e.id===quelle.id)
     pruefe(eintrag,404)
     if (quelle.art==='chat') {
@@ -54,7 +55,7 @@ export function neuerTermin(eingabe,ich,daten,mitglieder,jetzt=Date.now()) {
     }
   }
   return {id:p.data.vorgang??randomUUID(),titel,quelle,ort,dauer,zeiten:zeiten.sort((a,b)=>a-b),
-    von:ich.id,kreis:[ich.id,...gaeste],antworten:{},version:0,folge:0,geaendert:jetzt}
+    ...p.data.fest && {zeit:zeiten[0]},von:ich.id,kreis:[ich.id,...gaeste],antworten:{},version:0,folge:0,erstellt:jetzt,geaendert:jetzt}
 }
 
 export function terminAendern(t,eingabe,konto,jetzt=Date.now()) {
@@ -66,7 +67,7 @@ export function terminAendern(t,eingabe,konto,jetzt=Date.now()) {
   const eigene=t.antworten[konto]??null
   const unveraendert=b.aktion==='antwort' && JSON.stringify(b.vorher)===JSON.stringify(eigene)
   pruefe(!t.abgesagt && (b.version===t.version || (unveraendert && b.version<t.version)),409)
-  const neu={...t,version:t.version+1}
+  const neu={...t,erstellt:t.erstellt??t.geaendert,version:t.version+1}
   if (b.aktion==='antwort') {
     pruefe(!t.zeit && t.zeiten.some(z=>z>jetzt),409)
     pruefe(b.werte.length===t.zeiten.length)

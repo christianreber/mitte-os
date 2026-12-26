@@ -59,7 +59,9 @@ const umfrageanhaenge=(()=>{
     const antwort=form.id==='beitrag' && !findeFrage(id)?.vorstellung
     const kommentar=form.id==='kommentar' && seite==='aufgabe'
     const nachricht=form.id==='direktnachricht'
-    if (!frage && !aufgabe && !antwort && !kommentar && !nachricht) return
+    const termin=termine.ausKommentar(form)
+    const mitUmfrage=frage || aufgabe || antwort || kommentar || nachricht
+    if (!mitUmfrage && !termin) return
     if (aufgabe && aufgaben.find(a=>a.id===id)?.umfrage) return
     const ort=aufgabe?entwurfSchluessel():nachricht?form.dataset.ziel:id
     form.dataset.umfrageEntwurf=JSON.stringify([profil().id,form.id,ort])
@@ -69,7 +71,8 @@ const umfrageanhaenge=(()=>{
     menue.className='anhangmenue'
     menue.setAttribute('popover','auto')
     menue.innerHTML=`<button type="button" data-format="bild">${icon('bild',16)} Bild hinzufügen</button>
-      <button type="button" data-umfrage-wahl>${icon('vergleich',16)} Umfrage hinzufügen</button>`
+      ${mitUmfrage?`<button type="button" data-umfrage-wahl>${icon('vergleich',16)} Umfrage hinzufügen</button>`:''}
+      ${termin?`<button type="button" data-termin-wahl>${icon('kalender',16)} Termin planen</button>`:''}`
     delete plus.dataset.format
     plus.classList.add('anhangwahl')
     plus.setAttribute('aria-label','Hinzufügen')
@@ -100,15 +103,16 @@ const umfrageanhaenge=(()=>{
       if (e.newState!=='open') return
       const r=plus.getBoundingClientRect()
       menue.style.left=Math.max(8,Math.min(r.left,innerWidth-222))+'px'
-      const oben=r.bottom+110>innerHeight
+      const oben=r.bottom+menue.children.length*44+18>innerHeight
       menue.style.top=oben?'auto':r.bottom+5+'px'
       menue.style.bottom=oben?innerHeight-r.top+5+'px':'auto'
-      menue.querySelector('[data-umfrage-wahl]').lastChild.textContent=holen(form) || frage?.getAttribute('aria-expanded')==='true'?' Umfrage bearbeiten':' Umfrage hinzufügen'
+      if (mitUmfrage) menue.querySelector('[data-umfrage-wahl]').lastChild.textContent=holen(form) || frage?.getAttribute('aria-expanded')==='true'?' Umfrage bearbeiten':' Umfrage hinzufügen'
     })
     menue.onclick=e=>{
       const taste=e.target.closest('button')
       if (!taste) return
       menue.hidePopover()
+      if (taste.hasAttribute('data-termin-wahl')) return termin()
       if (!taste.hasAttribute('data-umfrage-wahl')) return
       if (!frage) return dialogOeffnen(form,aktualisieren)
       if (frage.getAttribute('aria-expanded')!=='true') frage.click()

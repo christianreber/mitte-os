@@ -10,7 +10,7 @@
 }
 nav .motiv-post, .motiv-maske {color:var(--kobalt)}
 .motiv-finanzen {color:var(--jade)}
-.motiv-vergleich {color:var(--veilchen)}
+[data-projektsymbol].motiv-vergleich {color:var(--veilchen)}
 .motiv-zugang {color:var(--kupfer)}
 .motiv-code, .motiv-teams {color:var(--petrol)}
 .motiv-produkt, .motiv-projekte {color:var(--ocker)}

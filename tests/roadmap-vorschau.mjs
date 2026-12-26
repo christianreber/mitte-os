@@ -69,6 +69,7 @@ if (umfrage) daten.fragen.unshift({
     mehrfach:true,ohneNamen:false,frist:termine?Date.now()+3*86400000:null,...termine && {zentral:true}}
 })
 if (termine) {
+  daten.teams.push({id:'design',name:'Design & Engineering',mitglieder:[name]})
   daten.teams.push({id:'runde',name:'Offene Runde',mitglieder:[name,'Max Beispiel','Lea Beispiel']})
   daten.fragen.push({id:randomUUID(),titel:'In welchem Format wollt ihr den Wochenrückblick lesen?',projekt:projekt.id,
     grund:'Eine kurze Umfrage für alle, die hier mitlesen.',person:name,zeit:Date.now()-86400000,

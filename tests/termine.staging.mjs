@@ -73,6 +73,22 @@ test('Staging trennt Termine und Video vom allgemeinen Stand und von nicht einge
   assert.equal((await max(weg)).status,401)
 })
 
+test('Feste Termine aus Artikelkommentaren sind sofort und nur für Eingeladene im Kalender verfügbar',async t=>{
+  const {kim,max,lea,pool,post}=await umgebung(t)
+  const id=randomUUID()
+  const fest={...plan,fest:true,vorgang:randomUUID(),quelle:{art:'wissen',id}}
+  const pfad='/api/termine'
+  assert.equal((await kim(pfad,'POST',fest)).status,404)
+  await pool.query("INSERT INTO mitte.eintrag(bereich,id,fassung,autor,inhalt) VALUES ('dokumente',$1,1,1,$2)",
+    [id,{id,fassungen:[{id:randomUUID(),titel:'Thema',inhalt:'Artikel',person:'Kim',zeit:Date.now()}]}])
+  for (let i=0;i<2;i++) assert.equal((await (await kim(pfad,'POST',fest)).json()).zeit,zeit)
+  assert.equal((await (await max(pfad)).json()).length,1)
+  const datei=pfad+'/'+fest.vorgang+'/kalender.ics'
+  assert.equal((await max(datei)).status,200)
+  assert.equal((await lea(datei)).status,404)
+  assert.equal(post.length,0)
+})
+
 test('Einladungen aus Chats hängen an festen Konten. KI-Apps erhalten keinen Schreibzugriff',async t=>{
   const {kim,max,lea,pool}=await umgebung(t)
   const id=randomUUID()

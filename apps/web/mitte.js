@@ -241,7 +241,6 @@ function gespraech() {
     </div>
     ${f.grund?beitraege.lesen(f.grund):''}
     ${umfragen.rahmen(f)}
-    ${f.vorstellung?'':termine.bezug("frage",f)}
     <div class="fragenaktionen">
       <div class="ausgang">${stimmknoepfe(f,fertig)}</div>
       ${f.vorstellung || b?'':`<div class="optionen">
@@ -331,7 +330,7 @@ function diskussionsverlauf(eintraege,diskussion=false,geschlossen=false) {
     const aktionen=stift?`<div class="reaktionen">${stift}</div>`:''
     const angaben=folge?'':profilverweis(a.person,`<strong>${text(a.person)}</strong>`)+zeit
     const linie=diskussion && i===neuAb?'<div class="leselinie">Ab hier neu</div>':''
-    return `${linie}<article data-leseziel="beitrag-${i}" class="beitragszeile${folge?' fortsetzung':''}" aria-label="${text(a.person)}">
+    return `${linie}<article data-verlauf-zeit="${Number(a.zeit)}" data-leseziel="beitrag-${i}" class="beitragszeile${folge?' fortsetzung':''}" aria-label="${text(a.person)}">
       <div class="wortlaut">
         ${angaben || markierung || aktionen?`<div class="beitragskopf">${angaben}${markierung}${aktionen}</div>`:''}
         ${zurueck && von.antwortAuf===i+1?`<button class="zum-antworttext" data-aktion="antwort-zurueck">${icon('unten',14)} Zurück zur Antwort von ${text(von.person)}</button>`:''}
@@ -348,6 +347,7 @@ function diskussionsverlauf(eintraege,diskussion=false,geschlossen=false) {
   return `${erwaehnungWeiter(0)}<section class="austausch">
     <h2>${diskussion?'Diskussion':ticket?'Antworten':'Kommentare'}${eintraege.length?`<span>${eintraege.length}</span>`:''}</h2>
     ${zeilen}
+    ${ticket?'':termine.verlauf(seite,id)}
     ${geschlossen?'':`<form id="${typ}">${diskussion?`<div class="antwortziel" aria-live="polite">${antwortVorschau(antwortAuf)}</div>`:''}${beitraege.feld(feld,senden)}</form>`}
   </section>`
 }
