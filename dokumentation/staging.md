@@ -166,6 +166,30 @@ Für die Geräteübersicht vor dem ersten Start die Ergänzungen zu `mitte.sitzu
 
 Für [Passkeys](passkeys.md#veröffentlichen) vor dem Start beider Dienste die Sitzungsspalten `passkey_bis` und `passkey_abfrage` ergänzen. Bei der Ersteinrichtung außerdem die Tabelle `mitte.passkey` sowie ihre Rechte und Richtlinie einspielen. Ohne die Tabelle startet der Dienst nicht. Das gilt für beide Dienste.
 
+### Dauer der Veröffentlichung messen
+
+Für einen Vergleich die Erstellungszeit des ersten GitHub-Prüflaufs für den Pull Request nach `staging` als Start nehmen. Für beide Dienste jeweils die Zeit bis zur Live-Meldung von Render für den zugehörigen Merge-Commit messen. Den Zeitpunkt der Bestätigung über die Domain und eine eventuelle Pause vor der Freigabe getrennt festhalten. Prüfumfang und Treffer im Zwischenspeicher mit angeben.
+
+Nach der Freigabe im Repository den ausgelieferten Stand prüfen. Die [Dateiauslieferung](../apps/staging/dateien.mjs) ergänzt bei einer gültigen Versionskennung auch die Verweise auf Schriftdateien. Deshalb jede Adresse mit ihrer eigenen lokalen Fassung vergleichen. Bei reinen Dokumentationsänderungen zusätzlich die Commit-Kennungen kontrollieren, da die Oberfläche unverändert bleibt.
+
+```sh
+node --input-type=module <<'JS'
+import assert from 'node:assert/strict'
+import {oberflaeche, statischeDatei} from './apps/staging/dateien.mjs'
+const pfad = oberflaeche.match(/\/os\/gestaltung\.css\?v=[0-9a-f]+/)[0]
+for (const domain of ['staging.mitte.de', 'mitte.de']) {
+  for (const weg of [pfad, pfad.split('?')[0]]) {
+    const url = new URL(weg, 'https://' + domain)
+    const {inhalt} = await statischeDatei(url, {setHeader() {}})
+    const antwort = await fetch(url, {signal: AbortSignal.timeout(15000)})
+    assert.equal(antwort.status, 200, url.href)
+    assert.ok(inhalt.equals(Buffer.from(await antwort.arrayBuffer())), url.href)
+    console.log(new Date().toISOString(), url.href, 'stimmt überein')
+  }
+}
+JS
+```
+
 ## Freigabe für Kontomails
 
 Der Versandzugang darf nur als `updates@mitte.de` über Frankfurt senden und den Kontostatus lesen. Die [Produktivfreigabe](https://docs.aws.amazon.com/ses/latest/dg/request-production-access.html) erfolgt durch Amazon. Die Anwendung verlangt zusätzlich aktiven Versand und die [Sperrlisten für dauerhafte Rückläufer und Beschwerden](https://docs.aws.amazon.com/ses/latest/dg/sending-email-suppression-list.html). Nach 15 Minuten ohne erfolgreiche Bestätigung gilt wieder die Testliste. Bei Störungen die Meldungen im Render-Protokoll sowie den Status im SES-Konto prüfen. Rückmeldungen zum Absenderpostfach kontrollieren. Bei einer Beschwerde weitere Einladungen stoppen und die Ursache klären. Gesperrte Empfänger erst nach Klärung und ausdrücklichem Wunsch erneut anschreiben. Der Zugang ist für Kontomails, Einladungen und interne Benachrichtigungen vorgesehen. Keine Werbung versenden.
