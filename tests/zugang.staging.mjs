@@ -142,7 +142,7 @@ test('Die Website bietet je nach Sitzung den Zugang oder das Dashboard an',async
     assert.match(html,/href="\/registrieren">Bewerben/)
     assert.doesNotMatch(html,/Dashboard|\/abmelden/)
     if (weg==='/updates/') {
-      assert.match(html,/id="v0-3"[\s\S]*In Entwicklung[\s\S]*id="v0-2"/)
+      assert.match(html,/id="v0-3"[^>]*class="aktuell"[\s\S]*Aktuelle Version[\s\S]*2026-12-26[\s\S]*id="v0-2"[^>]*class="frueher"/)
       assert.match(antwort.headers.get('content-security-policy'),/frame-src https:\/\/www\.youtube-nocookie\.com/)
     }
     if (weg==='/') {
