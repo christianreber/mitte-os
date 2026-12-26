@@ -18,4 +18,7 @@ foreach ($datei in $dateien) {
   }
   $name = $signatur.SignerCertificate.GetNameInfo([System.Security.Cryptography.X509Certificates.X509NameType]::SimpleName, $false)
   if ($name -cne $Herausgeber) { throw "Unerwarteter Herausgeber: $datei" }
+  if ($env:MITTE_WINDOWS_ZERTIFIKAT -and $signatur.SignerCertificate.Thumbprint -ne $env:MITTE_WINDOWS_ZERTIFIKAT) {
+    throw "Unerwartetes Signaturzertifikat: $datei"
+  }
 }

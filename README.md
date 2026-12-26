@@ -14,7 +14,7 @@ v0.2 ist die letzte abgeschlossene Version. Diese Neuerungen von v0.3 kannst du 
 - **Diskussionen.** Bewerte einzelne Beiträge mit den Pfeilen. Die Punkte daraus ergeben das Karma im Profil. Entscheidungen hält die Verwaltung separat mit einer Begründung fest.
 - **Bewerbungen.** Die Verwaltung kann Bewerbungen prüfen, Rückfragen stellen und zu- oder absagen. Nach einer Zusage folgt die Einladung separat.
 - **KI-Apps.** [MCP](apps/mcp/) ist ein Standard, über den du deine KI-App mit MITTE OS verbinden kannst. Frage sie zum Beispiel nach deinen offenen Aufgaben. Beim Verbinden kannst du den Morgenüberblick per E-Mail wählen. Unter [MCP-Verbindungen](https://mitte.de/os/verbindungen) verwaltest du die [Freigaben](dokumentation/rechte.md#welche-rechte-haben-verbundene-ki-apps).
-- **Mac-App.** Sie zeigt ungelesene Nachrichten im Dock an und lädt Updates automatisch. Für Windows gibt es eine [öffentliche Beta](apps/windows/).
+- **Desktop-Apps.** Auf dem Mac siehst du ungelesene Nachrichten im Dock, unter [Windows](apps/windows/) in der Taskleiste. Beide Apps laden Updates automatisch.
 
 [Öffentliche Updates](https://mitte.de/updates/) · [Changelog für Mitglieder](https://mitte.de/os/neuigkeiten) · [Video zu v0.2](https://www.youtube.com/watch?v=OHd31crdyTs)
 
@@ -59,7 +59,7 @@ Ohne Sitzung stehen oben **Anmelden** und **Bewerben**. Die [Bewerbungsseite](ht
 | --- | --- |
 | Cloudflare | Liefert die öffentliche Website samt Statistik aus und leitet Konto- und OS-Anfragen direkt an den Produktivdienst auf Render weiter. |
 | [Website](https://github.com/christianreber/mitte.de/tree/main/website) | Eine fest verknüpfte Fassung liefert die Startseite, Bibliothek, Informationsseiten und Medien. Der Server ergänzt das Kontomenü. |
-| [Mac-App](apps/macos/) und [Windows-Beta](apps/windows/) | Nutzen eine [gemeinsame Grundlage](apps/desktop/) für Anmeldung, Nachrichtenhinweise und Updates. |
+| [Mac-App](apps/macos/) und [Windows-App](apps/windows/) | Nutzen eine [gemeinsame Grundlage](apps/desktop/) für Anmeldung, Nachrichtenhinweise und Updates. |
 | [Webanwendung](apps/web/) und [Server](apps/staging/dienst.mjs) | Ein Node.js-Dienst in Frankfurt liefert die Oberfläche aus, prüft die Sitzung und entscheidet, welche Einträge sichtbar und bearbeitbar sind. |
 | [MCP-Server](apps/mcp/) | Läuft auf dem eigenen Gerät oder als Teil des Webdienstes. Bei der Webanbindung hat jede App eine eigene widerrufbare Freigabe. |
 | [Supabase](apps/staging/supabase.mjs) | Prüft Passwort und zweiten Faktor. PostgreSQL speichert die [Einträge und ihre Fassungen](apps/staging/schema.sql). Bilder und Videos liegen in einem privaten Speicherbereich. |

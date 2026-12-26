@@ -6,6 +6,7 @@ const {mkdtemp, writeFile, readFile, rm} = require('node:fs/promises')
 const {tmpdir} = require('node:os')
 const {join} = require('node:path')
 const {createRequire} = require('node:module')
+const {execFileSync} = require('node:child_process')
 const {createHash, generateKeyPairSync, sign} = require('node:crypto')
 const ausWindows = createRequire(require.resolve('../../windows/package.json'))
 const {NsisUpdater} = ausWindows('electron-updater')
@@ -49,6 +50,33 @@ test('Lokale Tests, Beta und Windows mit Herausgeber verwenden getrennte Update-
     }
   }
 })
+
+test('Beide Windows-Pakete verwenden genau das gewählte Zertifikat und signieren mit SHA-256', () => {
+  const abdruck = 'ab12'.repeat(10)
+  const umgebung = {MITTE_WINDOWS_HERAUSGEBER: 'Testverlag', MITTE_WINDOWS_ZERTIFIKAT: abdruck}
+  for (const chip of ['x64', 'arm64']) {
+    const optionen = einstellungen(chip, 'Testverlag', umgebung).config.win.signtoolOptions
+    assert.deepEqual(optionen, {publisherName: 'Testverlag', certificateSha1: abdruck.toUpperCase(),
+      signingHashAlgorithms: ['sha256']})
+    for (const beta of [false, true]) {
+      const {win} = einstellungen(chip, undefined, umgebung, beta).config
+      assert.equal(win.signExecutable, false)
+      assert.equal(win.signtoolOptions, undefined)
+    }
+  }
+  for (const wert of ['', ' ', abdruck.slice(1), 'g'.repeat(40)]) {
+    assert.throws(() => signatur({...umgebung, MITTE_WINDOWS_ZERTIFIKAT: wert}), /Fingerabdruck/)
+  }
+  for (const quelle of ['MITTE_SIGNATUR_KONTO', 'MITTE_SIGNATUR_PROFIL', 'MITTE_SIGNATUR_ENDPUNKT', 'WIN_CSC_LINK']) {
+    assert.throws(() => signatur({...umgebung, [quelle]: 'weiteres Zertifikat'}), /Signaturquelle/)
+  }
+})
+
+test('Windows wählt das Certum-Zertifikat eindeutig aus und prüft es bei allen fünf Dateien',
+  {skip: process.platform !== 'win32'}, () => {
+    execFileSync('pwsh.exe', ['-NoProfile', '-NonInteractive', '-File', join(__dirname, 'windows-signatur.ps1')],
+      {windowsHide: true, env: {SystemRoot: process.env.SystemRoot, PATH: process.env.PATH}})
+  })
 
 // Dieser einmalige Schlüssel gilt nur für die erfundenen Testpakete.
 const paar = generateKeyPairSync('ec', {namedCurve: 'prime256v1'})

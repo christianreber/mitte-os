@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
+import { execFileSync } from 'node:child_process'
 import { readFile, stat, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { join } from 'node:path'
@@ -12,11 +13,26 @@ import { gespraeche } from '../apps/mcp/darstellung.mjs'
 import { ablage, adresse, laufzeit } from '../apps/mcp/sitzung.mjs'
 import { verbindung } from '../apps/mcp/verbindung.mjs'
 import { arbeitsbereich } from './arbeitsbereich.mjs'
-import { mcp, ordner } from './mcpverbindung.mjs'
+import { bildpfad as pfad, mcp, ordner } from './mcpverbindung.mjs'
 import { registrierung } from './profil.mjs'
 
-const bild=new URL('../apps/web/medien/favicon.png',import.meta.url).pathname
-const pfad=decodeURIComponent(bild)
+function windowsRechte(datei,pruefung) {
+  const powershell=join(process.env.SystemRoot,'System32','WindowsPowerShell','v1.0','powershell.exe')
+  execFileSync(powershell,['-NoProfile','-NonInteractive','-Command',"$ErrorActionPreference='Stop'\n"+pruefung],
+    {env:{...process.env,MITTE_TEST_DATEI:datei},windowsHide:true})
+}
+
+async function privateDatei(datei) {
+  if (process.platform!=='win32') return assert.equal((await stat(datei)).mode&0o777,0o600)
+  // Windows zeigt keine Unix-Gruppenrechte an. Die tatsächliche Zugriffsliste prüfen.
+  windowsRechte(datei,`
+    $acl=[System.IO.File]::GetAccessControl($env:MITTE_TEST_DATEI)
+    $regeln=$acl.GetAccessRules($true,$true,[System.Security.Principal.SecurityIdentifier])
+    if (!$acl.AreAccessRulesProtected -or $regeln.Count -ne 1 -or
+        $regeln[0].IdentityReference -ne [System.Security.Principal.WindowsIdentity]::GetCurrent().User -or
+        $regeln[0].AccessControlType -ne 'Allow') { throw 'Sitzungsdatei nicht privat' }
+  `)
+}
 
 async function starten(t,befuellen=true) {
   const dienst=lokalerDienst(':memory:',process.env.MITTE_WEBSITE)
@@ -44,10 +60,19 @@ test('Die Sitzung geht nur an sichere Adressen und bleibt für andere unlesbar',
   assert.equal(adresse('http://127.0.0.1:4322/os/'),'http://127.0.0.1:4322')
   for (const falsch of ['http://mitte.de','http://127.0.0.1.example.org','ftp://mitte.de','mitte.de']) assert.throws(()=>adresse(falsch),/https/)
   const konfiguration=await ordner(t), a=ablage('https://mitte.de',{XDG_CONFIG_HOME:konfiguration})
-  a.schreiben({keks:'x=y',bis:Date.now()+1000})
-  assert.equal((await stat(a.datei)).mode&0o777,0o600)
+  a.schreiben({keks:'x=y',bis:Date.now()+laufzeit})
+  await privateDatei(a.datei)
   assert.equal(a.lesen().keks,'x=y')
+  // Auch ohne vererbbare Regeln im Testordner dürfen keine weiteren Konten hinzukommen.
+  if (process.platform==='win32') windowsRechte(join(konfiguration,'mitte-os'),`
+    $konto=[System.Security.Principal.WindowsIdentity]::GetCurrent().User
+    $acl=[System.Security.AccessControl.DirectorySecurity]::new()
+    $acl.SetAccessRuleProtection($true,$false)
+    $acl.AddAccessRule([System.Security.AccessControl.FileSystemAccessRule]::new($konto,'FullControl','Allow'))
+    [System.IO.Directory]::SetAccessControl($env:MITTE_TEST_DATEI,$acl)
+  `)
   a.schreiben({keks:'x=y',bis:Date.now()-1})
+  await privateDatei(a.datei)
   assert.equal(a.lesen(),null)
 })
 
