@@ -16,19 +16,22 @@ import { arbeitsbereich } from './arbeitsbereich.mjs'
 import { bildpfad as pfad, mcp, ordner } from './mcpverbindung.mjs'
 import { registrierung } from './profil.mjs'
 
+function windowsRechte(datei,pruefung) {
+  const powershell=join(process.env.SystemRoot,'System32','WindowsPowerShell','v1.0','powershell.exe')
+  execFileSync(powershell,['-NoProfile','-NonInteractive','-Command',"$ErrorActionPreference='Stop'\n"+pruefung],
+    {env:{...process.env,MITTE_TEST_DATEI:datei},windowsHide:true})
+}
+
 async function privateDatei(datei) {
   if (process.platform!=='win32') return assert.equal((await stat(datei)).mode&0o777,0o600)
   // Windows zeigt keine Unix-Gruppenrechte an. Die tatsächliche Zugriffsliste prüfen.
-  const pruefung=`
-    $ErrorActionPreference='Stop'
+  windowsRechte(datei,`
     $acl=[System.IO.File]::GetAccessControl($env:MITTE_TEST_DATEI)
     $regeln=$acl.GetAccessRules($true,$true,[System.Security.Principal.SecurityIdentifier])
     if (!$acl.AreAccessRulesProtected -or $regeln.Count -ne 1 -or
         $regeln[0].IdentityReference -ne [System.Security.Principal.WindowsIdentity]::GetCurrent().User -or
         $regeln[0].AccessControlType -ne 'Allow') { throw 'Sitzungsdatei nicht privat' }
-  `
-  execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-Command',pruefung],
-    {env:{...process.env,MITTE_TEST_DATEI:datei},windowsHide:true})
+  `)
 }
 
 async function starten(t,befuellen=true) {
@@ -60,6 +63,14 @@ test('Die Sitzung geht nur an sichere Adressen und bleibt für andere unlesbar',
   a.schreiben({keks:'x=y',bis:Date.now()+laufzeit})
   await privateDatei(a.datei)
   assert.equal(a.lesen().keks,'x=y')
+  // Auch ohne vererbbare Regeln im Testordner dürfen keine weiteren Konten hinzukommen.
+  if (process.platform==='win32') windowsRechte(join(konfiguration,'mitte-os'),`
+    $konto=[System.Security.Principal.WindowsIdentity]::GetCurrent().User
+    $acl=[System.Security.AccessControl.DirectorySecurity]::new()
+    $acl.SetAccessRuleProtection($true,$false)
+    $acl.AddAccessRule([System.Security.AccessControl.FileSystemAccessRule]::new($konto,'FullControl','Allow'))
+    [System.IO.Directory]::SetAccessControl($env:MITTE_TEST_DATEI,$acl)
+  `)
   a.schreiben({keks:'x=y',bis:Date.now()-1})
   await privateDatei(a.datei)
   assert.equal(a.lesen(),null)

@@ -1,4 +1,4 @@
-import { closeSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -10,13 +10,23 @@ export const laufzeit=sitzungsdauer*1000
 // Eine Meldung, die ein Mensch oder ein Agent ohne Kenntnis des Codes versteht.
 export class Hinweis extends Error {}
 
-function windowsZugriff(datei) {
-  const system=join(process.env.SystemRoot,'System32')
-  const konto=execFileSync(join(system,'whoami.exe'),['/user','/fo','csv','/nh'],
-    {encoding:'utf8',windowsHide:true}).match(/"(S-1-[0-9-]+)"\s*$/)?.[1]
-  if (!konto) throw new Hinweis('Das Windows-Konto für die Sitzung konnte nicht ermittelt werden.')
-  execFileSync(join(system,'icacls.exe'),[datei,'/inheritance:r','/grant:r','*'+konto+':(F)'],
-    {stdio:'ignore',windowsHide:true})
+function privatSchreiben(datei,inhalt) {
+  if (process.platform!=='win32') return writeFileSync(datei,inhalt,{mode:0o600,flag:'wx'})
+  // Schon beim Erstellen eine eigene Zugriffsliste setzen. Ohne vererbbare Regeln
+  // kann Windows sonst zusätzliche Standardrechte vergeben. Sitzung nur über stdin.
+  const powershell=join(process.env.SystemRoot,'System32','WindowsPowerShell','v1.0','powershell.exe')
+  const schreiben=`
+    $ErrorActionPreference='Stop'
+    $konto=[System.Security.Principal.WindowsIdentity]::GetCurrent().User
+    $acl=[System.Security.AccessControl.FileSecurity]::new()
+    $acl.SetAccessRuleProtection($true,$false)
+    $acl.AddAccessRule([System.Security.AccessControl.FileSystemAccessRule]::new($konto,'FullControl','Allow'))
+    $datei=[System.IO.FileStream]::new($env:MITTE_SITZUNGSDATEI,'CreateNew',
+      [System.Security.AccessControl.FileSystemRights]::Write,'None',4096,'None',$acl)
+    try { [Console]::OpenStandardInput().CopyTo($datei) } finally { $datei.Dispose() }
+  `
+  execFileSync(powershell,['-NoProfile','-NonInteractive','-Command',schreiben],
+    {env:{...process.env,MITTE_SITZUNGSDATEI:datei},input:inhalt,windowsHide:true,stdio:['pipe','ignore','pipe']})
 }
 
 export function adresse(wert='https://mitte.de') {
@@ -44,13 +54,8 @@ export function ablage(ursprung,umgebung=process.env) {
     schreiben(sitzung) {
       mkdirSync(dirname(datei),{recursive:true,mode:0o700})
       const neu=datei+'.'+randomUUID()
-      const griff=openSync(neu,'wx',0o600)
       try {
-        try {
-          // Unter Windows vor dem ersten Schreiben die geerbten Rechte ersetzen.
-          if (process.platform==='win32') windowsZugriff(neu)
-          writeFileSync(griff,JSON.stringify({ursprung,...sitzung})+'\n')
-        } finally { closeSync(griff) }
+        privatSchreiben(neu,JSON.stringify({ursprung,...sitzung})+'\n')
         renameSync(neu,datei)
       } catch (fehler) {
         rmSync(neu,{force:true})
