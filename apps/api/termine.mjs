@@ -138,7 +138,7 @@ export function terminVorschau(t,basis,organisator) {
   ]
   return mailvorlage({titel,rubrik:titel,ueberschrift:t.titel,einleitung,absaetze,
     aktion:{ziel,label:video?'Zum Videoanruf':t.zeit||t.abgesagt?'Termin ansehen':'Verfügbarkeit angeben'},
-    ende:fusszeile(basis,'Lokale Vorschau. Diese E-Mail wurde nicht versendet.')})
+    ende:fusszeile(basis,'Vorschau. Diese E-Mail wurde nicht versendet.')})
 }
 
 const datum=ms=>new Date(ms).toISOString().replace(/[-:]|\.\d{3}/g,'')

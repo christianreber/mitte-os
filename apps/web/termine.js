@@ -26,7 +26,7 @@ const termine=(()=>{
     return bezug('chat',g.verlauf.find(m=>m.id))
   }
   function ansicht() {
-    if (!host()) return kopf('Termine')+'<p class="leer">Termine sind derzeit nur in der lokalen Vorschau verfügbar.</p>'
+    if (!host()) return kopf('Termine')+'<p class="leer">Termine sind hier noch nicht verfügbar.</p>'
     const detail=id && id!=='archiv'
     return kopf('Termine',detail?'<a class="weiter" href="/os/termine">Alle Termine</a>':
       `<button type="button" class="primaer" data-planen="">${icon('plus',16)} Termin finden</button>`)+
@@ -75,7 +75,7 @@ const termine=(()=>{
       <strong>${t.abgesagt?'Termin abgesagt':datum(t.zeit)}</strong>
       ${t.abgesagt?'':`<p>${ort}</p>`}
       <a class="weiter" download href="/api/termine/${t.id}/kalender.ics">${t.abgesagt?'Absage':t.folge?'Änderung':'Kalendereinladung'} herunterladen (.ics) ↓</a>
-      <small>Lokale Vorschau · Keine E-Mail verschickt. Die Datei enthält nur deine eigene E-Mail-Adresse.</small>
+      <small>Keine E-Mail verschickt. Die Datei enthält nur deine eigene E-Mail-Adresse.</small>
       </section>`
   }
   function details(t) {
@@ -86,7 +86,7 @@ const termine=(()=>{
       <h2>${text(t.titel)}</h2>
       <p>${text(name(t.von))} · ${ortText(t.ort)}</p>
       ${quelle(t)}
-      ${!t.zeit && !t.abgesagt?'<small class="termin-hinweis">Lokale Vorschau · Es werden keine E-Mails verschickt.</small>':''}
+      ${!t.zeit && !t.abgesagt?'<small class="termin-hinweis">Die Einladung erscheint unter „Termine“. Es werden keine E-Mails verschickt.</small>':''}
       ${t.zeit?bestaetigt(t):t.abgesagt?'':verfuegbarkeit(t)}
       <p class="leise">Eingeladen (${t.kreis.length}) · ${alleNamen(t)}</p>
       <a class="weiter" href="/api/termine/${t.id}/vorschau" target="_blank" rel="noopener">Vorschau der E-Mail ↗</a>
@@ -307,7 +307,7 @@ const termine=(()=>{
         }).join('')}</fieldset>`}
       ${absage?'':ortFeld(t.ort)}
       <p>Für ${t.kreis.length} Personen · ${alleNamen(t)}</p>
-      <small>${absage?'Die Absage gilt für alle Eingeladenen.':'Auch wer mit Nein geantwortet hat, sieht den endgültigen Termin.'} Lokale Vorschau ohne E-Mail-Versand.</small>`,absage?'Jetzt absagen':t.zeit?'Änderung bestätigen':'Termin bestätigen')
+      <small>${absage?'Die Absage gilt für alle Eingeladenen.':'Auch wer mit Nein geantwortet hat, sieht den endgültigen Termin.'} Es wird keine E-Mail verschickt.</small>`,absage?'Jetzt absagen':t.zeit?'Änderung bestätigen':'Termin bestätigen')
     const ort=absage?null:ortVerbinden(form)
     form.onsubmit=e=>{
       e.preventDefault()

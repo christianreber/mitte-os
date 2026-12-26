@@ -118,7 +118,7 @@ test('Ein wieder vergebener Name öffnet weder alte Nachrichten noch deren Hinwe
 
 test('Schon vor der Umstellung geänderte Namen bleiben bei älteren Schreibzugriffen eindeutig',async t=>{
   const {pool,profil,versand}=await alsLea(t)
-  await pool.query(`DROP TRIGGER namenswechsel ON mitte.konto;
+  await pool.query(`DROP TABLE mitte.termin; DROP TRIGGER namenswechsel ON mitte.konto;
     DROP FUNCTION mitte.namenswechsel();
     DROP TRIGGER bezuege_sichern ON mitte.eintrag;
     DROP FUNCTION mitte.kontobezuege();
@@ -134,7 +134,7 @@ test('Schon vor der Umstellung geänderte Namen bleiben bei älteren Schreibzugr
   const alt=await lesen()
   await pool.query("UPDATE mitte.konto SET name='Jona Neu' WHERE id=2")
   await pool.query("UPDATE mitte.konto SET name='Jona' WHERE id=3")
-  await migrationen(pool,{anwenden:true,erwartet:['003_namenswechsel.sql','004_umfragen.sql']})
+  await migrationen(pool,{anwenden:true,erwartet:['003_namenswechsel.sql','004_umfragen.sql','005_termine.sql']})
   const stand=await lesen()
   assert.ok(stand.version>alt.version)
   assert.equal(stand.fassungen['fragen/'+id],2)
@@ -183,7 +183,7 @@ test('Stundenlimit zählt versandfähige Aufträge und lässt andere Auslöser u
 
 test('Bisherige Datenbank bleibt vor der Freigabe mit dem neuen Dienst lesbar',async t=>{
   const {pool,versand}=await umgebung(t)
-  await pool.query(`DROP TRIGGER namenswechsel ON mitte.konto;
+  await pool.query(`DROP TABLE mitte.termin; DROP TRIGGER namenswechsel ON mitte.konto;
     DROP FUNCTION mitte.namenswechsel();
     DROP TRIGGER bezuege_sichern ON mitte.eintrag;
     ALTER TABLE mitte.eintrag DROP COLUMN bezuege, DROP COLUMN umfrage;
@@ -195,7 +195,7 @@ test('Bisherige Datenbank bleibt vor der Freigabe mit dem neuen Dienst lesbar',a
   const p={id:1,name:'Lea',mail:'lea@example.org'}
   const vorher=await laden(pool,p,null,versand)
   const offen=await migrationen(pool)
-  assert.deepEqual(offen,['001_kontobezuege.sql','002_versand.sql','003_namenswechsel.sql','004_umfragen.sql'])
+  assert.deepEqual(offen,['001_kontobezuege.sql','002_versand.sql','003_namenswechsel.sql','004_umfragen.sql','005_termine.sql'])
   await assert.rejects(migrationen(pool,{anwenden:true,erwartet:[]}),/Freigabe/)
   await migrationen(pool,{anwenden:true,erwartet:offen})
   assert.deepEqual((await laden(pool,p,null,versand)).daten,vorher.daten)

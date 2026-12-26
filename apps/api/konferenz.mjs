@@ -16,7 +16,7 @@ export async function einlass(t,profil,zugang,jetzt=Date.now()) {
   const karte=new AccessToken(zugang.key,zugang.secret,{
     identity:'mitglied-'+profil.id,name:profil.name,ttl:120
   })
-  karte.addGrant({roomJoin:true,room:'termin-'+t.id+'-'+t.folge,canPublish:true,
+  karte.addGrant({roomJoin:true,room:(zugang.raumPraefix??'')+'termin-'+t.id+'-'+t.folge,canPublish:true,
     canSubscribe:true,canPublishData:false,canPublishSources:[TrackSource.CAMERA,TrackSource.MICROPHONE,TrackSource.SCREEN_SHARE,TrackSource.SCREEN_SHARE_AUDIO]})
   return {url:zugang.url,token:await karte.toJwt()}
 }
