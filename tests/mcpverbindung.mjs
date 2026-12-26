@@ -7,6 +7,7 @@ import { Client } from '@modelcontextprotocol/client'
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio'
 
 const start=fileURLToPath(new URL('../apps/mcp/start.mjs',import.meta.url))
+export const bildpfad=fileURLToPath(new URL('../apps/web/medien/favicon.png',import.meta.url))
 
 export async function ordner(t) {
   const pfad=await mkdtemp(join(tmpdir(),'mitte-mcp-'))

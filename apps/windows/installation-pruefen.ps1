@@ -91,6 +91,14 @@ if ($LASTEXITCODE -ne 0 -or !(Test-Path -LiteralPath $programm) -or (Test-Path -
 if ((Teste-MitteInstallation) -ne 0 -or (Test-Path -LiteralPath $auswahl)) {
   throw 'Die Installation über die bestehende App muss die Symbolwahl behalten.'
 }
+# Eine gesperrte Programmdatei darf keine halbe Deinstallation hinterlassen.
+$sperre = [System.IO.File]::OpenRead($programm)
+try {
+  Start-Process -FilePath $entfernen -ArgumentList '/S' -Wait -WindowStyle Hidden
+  foreach ($pfad in $programm,$entfernen,$protokoll,$menue) {
+    if (!(Test-Path -LiteralPath $pfad)) { throw "Trotz Sperre entfernt: $pfad" }
+  }
+} finally { $sperre.Dispose() }
 Teste-MitteDeinstallation 'nach dem Update'
 if ((Teste-MitteInstallation) -ne 0 -or !(Test-Path -LiteralPath $auswahl -PathType Leaf)) {
   throw 'Nach der Neuinstallation fehlt die Aufforderung zur Symbolwahl.'

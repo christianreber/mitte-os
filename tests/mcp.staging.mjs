@@ -5,10 +5,10 @@ import { once } from 'node:events'
 import { createServer } from 'node:net'
 import { abmelden, anmelden } from '../apps/mcp/anmeldung.mjs'
 import { ablage } from '../apps/mcp/sitzung.mjs'
-import { mcp, ordner } from './mcpverbindung.mjs'
+import { bildpfad as pfad, mcp, ordner } from './mcpverbindung.mjs'
 import { pruefumgebung } from './pruefumgebung.mjs'
 
-const passwort=randomUUID(), pfad=decodeURIComponent(new URL('../apps/web/medien/favicon.png',import.meta.url).pathname)
+const passwort=randomUUID()
 
 // Der Dienst vergleicht Origin mit seiner Adresse. Sie muss deshalb vor dem Start feststehen.
 async function freierPort() {

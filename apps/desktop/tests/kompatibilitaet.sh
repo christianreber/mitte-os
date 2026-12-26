@@ -20,6 +20,12 @@ if [[ "$(node -p 'process.platform')" == win32 ]]; then
   initdb -U mitte_test -A scram-sha-256 --pwfile "$ordner/passwort" --encoding=UTF8 --locale=C >"$ordner/einrichtung"
   rm "$ordner/passwort"
   pg_ctl -l "$ordner/datenbank.log" -o "-h 127.0.0.1 -p $MITTE_TEST_PORT" start
+  # Windows-Dateipfade, Zugriffslisten und das Schließen von SQLite auf beiden Prozessoren prüfen.
+  (
+    cd ../..
+    export MITTE_WEBSITE="$(cygpath -w "$PWD/quellen/mitte.de/website")"
+    node --test tests/speicher.test.mjs tests/mcp.test.mjs tests/mcp.staging.mjs tests/mcp-zugang.staging.mjs
+  )
   npm run symbole:windows
 else
   initdb -A trust --encoding=UTF8 --locale=C >"$ordner/einrichtung"

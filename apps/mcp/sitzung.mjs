@@ -1,4 +1,5 @@
-import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { closeSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { randomUUID } from 'node:crypto'
@@ -8,6 +9,15 @@ export const laufzeit=sitzungsdauer*1000
 
 // Eine Meldung, die ein Mensch oder ein Agent ohne Kenntnis des Codes versteht.
 export class Hinweis extends Error {}
+
+function windowsZugriff(datei) {
+  const system=join(process.env.SystemRoot,'System32')
+  const konto=execFileSync(join(system,'whoami.exe'),['/user','/fo','csv','/nh'],
+    {encoding:'utf8',windowsHide:true}).match(/"(S-1-[0-9-]+)"\s*$/)?.[1]
+  if (!konto) throw new Hinweis('Das Windows-Konto für die Sitzung konnte nicht ermittelt werden.')
+  execFileSync(join(system,'icacls.exe'),[datei,'/inheritance:r','/grant:r','*'+konto+':(F)'],
+    {stdio:'ignore',windowsHide:true})
+}
 
 export function adresse(wert='https://mitte.de') {
   const url=URL.canParse(wert)?new URL(wert):null
@@ -34,8 +44,18 @@ export function ablage(ursprung,umgebung=process.env) {
     schreiben(sitzung) {
       mkdirSync(dirname(datei),{recursive:true,mode:0o700})
       const neu=datei+'.'+randomUUID()
-      writeFileSync(neu,JSON.stringify({ursprung,...sitzung})+'\n',{mode:0o600,flag:'wx'})
-      renameSync(neu,datei)
+      const griff=openSync(neu,'wx',0o600)
+      try {
+        try {
+          // Unter Windows vor dem ersten Schreiben die geerbten Rechte ersetzen.
+          if (process.platform==='win32') windowsZugriff(neu)
+          writeFileSync(griff,JSON.stringify({ursprung,...sitzung})+'\n')
+        } finally { closeSync(griff) }
+        renameSync(neu,datei)
+      } catch (fehler) {
+        rmSync(neu,{force:true})
+        throw fehler
+      }
     },
     loeschen() { rmSync(datei,{force:true}) }
   }
