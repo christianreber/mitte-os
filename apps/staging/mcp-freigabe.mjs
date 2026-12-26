@@ -20,7 +20,7 @@ export function freigabe({ziel,umfang,nummer},profil,mail,testbetrieb) {
       ${umfang.includes('mitte.releases') && umfang.includes('mitte.schreiben')?auswahl('releases','Releases planen','Als Projektleitung oder Admin kannst du die App Releases anlegen und bearbeiten lassen.'):''}
       <p class="mcp-fuss">Gilt bis zu 31 Tage. Abmelden in diesem Browser beendet die Verbindung. Du kannst sie unter „MCP-Verbindungen“ jederzeit trennen.</p>
       <h2>Dein Morgenüberblick</h2>
-      ${testbetrieb?'<p>Staging verschickt keine E-Mails. Du kannst den Überblick im Chat abrufen.</p>':
+      ${testbetrieb?'<p>Den Morgenüberblick kannst du im Chat abrufen oder in deinen Benachrichtigungen aktivieren.</p>':
         aktiv?'<p>Dein erweiterter Tagesrückblick ist bereits aktiv. Du erhältst keine zweite E-Mail.</p>':
         auswahl('morgen','Jeden Morgen um 8 Uhr per E-Mail','Neue Mitglieder, Vorstellungen, Funktionen und Diskussionen vom Vortag. Du erhältst einen erweiterten Tagesrückblick, nur bei Neuigkeiten und nach Berliner Zeit. Die Einstellung bleibt beim Trennen der App erhalten.')}
       <p class="mcp-fuss">Lieber im Chat? Frag deine KI-App nach „Automationen bei MITTE“. Für tägliche Nachrichten braucht die App eine Zeitplanung.</p>

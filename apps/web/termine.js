@@ -10,6 +10,7 @@ const termine=(()=>{
   const eintritt=t=>t.zeit && !t.abgesagt && Date.now()>=t.zeit-900000 && Date.now()<t.zeit+(t.dauer+15)*60000
   const kennung=t=>t.abgesagt?'Abgesagt':abgelaufen(t)?'Vorbei':t.zeit?'Bestätigt':t.antworten[profil().id]?'Geantwortet':'Terminfindung'
   const host=()=>profil().konferenz
+  const versandhinweis=()=>profil().terminversand?'Die Gäste erhalten je nach Einstellung eine E-Mail.':'Es wird keine E-Mail verschickt.'
   const rahmen=(art='',quelle='')=>`<div data-termine="${art}" data-quelle="${text(quelle)}"></div>`
   let liste=[],konto,abfrage=0,uhr
   const stand=new WeakMap()
@@ -76,16 +77,30 @@ const termine=(()=>{
   function ansicht() {
     if (!host()) return kopf('Termine')+'<p class="leer">Termine sind hier noch nicht verfügbar.</p>'
     const detail=id && id!=='archiv'
-    return kopf('Termine',detail?'<a class="weiter" href="/os/termine">Alle Termine</a>':
+    if (detail) return '<a class="weiter" href="/os/termine">← Alle Termine</a>'+rahmen('liste')
+    return kopf('Termine',
       `<div class="termin-aktionen"><button type="button" class="sekundaer" data-planen="">${icon('kalender',16)} Termin finden</button>
        <button type="button" class="primaer" data-planen="" data-fest>${icon('plus',16)} Fester Termin</button></div>`)+
-      (detail?'':`<div class="reiter"><a href="/os/termine" ${!id?'aria-current="page"':''}>Anstehend</a>
-        <a href="/os/termine/archiv" ${id?'aria-current="page"':''}>Vergangen &amp; abgesagt</a></div>`)+rahmen('liste')
+      `<div class="reiter"><a href="/os/termine" ${!id?'aria-current="page"':''}>Anstehend</a>
+        <a href="/os/termine/archiv" ${id?'aria-current="page"':''}>Vergangen &amp; abgesagt</a></div>`+rahmen('liste')
+  }
+  function beitritt(t) {
+    if (!eintritt(t) || t.ort.art==='adresse') return ''
+    const video=t.ort.art==='livekit'
+    if (video && (host()==='fehlt' || inDesktopApp())) return ''
+    const ziel=video?'/os/konferenz/'+t.id:t.ort.wert
+    return `<a class="primaer termin-beitritt" target="_blank" rel="noopener noreferrer" href="${text(ziel)}"
+      aria-label="Videoanruf beitreten – ${text(t.titel)}"><span>Videoanruf </span>beitreten ↗</a>`
   }
   function zeilen(liste) {
-    return `<div class="liste">${liste.map(t=>`<a class="reihe" href="/os/termine/${t.id}">
-      <span class="ergebnis">${icon('kalender',18)}</span><span class="beschreibung">
-      <strong>${text(t.titel)}</strong><small>${kennung(t)} · ${t.zeit?datum(t.zeit):t.zeiten.length===1?datum(t.zeiten[0]):t.zeiten.length+' Vorschläge'} · ${t.dauer} Min.</small></span>${icon('rechts',16)}</a>`).join('')}</div>`
+    return '<div class="liste">'+liste.map(t=>{
+      const direkt=beitritt(t)
+      const status=!abgelaufen(t) && !t.zeit && !t.antworten[profil().id]?'Deine Antwort fehlt':kennung(t)
+      const zeit=t.zeit?datum(t.zeit):t.zeiten.length===1?datum(t.zeiten[0]):t.zeiten.length+' Vorschläge'
+      return `<div class="termin-zeile-liste"><a class="reihe" href="/os/termine/${t.id}">
+        <span class="ergebnis">${icon('kalender',18)}</span><span class="beschreibung">
+        <strong>${text(t.titel)}</strong><small>${status} · ${zeit} · ${t.dauer} Min.</small></span>${direkt?'':icon('rechts',16)}</a>${direkt}</div>`
+    }).join('')+'</div>'
   }
   function quelle(t) {
     const q=t.quelle
@@ -113,33 +128,51 @@ const termine=(()=>{
       <form data-terminantwort>${zeilen}${abgelaufen(t)?'':`<button class="sekundaer">${t.antworten[ich]?'Antwort ändern':'Verfügbarkeit speichern'}</button>`}
       <p class="termin-fehler" role="status"></p></form>`
   }
-  function bestaetigt(t) {
-    const weg='/os/konferenz/'+t.id
-    const video=t.ort.art==='livekit'
-    const link=video?weg:t.ort.wert
-    const ort=t.ort.art==='adresse'?ortText(t.ort):video && host()==='fehlt'?'LiveKit ist hier noch nicht eingerichtet.':video && !eintritt(t)?'MITTE Video · Einlass ab '+datum(t.zeit-900000):
-      video && inDesktopApp()?`<span>Zum Beitreten im Browser öffnen · ${text(location.origin+weg)}</span>`:
-      `<a class="primaer" target="_blank" rel="noopener noreferrer" href="${text(link)}">${video?'Zum Videoanruf':'Videolink öffnen'} ↗</a>`
-    return `<section class="einladung">
-      <strong>${t.abgesagt?'Termin abgesagt':datum(t.zeit)}</strong>
-      ${t.abgesagt?'':`<p>${ort}</p>`}
-      <a class="weiter" download href="/api/termine/${t.id}/kalender.ics">${t.abgesagt?'Absage':t.folge?'Änderung':'Kalendereinladung'} herunterladen (.ics) ↓</a>
-      <small>Die Datei enthält nur deine eigene E-Mail-Adresse.</small>
-      </section>`
+  function zeitraum(t) {
+    const ende=new Date(t.zeit+t.dauer*60000)
+    const gleicherTag=new Date(t.zeit).toDateString()===ende.toDateString()
+    const bis=gleicherTag?ende.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}):datum(ende)
+    return datum(t.zeit)+'–'+bis+' Uhr'
+  }
+  function treffpunkt(t,direkt) {
+    if (t.abgesagt || abgelaufen(t)) return ''
+    if (t.ort.art==='adresse') return text(t.ort.wert)
+    if (t.ort.art==='link') return direkt?'':`<a class="weiter" target="_blank" rel="noopener noreferrer" href="${text(t.ort.wert)}">Videolink öffnen ↗</a>`
+    if (host()==='fehlt') return 'MITTE Video ist hier noch nicht eingerichtet.'
+    if (!eintritt(t)) return 'MITTE Video · Einlass ab '+datum(t.zeit-900000)
+    if (inDesktopApp()) return 'Im Browser öffnen · '+text(location.origin+'/os/konferenz/'+t.id)
+    return ''
   }
   function details(t) {
     if (!t) return '<p class="leer">Dieser Termin ist für dich nicht verfügbar.</p>'
-    const planen=t.von===profil().id && !abgelaufen(t) && (!t.zeit || t.zeit+t.dauer*60000>Date.now())
+    const eigen=t.von===profil().id
+    const planen=eigen && !abgelaufen(t) && (!t.zeit || t.zeit+t.dauer*60000>Date.now())
+    const direkt=beitritt(t)
+    const ort=t.zeit?treffpunkt(t,direkt):ortText(t.ort)
+    const gaeste=t.kreis.filter(k=>k!==t.von).map(k=>text(name(k)))
+    const mehr=gaeste.length>3
+    const gastliste=mehr?`<details><summary>${gaeste.length} Gäste</summary>${gaeste.join(', ')}</details>`:gaeste.join(', ')
+    const kalender=t.zeit?`<a class="weiter" download href="/api/termine/${t.id}/kalender.ics"
+      title="Kalenderdatei (.ics) mit deiner eigenen E-Mail-Adresse">${icon('kalender',16)} ${t.abgesagt?'Absage herunterladen':t.folge?'Kalender aktualisieren':'Zum Kalender hinzufügen'}</a>`:''
     return `<article class="termin-detail" data-termin="${t.id}" data-version="${t.version}">
-      <p class="termin-status">${kennung(t)} · ${t.dauer} Minuten · ${zone}</p>
-      <h2>${text(t.titel)}</h2>
-      <div class="termin-autor">${profilverweis(name(t.von))}${t.zeit?'':` · ${ortText(t.ort)}`}</div>
-      ${quelle(t)}
-      ${t.zeit?bestaetigt(t):t.abgesagt?'':verfuegbarkeit(t)}
-      <p class="leise">Eingeladen (${t.kreis.length}) · ${alleNamen(t)}</p>
-      ${t.von===profil().id?`<small class="termin-hinweis">Einladung nur in MITTE OS · <a class="weiter" href="/api/termine/${t.id}/vorschau" target="_blank" rel="noopener">Mailvorschau ↗</a></small>`:''}
-      ${planen?`<div class="termin-aktionen"><button class="primaer" data-bestaetigen>${t.zeit?'Termin ändern':'Termin festlegen'}</button>
-      <button class="weiter" data-absagen>${t.zeit?'Termin absagen':'Terminfindung beenden'}</button></div>`:''}
+      <div class="termin-kopf"><div>
+        <h1>${text(t.titel)}</h1>
+        <div class="termin-datum"><span class="termin-status">${kennung(t)}</span>
+          ${t.zeit?` · <time title="${text(zone)}" datetime="${new Date(t.zeit).toISOString()}">${zeitraum(t)}</time>`:''} · ${t.dauer} Min.</div>
+        ${ort?`<div class="leise">${ort}</div>`:''}
+      </div>${direkt}</div>
+      <div class="termin-autor">${profilverweis(name(t.von))} <span class="leise">· ${mehr?'':gaeste.length===1?'Gast':'Gäste'}</span>
+        ${mehr?gastliste:`<span class="leise">${gastliste}</span>`}</div>
+      ${t.zeit || t.abgesagt?'':verfuegbarkeit(t)}
+      <div class="termin-links">${kalender}${quelle(t)}
+        ${planen && !t.zeit?'<button class="primaer" data-bestaetigen>Termin festlegen</button>':''}
+        ${eigen?`<details class="termin-optionen"><summary>Weitere Optionen</summary>
+          <div class="termin-aktionen">
+          ${planen && t.zeit?'<button class="weiter" data-bestaetigen>Termin ändern</button>':''}
+          <a class="weiter" href="/api/termine/${t.id}/vorschau" target="_blank" rel="noopener">Mailvorschau ↗</a>
+          ${planen?`<button class="weiter" data-absagen>${t.zeit?'Termin absagen':'Terminfindung beenden'}</button>`:''}
+          </div></details>`:''}
+      </div>
       </article>`
   }
 
@@ -165,8 +198,10 @@ const termine=(()=>{
     if (!['liste','start'].includes(feld.dataset.termine)) return verlaufZeichnen(feld)
     const html=anzeigenIn(feld)
     if (stand.get(feld)===html) return
+    const offen=feld.querySelector('.termin-optionen[open]')
     stand.set(feld,html)
     feld.innerHTML=html
+    if (offen) feld.querySelector('.termin-optionen')?.setAttribute('open','')
     feld.hidden=!html
     const artikel=feld.querySelector('[data-termin]')
     if (!artikel) return
@@ -217,6 +252,7 @@ const termine=(()=>{
     const status=form.querySelector('.termin-fehler')
     taste.disabled=true
     try {
+      if (profil().terminversand && befehl.aktion!=='antwort') befehl.perMail=true
       const ziel=await senden(t?'/'+t.id:'',t?'PUT':'POST',t?{...befehl,version:t.version}:befehl)
       ++abfrage
       if (!form.isConnected || konto!==profil().id) return anzeigen()
@@ -412,7 +448,7 @@ const termine=(()=>{
         aria-autocomplete="list" aria-controls="termin-treffer" aria-expanded="false" data-1p-ignore>
       <div id="termin-treffer" role="listbox" aria-label="Passende Mitglieder" hidden></div>
       <small data-leer role="status" hidden>Keine weiteren Treffer.</small>
-      <small>Du bist dabei. Nur Eingeladene sehen den Termin und alle Antworten. Die Gästeliste bleibt fest. MITTE OS verschickt keine E-Mail.</small></fieldset>
+      <small>Du bist dabei. Nur Eingeladene sehen den Termin und alle Antworten. Die Gästeliste bleibt fest. ${versandhinweis()}</small></fieldset>
       ${ausKommentar?'<small>Die Einladung erscheint im Verlauf und unter „Termine“. Dein Text bleibt als Entwurf erhalten.</small>':''}`,'Terminfindung starten')
     if (ausKommentar) form.dataset.ausKommentar='1'
     const gaesteAuswahl=gaesteVerbinden(form,personen,teams,voraus)
@@ -468,7 +504,7 @@ const termine=(()=>{
         }).join('')}</fieldset>`}
       ${absage?'':ortFeld(t.ort)}
       <p>Für ${t.kreis.length} Personen · ${alleNamen(t)}</p>
-      <small>${absage?'Die Absage gilt für alle Eingeladenen.':'Auch wer mit Nein geantwortet hat, sieht den endgültigen Termin.'} Es wird keine E-Mail verschickt.</small>`,absage?'Jetzt absagen':t.zeit?'Änderung bestätigen':'Termin bestätigen')
+      <small>${absage?'Die Absage gilt für alle Eingeladenen.':'Auch wer mit Nein geantwortet hat, sieht den endgültigen Termin.'} ${versandhinweis()}</small>`,absage?'Jetzt absagen':t.zeit?'Änderung bestätigen':'Termin bestätigen')
     const ort=absage?null:ortVerbinden(form)
     form.onsubmit=e=>{
       e.preventDefault()

@@ -444,6 +444,29 @@ test('Staging teilt Inhalte, lässt offene Versandaufträge in Ruhe und versende
   assert.deepEqual(rows,[{status:'offen',versuche:0},{status:'vorschau',versuche:0}])
 })
 
+test('Aktiver Testversand plant Sofortmails für den gemeinsamen Versand genau einmal',async t=>{
+  const {pool,browser,konten,ausgang,post}=await pruefumgebung(t,0,false,true,'127.0.0.1',undefined,undefined,true)
+  for (const [adresse,name] of [[mail,'Kim'],[zweite,'Kai']]) {
+    const uid=randomUUID()
+    konten.set(uid,passwort)
+    await pool.query('INSERT INTO mitte.konto(mail,name,uid) VALUES($1,$2,$3)',[adresse,name,uid])
+  }
+  const a=browser()
+  assert.equal((await a('/gesundheit/versand')).status,200)
+  await a('/anmelden',{mail,passwort})
+  await a('/zweiter-faktor',{code:'123456'})
+  const m={id:randomUUID(),von:'Kim',an:'Kai',inhalt:'Nur ein Test',zeit:Date.now(),gelesen:[]}
+  assert.equal((await schreiben(a,1,'nachrichten',m)).status,200)
+  await ausgang.warten()
+  assert.deepEqual(post,[])
+  const {rows}=await pool.query('SELECT konto,status,versuche FROM mitte.hinweis')
+  assert.deepEqual(rows,[{konto:2,status:'offen',versuche:0}])
+  assert.equal((await a('/api/einladung',{mail:dritte},1)).status,204)
+  assert.equal(post.length,1)
+  assert.equal(post[0].mail,dritte)
+  assert.equal((await a('/verwaltung',{mail})).status,403)
+})
+
 test('Nachricht, Anhang und Benachrichtigung bleiben privat. Fremde Profilkennung wird abgelehnt',async t=>{
   const {a,b,c,post,ursprung}=await starten(t)
   const id='1234567812345678'

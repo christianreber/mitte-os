@@ -128,7 +128,7 @@ const gemeinsam = (() => {
   }
 
   function einladen() {
-    if (profil().testbetrieb) return kontoinhalt('Mitglied einladen',
+    if (profil().testbetrieb && !profil().terminversand) return kontoinhalt('Mitglied einladen',
       '<p>Die Testversion versendet keine E-Mails. <a class="quelle" href="https://mitte.de/os/mitglieder/einladen">Auf mitte.de einladen</a></p>')
     const vorschau='<a class="quelle" href="/api/einladung" target="_blank" rel="noopener">Vorschau der E-Mail</a>'
     if (!profil().staging) return kontoinhalt('Mitglied einladen',`
@@ -379,7 +379,7 @@ const gemeinsam = (() => {
         <form id="direktnachricht" data-ziel="${ziel}">
           ${an}${beitraege.feld(feld,senden)}
         </form>
-        <small>${profil().testbetrieb?'Die Beteiligten sehen die Nachricht auch auf mitte.de. Es wird keine E-Mail verschickt.':profil().staging?'Die Beteiligten können eine E-Mail mit Textvorschau erhalten.':'Lokaler Test'} Bitte keine vertraulichen Inhalte senden.</small>
+        <small>${profil().testbetrieb && !profil().terminversand?'Die Beteiligten sehen die Nachricht auch auf mitte.de. Es wird keine E-Mail verschickt.':profil().staging?'Die Beteiligten können eine E-Mail mit Textvorschau erhalten.':'Lokaler Test'} Bitte keine vertraulichen Inhalte senden.</small>
       </div>`
   }
 

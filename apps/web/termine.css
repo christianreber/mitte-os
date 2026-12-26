@@ -1,7 +1,7 @@
 .termin-dialog {width:min(510px,calc(100vw - 24px));max-height:90dvh;overflow:hidden;overscroll-behavior:contain;
   padding:0;border:1px solid var(--linie);border-radius:18px;background:var(--rechts);color:var(--schrift);box-shadow:0 12px 64px #0002}
 .termin-dialog::backdrop {background:#19171445}
-.termin-dialog h2,.termin-detail h2 {margin:0 0 12px;font-size:19px;line-height:1.35;letter-spacing:normal;font-weight:550}
+.termin-dialog h2 {margin:0 0 12px;font-size:19px;line-height:1.35;letter-spacing:normal;font-weight:550}
 .termin-inhalt,.termin-dialog label,.termin-dialog fieldset,.termin-detail fieldset {display:grid;min-width:0;gap:7px}
 .termin-dialog form {display:flex;flex-direction:column;max-height:calc(90dvh - 2px);margin:0}
 .termin-inhalt {gap:14px;overflow:auto;overscroll-behavior:contain;padding:22px 24px 16px}
@@ -18,8 +18,6 @@
 .termin-dialog .termin-aktionen button {min-height:38px}
 .termin-hinweis {color:var(--leise);font-size:12px}
 .termin-dialog .termin-fehler {color:var(--orange);padding:8px 24px}
-.termin-detail .termin-hinweis {display:block;margin:10px 0}
-.termin-detail .termin-aktionen {margin-top:16px}
 .termin-dialog .termin-zeile {display:grid;grid-template-columns:1fr 2fr;gap:12px}
 .termin-dialog .termin-zeile .termin-ort {display:contents}
 .termin-zeile [data-ort] {grid-column:1/-1}
@@ -50,9 +48,25 @@
 .termin-wahl input:checked+span {background:#deede5;border-color:var(--gruen);color:var(--blau)}
 .termin-wahl input:focus-visible+span {outline:2px solid var(--fokus);outline-offset:2px}
 .termin-wahl input:disabled+span {opacity:.55}
-.termin-detail .einladung {border:1px solid var(--linie);padding:19px;border-radius:14px;background:var(--eingabe);margin:18px 0}
-.termin-detail .einladung strong {font-weight:550;display:block;font-size:16px}
-.termin-autor {display:flex;align-items:center;gap:7px;margin:12px 0;flex-wrap:wrap}
+.termin-zeile-liste,.termin-kopf,.termin-links,.termin-autor {display:flex;align-items:center;gap:12px}
+.termin-zeile-liste .reihe {flex:1;min-width:0}
+.termin-kopf {justify-content:space-between;align-items:flex-start;flex-wrap:wrap}
+.termin-kopf>div {min-width:0}
+.termin-datum {margin-top:9px;line-height:1.55}
+.termin-autor {gap:7px;margin:16px 0;flex-wrap:wrap}
+.termin-detail summary {cursor:pointer;color:var(--leise);font-size:13px;padding:7px 0}
+.termin-links {padding-top:10px;border-top:1px solid var(--linie);flex-wrap:wrap;gap:6px 20px}
+.termin-optionen {margin-left:auto}
+.termin-optionen[open] {width:100%}
+.termin-optionen .termin-aktionen {margin-top:0}
+.termin-optionen [data-absagen] {color:var(--orange)}
+.termin-zeile-liste a.termin-beitritt,.termin-detail a.termin-beitritt {display:block;flex:none;white-space:nowrap;line-height:22px}
+@media (max-width:620px) {
+  .termin-zeile-liste .termin-beitritt span {display:none}
+  .termin-zeile-liste .termin-beitritt::first-letter {text-transform:uppercase}
+  .termin-zeile-liste a.termin-beitritt,.termin-detail a.termin-beitritt {padding:11px 10px}
+  .termin-optionen {margin-left:0}
+}
 .termin-autor .person {width:23px;height:23px;font-size:11px}
 .termin-detail a.primaer,body[data-seite=abstimmungen] a.primaer,body[data-seite=entscheidungen] a.primaer {display:inline-flex;align-items:center;gap:6px}
 @media (max-width:620px) {

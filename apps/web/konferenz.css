@@ -1,14 +1,55 @@
-:root {font:400 15px/1.5 system-ui,sans-serif;font-synthesis:none;background:#191919;color:#faf7ef}
-main {max-width:1100px;margin:auto;padding:clamp(12px,4vw,48px)}
+:root {font:400 14px/1.45 system-ui,sans-serif;font-synthesis:none;background:#171817;color:#faf7ef;color-scheme:dark}
+* {box-sizing:border-box}
+[hidden] {display:none!important}
+body,h1,p {margin:0}
+main {height:100vh;height:100dvh;display:flex;flex-direction:column;gap:12px;padding:14px clamp(10px,2vw,30px) max(14px,env(safe-area-inset-bottom))}
+header,#werkzeuge,#seiten,.kachel footer,.kachel .aktionen {display:flex;align-items:center;gap:10px}
+header {flex-wrap:wrap;gap:4px 18px}
 a {color:#b4cebf;text-decoration:none}
-h1 {font-size:clamp(23px,3vw,34px);font-weight:550;overflow-wrap:anywhere}
-p {color:#dad7cd}
-#runde {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:16px}
-#runde section {display:grid;gap:8px;align-content:center;justify-items:center;min-height:180px;padding:12px;
-  border-radius:18px;background:#282826;overflow-wrap:anywhere}
-#runde section:has(video+video) {grid-column:1/-1}
-video {width:100%;max-height:60dvh;border-radius:10px}
-button {border:0;background:#faf7ef;color:#191919;min-height:44px;padding:10px 16px;border-radius:11px;cursor:pointer;margin:8px 5px 0 0;font:inherit}
-button:disabled {opacity:.5}
-#verlassen {background:#af3325;color:white}
-#werkzeuge {padding:14px 0;position:sticky;bottom:0;background:#191919}
+a:hover {text-decoration:underline}
+h1 {font-size:clamp(16px,2vw,20px);font-weight:550;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#status {margin-left:auto;color:#c5c6bf;font-size:13px}
+#status:before {content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#96cbb1;margin-right:8px;vertical-align:2px}
+button {border:1px solid #ffffff20;background:#323431;color:#fff;min-height:44px;padding:9px 16px;border-radius:14px;cursor:pointer;font:inherit}
+button:hover {background:#494b48}
+button:focus-visible,a:focus-visible {outline:2px solid #b4cebf;outline-offset:2px}
+button:disabled {opacity:.55;cursor:default}
+#beitreten,#ton,#werkzeuge button[aria-pressed=true] {background:#faf7ef;color:#191919}
+#beitreten {align-self:center;margin:auto}
+#verlassen {background:#af3325}
+#verlassen:hover {background:#cb3c2b}
+#werkzeuge,#seiten {justify-content:center;flex-wrap:wrap}
+#seiten {font-size:13px}
+#seiten button {min-height:32px;padding:4px 10px}
+#runde {flex:1;display:grid;min-height:0;gap:10px;grid-template-columns:repeat(var(--spalten,1),minmax(0,1fr));grid-auto-rows:minmax(0,1fr)}
+#runde:empty {display:none}
+#runde.fokus {grid-template-columns:minmax(0,1fr) clamp(150px,21vw,320px)}
+.fokus .gross {grid-row:1 / span var(--anzahl);grid-column:1}
+.kachel {position:relative;overflow:hidden;border-radius:16px;background:#282a27;min-width:0;min-height:0;display:grid;place-items:center}
+.kachel video,.kachel .initialen {position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.kachel .initialen {display:grid;place-items:center;font-size:clamp(16px,4vmin,40px);font-weight:500;color:#bdd8cc}
+.kachel:has(video:not([hidden])) .initialen {display:none}
+.kachel footer {position:absolute;inset:auto 0 0;padding:24px 12px 10px;background:linear-gradient(transparent,#0009);pointer-events:none}
+.kachel footer span {min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 3px #000b}
+.kachel .aktionen {position:absolute;right:8px;top:8px;gap:5px}
+.kachel button {background:#171817c9;display:grid;place-items:center;min-height:34px;width:34px;padding:5px;border-radius:10px}
+.kachel button:hover,.kachel button[aria-pressed=true] {background:#faf7ef;color:#191919}
+.kachel svg {width:18px;height:18px;pointer-events:none}
+.kachel.freigabe,.kachel:fullscreen,.kachel.fuellend {background:#101110;border-radius:0}
+.kachel.fuellend {position:fixed;inset:0;z-index:2}
+@media (max-aspect-ratio:1/1) {
+  #runde.fokus {grid-template-columns:repeat(var(--anzahl),minmax(0,1fr));grid-template-rows:minmax(0,1fr) clamp(105px,19vh,200px)}
+  .fokus .gross {grid-column:1/-1;grid-row:1}
+}
+@media (max-width:680px),(max-height:490px) {
+  main {gap:7px;padding:8px 8px max(8px,env(safe-area-inset-bottom))}
+  header {gap:3px 12px}
+  header a,#status {font-size:12px}
+  #status {margin-left:0}
+  h1 {flex:1}
+  #runde,#werkzeuge {gap:6px}
+  #werkzeuge button {font-size:12px;flex:auto;padding:7px 8px}
+  .kachel footer {padding:8px;font-size:12px}
+  .kachel .aktionen {top:4px;right:4px}
+  .kachel button {width:38px;min-height:38px}
+}

@@ -9,8 +9,8 @@ const ort={art:'livekit'}
 const zeit=Math.ceil(Date.now()/60000)*60000+300000
 const plan={titel:'Offene Runde',zeiten:[zeit],dauer:45,gaeste:[2],ort}
 
-async function umgebung(t,testbetrieb=true,zugang=video) {
-  const u=await pruefumgebung(t,0,false,testbetrieb,'127.0.0.1',undefined,zugang)
+async function umgebung(t,testbetrieb=true,zugang=video,testversand=false) {
+  const u=await pruefumgebung(t,0,false,testbetrieb,'127.0.0.1',undefined,zugang,testversand)
   async function anmelden(name) {
     const mail=name.toLowerCase()+'@example.org',uid=randomUUID(),passwort=randomUUID()
     u.konten.set(uid,passwort)
@@ -110,4 +110,72 @@ test('Die Terminvorschau bleibt auf den Testbetrieb beschränkt, ohne Videozugan
   const ohne=await umgebung(t,true,null)
   assert.equal((await ohne.kim('/api/termine','POST',plan)).status,409)
   assert.equal((await ohne.kim('/api/termine','POST',{...plan,ort:{art:'adresse',wert:'Forum'}})).status,200)
+})
+
+test('Terminpost auf Staging erreicht nur Gäste, verschickt Kalender und trennt den allgemeinen Postausgang',async t=>{
+  const {kim,max,lea,pool,post,ausgang}=await umgebung(t,true,video,true)
+  const ziel='/api/termine'
+  assert.equal((await (await kim('/api/stand')).json()).profil.terminversand,true)
+  await pool.query("INSERT INTO mitte.hinweis(konto,art,ziel,status) VALUES(2,'direkt','nachrichten','offen')")
+  await pool.query("INSERT INTO mitte.konto(mail,name,uid) VALUES ('jonas@example.org','Jonas',$1)",[randomUUID()])
+  const neu={...plan,gaeste:[2,3],vorgang:randomUUID(),perMail:true}
+  const pfad=ziel+'/'+neu.vorgang
+  const erste=await kim(ziel,'POST',neu)
+  assert.equal(erste.status,200)
+  assert.ok(!('post' in await erste.json()))
+  assert.equal((await kim(ziel,'POST',neu)).status,200)
+  await ausgang.warten()
+  assert.deepEqual(post.map(p=>p.mail),['max@example.org','lea@example.org'])
+  assert.match(post[0].html,/Verfügbarkeit angeben/)
+  assert.doesNotMatch(post[0].html,/wurde nicht versendet|lea@example/)
+  assert.equal(post[0].optionen.kalender,undefined)
+  assert.equal((await max(pfad,'PUT',{aktion:'antwort',version:0,werte:['ja']})).status,200)
+  const fest={aktion:'festlegen',version:1,zeit,ort,perMail:true}
+  assert.equal((await max(pfad,'PUT',fest)).status,403)
+  assert.equal((await kim(pfad,'PUT',fest)).status,200)
+  await ausgang.warten()
+  assert.equal(post.length,4)
+  assert.match(post[2].text,/https:\/\/staging.mitte.de\/os\/konferenz\//)
+  assert.match(post[2].optionen.kalender,/METHOD:REQUEST/)
+  assert.match(post[2].optionen.kalender,/mailto:max@example.org/)
+  assert.doesNotMatch(post[2].optionen.kalender,/lea@example|kim@example/)
+  const einstellung={art:'mail',schalter:'termin',aktiv:false}
+  assert.equal((await lea('/api/persoenlich','PUT',einstellung)).status,200)
+  assert.equal((await kim(pfad,'PUT',{...fest,version:2,zeit:zeit+60000})).status,200)
+  await ausgang.warten()
+  assert.equal(post.length,5)
+  assert.match(post[4].optionen.kalender,/SEQUENCE:1/)
+  assert.equal((await kim(pfad,'PUT',{aktion:'absagen',version:3,perMail:true})).status,200)
+  await ausgang.warten()
+  assert.equal(post.length,6)
+  assert.equal(post[5].mail,'max@example.org')
+  assert.match(post[5].optionen.kalender,/METHOD:CANCEL/)
+  assert.doesNotMatch(post[5].text,/konferenz/)
+  assert.equal((await pool.query("SELECT 1 FROM mitte.hinweis WHERE status='offen'")).rowCount,1)
+  assert.equal((await pool.query("SELECT 1 FROM mitte.termin WHERE inhalt ? 'post'")).rowCount,0)
+})
+
+test('Keine nachträglichen Mails für alte Termine und keine Doppelzustellung nach Wiederholung',async t=>{
+  const {kim,post,pool,versand,ausgang}=await umgebung(t,true,video,true)
+  const pfad='/api/termine'
+  const alt={...plan,vorgang:randomUUID(),fest:true}
+  await kim(pfad,'POST',alt)
+  await kim(pfad,'POST',{...alt,perMail:true})
+  await ausgang.warten()
+  assert.equal(post.length,0)
+  const original=versand.senden
+  versand.senden=async()=>{throw new Error()}
+  const neu={...alt,vorgang:randomUUID(),perMail:true}
+  assert.equal((await kim(pfad,'POST',neu)).status,200)
+  await ausgang.warten()
+  assert.ok(!(await (await kim(pfad)).json()).some(t=>t.post))
+  assert.ok(!(await (await kim(pfad+'/'+neu.vorgang)).json()).post)
+  versand.senden=original
+  await pool.query("UPDATE mitte.termin SET inhalt=jsonb_set(inhalt,'{post,ab}','0') WHERE id=$1",[neu.vorgang])
+  await Promise.all([ausgang(),ausgang()])
+  assert.equal(post.length,1)
+  assert.match(post[0].optionen.kalender,/METHOD:REQUEST/)
+  const gesperrt=await umgebung(t)
+  assert.equal((await gesperrt.kim(pfad,'POST',neu)).status,409)
+  assert.equal(gesperrt.post.length,0)
 })

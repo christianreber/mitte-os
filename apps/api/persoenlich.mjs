@@ -3,7 +3,7 @@ import { z } from 'zod'
 // Jeder Befehl ändert nur eine Einstellung. Parallele Tabs schicken nie das ganze Profil zurück.
 const id=z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/)
 const aktiv=z.boolean()
-const schalter=z.enum(['direkt','erwaehnung','zuweisung','antwort','aufgabe','feedback','entscheidung','tag','woche','morgen'])
+const schalter=z.enum(['direkt','erwaehnung','zuweisung','termin','antwort','aufgabe','feedback','entscheidung','tag','woche','morgen'])
 export const persoenlicherBefehl=z.discriminatedUnion('art',[
   z.strictObject({art:z.literal('gruppe'),start:z.uuid(),anzahl:z.number().int().positive()}),
   z.strictObject({art:z.literal('gelesen'),id,anzahl:z.number().int().nonnegative()}),

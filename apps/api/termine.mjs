@@ -125,7 +125,7 @@ export function lokaleTermine(db) {
   }
 }
 
-export function terminVorschau(t,basis,organisator) {
+export function terminbrief(t,basis,organisator,vorschau=false) {
   const titel=t.abgesagt?'Abgesagt':!t.zeit?'Termin finden':t.folge?'Termin geändert':'Termin bestätigt'
   const video=t.zeit && !t.abgesagt && t.ort.art==='livekit'
   const ziel=basis+(video?'/os/konferenz/':'/os/termine/')+t.id
@@ -137,9 +137,16 @@ export function terminVorschau(t,basis,organisator) {
     t.dauer+' Minuten · Berliner Zeit',
     t.ort.art==='livekit'?'MITTE Video · Der Raum öffnet 15 Minuten vor Beginn.':t.ort.wert
   ]
-  return mailvorlage({titel,rubrik:titel,ueberschrift:t.titel,einleitung,absaetze,
-    aktion:{ziel,label:video?'Zum Videoanruf':t.zeit||t.abgesagt?'Termin ansehen':'Verfügbarkeit angeben'},
-    ende:fusszeile(basis,'Vorschau. Diese E-Mail wurde nicht versendet.')})
+  const label=video?'Zum Videoanruf':t.zeit||t.abgesagt?'Termin ansehen':'Verfügbarkeit angeben'
+  const ende=fusszeile(basis,vorschau?'Vorschau. Diese E-Mail wurde nicht versendet.':
+    'Du erhältst diese Nachricht als Gast eines Treffens in MITTE OS.')
+  return {titel:titel+' · '+t.titel,
+    text:[t.titel,einleitung,...absaetze,label+' → '+ziel,ende.text].join('\n\n'),
+    html:mailvorlage({titel,rubrik:titel,ueberschrift:t.titel,einleitung,absaetze,aktion:{ziel,label},ende})}
+}
+
+export function terminVorschau(t,basis,organisator) {
+  return terminbrief(t,basis,organisator,true).html
 }
 
 const datum=ms=>new Date(ms).toISOString().replace(/[-:]|\.\d{3}/g,'')
@@ -163,7 +170,7 @@ export function kalender(t,basis,mail) {
     'METHOD:'+(absage?'CANCEL':'REQUEST'),'BEGIN:VEVENT','UID:'+t.id+'@mitte.de',
     'SEQUENCE:'+t.folge,'DTSTAMP:'+datum(t.geaendert),'DTSTART:'+datum(t.zeit),
     'DTEND:'+datum(t.zeit+t.dauer*60000),'SUMMARY:'+wert(t.titel),
-    'ORGANIZER:mailto:termine@example.org','ATTENDEE;RSVP=FALSE:mailto:'+mail,
+    'ORGANIZER:mailto:updates@mitte.de','ATTENDEE;RSVP=FALSE:mailto:'+mail,
     'STATUS:'+(absage?'CANCELLED':'CONFIRMED'),'URL:'+ziel,
     ...absage?[]:['LOCATION:'+wert(ort),'DESCRIPTION:'+wert(ort+'\n'+ziel)],
     'END:VEVENT','END:VCALENDAR',''].map(falten).join('\r\n')

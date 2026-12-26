@@ -42,7 +42,7 @@ services:
         value: automatisch
       - key: MITTE_SES_TESTADRESSEN
         sync: false
-  # Die Testversion greift auf dieselben Daten zu. Versand und Sicherung bleiben bei main.
+  # Die Testversion greift auf dieselben Daten zu. Gemeinsamer Postausgang und Sicherung bleiben bei main. Staging hat einen eigenen Versandzugang.
   - type: web
     name: mitte-os-testbetrieb
     runtime: node

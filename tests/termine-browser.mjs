@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 
 const datei=fileURLToPath(new URL('roadmap-vorschau.mjs',import.meta.url))
 const vorschau=spawn(process.execPath,[datei,'0','--termine'],{
-  env:{...process.env,LIVEKIT_URL:'',LIVEKIT_API_KEY:'',LIVEKIT_API_SECRET:''},
+  env:{...process.env,LIVEKIT_URL:'ws://127.0.0.1:57999',LIVEKIT_API_KEY:'test',LIVEKIT_API_SECRET:'x'.repeat(32)},
   stdio:['ignore','pipe','inherit']
 })
 let browser
@@ -18,7 +18,8 @@ try {
   browser=await chromium.launch({channel:'chrome',headless:true})
   const fehler=[]
   async function anmelden(wer,ziel,breite) {
-    const p=await browser.newPage({viewport:{width:breite,height:800}})
+    const kontext=await browser.newContext({viewport:{width:breite,height:800}})
+    const p=await kontext.newPage()
     p.setDefaultTimeout(5000)
     p.on('pageerror',e=>fehler.push(e.message))
     await p.goto(basis+'/anmelden?weiter='+encodeURIComponent(ziel))
@@ -29,6 +30,72 @@ try {
     return p
   }
   const kim=await anmelden('kim','/os/',1200)
+  const sofort=kim.locator('[data-termine="start"] .termin-zeile-liste').filter({hasText:'Videoraum ausprobieren'})
+  await sofort.locator('a.termin-beitritt').waitFor()
+  assert.equal(await sofort.locator('a a').count(),0)
+  assert.equal(await kim.locator('[data-termine="start"] .termin-beitritt').count(),1)
+  const raum=await sofort.locator('a.termin-beitritt').getAttribute('href')
+  await sofort.locator('a.reihe').click()
+  await kim.waitForSelector('.termin-detail .termin-beitritt')
+  assert.equal(await kim.locator('h1').innerText(),'Videoraum ausprobieren')
+  assert.equal(await kim.locator('.termin-detail .termin-beitritt').getAttribute('href'),raum)
+  assert.equal(await kim.locator('[data-absagen]').isVisible(),false)
+  const anruf=await kim.context().newPage()
+  anruf.setDefaultTimeout(5000)
+  anruf.on('pageerror',e=>fehler.push(e.message))
+  // Nur die Verbindung ersetzen. Die echte Raumseite verarbeitet die Ereignisse und den Vollbildwechsel.
+  await anruf.route('**/os/livekit.js',r=>r.fulfill({contentType:'text/javascript',body:`
+    class Room {
+      localParticipant={identity:'1',name:'Kim'}
+      remoteParticipants=new Map([['2',{identity:'2',name:'Max'}]])
+      ereignisse={}
+      on(name,f){this.ereignisse[name]=f;return this}
+      connect(){window.testRaum=this}
+      disconnect(){}
+    }
+    window.LivekitClient={Room,RoomEvent:new Proxy({},{get:(_,name)=>name}),Track:{Kind:{Audio:'audio'},Source:{ScreenShare:'teilen'}}}
+  `}))
+  await anruf.goto(basis+raum)
+  await anruf.click('#beitreten')
+  await anruf.waitForSelector('#werkzeuge')
+  await anruf.evaluate(()=>{
+    const r=window.testRaum
+    const spur=source=>({source,kind:'video',attach:()=>document.createElement('video'),detach(){}})
+    r.ereignisse.TrackSubscribed(spur('kamera'),{},r.remoteParticipants.get('2'))
+    r.ereignisse.LocalTrackPublished({track:spur('kamera')})
+    r.anteil=spur('teilen')
+    r.ereignisse.TrackSubscribed(r.anteil,{},r.remoteParticipants.get('2'))
+  })
+  assert.equal(await anruf.locator('.kachel').count(),3)
+  assert.equal(await anruf.locator('.freigabe.gross video').count(),1)
+  const passt=async()=>{
+    assert.ok(await anruf.evaluate(()=>document.documentElement.scrollHeight<=innerHeight &&
+      document.documentElement.scrollWidth<=innerWidth && document.querySelector('#verlassen').getBoundingClientRect().bottom<=innerHeight))
+  }
+  for (const [width,height] of [[1280,720],[375,667],[667,375],[1024,640]]) {
+    await anruf.setViewportSize({width,height})
+    await passt()
+  }
+  await anruf.click('.freigabe [data-vollbild]')
+  await anruf.waitForFunction(()=>!!document.fullscreenElement)
+  await anruf.click('[data-vollbild][aria-pressed=true]')
+  await anruf.waitForFunction(()=>!document.fullscreenElement)
+  await anruf.locator('.kachel:not(.freigabe) [data-fokus]').first().click()
+  assert.equal(await anruf.locator('.kachel.gross:not(.freigabe)').count(),1)
+  await anruf.click('.gross [data-fokus]')
+  await anruf.evaluate(()=>{
+    const r=window.testRaum
+    r.ereignisse.TrackUnsubscribed(r.anteil)
+    for (let i=3;i<15;i++) r.ereignisse.ParticipantConnected({identity:String(i),name:'Gast '+i})
+  })
+  assert.equal(await anruf.locator('.freigabe').count(),0)
+  await anruf.click('#nachher')
+  await anruf.getByText('Gast 14',{exact:true}).waitFor()
+  await passt()
+  await anruf.click('#verlassen')
+  assert.equal(await anruf.locator('.kachel').count(),0)
+  await anruf.close()
+  await kim.goto(basis+'/os/')
   const zentral=kim.locator('section').filter({hasText:'Aktive Abstimmungen'})
   await zentral.getByText('Was wollen wir beim nächsten Treffen vertiefen?').waitFor()
   assert.equal(await zentral.getByText(/Wochenrückblick/).count(),0)
@@ -97,6 +164,7 @@ try {
   const ics=await lea.locator('a[download]').getAttribute('href')
   assert.match(await (await lea.request.get(basis+ics)).text(),/LOCATION:Forum/)
   assert.equal((await jonas.request.get(basis+ics)).status(),404)
+  await kim.click('.termin-optionen summary')
   await kim.click('[data-absagen]')
   await kim.click('dialog button[type=submit]')
   await kim.waitForSelector('[data-version="4"]')
@@ -155,6 +223,7 @@ try {
   await karte(kim).waitFor()
   assert.ok(await karte(kim).evaluate(k=>k.closest('article').nextElementSibling.matches('.beitragszeile')))
   await karte(kim).click()
+  await kim.click('.termin-optionen summary')
   await kim.click('[data-absagen]')
   await kim.click('dialog button[type=submit]')
   await kim.waitForSelector('[data-version="1"]')
