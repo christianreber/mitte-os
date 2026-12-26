@@ -2,8 +2,6 @@
 body:is([data-seite=start],[data-seite=neuigkeiten]) #seite {
   max-width:calc(760px + var(--rand)*2)
 }
-/* Chrome verdickt die Systemschrift auf dem Mac sonst bei mittleren Schriftstärken doppelt. */
-body[data-seite=start] #seite {font-synthesis-weight:none}
 .startinhalt .abschnitt,.versionsliste section {margin:30px 0 4px}
 .startinhalt .abschnitt {border-bottom:1px solid var(--linie);padding-bottom:6px;flex-wrap:wrap;gap:4px 12px}
 .startinhalt h2,.mailwahl h2 {font-size:16px}
