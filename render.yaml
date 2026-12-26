@@ -1,7 +1,7 @@
 services:
-  # Der historische Dienstname bleibt bestehen. Für die Website zählt nur main.
+  # Render ergänzt bei diesem Bauplan im Dashboard jeweils -4ghk. Die festen Adressen stehen in dokumentation/staging.md.
   - type: web
-    name: mitte-os-staging
+    name: mitte-os-produktion
     runtime: node
     branch: main
     domains: []
@@ -44,7 +44,7 @@ services:
         sync: false
   # Die Testversion greift auf dieselben Daten zu. Versand und Sicherung bleiben bei main.
   - type: web
-    name: mitte-os-test
+    name: mitte-os-testbetrieb
     runtime: node
     branch: staging
     region: frankfurt
@@ -61,31 +61,31 @@ services:
         value: test
       - key: MITTE_STAGING_PROJEKT
         fromService:
-          name: mitte-os-staging
+          name: mitte-os-produktion
           type: web
           envVarKey: MITTE_STAGING_PROJEKT
       - key: MITTE_STAGING_DATENBANK
         fromService:
-          name: mitte-os-staging
+          name: mitte-os-produktion
           type: web
           envVarKey: MITTE_STAGING_DATENBANK
       - key: MITTE_STAGING_CA
         fromService:
-          name: mitte-os-staging
+          name: mitte-os-produktion
           type: web
           envVarKey: MITTE_STAGING_CA
       - key: MITTE_SUPABASE_PUBLIC
         fromService:
-          name: mitte-os-staging
+          name: mitte-os-produktion
           type: web
           envVarKey: MITTE_SUPABASE_PUBLIC
       - key: MITTE_SUPABASE_SECRET
         fromService:
-          name: mitte-os-staging
+          name: mitte-os-produktion
           type: web
           envVarKey: MITTE_SUPABASE_SECRET
       - key: MITTE_ANSCHRIFT
         fromService:
-          name: mitte-os-staging
+          name: mitte-os-produktion
           type: web
           envVarKey: MITTE_ANSCHRIFT
