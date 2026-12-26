@@ -36,6 +36,8 @@
   --oben: 52px;
   font: 400 13px/20px -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
   letter-spacing: normal;
+  /* Chrome soll die Systemschrift auf dem Mac nicht künstlich verdicken. */
+  font-synthesis-weight: none;
   -webkit-font-smoothing: antialiased;
   background: var(--rechts);
   color: var(--schrift);

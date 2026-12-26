@@ -1039,6 +1039,7 @@ try {
   for(const s of ['start','posteingang','posteingang/ungelesen','neuigkeiten','gespeichert','fragen/vorstellungen','aufgaben/mithelfen','aufgaben/roadmap','aufgaben/abgelehnt','aufgaben','fragen','konto/sicherheit','mitglieder','mitglieder/einladen','feedback','feedback/neu','feedback/erledigt','projekte','wissen','teams','nachrichten','entscheidungen','konto/benachrichtigungen','info']) {
     await a.goto(ort+'/os/'+s)
     await a.waitForSelector('#seite:not([aria-busy])')
+    assert.equal(await a.locator('#seite').evaluate(el=>getComputedStyle(el).fontSynthesisWeight),'none',s)
     if (s.startsWith('posteingang')) assert.equal(new URL(a.url()).pathname,'/os/start')
     const groesse=await a.locator('main').evaluate(e=>e.scrollWidth-e.clientWidth)
     console.log('Mobil',s,groesse)
@@ -1118,6 +1119,13 @@ async function roadmapPruefen(a,weg,absenden) {
   await absenden(a,()=>a.selectOption('[name=status]','fertig'))
   await a.getByRole('link',{name:'Roadmap',exact:true}).click()
   await a.getByText('1 von 1 erledigt').waitFor()
+  for (const ziel of ['.plantitel strong','.planaufgaben .vorgang strong','.releasestand']) {
+    const schrift=await a.locator(ziel).first().evaluate(el=>{
+      const stil=getComputedStyle(el)
+      return [stil.fontSynthesisWeight,stil.fontWeight]
+    })
+    assert.deepEqual(schrift,['none',ziel==='.releasestand'?'470':'460'],ziel)
+  }
   await a.getByRole('button',{name:'v0.4 bearbeiten'}).click()
   await releaseEditor.locator('[name=version]').fill('v0.5')
   await absenden(a,()=>releaseEditor.locator('[type=submit]').click())

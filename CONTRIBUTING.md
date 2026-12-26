@@ -44,6 +44,12 @@ Die [automatische Qualitätssicherung](.github/workflows/pruefen.yml) prüft die
 )
 ```
 
+## Schrift im Arbeitsbereich
+
+- Nutze die Systemschrift aus `apps/web/gestaltung.css`. Die gemeinsame Regel `font-synthesis-weight: none` verhindert, dass Chrome auf dem Mac Zeichen künstlich verdickt. Lass sie auch für neue Ansichten, Dialoge und Schaltflächen gelten.
+- Listentitel wie Aufgaben und Releases verwenden die gemeinsame `strong`-Regel mit Gewicht 460. Beschreibungen bleiben bei 400. Nutze 550 für Überschriften. Bewusste Hervorhebungen wie ungelesene Beiträge behalten ihren eigenen Stil.
+- Vergleiche bei Änderungen die Darstellung in Chrome und Safari auf dem Mac mit der Aufgabenliste, jeweils schmal und breit. Prüfe in den Entwicklerwerkzeugen die tatsächlich berechneten Schriftwerte. Ergänze bei neuen Listen den Vergleich in `tests/browser.mjs` und starte `npm run test:browser` mit der lokalen Testdatenbank.
+
 ## Änderungen prüfen
 
 | Bereich | Was sollte ein zweites Mitglied nachvollziehen können? |

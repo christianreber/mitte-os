@@ -12,7 +12,7 @@
 .planinhalt:hover strong,.plankopf .symbol:hover,.planaufgaben .weiter:hover {color:var(--blau)}
 .planziel {flex:1;min-width:0}
 .plantitel {flex-wrap:wrap;gap:5px 10px}
-.plantitel strong {font-weight:550;font-size:14px}
+.plantitel strong {font-size:14px}
 .plantext {display:block;color:var(--leise);font-weight:400;margin-top:3px;white-space:pre-line}
 .releasestand.entwicklung {color:var(--blau);background:#dcece3}
 .releasestand.pausiert {color:#924913;background:#f8e7ce}
