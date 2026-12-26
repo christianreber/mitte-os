@@ -6,6 +6,7 @@ import { aufgabenstatusGueltig } from '../api/aufgabenstatus.mjs'
 import { Hinweis } from './sitzung.mjs'
 import { abgeschlossen, abonniert, beschluss, code, dieselbe, eigeneNachrichten, finden, gegenueber, gemerkt, gespraeche, link, person, phasen, runde, schlicht, stand, ungelesen } from './darstellung.mjs'
 import { anhaengen, datei } from './dateien.mjs'
+import { anhang, umfrageFeld } from './umfragen.mjs'
 import { zugaenge } from './lesen.mjs'
 
 const id=z.string().min(1).describe('id oder genauer Titel')
@@ -21,7 +22,8 @@ const aendernd={readOnlyHint:false,destructiveHint:true,idempotentHint:false}
 const sehen=' Erscheint sofort für alle Mitglieder unter dem Namen der angemeldeten Person.'
 const sichtbar=' Ist sofort für alle Mitglieder sichtbar.'
 
-export function schreibwerkzeuge(werkzeug,{v}) {
+export function schreibwerkzeuge(werkzeug,{v,umfragen,chatUmfragen}) {
+  const mitUmfrage=umfrageFeld(umfragen)
   // Zeigt den gespeicherten Eintrag so kurz wie möglich.
   const speichern=async(bereich,aendern,bilder)=>{
     const {ergebnis:e,nummern}=await v.schreiben(alles=>{
@@ -61,24 +63,25 @@ export function schreibwerkzeuge(werkzeug,{v}) {
   }
   werkzeug('aufgabe_erstellen',{title:'Aufgabe erstellen',description:'Legt eine Aufgabe an.'+sehen,annotations:neu,inputSchema:z.object({
     titel,inhalt:text.default(''),projekt:z.string().optional().describe('Titel oder id'),person:zustaendig.optional(),prioritaet:z.enum(['hoch','normal','niedrig']).default('normal'),
-    release,status:aufgabenstatus.default('offen'),aus_entscheidung:z.string().optional().describe('Entschiedene Diskussion, aus der die Aufgabe folgt'),dateien})},async w=>{
+    release,status:aufgabenstatus.default('offen'),aus_entscheidung:z.string().optional().describe('Entschiedene Diskussion, aus der die Aufgabe folgt'),dateien,...mitUmfrage}).strict()},async w=>{
     const {text:inhalt,bilder}=await anhaengen(w.inhalt,w.dateien), eigene=randomUUID()
     return speichern('aufgaben',alles=>{
       const projekt=bezug(alles,'projekte',w.projekt)
-      return aufgabePruefen(alles,{id:eigene,nummer:Math.max(0,...alles.daten.aufgaben.map(a=>a.nummer))+1,titel:w.titel,inhalt,person:wer(alles,w.person),erstelltVon:alles.ich,
+      return aufgabePruefen(alles,{id:eigene,nummer:Math.max(0,...alles.daten.aufgaben.map(a=>a.nummer))+1,titel:w.titel,inhalt,person:wer(alles,w.person),erstelltVon:alles.ich,...anhang(w),
         projekt,release:releaseId(alles,projekt,w.release),prioritaet:w.prioritaet,status:w.status,fertig:w.status==='fertig',...w.aus_entscheidung && {frage:entscheidung(alles,w.aus_entscheidung)},kommentare:[]})
     },bilder)
   })
-  werkzeug('aufgabe_bearbeiten',{title:'Aufgabe bearbeiten',description:'Ändert nur die angegebenen Felder einer Aufgabe. Für neuen Titel oder Inhalt vorher lesen und stand mitgeben.'+sichtbar,annotations:aendernd,inputSchema:z.object({
+  werkzeug('aufgabe_bearbeiten',{title:'Aufgabe bearbeiten',description:'Ändert nur die angegebenen Felder einer Aufgabe. Für neuen Titel, Inhalt oder eine neue Umfrage vorher lesen und stand mitgeben.'+sichtbar,annotations:aendernd,inputSchema:z.object({
     id:z.string().min(1).describe('„MIT-12“, id oder genauer Titel'),titel:titel.optional(),inhalt:text.optional(),projekt:z.string().optional().describe('Titel oder id, leer für kein Projekt'),person:zustaendig.optional(),
-    release,prioritaet:z.enum(['hoch','normal','niedrig']).optional(),status:aufgabenstatus.optional(),stand:pruefstand,dateien})},async w=>{
-    felder(w,['titel','inhalt','projekt','release','person','prioritaet','status'])
+    release,prioritaet:z.enum(['hoch','normal','niedrig']).optional(),status:aufgabenstatus.optional(),stand:pruefstand,dateien,...mitUmfrage}).strict()},async w=>{
+    felder(w,['titel','inhalt','projekt','release','person','prioritaet','status','umfrage'])
     if (w.dateien?.length && w.inhalt===undefined) throw new Hinweis('Dateien gehören zum Inhalt. Bitte gib inhalt mit an oder nutze kommentieren.')
     const {text:inhalt,bilder}=await anhaengen(w.inhalt??'',w.dateien)
     return speichern('aufgaben',alles=>{
       const a=finden(alles.daten,'aufgaben',w.id)
-      unveraendert(a,w)
-      const neu=ohneLeere({titel:w.titel,inhalt:w.inhalt===undefined?undefined:inhalt,prioritaet:w.prioritaet,status:w.status,
+      if (w.umfrage && a.umfrage) throw new Hinweis('Diese Aufgabe hat bereits eine Umfrage.')
+      unveraendert(a,w,!!w.umfrage)
+      const neu=ohneLeere({...anhang(w),titel:w.titel,inhalt:w.inhalt===undefined?undefined:inhalt,prioritaet:w.prioritaet,status:w.status,
         projekt:w.projekt===undefined?undefined:bezug(alles,'projekte',w.projekt),person:w.person===undefined?undefined:wer(alles,w.person),fertig:w.status && w.status==='fertig'})
       if (w.release!==undefined || (neu.projekt!==undefined && neu.projekt!==a.projekt)) {
         neu.release=releaseId(alles,neu.projekt??a.projekt,w.release)
@@ -117,9 +120,9 @@ export function schreibwerkzeuge(werkzeug,{v}) {
   })
 
   werkzeug('diskussion_starten',{title:'Diskussion starten',description:'Stellt eine Frage zur Diskussion. Titel und Hintergrund lassen sich danach nicht mehr ändern.'+sehen,annotations:neu,
-    inputSchema:z.object({titel:titel.describe('Die Frage'),hintergrund:text.default(''),projekt:z.string().optional().describe('Titel oder id'),dateien})},async w=>{
+    inputSchema:z.object({titel:titel.describe('Die Frage'),hintergrund:text.default(''),projekt:z.string().optional().describe('Titel oder id'),dateien,...umfrageFeld(umfragen,true)}).strict()},async w=>{
     const {text:grund,bilder}=await anhaengen(w.hintergrund,w.dateien), eigene=randomUUID(), zeit=Date.now()
-    return speichern('diskussionen',alles=>({id:eigene,titel:w.titel,grund,projekt:bezug(alles,'projekte',w.projekt),entwurf:'',person:alles.ich,zeit,beitraege:[],verlauf:[]}),bilder)
+    return speichern('diskussionen',alles=>({id:eigene,titel:w.titel,grund,...anhang(w),projekt:bezug(alles,'projekte',w.projekt),entwurf:'',person:alles.ich,zeit,beitraege:[],verlauf:[]}),bilder)
   })
   const offene=(alles,wert)=>{
     const f=finden(alles.daten,'diskussionen',wert)
@@ -127,19 +130,20 @@ export function schreibwerkzeuge(werkzeug,{v}) {
     return f
   }
   werkzeug('beitrag_schreiben',{title:'Beitrag schreiben',description:'Schreibt einen Beitrag in eine offene Diskussion. Löschen lässt er sich nicht, korrigieren mit beitrag_korrigieren.'+sehen,annotations:neu,
-    inputSchema:z.object({id,inhalt:text,antwort_auf:z.number().int().positive().optional().describe('Nummer des Beitrags aus lesen, auf den diese Antwort sich bezieht. Ohne Angabe antwortet sie auf den Ausgangsbeitrag'),dateien})},async w=>{
-    const {text:inhalt,bilder}=await anhaengen(w.inhalt,w.dateien), zeit=Date.now()
+    inputSchema:z.object({id,inhalt:text.default(''),antwort_auf:z.number().int().positive().optional().describe('Nummer des Beitrags aus lesen, auf den diese Antwort sich bezieht. Ohne Angabe antwortet sie auf den Ausgangsbeitrag'),dateien,...mitUmfrage}).strict()},async w=>{
+    const {text:inhalt,bilder}=await anhaengen(w.inhalt || w.umfrage?.titel || '',w.dateien), zeit=Date.now()
     gefuellt(inhalt)
     return speichern('diskussionen',alles=>{
       const f=offene(alles,w.id)
+      if (w.umfrage && f.vorstellung) throw new Hinweis('In Vorstellungen gibt es keine Umfragen.')
       if (w.antwort_auf) nummeriert(f.beitraege,w.antwort_auf)
-      f.beitraege.push({person:alles.ich,inhalt,zeit,anzahl:0,zustimmung:[],...w.antwort_auf && {antwortAuf:w.antwort_auf}})
+      f.beitraege.push({person:alles.ich,inhalt,zeit,anzahl:0,zustimmung:[],...anhang(w),...w.antwort_auf && {antwortAuf:w.antwort_auf}})
       f.zeit=zeit
       return f
     },bilder)
   })
-  werkzeug('stimme_setzen',{title:'Stimme setzen',description:'Stimmt auf ausdrücklichen Wunsch für oder gegen einen Beitrag oder nimmt die eigene Stimme zurück.',annotations:{...neu,idempotentHint:true},
-    inputSchema:z.object({id,beitrag:z.number().int().nonnegative().describe('Nummer der Antwort oder 0 für den Ausgangsbeitrag'),stimme:z.enum(['dafuer','dagegen','zuruecknehmen'])})},w=>speichern('diskussionen',alles=>{
+  werkzeug('stimme_setzen',{title:'Beitrag bewerten',description:'Bewertet auf ausdrücklichen Wunsch einen Beitrag positiv oder negativ oder entfernt die Bewertung. Keine Teilnahme an Umfragen.',annotations:{...neu,idempotentHint:true},
+    inputSchema:z.object({id,beitrag:z.number().int().nonnegative().describe('Nummer der Antwort oder 0 für den Ausgangsbeitrag'),stimme:z.enum(['dafuer','dagegen','zuruecknehmen'])}).strict()},w=>speichern('diskussionen',alles=>{
     const f=offene(alles,w.id), b=w.beitrag?nummeriert(f.beitraege,w.beitrag):f
     for (const [feld,wahl] of [['zustimmung','dafuer'],['ablehnung','dagegen']]) {
       if (w.stimme===wahl) {
@@ -216,12 +220,13 @@ export function schreibwerkzeuge(werkzeug,{v}) {
   })
 
   werkzeug('kommentieren',{title:'Kommentieren',description:'Kommentiert eine Aufgabe, einen Artikel oder Feedback. Für Diskussionen beitrag_schreiben nutzen. Videos sind nur bei Feedback möglich. Löschen lässt sich ein Kommentar nicht, korrigieren mit beitrag_korrigieren.'+sehen,annotations:neu,
-    inputSchema:z.object({bereich:z.enum(['aufgaben','artikel','feedback']),id,inhalt:text,dateien})},async w=>{
-    const {text:inhalt,bilder}=await anhaengen(w.inhalt,w.dateien,w.bereich==='feedback'), zeit=Date.now()
+    inputSchema:z.object({bereich:z.enum(['aufgaben','artikel','feedback']),id,inhalt:text.default(''),dateien,...mitUmfrage}).strict()},async w=>{
+    if (w.umfrage && w.bereich!=='aufgaben') throw new Hinweis('Nur Aufgabenkommentare können eine Umfrage enthalten.')
+    const {text:inhalt,bilder}=await anhaengen(w.inhalt || w.umfrage?.titel || '',w.dateien,w.bereich==='feedback'), zeit=Date.now()
     gefuellt(inhalt)
     return speichern(w.bereich,alles=>{
       const e=finden(alles.daten,w.bereich,w.id)
-      ;(e.kommentare??=[]).push({person:alles.ich,inhalt,zeit})
+      ;(e.kommentare??=[]).push({person:alles.ich,inhalt,zeit,...anhang(w)})
       return e
     },bilder)
   })
@@ -284,14 +289,14 @@ export function schreibwerkzeuge(werkzeug,{v}) {
   }))
 
   werkzeug('nachricht_senden',{title:'Nachricht senden',description:'Sendet eine private Nachricht an ein Mitglied oder eine Gruppe im Namen der angemeldeten Person. Sie lässt sich nicht zurückholen. Eine Gruppe besteht aus genau den genannten Personen. Andere Namen beginnen ein neues Gespräch.',annotations:neu,
-    inputSchema:z.object({an:z.string().min(1).describe('Name des Mitglieds, bei Gruppen alle anderen Namen, getrennt durch Kommas'),inhalt:text,dateien})},async w=>{
-    const {text:inhalt,bilder}=await anhaengen(w.inhalt,w.dateien), eigene=randomUUID(), zeit=Date.now()
+    inputSchema:z.object({an:z.string().min(1).describe('Name des Mitglieds, bei Gruppen alle anderen Namen, getrennt durch Kommas'),inhalt:text.default(''),dateien,...umfrageFeld(chatUmfragen)}).strict()},async w=>{
+    const {text:inhalt,bilder}=await anhaengen(w.inhalt || w.umfrage?.titel || '',w.dateien), eigene=randomUUID(), zeit=Date.now()
     gefuellt(inhalt)
     const {ergebnis:an,...danach}=await v.schreiben(alles=>{
       const an=gegenueber(alles,w.an), gesperrt=[an].flat().filter(name=>!alles.daten.konten.some(k=>k.name===name && k.status==='aktiv'))
       if (an===alles.ich) throw new Hinweis('Du kannst dir nicht selbst schreiben.')
       if (gesperrt.length) throw new Hinweis('Nachrichten gehen nur an aktive Mitglieder. Nicht aktiv: '+gesperrt.join(', ')+'.')
-      return {eintraege:[['nachrichten',{id:eigene,von:alles.ich,an,inhalt,zeit,gelesen:[]}]],ergebnis:an}
+      return {eintraege:[['nachrichten',{id:eigene,von:alles.ich,an,inhalt,zeit,gelesen:[],...anhang(w)}]],ergebnis:an}
     },bilder)
     return {gesendet:true,an,link:gespraeche(danach,v.ursprung).find(g=>dieselbe(g.mit,an)).link}
   })

@@ -213,3 +213,96 @@ test('Staging verändert weder die E-Mail-Auswahl noch Freigaben eines anderen D
   assert.doesNotMatch(await (await u.b('/os/verbindungen')).text(),/ki\.example\.org/)
   assert.equal(u.briefe.length,0)
 })
+
+test('Nur mit neuer Freigabe und Projektleitung darf eine KI Releases planen',async t=>{
+  const u=await starten(t)
+  const alt=await u.verbinden({schreiben:'ja'})
+  const lesen=await u.verbinden({releases:'ja'})
+  for (const app of [alt,lesen]) {
+    const {tools}=await app.c.listTools()
+    assert.ok(tools.some(w=>w.name==='roadmap'))
+    assert.ok(!tools.some(w=>w.name.startsWith('release_')))
+    assert.ok(!app.scope.includes('mitte.releases'))
+  }
+  const plan=await u.verbinden({schreiben:'ja',releases:'ja'})
+  const aufruf=async(name,w)=>{
+    const a=await plan.rufen(name,w)
+    assert.ok(!a.isError,a.content[0].text)
+    return JSON.parse(a.content[0].text)
+  }
+  await aufruf('projekt_erstellen',{titel:'MITTE OS',ziel:'Plattform',person:'ich'})
+  await aufruf('projekt_erstellen',{titel:'Forschung',ziel:'Gemeinsam lernen',person:'Kai'})
+  const w={projekt:'MITTE OS',version:'v0.4',titel:'Zusammenarbeiten'}
+  assert.ok((await plan.rufen('release_erstellen',{...w,projekt:'Forschung'})).isError)
+  const {release}=await aufruf('release_erstellen',w)
+  await aufruf('aufgabe_erstellen',{projekt:w.projekt,release:w.version,titel:'Testen'})
+  const aendern={projekt:w.projekt,id:release.id,stand:release.stand,status:'entwicklung',ziel:'Umfragen und Termine'}
+  await aufruf('release_bearbeiten',aendern)
+  assert.ok((await plan.rufen('release_bearbeiten',{...aendern,status:'pausiert'})).isError)
+  const r=JSON.parse((await lesen.rufen('roadmap')).content[0].text).releases[0]
+  assert.equal(r.status,'entwicklung')
+  assert.equal(r.offen,1)
+  assert.equal(r.offene_aufgaben[0].titel,'Testen')
+  assert.equal(r.ziel,aendern.ziel)
+})
+
+test('Umfragen per Web-MCP nur mit Freigabe und ohne Stimmabgabe, auch in Chats',async t=>{
+  const u=await starten(t)
+  const uid=randomUUID()
+  u.konten.set(uid,uid)
+  u.faktoren.add(uid)
+  await u.pool.query("INSERT INTO mitte.konto(mail,name,uid) VALUES ('pia@example.org','Pia',$1)",[uid])
+  const alt=await u.verbinden({schreiben:'ja',nachrichten:'ja'})
+  const mit=await u.verbinden({schreiben:'ja',nachrichten:'ja',umfragen:'ja'})
+  const lesen=await u.verbinden({umfragen:'ja'})
+  const aufruf=async(app,name,w)=>{
+    const a=await app.rufen(name,w)
+    assert.ok(!a.isError,name+' '+a.content[0].text)
+    return JSON.parse(a.content[0].text)
+  }
+  const altListe=(await alt.c.listTools()).tools
+  assert.ok(!altListe.some(w=>w.name.startsWith('umfrage')))
+  assert.ok(!altListe.find(w=>w.name==='diskussion_starten').inputSchema.properties.umfrage)
+  const optionen=['Samstag','Sonntag'],titel='Wann treffen wir uns?'
+  const umfrage={titel,optionen,mehrfach:true}
+  assert.ok((await alt.rufen('diskussion_starten',{titel,umfrage:{optionen}})).isError)
+  assert.ok((await lesen.c.listTools()).tools.every(w=>w.annotations.readOnlyHint))
+  const {id}=await aufruf(mit,'diskussion_starten',{titel,umfrage:{optionen}})
+  await aufruf(mit,'beitrag_schreiben',{id,umfrage:{...umfrage,ohne_namen:true}})
+  const a=await aufruf(mit,'aufgabe_erstellen',{titel:'Termin organisieren'})
+  const aufgabe=await aufruf(mit,'lesen',{bereich:'aufgaben',id:a.id})
+  await aufruf(mit,'aufgabe_bearbeiten',{id:a.id,stand:aufgabe.stand,umfrage})
+  await aufruf(mit,'kommentieren',{bereich:'aufgaben',id:a.id,umfrage})
+  for (const an of ['Kai','Kai, Pia']) await aufruf(mit,'nachricht_senden',{an,umfrage})
+  const diskussion=await aufruf(lesen,'lesen',{bereich:'diskussionen',id})
+  assert.equal(diskussion.umfrage.id,id)
+  assert.equal(diskussion.beitraege.eintraege[0].umfrage.id,'fragen/'+id+'/1')
+  assert.equal((await aufruf(alt,'lesen',{bereich:'diskussionen',id})).umfrage,undefined)
+  const gemeinsam=await aufruf(lesen,'umfragen_auflisten')
+  assert.equal(gemeinsam.gesamt,4)
+  assert.ok((await lesen.rufen('umfragen_auflisten',{bereich:'gespraeche'})).isError)
+  const privat=await aufruf(mit,'umfragen_auflisten',{bereich:'gespraeche'})
+  assert.equal(privat.gesamt,2)
+  for (const e of privat.eintraege) {
+    assert.ok((await lesen.rufen('umfrage_lesen',{id:e.id})).isError)
+    assert.equal((await aufruf(mit,'umfrage_lesen',{id:e.id})).teilnahmen,0)
+  }
+  const kai=await u.anmelden(2)
+  for (const e of gemeinsam.eintraege) {
+    assert.equal((await kai('/api/umfragen/'+e.id,{vorher:[],auswahl:[0]},2)).status,200)
+    const ergebnis=await aufruf(lesen,'umfrage_lesen',{id:e.id})
+    assert.equal(ergebnis.teilnahmen,1)
+    assert.equal(ergebnis.optionen[0].anzahl,1)
+    assert.deepEqual(ergebnis.optionen[0].personen,e.ohne_namen?undefined:['Kai'])
+    assert.ok(!('eigene' in ergebnis))
+    if (e.ohne_namen) assert.doesNotMatch(JSON.stringify(ergebnis),/Kai/)
+  }
+  await aufruf(mit,'stimme_setzen',{id,beitrag:0,stimme:'dafuer'})
+  assert.ok((await mit.rufen('umfrage_lesen',{id,auswahl:[1]})).isError)
+  assert.equal((await aufruf(mit,'umfrage_lesen',{id})).teilnahmen,1)
+  assert.ok(!(await mit.c.listTools()).tools.some(w=>w.name==='umfrage_abstimmen'))
+  const trennen=await u.post('/oauth/revoke',{client_id:u.client_id,token:mit.access_token})
+  assert.equal(trennen.status,200)
+  assert.equal(await u.gueltig(mit.access_token),false)
+  assert.ok(await u.gueltig(lesen.access_token))
+})

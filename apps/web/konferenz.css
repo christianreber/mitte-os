@@ -1,0 +1,14 @@
+:root {font:400 15px/1.5 system-ui,sans-serif;font-synthesis:none;background:#191919;color:#faf7ef}
+main {max-width:1100px;margin:auto;padding:clamp(12px,4vw,48px)}
+a {color:#b4cebf;text-decoration:none}
+h1 {font-size:clamp(23px,3vw,34px);font-weight:550;overflow-wrap:anywhere}
+p {color:#dad7cd}
+#runde {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:16px}
+#runde section {display:grid;gap:8px;align-content:center;justify-items:center;min-height:180px;padding:12px;
+  border-radius:18px;background:#282826;overflow-wrap:anywhere}
+#runde section:has(video+video) {grid-column:1/-1}
+video {width:100%;max-height:60dvh;border-radius:10px}
+button {border:0;background:#faf7ef;color:#191919;min-height:44px;padding:10px 16px;border-radius:11px;cursor:pointer;margin:8px 5px 0 0;font:inherit}
+button:disabled {opacity:.5}
+#verlassen {background:#af3325;color:white}
+#werkzeuge {padding:14px 0;position:sticky;bottom:0;background:#191919}

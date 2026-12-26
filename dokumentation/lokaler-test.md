@@ -1,6 +1,51 @@
-# MITTE OS 0.1 lokal testen
+# MITTE OS lokal testen
 
 Starte im Projektordner `npm start` und öffne [die lokale Website](http://127.0.0.1:4322/). MITTE OS liest die öffentliche Website aus dem benachbarten Ordner `../mitte/website`. Mit der Umgebungsvariable `MITTE_WEBSITE` kannst du einen anderen lokalen Website-Ordner angeben. Ohne diese Dateien erscheint eine einfache Startseite mit den Kontofunktionen. Das Testen ändert die öffentliche Website nicht.
+
+## Abstimmungen, Terminfindung und Video lokal testen
+
+Starte `node tests/roadmap-vorschau.mjs 4319 --termine` und öffne die [Startseite](http://127.0.0.1:4319/os/). Die Testkonten `kim@example.org`, `max@example.org`, `lea@example.org` und `jonas@example.org` verwenden das lokale Testpasswort `Mitte-Roadmap-2026!`. Die Vorschau läuft nur auf diesem Computer. Beim Beenden entfallen alle Testdaten.
+
+1. Vergleiche unter **Abstimmungen** das zentrale Meinungsbild mit der kurzen Umfrage zum Wochenrückblick in **Diskussionen**. Die zentrale Abstimmung braucht eine Frist. Die Ergebnisse sind unverbindlich. Ein Beschluss bleibt ein eigener Schritt.
+2. Erstelle über **Termine** oder direkt aus einer Diskussion, einer Aufgabe oder einem bestehenden Chat einen Termin. Prüfe die Namen vor dem Start. Die Auswahl ist anschließend fest. Bei Chats sind nur die Beteiligten wählbar.
+3. Antworte als Max in einem privaten Browserfenster. Vergleiche die Ansicht von Jonas, der zur Beispielrunde nicht eingeladen ist. Lege als Kim die Uhrzeit fest. Prüfe die Mailvorschau und die Kalenderdatei auch nach einer Änderung und einer Absage. Es wird keine Mail versendet. Im Kalender wird nichts automatisch eingetragen.
+4. Ein LiveKit-Server ist nur für Video nötig. Ohne Zugangsdaten sind Adresse und eigener HTTPS-Link wählbar. Für LiveKit Cloud braucht ausschließlich der lokale Server die Umgebungsvariablen `LIVEKIT_URL` (Projektadresse mit `wss://`), `LIVEKIT_API_KEY` und `LIVEKIT_API_SECRET`. Werte außerhalb des Repositories halten. Der Beitritt zur Cloud erzeugt echte Nutzung. Für den vollständig lokalen Test eine eigene LiveKit-Instanz mit zufälligem Schlüssel, ausschließlich lokaler Netzwerkschnittstelle und `ws://127.0.0.1:7880` verwenden.
+5. Öffne den bestätigten Videotermin als Kim und Max im Browser. Mikrofon und Kamera bleiben bis zur Freigabe aus. Der Einlass beginnt 15 Minuten vor dem Termin und endet 15 Minuten nach dem geplanten Ende. In der Desktop-App den Link im Browser öffnen.
+
+Die Tests `node --test tests/termine.test.mjs` und `node tests/termine-browser.mjs` prüfen die Regeln und das Zusammenspiel dreier Browserfenster ohne Cloud-Zugang. Die Terminverwaltung verwendet die lokale Datenbank. Die gemeinsame Datenbank und der Versanddienst bleiben unverändert.
+
+### LiveKit Cloud mit zwei Browserfenstern ausprobieren
+
+Lege für den Test ein eigenes [LiveKit-Projekt](https://cloud.livekit.io/projects/new) an. Falls angeboten, wähle für die Projektdaten beim Anlegen **European Union (Frankfurt)**. Hinterlege die drei Werte aus dem Projekt in einer lokalen Datei außerhalb des Repositories, die nur dein Benutzerkonto lesen darf. Verwende pro Zeile einen Namen, ein Gleichheitszeichen und den Wert. Teile die Datei und das API-Geheimnis mit niemandem.
+
+Starte aus dem Projektordner eine zweite Vorschau mit `node --env-file="$HOME/.config/mitte-os/livekit-test.env" tests/roadmap-vorschau.mjs 4320 --termine`. Öffne [Termine](http://127.0.0.1:4320/os/termine) in zwei getrennten Browserprofilen und nutze **Videoraum ausprobieren**. Erst nach dem Beitritt sollte „Verbunden · LiveKit Cloud“ erscheinen. Prüfe danach, ob beide den jeweils anderen sehen und hören. Bei der Meldung „Lokaler Test“ läuft der Anruf noch auf dem lokalen Videodienst.
+
+Die Vorschau nimmt ausschließlich Verbindungen vom eigenen Rechner an. Für Personen auf anderen Geräten ist eine gemeinsame, zugangsgeschützte Testumgebung nötig. Die lokale Vorschau mit ihren bekannten Testpasswörtern darf nicht öffentlich erreichbar sein.
+
+## Umfragen in Diskussionen, Aufgaben und Chats testen
+
+Starte `node tests/roadmap-vorschau.mjs 4318 --umfragen` und öffne die [Beispielumfrage](http://127.0.0.1:4318/os/frage/04abcde0-1234-41bc-beef-001122334456). Die erfundenen Testkonten `kim@example.org` und `max@example.org` verwenden ausschließlich hier das Passwort `Mitte-Roadmap-2026!`. Max, Lea und Jonas haben schon abgestimmt. Klicke auf **Ergebnis ansehen** und öffne eines der Profile. Öffne das zweite Konto in einem privaten Fenster. Beim Beenden der Vorschau gehen alle Eingaben verloren.
+
+1. Wähle als Kim ein Thema und stimme ab. Prüfe mit **Auswahl ändern** eine Änderung und das Zurückziehen. Bei Mehrfachauswahl bezieht sich jeder Prozentwert auf die Zahl der Teilnehmenden.
+2. Erstelle über **Diskussionen → Neue Frage → Umfrage** eine eigene Frage. Setze eine Frist und blende die Namen aus. Vergleiche beide Ergebnisse. Ohne Namensanzeige sehen Mitglieder neben der eigenen Auswahl nur die Summen. Der Dienst speichert die Auswahl pro Konto.
+3. Schließe die Diskussion ab. Beide Konten können das Ergebnis weiter ansehen. Beim Wiederöffnen ist eine Teilnahme nur vor Ablauf der Frist möglich.
+4. Wähle im Eingabefeld einer Antwort, einer Aufgabe, eines Aufgabenkommentars oder eines Chats **+ → Umfrage hinzufügen**. Gib eine eigene Frage ein. Bearbeite die Umfrage vor dem Abschicken und prüfe sie mit dem zweiten Konto. Für den Gruppenchat kannst du Lea oder Jonas hinzufügen.
+
+### Dieselbe Vorschau per MCP testen
+
+Lass die Vorschau auf Port 4318 laufen. Melde dich im Projektordner über `node apps/mcp/start.mjs anmelden http://127.0.0.1:4318` mit einem der Testkonten an. Verwende für die [lokale Verbindung](../apps/mcp/README.md#mit-testdaten-ausprobieren) einen eigenen Servernamen und die Beispieladresse mit **4318**. Bei Codex kannst du dafür folgenden Abschnitt nutzen. Ersetze den Pfad durch den tatsächlichen Projektordner.
+
+```toml
+[mcp_servers.mitte-vorschau]
+command = "node"
+args = ["/pfad/zu/mitte-os/apps/mcp/start.mjs"]
+env = { MITTE_ADRESSE = "http://127.0.0.1:4318", MITTE_UMFRAGEN = "1" }
+default_tools_approval_mode = "writes"
+```
+
+- Frage „Welche Aufgaben sind in v0.4 offen?“ und „Wer hat bei der Beispielumfrage welche Antwort gewählt?“ Vergleiche die Links mit der Vorschau.
+- Um Schreibvorgänge zu testen, ergänze im selben `env` die Werte `MITTE_SCHREIBEN = "1"` und `MITTE_RELEASES = "1"`. Plane als Kim eine neue Version. Max darf sie lesen und Aufgaben zuordnen. Das Ändern der Version muss für Max scheitern.
+- Erstelle als Kim eine Umfrage ohne Namen und stimme im Browser ab. Die KI erhält nur die Stimmenzahlen. Erst mit `MITTE_PRIVATE_UMFRAGEN = "1"` kann sie Umfragen in deinen Chats auf gesonderte Anfrage lesen. Starte die Verbindung nach jeder Änderung der Optionen neu.
 
 ## Registrierung und Anmeldung
 

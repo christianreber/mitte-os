@@ -15,7 +15,9 @@ export function freigabe({ziel,umfang,nummer},profil,mail,testbetrieb) {
       <h2>Was darf die App?</h2>
       <p>Sie kann gemeinsame Beiträge, Aufgaben, Dokumente, Projekte und Mitgliederprofile mit freiwilligen Kontaktangaben lesen. Diese Inhalte gelangen zum Anbieter.</p>
       ${umfang.includes('mitte.nachrichten')?auswahl('nachrichten','Private Nachrichten einbeziehen','Auch deine Direkt- und Gruppengespräche werden für die App zugänglich.'):''}
-      ${umfang.includes('mitte.schreiben')?auswahl('schreiben','In meinem Namen schreiben','Die App darf gemeinsame Inhalte und Stimmen ändern. Das kann E-Mails auslösen. Mit Nachrichtenzugriff darf sie auch privat schreiben.'):''}
+      ${umfang.includes('mitte.umfragen')?auswahl('umfragen','Umfragen einbeziehen','Die App darf Fragen, Ergebnisse und sichtbare Namen lesen. Mit Schreibrecht darf sie Umfragen erstellen. Für Chats braucht sie zusätzlich Nachrichtenzugriff. Abstimmen kannst nur du.'):''}
+      ${umfang.includes('mitte.schreiben')?auswahl('schreiben','In meinem Namen schreiben','Die App darf gemeinsame Inhalte ändern und Beiträge bewerten. Das kann E-Mails auslösen. Mit Nachrichtenzugriff darf sie auch privat schreiben.'):''}
+      ${umfang.includes('mitte.releases') && umfang.includes('mitte.schreiben')?auswahl('releases','Releases planen','Als Projektleitung oder Admin kannst du die App Releases anlegen und bearbeiten lassen.'):''}
       <p class="mcp-fuss">Gilt bis zu 31 Tage. Abmelden in diesem Browser beendet die Verbindung. Du kannst sie unter „MCP-Verbindungen“ jederzeit trennen.</p>
       <h2>Dein Morgenüberblick</h2>
       ${testbetrieb?'<p>Staging verschickt keine E-Mails. Du kannst den Überblick im Chat abrufen.</p>':
@@ -34,7 +36,7 @@ export function verwalten(verbindungen,ursprung) {
     <h2>Deine Verbindungen</h2>
     ${verbindungen.map(({id,ziel,rechte,bis})=>`<form class="mcp-ziel" method="post" action="/oauth/trennen">
       <strong>${host(ziel)}</strong>
-      <small>${rechte.includes('mitte.schreiben')?'Lesen und schreiben':'Nur lesen'}${rechte.includes('mitte.nachrichten')?' · inkl. Nachrichten':''} · bis ${bis.toLocaleDateString('de-DE',{timeZone:'Europe/Berlin'})}</small>
+      <small>${rechte.includes('mitte.schreiben')?'Lesen und schreiben':'Nur lesen'}${rechte.includes('mitte.nachrichten')?' · inkl. Nachrichten':''}${rechte.includes('mitte.umfragen')?' · Umfragen':''}${rechte.includes('mitte.releases') && rechte.includes('mitte.schreiben')?' · Releaseplanung':''} · bis ${bis.toLocaleDateString('de-DE',{timeZone:'Europe/Berlin'})}</small>
       <button name="id" value="${id}" aria-label="${host(ziel)} trennen">Trennen</button></form>`).join('')||'<p>Du hast noch keine App verbunden.</p>'}
     <h2>Automationen</h2><p>Erfahre morgens um 8 Uhr, was gestern passiert ist. Montags zeigt dir der Wochenbrief, wer sich vorgestellt hat, was wir erreicht haben und wo Hilfe gesucht wird. Du kannst beide E-Mails unabhängig von deiner KI-App verwalten.</p>
     <p><a href="/os/konto/benachrichtigungen">E-Mail-Rückblicke verwalten →</a></p>

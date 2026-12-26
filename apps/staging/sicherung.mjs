@@ -4,8 +4,8 @@ import { gzipSync, gunzipSync } from 'node:zlib'
 import { transaktion } from './daten.mjs'
 
 const pruefsumme=puffer=>createHash('sha256').update(puffer).digest('base64')
-// Ältere Sicherungen enthalten noch keine Bewerbungen und bleiben einlesbar.
-const spaeter=['bewerbung','bewerbungsverlauf']
+// Ältere Sicherungen enthalten noch keine Bewerbungen oder Termine und bleiben einlesbar.
+const spaeter=['bewerbung','bewerbungsverlauf','termin']
 const tabellen=['konto','eintrag','bild','hinweis',...spaeter]
 
 export function ziel(env) {

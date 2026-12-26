@@ -1,0 +1,114 @@
+#fragen-editor .eigenschaften {flex-wrap:wrap}
+#umfrage-schalter {gap:7px;min-height:30px;background:transparent;border-radius:9px;padding:5px 9px}
+#umfrage-schalter[aria-expanded=true] {color:var(--gruen);background:#16754c0d}
+#umfrage-schalter:hover {background:var(--hover)}
+.umfrage-marke {color:var(--gruen);font-weight:460}
+.umfrage {
+  min-width:0;margin:20px 0;padding:17px 19px;border:1px solid var(--linie);
+  border-radius:14px;background:#fffdf880;overflow-wrap:anywhere
+}
+.umfrage h2,.umfrage legend {font-size:14px;font-weight:550;letter-spacing:normal;margin:0}
+.umfrage legend {padding:0 6px;margin-left:-6px}
+.umfrage p.leise {margin:4px 0 15px;font-size:12px;line-height:1.55}
+#umfrage-felder {padding-top:7px}
+.wahlfeld,.wahlregeln,.wahlregeln label,.wahlkopf,.wahlkopf h2,.wahlfuss,.wahlfuss>div,.gewaehlt,.wahloption {
+  display:flex;align-items:center;gap:8px
+}
+.wahlfeld {margin-bottom:7px;flex-wrap:wrap}
+.wahlfeld .laengenhinweis {flex-basis:100%}
+.wahlfeld input[name=antwortoption],.wahlregeln input[name=frist] {
+  flex:1;background:var(--eingabe);border:1px solid var(--linie);padding:9px 10px;
+  margin:0;font:inherit;min-height:39px
+}
+.wahlfeld .symbol {flex:none;color:var(--leise)}
+.weitere-wahl {gap:6px;color:var(--gruen);min-height:32px}
+.wahlregeln {flex-wrap:wrap;gap:10px 20px;margin:12px 0;padding-top:12px;border-top:1px solid var(--linie)}
+.wahlregeln label,.umfrage .wahloption {font-size:13px;font-weight:400;margin:0}
+.wahlregeln input[type=checkbox],.umfrage .wahloption input {
+  flex:none;width:17px;height:17px;accent-color:var(--gruen);margin:0;padding:0;cursor:pointer
+}
+.wahlkopf,.wahlfuss {justify-content:space-between}
+.wahlkopf {align-items:baseline}
+.wahlkopf h2 {align-self:center}
+.wahlkopf>span:last-child,.wahlfuss>span {color:var(--leise);font-size:12px;line-height:1.45}
+.wahlkopf>span:last-child {font-variant-numeric:tabular-nums;flex:none}
+.umfrage>.wahlkopf {flex-wrap:wrap;gap:2px 12px}
+.umfrage .wahloption {
+  border:1px solid var(--linie);border-radius:9px;min-height:44px;background:var(--eingabe);
+  gap:11px;padding:10px 12px;margin:7px 0;cursor:pointer;line-height:1.55
+}
+.umfrage .wahloption:hover {border-color:var(--kontur)}
+.umfrage .wahloption:has(:checked) {border-color:var(--gruen);background:#16754c0a}
+.wahlergebnis+.wahlergebnis {margin-top:14px}
+.wahlergebnis progress {width:100%;height:6px;appearance:none;border:0;border-radius:6px;overflow:hidden;display:block;margin:6px 0;background:var(--linie)}
+.wahlergebnis progress::-webkit-progress-bar {background:transparent}
+.wahlergebnis progress::-webkit-progress-value {background:var(--gruen);border-radius:6px}
+.wahlergebnis progress::-moz-progress-bar {background:var(--gruen);border-radius:6px}
+.wahlergebnis small {display:block;margin-top:5px}
+.gewaehlt {display:inline-flex;font-size:12px;color:var(--gruen);gap:3px;margin-left:4px}
+.wahlfuss {gap:4px 12px;flex-wrap:wrap;margin-top:15px}
+.wahlfuss>div {margin-left:auto;justify-content:flex-end;flex-wrap:wrap;gap:6px 14px}
+.wahlmeldung:not(:empty) {margin-top:6px;font-size:12px;color:var(--leise)}
+@media(max-width:600px) {
+  .umfrage {padding:14px}
+  .wahlregeln {display:grid;grid-template-columns:minmax(0,1fr)}
+  .wahlregeln label:last-child {display:grid;grid-template-columns:minmax(0,1fr)}
+  .wahlfuss button,.wahlfeld button.symbol,.weitere-wahl,#umfrage-schalter {min-height:44px}
+  .wahlfeld button.symbol {width:44px}
+}
+
+.anhangwahl {background:#f0eee7;color:#58564f;border-radius:50%}
+.anhangwahl:hover,.anhangwahl:focus-visible {background:var(--aktiv)}
+.schreibleiste .anhangwahl {margin-right:5px;width:28px;height:28px}
+.anhangmenue {
+  position:fixed;inset:auto;margin:0;padding:5px;border:1px solid var(--linie);
+  width:214px;max-width:calc(100vw - 16px);border-radius:13px;
+  background:var(--eingabe);color:var(--schrift);box-shadow:0 6px 24px #22160017
+}
+.anhangmenue button {width:100%;justify-content:flex-start;gap:10px;padding:8px 10px;border-radius:8px;font-size:13px}
+.anhangmenue button:is(:hover,:focus-visible) {background:var(--hover)}
+.umfragedialog {margin:auto;box-sizing:border-box;width:min(540px,94vw);max-height:90dvh;padding:22px;border-radius:18px;border:1px solid var(--linie);background:#faf7ef;color:var(--schrift)}
+.umfragedialog::backdrop {background:#16141148}
+.umfragedialog h2 {margin:0 0 16px;font-weight:550;font-size:20px}
+.umfragedialog label {display:block}
+.umfragedialog [name=titel] {width:100%;display:block;margin:6px 0;background:var(--eingabe);border:1px solid var(--linie)}
+.umfragedialog .umfrage {background:none;border:0;padding:0;margin:16px 0}
+.umfragedialog .wahlregeln label {display:flex}
+.umfragedialog .aktionen {display:flex;justify-content:flex-end;align-items:center;gap:12px}
+.umfragefehler {color:#b2271a}
+.umfragefehler:empty {display:none}
+.umfrageanhang:not(:empty) {display:flex;align-items:center;gap:4px;padding:9px 10px 0}
+.umfrageanhang button {color:var(--gruen);font-size:13px;gap:7px;min-width:0;background:#16754c0d;padding:5px 9px;border-radius:9px}
+.umfrageanhang button:last-child {flex:none;background:none;color:var(--leise)}
+.umfrageanhang button:hover {background:var(--hover)}
+.umfrageanhang button span {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.umfrageanhang svg {flex:none}
+.umfrage .wahlkopf h2 {min-width:0;line-height:1.45}
+.umfrage .wahlkopf h2 svg {flex:none}
+.wahlkopf>span:first-child {min-width:0}
+.wahlpersonen,.wahlpersonen details[open] div {display:flex;flex-wrap:wrap;align-items:center;margin-top:8px;padding-left:4px}
+.wahlpersonen .wahlperson,.wahlpersonen summary {
+  position:relative;display:grid;place-items:center;min-width:27px;height:27px;
+  border-radius:50%;background:var(--feld);border:2px solid #fcf9f2;
+  margin-left:-5px;color:var(--leise);font-size:11px;cursor:pointer;text-decoration:none
+}
+.wahlpersonen .wahlperson .person {height:23px;width:23px;font-size:10px;margin:0}
+.wahlpersonen .wahlperson:is(:hover,:focus) {z-index:2;border-color:var(--gruen)}
+.wahlperson>span:last-child:not(.person) {display:none}
+.wahlperson:is(:hover,:focus)>span:last-child:not(.person) {
+  display:block;position:absolute;bottom:calc(100% + 5px);left:-6px;background:#1a1a1a;
+  color:#fff;padding:4px 8px;border-radius:6px;width:max-content;max-width:min(160px,43vw);
+  font-size:12px;line-height:1.45;pointer-events:none
+}
+.wahlpersonen summary {list-style:none;padding-inline:5px}
+.wahlpersonen summary::-webkit-details-marker {display:none}
+.wahlpersonen details[open] {flex-basis:100%}
+.wahlpersonen details[open] summary {margin:5px 0;width:fit-content}
+.nachricht .umfrage,.wortlaut .umfrage {margin:10px 0}
+@media(max-width:600px) {
+  .umfragedialog {padding:16px}
+  .umfragedialog .wahlregeln label:last-child {display:grid}
+  .anhangmenue button,.umfrageanhang button {min-height:44px}
+  .wahlpersonen .wahlperson,.wahlpersonen summary {min-width:34px;height:34px}
+  .wahlpersonen .wahlperson .person {width:30px;height:30px;font-size:12px}
+}

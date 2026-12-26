@@ -18,7 +18,13 @@
 
 ## Auswirkungen auf KI-Apps (MCP)
 
-<!-- Bei jeder Codeänderung ausfüllen. Was ändert sich lokal und per Link? Welche Rechte, Werkzeuge, Anleitungen und Tests wurden geprüft? Falls nichts betroffen ist, genügt eine kurze Begründung. -->
+<!-- Pflicht bei jeder Codeänderung. Auch bei unverändertem Zugang kurz begründen. -->
+
+- [ ] Lokalen MCP und Webzugang geprüft. Neue Felder, Statuswerte, Links und Automationen berücksichtigt.
+- [ ] Geänderte Werkzeuge und Anleitungen abgeglichen. Bestehende Freigaben erhalten keine zusätzlichen Rechte.
+- [ ] Falls Rechte betroffen sind, Lesen, Schreiben, private Inhalte und Widerruf mit Testkonten geprüft.
+
+<!-- Was ändert sich, was bleibt gleich und welche Tests belegen das? -->
 
 ## Hinweise zur Veröffentlichung
 

@@ -15,6 +15,12 @@ Für ein Website-Update die gewünschte veröffentlichte Fassung in `quellen/mit
 3. **Render in Frankfurt** – Den [Bauplan](../render.yaml) mit der freigegebenen Codequelle verbinden. Eine Instanz genügt für den Test. Die laufende Anmeldung bis zum zweiten Faktor liegt fünf Minuten im Arbeitsspeicher. Ein Neustart erfordert dann eine erneute Anmeldung. Die erste Anfrage nach einer Ruhephase kann im kostenlosen Tarif länger dauern.
 4. **Veröffentlichung** – Der Dienst `mitte-os-produktion-4ghk` liefert `main` für mitte.de. Cloudflare ruft ihn über die feste Adresse `mitte-os-staging-4ghk.onrender.com` auf. Nur dieser Dienst versendet E-Mails und erstellt Sicherungen. Der Dienst `mitte-os-testbetrieb-4ghk` liefert `staging` für staging.mitte.de über `mitte-os-test-4ghk.onrender.com`. Er erhält keine Zugangsdaten für E-Mail oder Sicherungen. `/gesundheit` muss „Bereit“ melden. Die Prüfung der Sicherung läuft über die Weiterleitung von mitte.de.
 
+### Termine und Video im Testbetrieb
+
+Nur der Dienst für `staging` bietet die [Terminfindung](https://staging.mitte.de/os/termine) an. Er braucht die [vierte und fünfte Datenbankerweiterung](freigabe.md). Für Video einen eigenen [LiveKit-Projektschlüssel](https://docs.livekit.io/reference/api/projects/keys/) erstellen und `LIVEKIT_URL`, `LIVEKIT_API_KEY` und `LIVEKIT_API_SECRET` direkt beim Testdienst hinterlegen. Die Adresse beginnt mit `wss://` und endet auf `.livekit.cloud`. Ohne diese drei Einstellungen lassen sich Treffen mit einem eigenen Link oder vor Ort planen. Der Dienst erzeugt den Videozugang nur für eingeladene, angemeldete Mitglieder. Nur die Raumseite erlaubt die Freigabe von Kamera, Mikrofon und Bildschirm.
+
+„Termin finden“ öffnen, Personen und Zeiten wählen und anschließend einen Vorschlag bestätigen. Die Eingeladenen sehen ihn unter „Termine“. Der Raum öffnet 15 Minuten vor Beginn. Die Kalenderdatei enthält einen Link zu Staging, keine Zugangsdaten. Die E-Mail ist eine Vorschau. Die bisherige Sicherung auf `main` erfasst die neue Termintabelle erst nach Übernahme des Sicherungscodes. Für den Test nur entbehrliche Termine verwenden. Beiträge mit Umfragen sind auch auf mitte.de als gewöhnliche Beiträge sichtbar.
+
 ### Einstellungen bei Render
 
 Render ergänzt bei diesem Bauplan die Dienstnamen um `-4ghk`. In der Datei stehen die Namen ohne diesen Zusatz, auch bei den sechs Verweisen über `fromService`. Vergleiche vor einem Abgleich die Namen im Dashboard, die Dienstkennungen, beide festen Adressen und die Tarife. Brich ab, wenn die Vorschau bei einer Umbenennung Dienste anlegen, ersetzen oder entfernen würde.
@@ -90,6 +96,8 @@ Nach der Registrierung geht es direkt zur Einrichtung der Authenticator-App. Nac
 ## KI-Apps über MCP verbinden
 
 Die [Anleitung für Mitglieder](../apps/mcp/README.md) beschreibt beide Wege. Die Webanbindung teilt die bestehende Anwendung, Anmeldung und Datenbank. Die KI-App erhält nach der Freigabe im Browser einen eigenen befristeten Zugang über OAuth. Beide Domains verlangen getrennte Freigaben.
+
+Bestehende Verbindungen behalten ihre bisherigen Rechte. Für Umfragen braucht die App `mitte.umfragen`, in Chats zusätzlich `mitte.nachrichten`. Schreiben setzt `mitte.schreiben` voraus. Zum Planen von Releases müssen auch `mitte.releases` und die passende Rolle vorliegen. Die Rechte liegen in den vorhandenen Listen pro App und Verbindung. Bei einer erneuten Freigabe mit einer älteren App-Registrierung kann eine neue Registrierung nötig sein. Die Umfragedaten benötigen die [vierte Datenbankerweiterung](freigabe.md).
 
 1. Vor dem ersten Start das gemeinsame Schema einmal ergänzen. In einer Transaktion nur den Abschnitt ab `-- MCP-Verbindungen` aus [schema.sql](../apps/staging/schema.sql) und anschließend den Block ab `GRANT SELECT, INSERT, UPDATE, DELETE ON mitte.mcp_programm` aus [zugriffsrechte.sql](../apps/staging/zugriffsrechte.sql) anwenden. Die bestehende Rolle bleibt erhalten. Der Start prüft alle drei Tabellen.
 2. Auf Staging den Dienst und die [Weiterleitung](../apps/staging/weiterleitung.mjs) gemeinsam aktualisieren. Im Livebetrieb gehört die Weiterleitung zur Website (`website/worker.mjs` im Repository mitte.de). Nur die Maschinenrouten für `/mcp`, Registrierung, Token und Metadaten übernehmen die Autorisierung der App. Sie erhalten keine Sitzungscookies. Die Freigabe verwendet die eigene Browsersitzung.

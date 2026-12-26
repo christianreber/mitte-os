@@ -1,13 +1,14 @@
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/server'
 import { mcpDienst } from '../mcp/dienst.mjs'
 import { Hinweis } from '../mcp/sitzung.mjs'
-import { laden, speichern, persoenlichSpeichern, bildLesen } from './daten.mjs'
+import { umfrageOrt } from '../api/umfragen.mjs'
+import { umfrageErgebnis, laden, speichern, persoenlichSpeichern, bildLesen } from './daten.mjs'
 import { morgenueberblick } from './rueckblick.mjs'
 import { pruefe } from './regeln.mjs'
 
 // Nur ausdrücklich freigegebene Werkzeuge. Neue lokale Funktionen, Dateipfade,
 // Einladungen und die Kontoverwaltung werden niemals automatisch veröffentlicht.
-const lesenErlaubt=['ueberblick','auflisten','lesen','suchen','medium_lesen','bibliothek_suchen',
+const lesenErlaubt=['roadmap','ueberblick','auflisten','lesen','suchen','medium_lesen','bibliothek_suchen',
   'quelle_vorschlagen','aufrufe_lesen','automationen','morgenueberblick']
 const schreibenErlaubt=['aufgabe_erstellen','aufgabe_bearbeiten','projekt_erstellen','projekt_bearbeiten',
   'diskussion_starten','beitrag_schreiben','stimme_setzen','diskussion_verfolgen','diskussion_umschalten',
@@ -17,9 +18,16 @@ const schreibenErlaubt=['aufgabe_erstellen','aufgabe_bearbeiten','projekt_erstel
 function arbeitsbereich({pool,profil,versand,speicher,senden,ursprung}) {
   const schreiben=profil.rechte.includes('mitte.schreiben')
   const privat=profil.rechte.includes('mitte.nachrichten')
+  const umfragen=profil.rechte.includes('mitte.umfragen')
+  const releases=profil.rechte.includes('mitte.releases')
   const erlaubt=new Set(lesenErlaubt)
+  if (umfragen) {
+    erlaubt.add('umfragen_auflisten')
+    erlaubt.add('umfrage_lesen')
+  }
   if (schreiben) {
     for (const name of schreibenErlaubt) erlaubt.add(name)
+    if (releases) for (const name of ['release_erstellen','release_bearbeiten']) erlaubt.add(name)
     if (privat) for (const name of ['nachricht_senden','nachrichten_gelesen']) erlaubt.add(name)
   }
   async function stand() {
@@ -33,6 +41,8 @@ function arbeitsbereich({pool,profil,versand,speicher,senden,ursprung}) {
   const v={
     ursprung,lesen:stand,vergessen(){},
     async holen(pfad,{method='GET',body}={}) {
+      const ort=umfragen && method==='GET' && umfrageOrt(pfad)
+      if (ort) return Response.json(await umfrageErgebnis(pool,profil,ort.id,undefined,ort.bereich,ort.nr))
       if (pfad==='/api/morgen' && method==='GET') return Response.json(await morgenueberblick(pool))
       if (method==='GET' && /^\/api\/bilder\/[a-f0-9]{16}$/.test(pfad)) {
         const bild=await bildLesen(pool,profil,pfad.split('/').at(-1),speicher,privat)
@@ -59,7 +69,7 @@ function arbeitsbereich({pool,profil,versand,speicher,senden,ursprung}) {
       return {...alles,ergebnis,nummern:nummern||{}}
     }
   }
-  return {v,nurLesen:!schreiben,erlaubt,privat}
+  return {v,nurLesen:!schreiben,erlaubt,privat,umfragen,releases,privateUmfragen:privat}
 }
 
 export async function mcpAnfrage(req,res,body,kontext) {

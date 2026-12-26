@@ -1,3 +1,4 @@
+import { umfrage, umfragePruefen } from '../api/umfragen.mjs'
 import { nachricht, neueNachrichtGueltig } from '../api/nachrichten.mjs'
 import { geplant, projektstatusGueltig } from '../api/projektstatus.mjs'
 import { releases, releaseplanungPruefen } from '../api/releaseplanung.mjs'
@@ -18,7 +19,8 @@ const inhalt=z.string().max(100000)
 const zeit=z.number().int().positive().max(8640000000000000)
 const textfassung=z.strictObject({person,inhalt:inhalt.min(1),zeit})
 const kommentar=textfassung.extend({bearbeitet:z.literal(true).optional()})
-const beitrag=kommentar.extend({anzahl:z.literal(0),zustimmung:z.array(person),ablehnung:z.array(person).optional(),antwortAuf:z.number().int().positive().optional()})
+const kommentarMitUmfrage=kommentar.extend({umfrage:umfrage.optional()})
+const beitrag=kommentarMitUmfrage.extend({anzahl:z.literal(0),zustimmung:z.array(person),ablehnung:z.array(person).optional(),antwortAuf:z.number().int().positive().optional()})
 const schritt=z.strictObject({person:z.string().min(1).max(100),zeit,abgeschlossen:z.boolean().optional(),
   ergebnis:z.string().trim().min(1).max(500).optional(),grund:inhalt.optional()})
 const projektsymbol=z.enum(['projekte','maske','code','produkt','forschung','vergleich','daten','wolke',
@@ -31,10 +33,10 @@ const formate={
     team:optionalerBezug.default(''),phase:z.number().int().default(geplant),frage:bezug,releases:releases.optional()}),
   dokumente:z.strictObject({id,fassungen:z.array(textfassung.extend({id,titel})).min(1),
     kommentare:z.array(kommentar).optional()}),
-  aufgaben:z.strictObject({id,nummer:z.number().int().positive(),titel,inhalt,person,erstelltVon:person,projekt:optionalerBezug,
+  aufgaben:z.strictObject({id,umfrage:umfrage.optional(),nummer:z.number().int().positive(),titel,inhalt,person,erstelltVon:person,projekt:optionalerBezug,
     prioritaet:z.enum(['hoch','normal','niedrig']),status:z.enum(['offen','arbeit','fertig','abgelehnt']),release:optionalerBezug.optional(),
-    fertig:z.boolean(),hilfe:hilfe.optional(),frage:bezug,kommentare:z.array(kommentar)}),
-  fragen:z.strictObject({id,titel,grund:inhalt,vorstellung:z.literal(true).optional(),projekt:optionalerBezug,person,zeit,entwurf:z.literal(''),
+    fertig:z.boolean(),hilfe:hilfe.optional(),frage:bezug,kommentare:z.array(kommentarMitUmfrage)}),
+  fragen:z.strictObject({id,titel,umfrage:umfrage.optional(),grund:inhalt,vorstellung:z.literal(true).optional(),projekt:optionalerBezug,person,zeit,entwurf:z.literal(''),
     verlauf:z.array(schritt),beitraege:z.array(beitrag),zustimmung:z.array(person).optional(),ablehnung:z.array(person).optional()}),
   feedback:z.strictObject({id,titel,person,zeit,art:z.enum(['fehler','wunsch']),inhalt:inhalt.min(1),
     erledigt:z.boolean(),kommentare:z.array(kommentar)}),
@@ -102,6 +104,7 @@ function fragePruefen(f,alt,profil) {
 
 export function validieren(bereich,wert,alt,daten,profil) {
   const e=formate[bereich].parse(wert)
+  if (['fragen','aufgaben','nachrichten'].includes(bereich)) umfragePruefen(e,alt,profil,bereich)
   const ich=profil.name
   const admin=profil.verwaltung
   const bekannt=n=>daten.konten.some(k=>k.name===n)

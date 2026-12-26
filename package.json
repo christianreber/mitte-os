@@ -10,7 +10,7 @@
     "staging": "node apps/staging/start.mjs",
     "sicherung:pruefen": "node apps/staging/wiederherstellen.mjs",
     "test:staging": "node --test tests/*.staging.mjs",
-    "test:browser": "node tests/browser.mjs && node tests/gemeinschaft.mjs && node tests/bewerbungen.mjs && node tests/dialog.mjs && node tests/passkey.mjs && node tests/mcp-browser.mjs",
+    "test:browser": "node tests/browser.mjs && node tests/gemeinschaft.mjs && node tests/termine-browser.mjs && node tests/bewerbungen.mjs && node tests/dialog.mjs && node tests/passkey.mjs && node tests/mcp-browser.mjs",
     "test": "node --test tests/*.test.mjs"
   },
   "dependencies": {
@@ -20,6 +20,8 @@
     "@simplewebauthn/server": "14.2.1",
     "@supabase/supabase-js": "2.121.0",
     "file-type": "22.4.0",
+    "livekit-client": "2.26.3",
+    "livekit-server-sdk": "2.21.0",
     "pg": "8.23.1",
     "postal-mime": "4.3.0",
     "qrcode": "1.5.4",

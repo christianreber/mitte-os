@@ -117,6 +117,17 @@ test('Nur lesen bietet keine schreibenden Werkzeuge an',async t=>{
   }
 })
 
+test('Jedes lokale MCP-Werkzeug hat einen Eintrag in der öffentlichen Anleitung',async t=>{
+  const konfiguration=await ordner(t)
+  const {client}=await mcp(t,'http://127.0.0.1:9',konfiguration,{
+    MITTE_SCHREIBEN:'1',MITTE_RELEASES:'1',MITTE_UMFRAGEN:'1',MITTE_PRIVATE_UMFRAGEN:'1'
+  })
+  const text=await readFile(new URL('../apps/mcp/README.md',import.meta.url),'utf8')
+  const tabelle=text.split('## Was der lokale Agent kann')[1].split('Du musst dir')[0]
+  const namen=[...tabelle.matchAll(/`([a-z_]+)`/g)].map(t=>t[1])
+  assert.deepEqual(namen.sort(),(await client.listTools()).tools.map(w=>w.name).sort())
+})
+
 test('Alle Bereiche lassen sich finden, filtern und lesen',async t=>{
   const u=await starten(t)
   await u.anmelden()
@@ -297,6 +308,22 @@ test('Eigene Beiträge lassen sich gezielt schreiben und korrigieren',async t=>{
   }
 })
 
+test('KI-Apps können weiterhin antworten und Beiträge bewerten, ohne Umfragestimmen zu erhalten oder zu ändern',async t=>{
+  const u=await starten(t)
+  const {daten,version}=await u.stand()
+  const id=randomUUID(),umfrage={optionen:['Vormittags','Nachmittags'],mehrfach:false,ohneNamen:true,frist:null}
+  daten.fragen.unshift({id,umfrage,titel:'Wann treffen wir uns?',person:u.konto.name,grund:'',zeit:Date.now(),projekt:'',entwurf:'',verlauf:[],beitraege:[]})
+  assert.equal((await u.schreiben(daten,version)).status,200)
+  await u.anmelden()
+  const {rufen}=await mcp(t,u.ort,u.konfiguration,{MITTE_SCHREIBEN:'1'})
+  await rufen('beitrag_schreiben',{id,inhalt:'Ich kann an beiden Terminen.'})
+  await rufen('stimme_setzen',{id,beitrag:0,stimme:'dafuer'})
+  const f=await rufen('lesen',{bereich:'diskussionen',id})
+  assert.equal(f.eigene_stimme,'dafuer')
+  assert.equal(f.umfrage,undefined)
+  assert.deepEqual((await u.stand()).daten.fragen.find(f=>f.id===id).umfrage,umfrage)
+})
+
 test('Diskussionen lassen sich merken und abonnieren',async t=>{
   const u=await starten(t)
   await u.anmelden()
@@ -367,4 +394,82 @@ test('Die Bibliothek funktioniert online und mit der mitgelieferten Fassung',asy
   assert.ok(gesamt>50)
   assert.match(hinweis,/Offline/)
   await assert.rejects(offline.besuche(),/nicht erreichbar/)
+})
+
+test('Roadmap mit offenen Aufgaben, stabiler Zuordnung und Schutz vor veralteten Änderungen',async t=>{
+  const u=await starten(t)
+  await u.anmelden()
+  const {rufen,scheitert}=await mcp(t,u.ort,u.konfiguration,{MITTE_SCHREIBEN:'1',MITTE_RELEASES:'1'})
+  const projekt='Plattform',auftrag={projekt,version:'v0.4',titel:'Besser zusammenarbeiten'}
+  const {release}=await rufen('release_erstellen',auftrag)
+  assert.equal(release.status,'geplant')
+  await scheitert('release_erstellen',auftrag,/bereits/)
+  await scheitert('release_erstellen',{...auftrag,version:'v0.5',datum:'2027-02-29'},/./)
+  const {id}=await rufen('aufgabe_erstellen',{projekt,titel:'Termin finden',release:release.version})
+  const lesen=()=>rufen('roadmap',{projekt})
+  const plan=await lesen()
+  assert.equal(plan.releases[0].offene_aufgaben[0].link,u.ort+'/os/aufgabe/'+id)
+  assert.equal(plan.link,u.ort+'/os/aufgaben/roadmap/werkstatt')
+  assert.equal(plan.releases[0].gesamt,1)
+  const aendern={projekt,id:release.id,stand:release.stand,status:'entwicklung',datum:'2027-03-01',version:'v0.4.1'}
+  await rufen('release_bearbeiten',aendern)
+  await scheitert('release_bearbeiten',{...aendern,status:'pausiert'},/geändert/)
+  assert.equal((await rufen('lesen',{bereich:'aufgaben',id})).release,'v0.4.1')
+  await rufen('aufgabe_bearbeiten',{id,status:'fertig'})
+  const nachher=(await lesen()).releases[0]
+  assert.equal(nachher.erledigt,1)
+  assert.equal(nachher.offen,0)
+  assert.equal(nachher.datum,aendern.datum)
+  await rufen('aufgabe_bearbeiten',{id,status:'abgelehnt'})
+  assert.equal((await lesen()).releases[0].gesamt,0)
+  const alt=await mcp(t,u.ort,u.konfiguration,{MITTE_SCHREIBEN:'1'})
+  assert.equal((await alt.rufen('roadmap',{projekt})).releases.length,1)
+  await assert.rejects(alt.roh('release_erstellen',auftrag),/not found/)
+})
+
+test('Umfragen über den lokalen MCP in allen sechs Bereichen und mit getrennten Freigaben',async t=>{
+  const u=await starten(t)
+  await u.anmelden()
+  const {rufen,scheitert,client}=await mcp(t,u.ort,u.konfiguration,{MITTE_SCHREIBEN:'1',MITTE_UMFRAGEN:'1',MITTE_PRIVATE_UMFRAGEN:'1'})
+  const optionen=['Berlin','Hamburg'],frist=new Date(Date.now()+3600000).toISOString()
+  const umfrage={optionen,titel:'Wo treffen wir uns?',mehrfach:true}
+  const {id}=await rufen('diskussion_starten',{titel:'Erster Termin?',umfrage:{optionen,frist}})
+  await rufen('beitrag_schreiben',{id,umfrage})
+  const a=await rufen('aufgabe_erstellen',{titel:'Orte vergleichen',umfrage})
+  await rufen('kommentieren',{bereich:'aufgaben',id:a.id,umfrage:{...umfrage,ohne_namen:true}})
+  for (const an of ['Lea Wagner','Lea Wagner, Jonas Weber']) await rufen('nachricht_senden',{an,umfrage})
+  assert.equal((await rufen('umfragen_auflisten',{frist_bis:frist})).gesamt,1)
+  const liste=await rufen('umfragen_auflisten')
+  assert.equal(liste.gesamt,4)
+  assert.equal(liste.eintraege[0].id,id)
+  const chats=await rufen('umfragen_auflisten',{bereich:'gespraeche'})
+  assert.equal(chats.gesamt,2)
+  assert.ok(chats.eintraege.every(e=>e.link.startsWith(u.ort+'/os/nachrichten/')))
+  for (const e of [...liste.eintraege,...chats.eintraege]) {
+    const ergebnis=await rufen('umfrage_lesen',{id:e.id})
+    assert.equal(ergebnis.teilnahmen,0)
+    assert.deepEqual(ergebnis.optionen.map(w=>w.text),optionen)
+    assert.equal('personen' in ergebnis.optionen[0],!e.ohne_namen)
+  }
+  assert.ok(!(await client.listTools()).tools.some(w=>w.name==='umfrage_abstimmen'))
+  await scheitert('umfrage_lesen',{id,auswahl:[0]},/./)
+  await scheitert('umfrage_lesen',{id:'../morgen'},/gefunden/)
+  await scheitert('aufgabe_bearbeiten',{id:a.id,umfrage},/bereits/)
+  await scheitert('kommentieren',{bereich:'artikel',id:a.id,umfrage},/Aufgabenkommentare/)
+  await scheitert('beitrag_schreiben',{id,umfrage:{...umfrage,frist:'2020-01-01T10:00:00Z'}},/Zukunft/)
+  await scheitert('beitrag_schreiben',{id,umfrage:{...umfrage,optionen:['Ja',' ja ']}},/./)
+  await rufen('diskussion_umschalten',{id,abgeschlossen:true})
+  assert.equal((await rufen('umfragen_auflisten')).gesamt,2)
+  assert.equal((await rufen('umfragen_auflisten',{status:'beendet'})).gesamt,2)
+  const nurGemeinsam=await mcp(t,u.ort,u.konfiguration,{MITTE_UMFRAGEN:'1',MITTE_SCHREIBEN:'1'})
+  await nurGemeinsam.scheitert('umfrage_lesen',{id:chats.eintraege[0].id},/gefunden/)
+  await nurGemeinsam.scheitert('nachricht_senden',{an:'Lea Wagner',umfrage},/./)
+  const nachricht=async app=>(await app('lesen',{bereich:'gespraeche',id:'Lea Wagner'})).nachrichten.eintraege.at(-1)
+  assert.equal((await nachricht(nurGemeinsam.rufen)).umfrage,undefined)
+  assert.ok((await nachricht(rufen)).umfrage.id.startsWith('nachrichten/'))
+  const alt=await mcp(t,u.ort,u.konfiguration,{MITTE_SCHREIBEN:'1'})
+  await assert.rejects(alt.roh('umfragen_auflisten'),/not found/)
+  await alt.scheitert('nachricht_senden',{an:'Lea Wagner',inhalt:'Keine Nachricht',umfrage},/./)
+  assert.ok(!(await alt.rufen('automationen')).vorschlaege.some(v=>v.auftrag.includes('umfragen_auflisten')))
+  assert.ok((await rufen('automationen')).vorschlaege.some(v=>v.auftrag.includes('umfragen_auflisten')))
 })

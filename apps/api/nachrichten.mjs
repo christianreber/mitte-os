@@ -1,10 +1,11 @@
+import {umfrage} from './umfragen.mjs'
 import { isDeepStrictEqual as gleich } from 'node:util'
 import { z } from 'zod'
 
 const person=z.string().min(1).max(48)
 // Alte lokale Direktnachrichten haben noch keine Kennung.
 export const nachricht=z.strictObject({
-  id:z.uuid().optional(),an:z.union([person,z.array(person).min(2)]),von:person,
+  id:z.uuid().optional(),umfrage:umfrage.optional(),an:z.union([person,z.array(person).min(2)]),von:person,
   zeit:z.number().int().positive().max(8640000000000000),
   inhalt:z.string().min(1).max(100000),gelesen:z.array(person).max(1)
 })

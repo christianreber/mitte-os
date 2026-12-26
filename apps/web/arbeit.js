@@ -33,6 +33,7 @@ function vorbereiten() {
 const bereiche = {
   start:['Start','start'], neuigkeiten:['Changelog','verlauf'],
   projekte:['Projekte','projekte'], aufgaben:['Aufgaben','aufgaben'],
+  abstimmungen:['Abstimmungen','vergleich'], termine:['Termine','kalender'],
   fragen:['Diskussionen','diskussion'], entscheidungen:['Entscheidungen','entscheidung'], nachrichten:['Nachrichten','post'], wissen:['Dokumentation','buch'],
   mitglieder:['Mitglieder','team'], feedback:['Feedback','chat'], teams:['Teams','teams']
 }
@@ -161,6 +162,8 @@ function aufgabenseite() {
     `<div class="metadaten eigenschaften">${aufgabenFelder(a)}</div>
     ${a.hilfe?`<section class="hilfeangabe" ${a.fertig || a.status==='abgelehnt'?'hidden':''}><strong>Hier wird Unterstützung gesucht</strong><small>${kontaktdaten(a.hilfe)}</small></section>`:''}
     ${a.inhalt?beitraege.lesen(a.inhalt):knopf('aufgabe','Beschreibung hinzufügen',a.id,'weiter')}
+    ${umfragen.rahmen(a,'aufgaben/'+a.id)}
+    ${termine.bezug('aufgabe',a)}
     ${ursprung?`<a class="weiter ursprung" href="/os/${beschluss(ursprung)?'entscheidung':'frage'}/${ursprung.id}">Zur Begründung ${icon('rechts',16)}</a>`:''}
     ${diskussionsverlauf(a.kommentare)}`
 }

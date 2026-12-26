@@ -72,7 +72,7 @@ function einstieg() {
   if (bereich==='entscheidung' && findeFrage(nummer) && beschluss(findeFrage(nummer))) return quelle
   if (bereich==='teams' && daten.teams.some(t=>t.id===nummer)) return quelle
   if (quelle==='posteingang' || quelle==='posteingang/ungelesen') return 'start'
-  return ['start','projekte','teams','mitglieder'].includes(quelle)?quelle:''
+  return ['start','abstimmungen','projekte','teams','mitglieder'].includes(quelle)?quelle:''
 }
 function mitEinstieg(ziel,quelle=einstieg()) {
   return quelle?ziel+'?aus='+quelle:ziel
@@ -134,7 +134,7 @@ function navigationspfad() {
   }
   if (seite==='entwurf') return [...(pfad.length?pfad:[[projekt.titel,'projekt/agenten'],['Entwürfe','projekt/agenten/entwuerfe']]),[beispiele[id][reiter][0]]]
   if (seite==='entscheidung') return [...von('Entscheidungen','entscheidungen'),[beschluss(frage).ergebnis]]
-  if (seite==='frage' && id==='neu') return [...von('Diskussionen','fragen'),[reiter==='vorstellungen'?'Vorstellung':'Neue Frage']]
+  if (seite==='frage' && id==='neu') return [...von('Diskussionen','fragen'),[reiter==='vorstellungen'?'Vorstellung':einstieg()==='abstimmungen'?'Neue Abstimmung':'Neue Frage']]
   if (seite==='beschluss') {
     const b=beschluss(frage)
     const basis=b?von('Entscheidungen','entscheidungen'):von('Diskussionen','fragen')
@@ -323,7 +323,7 @@ function menueZiel() {
   if (seite==='entwurf' || quelle==='entwurf') return 'projekt/agenten'
   if (quelle==='projekt') return 'projekt/'+nummer
   if (seite==='teams' && id) return 'teams/'+id
-  if (quelle==='entscheidung') return 'entscheidungen'
+  if (seite==='entscheidungen' || seite==='entscheidung' || quelle==='entscheidung' || quelle==='abstimmungen' || frage?.umfrage?.zentral) return 'abstimmungen'
   if (quelle==='frage') return 'fragen'
   const bereich = {
     beschluss:frage && beschluss(frage)?'entscheidungen':'fragen',frage:'fragen',
@@ -344,7 +344,7 @@ function leisteAufbauen(navigation,konto) {
     <button class="suche" data-aktion="suche" aria-haspopup="dialog" aria-keyshortcuts="Meta+k Control+k" title="Suchen und Befehle" aria-label="Suchen und Befehle · ⌘ K">${icon('suche',16)} <kbd>⌘ K</kbd></button>
     ${taste('menue','seite','Seitenleiste schließen')}</div>
     <div class="gruppen">
-      <nav aria-label="Arbeitsbereich">${['start','aufgaben','fragen','entscheidungen','wissen','mitglieder','feedback'].map(ziel=>eintrag(ziel)).join('')}</nav>
+      <nav aria-label="Arbeitsbereich">${['start','aufgaben','fragen','abstimmungen',...(konto.konferenz?['termine']:[]),'wissen','mitglieder','feedback'].map(ziel=>eintrag(ziel)).join('')}</nav>
       ${rubrik('projekte','projekt','Neues Projekt')}
       ${rubrik('teams','team-neu','Team erstellen')}
     </div>

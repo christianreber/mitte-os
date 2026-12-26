@@ -334,7 +334,8 @@ const gemeinsam = (() => {
     return `<div class="nachricht" data-nachricht="${text(m.id||'')}">
       <div>
         ${profilverweis(m.von,m.von === profil().name ? 'Du' : text(m.von))} <time datetime="${zeit.toISOString()}">${tag}${uhr}</time>
-        ${beitraege.lesen(m.inhalt)}
+        ${m.umfrage && m.inhalt===m.umfrage.titel?'':beitraege.lesen(m.inhalt)}
+        ${umfragen.rahmen(m,'nachrichten/'+m.id)}
       </div>
     </div>`
   }
@@ -372,7 +373,7 @@ const gemeinsam = (() => {
     const feld = `<textarea name="inhalt" aria-label="${g ? 'Nachricht an '+text(g.name) : 'Nachricht'}" placeholder="Nachricht schreiben …" rows="1" required>${text(eingabe.inhalt || '')}</textarea>`
     const senden = `<button type="submit" class="primaer" aria-label="Senden" title="Senden (⌘ oder Strg + Eingabe)" ${eingabe.inhalt?.trim() && (g || eingabe.an?.length)?'':'disabled'}>${icon('hoch',17)}</button>`
     return kopf(g ? text(g.name) : 'Neue Nachricht', g ? '' : knopf('nachricht-abbrechen','Abbrechen','','weiter')) +
-      `<div class="unterhaltung">
+      `${g?termine.chat(g):''}<div class="unterhaltung">
         ${g?.start ? gruppeZeigen(g) : ''}
         ${g ? `<div id="nachrichtenverlauf" role="log" aria-label="Verlauf" tabindex="0">${g.verlauf.map(nachricht).join('') || '<p class="leer">Schreibe die erste Nachricht.</p>'}</div>` : ''}
         <form id="direktnachricht" data-ziel="${ziel}">
@@ -453,12 +454,13 @@ const gemeinsam = (() => {
       }
       zeigeEnde()
       verlauf.addEventListener('load', zeigeEnde, true)
+      verlauf.addEventListener('umfragengroesse',zeigeEnde)
       gelesen()
     }
     const auswahl = new Set(nachrichtentwuerfe.get(key)?.an || [])
     function merken() {
       nachrichtentwuerfe.set(key, {an:[...auswahl],inhalt:inhalt.value})
-      formular.querySelector('[type=submit]').disabled = !inhalt.value.trim() || (an && !auswahl.size)
+      formular.querySelector('[type=submit]').disabled = (!inhalt.value.trim() && !umfrageanhaenge.holen(formular)) || (an && !auswahl.size)
     }
     if (an) {
       const zeile = formular.querySelector('.ausgewaehlt')
@@ -506,12 +508,14 @@ const gemeinsam = (() => {
     formular.onsubmit = e => {
       e.preventDefault()
       e.stopPropagation()
-      if (key !== schluessel(ziel) || !inhalt.value.trim()) return
+      const umfrage=umfrageanhaenge.holen(formular)
+      if (key !== schluessel(ziel) || (!inhalt.value.trim() && !umfrage) || !umfrageanhaenge.pruefen(formular)) return
       const namen = an ? [...auswahl] : gespraeche().find(g=>g.ziel===ziel)?.an
       if (!namen?.length) return hinweis('Bitte wähle mindestens ein Mitglied aus.')
       if (!namen.every(mitgliedskonto)) return hinweis('Eine Person ist nicht mehr aktiv. Bitte prüfe die Auswahl.')
       const m = {id:neuId(),von:profil().name,an:namen.length===1?namen[0]:namen,
-        inhalt:inhalt.value.trimEnd(),zeit:Date.now(),gelesen:[]}
+        inhalt:inhalt.value.trimEnd() || umfrage.titel,zeit:Date.now(),gelesen:[],...umfrage && {umfrage}}
+      umfrageanhaenge.entfernen(formular)
       daten.nachrichten.push(m)
       nachrichtentwuerfe.delete(key)
       sichern()
@@ -530,6 +534,7 @@ const gemeinsam = (() => {
         ersetzeSeite(wert === 'neu' ? einstieg() || 'teams' : mitEinstieg('teams/' + wert))
         break
       case 'nachricht-abbrechen':
+        umfrageanhaenge.entfernen($('#direktnachricht'))
         nachrichtentwuerfe.delete(schluessel('nachrichten/neu'))
         ersetzeSeite('nachrichten')
         break

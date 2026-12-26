@@ -7,7 +7,7 @@ import { seite } from './zugang.mjs'
 
 const neu=()=>randomBytes(32).toString('base64url')
 const hash=wert=>createHash('sha256').update(wert).digest('base64url')
-const rechte=['mitte.lesen','mitte.schreiben','mitte.nachrichten','offline_access']
+const rechte=['mitte.lesen','mitte.schreiben','mitte.nachrichten','mitte.umfragen','mitte.releases','offline_access']
 const verfahren=['none','client_secret_post','client_secret_basic']
 const uniq=(p)=>{
   pruefe(new Set(p.keys()).size===p.size)
@@ -106,6 +106,7 @@ export function mcpZugang({pool,ursprung,konto,testbetrieb}) {
     if (f.aktion==='abbrechen') ziel.searchParams.set('error','access_denied')
     else {
       const wahl=a.umfang.filter(r=>r==='mitte.lesen' || r==='offline_access' || f[r.slice(6)]==='ja')
+        .filter(r=>r!=='mitte.releases' || (a.umfang.includes('mitte.schreiben') && f.schreiben==='ja'))
       const code=neu()
       await transaktion(pool,async db=>{
         const {rows:[k]}=await db.query('SELECT persoenlich FROM mitte.konto WHERE id=$1 FOR UPDATE',[profil.id])
