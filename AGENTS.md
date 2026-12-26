@@ -15,6 +15,10 @@ Diese Regeln gelten für das gesamte Repository. Lies vor einer Änderung die [A
 - Nutze dieselben Geschäftsregeln wie die Oberfläche. Gib neue Funktionen und Daten nur nach bewusster Entscheidung frei. Prüfe Leserechte, Schreiben und private Nachrichten getrennt. Bestehende Freigaben dürfen durch eine Änderung keine zusätzlichen Rechte erhalten.
 - Passe bei Bedarf Werkzeuge, Beschreibungen, Beispiele und Tests gemeinsam an. Prüfe erlaubte und verweigerte Zugriffe sowie den Widerruf mit erfundenen Daten. Teste bei Änderungen an der Webanbindung auch die Weiterleitung auf beiden Domains.
 
+## Schrift und Lesbarkeit
+
+- Beachte bei Änderungen der Oberfläche die [Regeln zur Schrift](CONTRIBUTING.md#schrift-im-arbeitsbereich). Übernimm für Listentitel die gemeinsame Schriftstärke und prüfe im Browser, dass die künstliche Verdickung ausgeschaltet bleibt.
+
 ## Vor der Übergabe
 
 - Prüfe den Erfolgsfall, fehlende Rechte, wiederholte Eingaben und eine unterbrochene Verbindung. Prüfe bei gemeinsamen Daten auch zwei gleichzeitig geöffnete Fenster und die vorherige Client-Version.
