@@ -62,7 +62,7 @@ export function auszug(inhalt,name) {
   return {text,anhang}
 }
 
-const status={offen:'Offen',arbeit:'In Arbeit',fertig:'Erledigt'}
+const status={offen:'Offen',arbeit:'In Arbeit',fertig:'Erledigt',abgelehnt:'Abgelehnt'}
 const prioritaeten={hoch:'Hoch',normal:'Normal',niedrig:'Niedrig'}
 const phasen=['In Arbeit','Als Nächstes','Später','Abgeschlossen','Geplant']
 

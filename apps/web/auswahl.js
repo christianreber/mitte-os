@@ -5,7 +5,9 @@ function auswahlmotiv(feld, wert) {
     case 'art':
       if (feld.closest('.bewerbungspost')) return icon(wert==='frage'?'diskussion':wert==='absage'?'schliessen':'post',16)
       return icon(wert==='fehler'?'info':'plus',16)
-    case 'status': return standSymbol({offen:1, arbeit:0, fertig:3}[wert])
+    case 'status': return aufgabenSymbol(wert)
+    case 'stand': return standSymbol({geplant:4,entwicklung:0,pausiert:1,veroeffentlicht:3}[wert])
+    case 'release': return icon('verlauf',16)
     case 'phase': return standSymbol(Number(wert))
     case 'prioritaet': return `<span class="prioritaet ${wert}">${icon(wert==='hoch'?'dringend':wert,16)}</span>`
     case 'an':
@@ -13,6 +15,7 @@ function auswahlmotiv(feld, wert) {
     case 'person': return wert ? bild(wert) : icon('person',16)
     case 'team': return wert ? teambild(daten.teams.find(t=>t.id===wert),16) : icon('team',16)
     case 'filter':
+    case 'planprojekt':
     case 'projekt':
       if (wert==='allgemein' || (!wert && feld.closest('#fragen-editor'))) return icon('diskussion',16)
       if (!wert && feld.id==='filter') return icon('liste',16)

@@ -562,7 +562,7 @@ body[data-seite=info] #seite {max-width:calc(700px + 2 * var(--rand))}
   .kontaktfelder {grid-template-columns:minmax(0,1fr)}
 }
 @container(max-width:540px) {
-  body[data-seite=aufgaben] .reiter {display:grid;grid-template-columns:1fr max-content 1fr;gap:0 6px}
+  body[data-seite=aufgaben] .reiter {display:grid;grid-template-columns:repeat(4,auto);gap:0 4px}
   body[data-seite=aufgaben] .reiter a {justify-self:center;padding:9px 0}
 }
 @container(max-width:360px) {

@@ -92,6 +92,12 @@ Du musst dir die Namen nicht merken. Beschreibe dein Anliegen, der Agent wählt 
 - **Bilder und Videos.** Nenne dem Agenten den vollständigen Pfad der Datei. Bilder kannst du in Aufgaben, Diskussionen, Artikeln, Kommentaren, Nachrichten und Feedback verwenden, Videos nur im Feedback.
 - **Quellen für die Bibliothek.** `quelle_vorschlagen` bereitet einen Link zu GitHub vor. Den Vorschlag reichst du dort selbst ein.
 
+### Releases und Aufgaben
+
+Mit `lesen` für ein Projekt erhältst du dessen Releases samt Ziel, Status und Fortschritt. Bei `auflisten` für Aufgaben kannst du mit `projekt` und `release` nach einer Version wie `v0.4` filtern. Der leere Wert steht für Aufgaben ohne Release. Abgelehnte Aufgaben erscheinen nur mit `status: "abgelehnt"`.
+
+Mit Schreibrecht kannst du in `aufgabe_erstellen` und `aufgabe_bearbeiten` eine vorhandene Version auswählen. Beim Wechsel des Projekts entfällt die bisherige Zuordnung. Mit `status: "offen"` öffnest du eine abgelehnte Aufgabe wieder. Releases legen die Projektleitung und die Verwaltung in der Roadmap an.
+
 ## Sicherheit
 
 - **Prüfe jede Änderung.** Sie ist sofort für andere sichtbar und kann E-Mails auslösen. Was einmal angelegt ist, lässt sich nicht löschen. Lass deinen Agenten deshalb vor jeder Änderung nachfragen und erteile keine dauerhafte Freigabe.

@@ -74,13 +74,17 @@ function karma(fragen,name) {
   return karte.get(fragen).get(name)||0
 }
 
+function releaseVon(daten,a) {
+  return a.release?daten.projekte.find(p=>p.id===a.projekt)?.releases?.find(r=>r.id===a.release)?.version:undefined
+}
+
 export function zeile(alles,ursprung,bereich,e) {
   const {daten,ich}=alles
   const projekt=daten.projekte.find(p=>p.id===e.projekt)?.titel
   const kopf={id:e.id,titel:titel(e)}
-  if (bereich==='aufgaben') return {code:code(e),...kopf,status:e.status,prioritaet:e.prioritaet,person:e.person||undefined,projekt,kommentare:e.kommentare.length||undefined}
+  if (bereich==='aufgaben') return {code:code(e),...kopf,status:e.status,release:releaseVon(daten,e),prioritaet:e.prioritaet,person:e.person||undefined,projekt,kommentare:e.kommentare.length||undefined}
   if (bereich==='projekte') return {...kopf,phase:phasen[e.phase],person:e.person||undefined,team:daten.teams.find(t=>t.id===e.team)?.name,
-    offene_aufgaben:daten.aufgaben.filter(a=>a.projekt===e.id && !a.fertig).length}
+    offene_aufgaben:daten.aufgaben.filter(a=>a.projekt===e.id && !a.fertig && a.status!=='abgelehnt').length}
   if (bereich==='diskussionen') return {...kopf,...bewertung(e,ich),zustand:zustand(e),ergebnis:beschluss(e)?.ergebnis,person:e.person,projekt,beitraege:e.beitraege.length,zeit:zeitpunkt(e.zeit),gemerkt:gemerkt(alles,e)||undefined}
   if (bereich==='artikel') return {...kopf,person:e.fassungen.at(-1).person,zeit:zeitpunkt(e.fassungen.at(-1).zeit),fassungen:e.fassungen.length}
   if (bereich==='teams') return {id:e.id,name:e.name,mitglieder:e.mitglieder,meins:e.mitglieder.includes(ich)}
@@ -115,7 +119,11 @@ export function ausfuehrlich(alles,ursprung,bereich,e,{beitraege_ab,zeichen_ab=0
   if (ursprungsfrage) basis.aus_entscheidung={id:ursprungsfrage.id,titel:ursprungsfrage.titel}
   if (bereich==='aufgaben') return {...basis,erstellt_von:e.erstelltVon,stand:stand(e),...textteil(e.inhalt,zeichen_ab),kommentare:abschnitt(e.kommentare,beitraege_ab,ich)}
   if (bereich==='projekte') return {...basis,symbol:e.symbol,stand:stand(e),...textteil(e.ziel,zeichen_ab),
-    aufgaben:daten.aufgaben.filter(a=>a.projekt===e.id).map(a=>({code:code(a),titel:a.titel,status:a.status,person:a.person||undefined})),
+    releases:e.releases?.map(r=>{
+      const liste=daten.aufgaben.filter(a=>a.projekt===e.id && a.release===r.id && a.status!=='abgelehnt')
+      return {...r,gesamt:liste.length,erledigt:liste.filter(a=>a.fertig).length}
+    }),
+    aufgaben:daten.aufgaben.filter(a=>a.projekt===e.id).map(a=>({code:code(a),titel:a.titel,status:a.status,release:releaseVon(daten,a),person:a.person||undefined})),
     diskussionen:daten.fragen.filter(f=>f.projekt===e.id).map(f=>({id:f.id,titel:f.titel,zustand:zustand(f)}))}
   if (bereich==='diskussionen') return {...basis,gemerkt:gemerkt(alles,e),abonniert:abonniert(alles,e),grund:textteil(e.grund,zeichen_ab),zustimmung:e.zustimmung?.length?e.zustimmung:undefined,beitraege:abschnitt(e.beitraege,beitraege_ab,ich),
     verlauf:e.verlauf.map(s=>({person:s.person,zeit:zeitpunkt(s.zeit),schritt:s.ergebnis?'entschieden':s.abgeschlossen?'abgeschlossen':'wieder geöffnet',ergebnis:s.ergebnis,begruendung:s.grund})),
@@ -129,7 +137,7 @@ export function ausfuehrlich(alles,ursprung,bereich,e,{beitraege_ab,zeichen_ab=0
   if (bereich==='feedback') return {...basis,...textteil(e.inhalt,zeichen_ab),kommentare:abschnitt(e.kommentare,beitraege_ab,ich)}
   if (bereich==='teams') return {...basis,projekte:daten.projekte.filter(p=>p.team===e.id).map(p=>p.titel)}
   return {...basis,kontakt:e.kontakt,projekte:daten.projekte.filter(p=>p.person===e.name).map(p=>p.titel),
-    offene_aufgaben:daten.aufgaben.filter(a=>a.person===e.name && !a.fertig).map(a=>({code:code(a),titel:a.titel}))}
+    offene_aufgaben:daten.aufgaben.filter(a=>a.person===e.name && !a.fertig && a.status!=='abgelehnt').map(a=>({code:code(a),titel:a.titel}))}
 }
 
 export const eigeneNachrichten=({daten,ich})=>daten.nachrichten.filter(n=>beteiligt(n,ich))

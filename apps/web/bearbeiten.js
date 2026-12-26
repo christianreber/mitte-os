@@ -189,7 +189,8 @@ function aufgabenFelder(a) {
   return eigenschaft('status','Status',auswahl('status',aufgabenStatus))+
     eigenschaft('prioritaet','Priorität',auswahl('prioritaet',prioritaeten))+
     eigenschaft('person','Verantwortlich',option('','Nicht zugewiesen',a.person)+bisher+teamnamen().map(n=>option(n,n,a.person)).join(''))+
-    eigenschaft('projekt','Projekt',option('','Ohne Projekt',a.projekt)+projektOptionen(a.projekt))
+    eigenschaft('projekt','Projekt',option('','Ohne Projekt',a.projekt)+projektOptionen(a.projekt))+
+    releaseFeld(a.projekt,a.release)
 }
 function startpersonWaehlen(titel,entwurf,uebernehmen) {
   const dialog=document.createElement('dialog')
@@ -232,12 +233,19 @@ function aufgabenFelderVerbinden() {
     bisher=status.value
     wer=person.value
     // Im Editor bleibt auch die gemeinsame Auswahl bis zum Speichern ein Entwurf.
+    if (feld.name==='projekt') {
+      const alt=felder.querySelector('[name=release]')
+      alt.outerHTML=releaseFeld(feld.value)
+      auswahlGestalten([felder.querySelector('[name=release]')])
+      if (!form) aufgabe.release=''
+    }
     if (form) return form.dispatchEvent(new Event('input'))
     aufgabe[feld.name]=feld.value
     aufgabe.person=wer
     aufgabe.fertig=aufgabe.status==='fertig'
     const angabe=$('.hilfeangabe')
-    if (angabe) angabe.hidden=aufgabe.fertig
+    if (angabe) angabe.hidden=aufgabe.fertig || aufgabe.status==='abgelehnt'
+    if (feld===status && status.value==='abgelehnt') hinweis('Aufgabe abgelehnt. Du kannst den Grund als Kommentar ergänzen.')
     sichern()
     leiste()
   }
@@ -274,6 +282,10 @@ function hilfeFelder(a) {
       <label class="zeile"><input name="einstieg" type="checkbox" ${h.einstieg?'checked':''}> Für den Einstieg geeignet</label>
     </fieldset></div>`
 }
+function neueAufgabeProjekt() {
+  const p=seite==='projekt'?projekt:seite==='aufgaben' && id==='roadmap'?planProjekt():null
+  return p?'/'+p.id:''
+}
 function aufgabenEditor() {
   const alt=aufgaben.find(a=>a.id===id)
   const quelle=!alt && reiter?.startsWith('aus-')?findeFrage(reiter.slice(4)):null
@@ -282,7 +294,7 @@ function aufgabenEditor() {
   const a=vorlage()||alt||{
     hilfe:filter[1]==='mithelfen',projekt:p?.id||quelle?.projekt||'',prioritaet:'normal',
     person:filter[0]==='aufgaben' && filter[1]==='meine'?profil().name:'',
-    status:'offen'
+    status:'offen',release:new URLSearchParams(location.search).get('release')
   }
   const ziel=alt?mitEinstieg('aufgabe/'+id):einstieg() || (p?'projekt/'+p.id+'/arbeit':quelle?(beschluss(quelle)?'entscheidung/':'frage/')+quelle.id:'aufgaben')
   return `<form class="objekt-editor" data-editor id="aufgaben-editor" data-zurueck="${ziel}">
@@ -294,7 +306,7 @@ function aufgabenEditor() {
     ${editorAktionen(alt?'Speichern':'Aufgabe erstellen')}
   </form>`
 }
-function speichereAufgabe({titel,inhalt,projekt,prioritaet,status,person,hilfe,faehigkeiten='',aufwand='',kontakt='',einstieg}) {
+function speichereAufgabe({titel,inhalt,projekt,release='',prioritaet,status,person,hilfe,faehigkeiten='',aufwand='',kontakt='',einstieg}) {
   let a=aufgaben.find(a=>a.id===id)
   if (status==='arbeit' && !mitgliedskonto(person) && !(person && a?.status==='arbeit' && a.person===person)) {
     return hinweis('Wähle für „In Arbeit“ eine verantwortliche Person aus.')
@@ -304,7 +316,7 @@ function speichereAufgabe({titel,inhalt,projekt,prioritaet,status,person,hilfe,f
     a={id:neuId(),nummer:Math.max(0,...aufgaben.map(a=>a.nummer))+1,erstelltVon:profil().name,kommentare:[],frage:ursprung?.id}
     aufgaben.unshift(a)
   }
-  Object.assign(a,{titel,inhalt,projekt,prioritaet,status,person,fertig:status==='fertig'})
+  Object.assign(a,{titel,inhalt,projekt,release,prioritaet,status,person,fertig:status==='fertig'})
   if (hilfe && typeof hilfe==='boolean') {
     a.hilfe={faehigkeiten,aufwand,kontakt,einstieg:!!einstieg,zeit:a.hilfe?.zeit||Date.now()}
   } else if (!hilfe) delete a.hilfe

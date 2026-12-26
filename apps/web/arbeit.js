@@ -51,7 +51,7 @@ function projektliste() {
   return `<section class="projekte">
      <div class="spalten"> <span>Projekt</span><span>Status</span><span>Team</span><span>Verantwortlich</span><span>Fortschritt</span> </div>
      ${reihe.map(p=>{
-       const liste=aufgaben.filter(a=>a.projekt===p.id)
+       const liste=aufgaben.filter(a=>a.projekt===p.id && a.status!=='abgelehnt')
        const fertig=liste.filter(a=>a.fertig).length
        const anteil=liste.length?Math.round(fertig/liste.length*100):0
        return `<a class="spalten" href="/os/projekt/${p.id}?aus=projekte">
@@ -67,27 +67,31 @@ function projektliste() {
 function projektuebersicht() {
   return kopf('Projekte',knopf('projekt',icon('plus',16)+' Neues Projekt','','primaer'))+projektliste()
 }
-const aufgabenStatus={offen:'Offen',arbeit:'In Arbeit',fertig:'Erledigt'}
+const aufgabenStatus={offen:'Offen',arbeit:'In Arbeit',fertig:'Erledigt',abgelehnt:'Abgelehnt'}
 const zuweisungNoetig=a=>a.status==='offen' && !mitgliedskonto(a.person)
-const statusRang={arbeit:0,offen:1,fertig:2}
+const statusRang={arbeit:0,offen:1,fertig:2,abgelehnt:3}
+function aufgabenSymbol(status) {
+  return status==='abgelehnt'?'<span class="abgelehnt">'+icon('schliessen',14)+'</span>':standSymbol({offen:1,arbeit:0,fertig:3}[status])
+}
 const prioritaeten={hoch:'Hoch',normal:'Normal',niedrig:'Niedrig'}
-function aufgabenliste(liste) {
+function aufgabenliste(liste,plan) {
   const sortiert=[...liste].sort((a,b)=>statusRang[a.status]-statusRang[b.status])
-  const naechster = {offen:'In Arbeit',arbeit:'Erledigt',fertig:'Offen'}
+  const naechster = {offen:'In Arbeit',arbeit:'Erledigt',fertig:'Offen',abgelehnt:'Offen'}
   const beschriftung = a=>zuweisungNoetig(a)?'Offen · Person auswählen und starten':`${aufgabenStatus[a.status]} · Auf „${naechster[a.status]}“ setzen`
   return `<div class="liste vorgaenge">${sortiert.map(a=>`<div class="vorgang">
-    <button class="symbol" data-aktion="fertig" data-wert="${a.id}" data-fertig="${a.fertig}" ${zuweisungNoetig(a)?'aria-haspopup="dialog"':''} data-hilfe="${beschriftung(a)}" aria-label="${beschriftung(a)} · ${text(a.titel)}">${standSymbol({offen:1,arbeit:0,fertig:3}[a.status])}</button>
+    <button class="symbol" data-aktion="fertig" data-wert="${a.id}" data-fertig="${a.fertig}" ${zuweisungNoetig(a)?'aria-haspopup="dialog"':''} data-hilfe="${beschriftung(a)}" aria-label="${beschriftung(a)} · ${text(a.titel)}">${aufgabenSymbol(a.status)}</button>
     <a href="/os/${ausListe('aufgabe/'+a.id)}">
       <span class="nummer">${kuerzel(a)}</span><strong>${text(a.titel)}</strong>
-      <span class="zuordnung">${seite==='projekt'?aufgabenStatus[a.status]:a.projekt?projektname(a.projekt):'Ohne Projekt'}</span>
+      ${a.release && !plan?releaseMarke(a):''}
+      <span class="zuordnung">${seite==='projekt' || plan?aufgabenStatus[a.status]:a.projekt?projektname(a.projekt):'Ohne Projekt'}</span>
       <span title="Priorität ${prioritaeten[a.prioritaet]}" class="prioritaet ${a.prioritaet}">${icon(a.prioritaet==='hoch'?'dringend':a.prioritaet,17)}</span>
       <span title="${text(a.person||'Nicht zugewiesen')}">${a.person?bild(a.person):`<span class="person frei" aria-label="Nicht zugewiesen">${icon('person',14)}</span>`}</span>
-    </a></div>`).join('') || '<p class="leer">Keine Aufgaben in dieser Ansicht.</p>'}</div>`
+    </a>${plan?.length?releaseWechsel(a,plan):''}</div>`).join('') || '<p class="leer">Keine Aufgaben in dieser Ansicht.</p>'}</div>`
 }
-const aufgabenfilter = {alle:'Alle',meine:'Meine Aufgaben',mithelfen:'Mithelfen',offen:'Offen',arbeit:'In Arbeit',fertig:'Erledigt'}
+const aufgabenfilter = {alle:'Alle',meine:'Meine Aufgaben',mithelfen:'Mithelfen',roadmap:'Roadmap',...aufgabenStatus}
 function meineAufgaben() {
   const name=profil().name
-  return aufgaben.filter(a=>a.person===name && a.status!=='fertig')
+  return aufgaben.filter(a=>a.person===name && a.status!=='fertig' && a.status!=='abgelehnt')
 }
 function aufgabenHinweis(anzahl) {
   return anzahl===1?'1 unerledigte Aufgabe für dich':anzahl+' unerledigte Aufgaben für dich'
@@ -128,7 +132,12 @@ function mithelfenHinweis() {
 function aufgabenSeite() {
   const meine=meineAufgaben()
   const aktiv=id || 'alle'
-  const liste=aktiv==='meine'?meine:aktiv==='mithelfen'?mitmachen():aktiv==='alle'?aufgaben:aufgaben.filter(a=>a.status===aktiv)
+  function inhalt() {
+    if (aktiv==='roadmap') return roadmap()
+    if (aktiv==='mithelfen') return mithelfenHinweis()+hilfegesuche(mitmachen())
+    if (aktiv==='meine') return aufgabenliste(meine)
+    return aufgabenliste(aufgaben.filter(a=>aktiv==='alle'?a.status!=='abgelehnt':a.status===aktiv))
+  }
   const reiter=Object.entries(aufgabenfilter).map(([ziel,titel])=>{
     const aktuell=aktiv===ziel?'aria-current="page"':''
     if (ziel==='meine' && meine.length>0) {
@@ -137,7 +146,7 @@ function aufgabenSeite() {
     return `<a href="/os/aufgaben/${ziel}" ${aktuell}>${titel}</a>`
   })
   return kopf('Aufgaben',knopf('aufgabe',icon('plus',16)+' Neue Aufgabe','','primaer'))+
-    `<div class="reiter">${reiter.join('')}</div>`+(aktiv==='mithelfen'?mithelfenHinweis()+hilfegesuche(liste):aufgabenliste(liste))
+    `<div class="reiter">${reiter.join('')}</div>`+inhalt()
 }
 
 function aufgabenseite() {
@@ -150,7 +159,7 @@ function aufgabenseite() {
   return kopf(text(a.titel),taste('aufgabe','stift','Aufgabe bearbeiten',a.id))+
     autor+
     `<div class="metadaten eigenschaften">${aufgabenFelder(a)}</div>
-    ${a.hilfe?`<section class="hilfeangabe" ${a.fertig?'hidden':''}><strong>Hier wird Unterstützung gesucht</strong><small>${kontaktdaten(a.hilfe)}</small></section>`:''}
+    ${a.hilfe?`<section class="hilfeangabe" ${a.fertig || a.status==='abgelehnt'?'hidden':''}><strong>Hier wird Unterstützung gesucht</strong><small>${kontaktdaten(a.hilfe)}</small></section>`:''}
     ${a.inhalt?beitraege.lesen(a.inhalt):knopf('aufgabe','Beschreibung hinzufügen',a.id,'weiter')}
     ${ursprung?`<a class="weiter ursprung" href="/os/${beschluss(ursprung)?'entscheidung':'frage'}/${ursprung.id}">Zur Begründung ${icon('rechts',16)}</a>`:''}
     ${diskussionsverlauf(a.kommentare)}`
@@ -158,8 +167,8 @@ function aufgabenseite() {
 
 const handbuch = [
   ['aufgaben','Aufgaben erstellen und kommentieren','aufgaben',
-    'Wähle „Neue Aufgabe“ und gib der Aufgabe einen Titel. Eine kurze Beschreibung hilft anderen, das Ziel zu verstehen. Ein Projekt ist optional. „Meine Aufgaben“ zeigt und zählt deine offenen Aufgaben und die Aufgaben, die du gerade bearbeitest. Erledigte Aufgaben findest du unter „Erledigt“.',
-    'Wenn du Hilfe brauchst, markiere die Aufgabe beim Bearbeiten mit „Hier wird Unterstützung gesucht“. Sie erscheint unter „Mithelfen“, bis du das Häkchen entfernst oder die Aufgabe erledigst. Das Symbol vor einer Aufgabe zeigt ihren Status. Ein Klick wechselt von „Offen“ zu „In Arbeit“, dann zu „Erledigt“ und wieder zu „Offen“. In der Aufgabe kannst du jederzeit Projekt, Priorität und Zuständigkeit ändern.','/os/aufgaben','Zu den Aufgaben'],
+    'Wähle „Neue Aufgabe“ und gib der Aufgabe einen Titel. Eine kurze Beschreibung hilft anderen, das Ziel zu verstehen. Ein Projekt ist optional. „Meine Aufgaben“ zeigt und zählt deine offenen Aufgaben und die Aufgaben, die du gerade bearbeitest. Unter „Roadmap“ siehst du die geplanten Versionen eines Projekts. Wähle in einer Aufgabe zuerst das Projekt und dann das Release. „Abgelehnt“ nimmt sie aus der Planung. Unter „Abgelehnt“ kannst du sie wieder öffnen. Die Kommentare bleiben erhalten.',
+    'Wenn du Hilfe brauchst, markiere die Aufgabe beim Bearbeiten mit „Hier wird Unterstützung gesucht“. Sie erscheint unter „Mithelfen“, bis du das Häkchen entfernst, die Aufgabe erledigst oder sie ablehnst. Das Symbol vor einer Aufgabe zeigt ihren Status. Ein Klick wechselt von „Offen“ zu „In Arbeit“, dann zu „Erledigt“ und wieder zu „Offen“. In der Aufgabe kannst du jederzeit Projekt, Priorität und Zuständigkeit ändern.','/os/aufgaben','Zu den Aufgaben'],
   ['schreiben','Texte formatieren und Bilder einfügen','stift',
     'In Artikeln, Aufgaben und Beiträgen kannst du Text mit Markdown formatieren. Mit `**wichtig**` schreibst du **wichtig**, mit `*Hinweis*` schreibst du *Hinweis*. Eine Zeile mit `- ` beginnt eine Liste. Eine Leerzeile trennt zwei Absätze.\n\nMit `@` verweist du auf ein Mitglied oder eine Seite. Tippe einen Teil des Namens oder Titels und wähle den Eintrag aus. Nach dem Senden erscheint er als Link. Erwähnte Mitglieder werden benachrichtigt.',
     'Bei einem Kommentar oder einer Nachricht fügst du mit dem Plus ein Bild hinzu. „Aa“ öffnet die Formatierung und die Vorschau. In Artikeln und Beschreibungen gibt es dafür eine Werkzeugleiste. Du kannst eine Bilddatei auch ins Textfeld ziehen. Über den Stift kannst du eigene Kommentare bearbeiten. Bei abgeschlossenen Diskussionen bleibt der Verlauf unverändert. Den Text zwischen den eckigen Klammern kannst du durch eine Bildbeschreibung ersetzen. Die Eingabetaste beginnt eine neue Zeile. Mit ⌘ und Eingabe oder Strg und Eingabe sendest du einen Kommentar.','/os/wissen/neu','Artikel erstellen'],

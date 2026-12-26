@@ -177,7 +177,7 @@ function projektseite() {
   }
   else if (aktuell==='entwuerfe' && projekt.id==='agenten') inhalt = kapitel.map((titel,g)=>abschnitt(titel)+
     `<div class="liste">${beispiele[g].map(([name,symbol],t)=>`<a href="/os/entwurf/${g}/${t}" class="reihe">${g===1?miniatur(t):icon(symbol,26)}<span class="beschreibung"><strong>${name}</strong>${g===2?`<small>${alternativen[t].join(' oder ')}</small>`:''}</span>${icon('rechts',18)}</a>`).join('')}</div>`).join('')
-  else inhalt = aufgabenliste(aufgaben.filter(filter))+knopf('aufgabe',icon('plus',16)+' Neue Aufgabe')
+  else inhalt = aufgabenliste(aufgaben.filter(a=>filter(a) && a.status!=='abgelehnt'))+knopf('aufgabe',icon('plus',16)+' Neue Aufgabe')
   return kopf(`<span class="projektname">${zeichen(projekt,27)}${text(projekt.titel)}</span>`,darfProjektAendern(projekt)?taste('projekt','stift','Projekt bearbeiten',projekt.id):'')+
     `<p class="projektbeschreibung">${beitraege.mitLinks(projekt.ziel)}</p><div class="metadaten">
       <span>${standSymbol(projekt.phase)}${phasentitel[projekt.phase]}</span>
@@ -200,7 +200,7 @@ function entwurf() {
     (archiv.length?abschnitt('Abgeschlossen')+fragenliste(archiv):'')
 }
 function umsetzung(f) {
-  const auftrag = aufgaben.filter(a=>a.frage===f.id)
+  const auftrag = aufgaben.filter(a=>a.frage===f.id && a.status!=='abgelehnt')
   const folge = projekte.filter(p=>p.frage===f.id)
   if (!auftrag.length && !folge.length) return ''
   return abschnitt('Umsetzung')+folge.map(p=>`<a class="weiter" href="/os/${ausListe('projekt/'+p.id)}">${text(p.titel)} ${icon('rechts',17)}</a>`).join('')+
@@ -363,7 +363,6 @@ function seiteBestimmen() {
 
   if (!seite || seite==='start') { seite='start'; id='' }
   if (seite==='agenten') { seite='aufgaben'; id='' }
-  if (seite==='roadmap') seite='projekte'
   if (seite==='entwurf' && profil().staging) seite='projekte'
   if (seite==='projekt' && reiter==='bearbeiten' && !darfProjektAendern(findeProjekt(id))) reiter='arbeit'
   if (seite==='projekt' && id!=='neu' && ((reiter==='ansicht' && id!=='werkstatt') || (reiter==='entwuerfe' && id!=='agenten'))) reiter='arbeit'
@@ -457,6 +456,11 @@ function zeichnen(abgleich=false) {
   if (!bleibt) $('#seite').innerHTML=html
   auswahlGestalten()
   if (seite==='aufgabe') aufgabenFelderVerbinden()
+  if (seite==='aufgaben' && id==='roadmap') roadmapVerbinden()
+  if (seite==='aufgaben') {
+    const aktiv=$('.reiter [aria-current]')
+    if (aktiv) aktiv.parentNode.scrollLeft=Math.max(0,aktiv.getBoundingClientRect().right-aktiv.parentNode.getBoundingClientRect().right+12)
+  }
   eingabenPruefen(hauptteil)
   if (seite==='konto') profilVerbinden()
   const h1=$('#seite>.kopf h1, #seite>:is(form,.kontosicherheit)>.kopf h1, .doku-artikel>.kopf h1')
@@ -472,6 +476,7 @@ function zeichnen(abgleich=false) {
 }
 function wechselSeite(zurueck=false) {
   if (!daten) return
+  $('#release-editor')?.close()
   const stelle=lesestelleWechseln(zurueck)
   const parameter=new URLSearchParams(location.search)
   const nachricht=parameter.get('nachricht')
@@ -625,7 +630,7 @@ function menue() {
 }
 document.addEventListener('keydown',e=>{
   if (!daten || !angemeldet()) return
-  if ($('#app-laden')?.open) return
+  if ($('#app-laden')?.open || $('#release-editor')?.open) return
   if ((e.metaKey||e.ctrlKey) && e.key.toLowerCase()==='k' && !e.isComposing) {
     e.preventDefault()
     if (!e.repeat) befehlspalette.umschalten()
@@ -682,6 +687,7 @@ document.addEventListener('click',e=>{
     }
     case 'post-lesen': void persoenlichSpeichern({art:'post',nummern:neuePost().map(h=>h.id)}); break
     case 'info': navigieren('info'); break
+    case 'release': releaseDialog(wert); break
     case 'app-laden': appLaden(); break
     case 'mcp-kopieren': void mcpAdresseKopieren(ziel.querySelector('span')); break
     case 'suche': befehlspalette.umschalten(); break
@@ -700,7 +706,7 @@ document.addEventListener('click',e=>{
     case 'kommentar-aendern': beitraege.bearbeiten(wert); break
     case 'kommentar-verwerfen': beitraege.beenden(wert); break
     case 'aufgabe': {
-      const bezug=frage?'/aus-'+frage.id:seite==='projekt'?'/'+projekt.id:''
+      const bezug=frage?'/aus-'+frage.id:neueAufgabeProjekt()
       navigieren(wert?mitEinstieg('aufgabe/'+wert+'/bearbeiten'):ausListe('aufgabe/neu'+bezug))
       break
     }
@@ -710,7 +716,7 @@ document.addEventListener('click',e=>{
       const a=aufgaben.find(a=>a.id===wert)
       const wechseln=person=>{
         a.person=person
-        a.status=({offen:'arbeit',arbeit:'fertig',fertig:'offen'})[a.status]
+        a.status=({offen:'arbeit',arbeit:'fertig',fertig:'offen',abgelehnt:'offen'})[a.status]
         a.fertig=a.status==='fertig'
         sichern()
         zeichnen()
@@ -755,6 +761,7 @@ function abgleichen(alt,neu) {
     const alt=bekannt.get(eintrag.id)
     if (!alt) return eintrag
     if (alt.hilfe && !eintrag.hilfe) delete alt.hilfe
+    if (alt.release!==undefined && eintrag.release===undefined) delete alt.release
     return Object.assign(alt,eintrag)
   })
 }

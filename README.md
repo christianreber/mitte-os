@@ -26,6 +26,7 @@ Auf [Start](https://mitte.de/os/start) findest du deine Aufgaben und aktuelle Di
 - **Diskussionen.** Du siehst, wer zuletzt geantwortet hat und wie viele Antworten neu sind. Bei **Vorstellungen** bleibt das Foto der vorgestellten Person sichtbar. **Ab hier neu** markiert die erste ungelesene Antwort. Über **Antworten** beziehst du dich auf einen bestimmten Beitrag. Das Zitat zeigt die aktuelle Fassung und führt dich zum Original. Von dort kommst du direkt zu deiner Lesestelle zurück.
 - **Speichern und abonnieren.** Mit **Speichern** merkst du dir eine Frage. Mit **Abonnieren** erhältst du Hinweise zu neuen Antworten. Eigene Diskussionen und solche mit einem eigenen Beitrag abonnierst du automatisch. Ein Klick auf **Abonniert** beendet das Abo. Persönliche Erwähnungen erhältst du weiterhin im Posteingang.
 - **Aufgaben.** Für „In Arbeit“ braucht jede Aufgabe eine verantwortliche Person. Ist die Aufgabe noch frei, kannst du beim Start ein Mitglied auswählen. Du kannst die Zuständigkeit direkt wechseln. Um sie ganz zu entfernen, wähle zuerst „Offen“ oder „Erledigt“.
+- **Aufgaben → Roadmap.** Alle Mitglieder sehen den Plan eines Projekts und können Aufgaben einem Release zuordnen. Die Projektleitung und die Verwaltung können Version, Ziel, Status und Zieltermin bearbeiten. Der Fortschritt zählt erledigte Aufgaben im Verhältnis zu allen eingeplanten Aufgaben. Unter „Abgelehnt“ bleiben verworfene Aufgaben und ihre Kommentare erhalten. Sie zählen erst nach dem Wiederöffnen wieder mit.
 - **Desktop-App.** Ein einmaliger Hinweis im Browser öffnet über „Download“ die Anleitung für Mac und Windows. Über „Mitte App laden“ im Kontomenü findest du sie jederzeit wieder.
 - **Aufgaben → Mithelfen.** Hier findest du offene Hilfegesuche. Markiere beim Bearbeiten, wobei du Unterstützung suchst. Du kannst angeben, welche Fähigkeiten und wie viel Zeit nötig sind, wer Fragen beantwortet und ob sich die Aufgabe für den Einstieg eignet.
 - **Nachrichten → Neue Nachricht.** Wähle ein oder mehrere Mitglieder aus. Wählst du dieselbe Runde in einer anderen Reihenfolge, schreibst du im bisherigen Gespräch weiter. Über „Gruppenchat“ siehst du alle Beteiligten und kannst ihre Profile öffnen.
@@ -93,6 +94,8 @@ Einladungen, [Bestätigungscodes](apps/api/kontomails.mjs) und [Benachrichtigung
 Die [Betriebsanleitung](dokumentation/staging.md) beschreibt Einrichtung, Mailversand und Tests. Die [Datensicherung](dokumentation/datensicherung.md) erklärt, wie du den Tagesstand kontrollierst und eine getrennte Wiederherstellungsprobe durchführst. Passwörter und zweite Faktoren sind nicht im Export enthalten.
 
 ## Vorschau lokal ausprobieren
+
+Für die Roadmap mit erfundenen Aufgaben und Releases nutze `MITTE_WEBSITE="$PWD/quellen/mitte.de/website" node tests/roadmap-vorschau.mjs`. Melde dich auf der [lokalen Roadmap](http://127.0.0.1:4314/os/aufgaben/roadmap) als Verwaltung mit `kim@example.org` oder als Mitglied mit `max@example.org` an. Beide verwenden das lokale Testpasswort `Mitte-Roadmap-2026!`. Die Daten bleiben im Arbeitsspeicher. Ein Neustart setzt auch den App-Hinweis zurück.
 
 1. Öffne den Projektordner in einem Terminal mit Node.js ab Version 24 und installiere die Pakete mit `npm ci`.
 2. Starte die Webversion mit `npm start`.

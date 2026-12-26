@@ -14,6 +14,7 @@ function adresseBereinigen() {
   if (weg()==='konto/ort' || (weg()==='konto/sicherheit' && location.search==='?aus=mitglieder')) {
     history.replaceState(null,'','/os/konto/profil'+location.search)
   }
+  if (weg()==='roadmap') history.replaceState(null,'','/os/aufgaben/roadmap')
   if (weg()==='aufgaben/frei') history.replaceState(null,'','/os/aufgaben')
 }
 // Beim Zurück- und Vorwärtsgehen zählt die Lesestelle dieses Besuchs.
@@ -63,6 +64,7 @@ function einstieg() {
   const [bereich,nummer,teil]=quelle.split('/')
   if (bereich==='projekt' && findeProjekt(nummer) && Object.hasOwn(projektbereiche,teil)) return quelle
   if (!profil().staging && bereich==='entwurf' && /^[012]$/.test(nummer) && /^[0-3]$/.test(teil)) return quelle
+  if (bereich==='aufgaben' && nummer==='roadmap' && teil && findeProjekt(teil)) return quelle
   if (teil) return ''
   if (bereich==='aufgaben' && Object.hasOwn(aufgabenfilter,nummer)) return quelle
   if (['fragen','abgeschlossen','entscheidungen','gespeichert'].includes(bereich) && (!nummer || nummer==='allgemein' || nummer==='vorstellungen' || findeProjekt(nummer))) return quelle
