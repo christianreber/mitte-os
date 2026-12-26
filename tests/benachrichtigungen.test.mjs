@@ -232,3 +232,19 @@ test('SES wechselt nur bei aktiver Freigabe und beiden Sperrlisten in den Produk
   await v.pruefen()
   assert.equal(v.erlaubt(mail),false)
 })
+
+test('Staging kennzeichnet die Einladung und versendet die persönliche Kalenderdatei',async()=>{
+  const post=[]
+  const v=sesVersand({MITTE_SES_ID:'test',MITTE_SES_SCHLUESSEL:'test',MITTE_TESTVERSAND:'aktiv',
+    MITTE_SES_TESTADRESSEN:'ada@example.org'},()=>({send:async cmd=>post.push(cmd.input)}))
+  for (const art of ['REQUEST','CANCEL']) {
+    const kalender='BEGIN:VCALENDAR\r\nMETHOD:'+art+'\r\nEND:VCALENDAR\r\n'
+    await v.senden('ada@example.org','Treffen','Termin','<p>Termin</p>',{kalender})
+    const mail=post.at(-1).Content.Simple
+    assert.match(mail.Subject.Data,/^\[MITTE Staging\]/)
+    const anhang=mail.Attachments.at(-1)
+    assert.equal(anhang.FileName,'mitte.ics')
+    assert.ok(anhang.ContentType.endsWith('method='+art))
+    assert.equal(anhang.RawContent.toString(),kalender)
+  }
+})

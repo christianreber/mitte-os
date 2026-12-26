@@ -55,13 +55,20 @@ try {
   if (!passkeys.rowCount) throw Object.assign(new Error('Datenbank für Passkeys fehlt.'),{code:'SCHEMA_FEHLT'})
   const speicher=await supabase?.speicher({einrichten:!testbetrieb})
   let beenden,versand
-  if (!testbetrieb) {
-    const verwaltung=adresse.parse(erforderlich('MITTE_STAGING_VERWALTUNG'))
-    versand=sesVersand(env)
-    if (!versand.erlaubt(verwaltung)) throw new Error('Die Verwaltung braucht ein freigegebenes Postfach.')
+  const testversand=testbetrieb && env.MITTE_TESTVERSAND==='aktiv'
+  if (!testbetrieb || testversand) {
+    versand=sesVersand(testbetrieb?{
+      MITTE_SES_ID:erforderlich('MITTE_TESTVERSAND_ID'),
+      MITTE_SES_SCHLUESSEL:erforderlich('MITTE_TESTVERSAND_SCHLUESSEL'),
+      MITTE_SES_MODUS:'automatisch',MITTE_SES_TESTADRESSEN:'updates@mitte.de',MITTE_TESTVERSAND:'aktiv'
+    }:env)
     await versand.pruefen()
     const versandpruefung=setInterval(versand.pruefen,5*60*1000)
     versandpruefung.unref()
+  }
+  if (!testbetrieb) {
+    const verwaltung=adresse.parse(erforderlich('MITTE_STAGING_VERWALTUNG'))
+    if (!versand.erlaubt(verwaltung)) throw new Error('Die Verwaltung braucht ein freigegebenes Postfach.')
     await pool.query(`INSERT INTO mitte.konto(mail,verwaltung)
       SELECT $1,true WHERE NOT EXISTS (SELECT 1 FROM mitte.konto WHERE verwaltung)
       ON CONFLICT DO NOTHING`,[verwaltung])
@@ -75,7 +82,7 @@ try {
     await pool.query('SELECT e.umfrage,t.inhalt FROM mitte.eintrag e,mitte.termin t LIMIT 0')
     if (Object.keys(env).some(k=>k.startsWith('LIVEKIT_')) && (!video || video.lokal)) throw new Error('Videozugang prüfen.')
   }
-  const server=dienst({pool,video,weiterleitung:env.MITTE_WEITERLEITUNG,postschluessel:testbetrieb?undefined:env.MITTE_POST_GEHEIMNIS,anbieter:supabase,speicher,versand,testbetrieb,anschrift:env.MITTE_ANSCHRIFT,ursprung,links:'https://mitte.de',
+  const server=dienst({pool,video,weiterleitung:env.MITTE_WEITERLEITUNG,postschluessel:testbetrieb?undefined:env.MITTE_POST_GEHEIMNIS,anbieter:supabase,speicher,versand,testbetrieb,testversand,anschrift:env.MITTE_ANSCHRIFT,ursprung,links:'https://mitte.de',
     // Der Browser sieht die eigene Domain, nicht die Adresse des Dienstes hinter Cloudflare.
     passkeys:{ursprung:testbetrieb?'https://staging.mitte.de':'https://mitte.de',domain:'mitte.de'}})
   const stoppen=!testbetrieb && supabase?rueckblickStarten(pool,versand,server.postausgang):null

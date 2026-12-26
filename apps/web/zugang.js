@@ -83,12 +83,13 @@ const {profil, teamnamen, mitgliedskonto, kontaktliste, kontoSeite, profilVerbin
   function benachrichtigungen() {
     const hinweise=(profil().hinweise||[]).slice(0,5)
     const zuletzt=hinweise.length?abschnitt('Zuletzt erhalten')+hinweisliste(hinweise):''
-    if (profil().testbetrieb) return kontoinhalt('Benachrichtigungen',`
+    if (profil().testbetrieb && !profil().terminversand) return kontoinhalt('Benachrichtigungen',`
       <p>Der Testdienst verschickt keine E-Mails. Beide Dienste nutzen dasselbe Konto.</p>
       <a class="textlink" href="https://mitte.de/os/konto/benachrichtigungen">E-Mail-Einstellungen auf mitte.de ändern →</a>
       ${zuletzt}`)
     return kontoinhalt('Benachrichtigungen',`
       <p class="leise">${profil().versand?'Wähle, welche Nachrichten du zusätzlich per E-Mail erhalten möchtest.':'E-Mail-Vorschau · Es werden keine E-Mails verschickt.'}</p>
+      ${profil().testbetrieb?'<p class="leise">Deine Einstellungen gelten auch auf mitte.de.</p>':''}
       ${mailauswahl()}
       ${profil().staging?`<div class="vorschauwahl">
         <label><input id="mailvorschau" type="checkbox" ${profil().mailvorschau?'checked':''} aria-describedby="vorschauhilfe">

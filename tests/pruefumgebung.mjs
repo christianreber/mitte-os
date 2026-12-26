@@ -6,7 +6,7 @@ import { readFile } from 'node:fs/promises'
 import { once } from 'node:events'
 import { dienst } from '../apps/staging/dienst.mjs'
 
-export async function pruefumgebung(t,port=0,geschlossen=false,testbetrieb=false,rechner='127.0.0.1',postschluessel,video) {
+export async function pruefumgebung(t,port=0,geschlossen=false,testbetrieb=false,rechner='127.0.0.1',postschluessel,video,testversand=false) {
   const host=process.env.MITTE_TEST_SOCKET
   const windows=process.platform==='win32'
   const portTest=Number(process.env.MITTE_TEST_PORT||5432)
@@ -63,7 +63,8 @@ export async function pruefumgebung(t,port=0,geschlossen=false,testbetrieb=false
   const ursprung='http://'+rechner+':'+port
   // Wie im Betrieb unterscheidet sich die Adresse im Browser von der des Dienstes.
   const passkeys=port?undefined:{ursprung:testbetrieb?'https://staging.mitte.de':'https://mitte.de',domain:'mitte.de'}
-  server=dienst({postschluessel,video,pool,anbieter:geschlossen?null:anbieter,speicher,versand,ursprung,testbetrieb,passkeys})
+  if (testversand) versand.produktiv=()=>true
+  server=dienst({postschluessel,video,testversand,pool,anbieter:geschlossen?null:anbieter,speicher,versand,ursprung,testbetrieb,passkeys})
   server.listen(port,'127.0.0.1')
   await once(server,'listening')
   t.after(()=>new Promise(resolve=>server.close(resolve)))

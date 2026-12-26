@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { neuerTermin, terminAendern } from '../api/termine.mjs'
 import { transaktion, sitzungPruefen } from './daten.mjs'
+import { planeTerminpost, ohnePost } from './terminpost.mjs'
 import { pruefe } from './regeln.mjs'
 
 const eingeladen="(inhalt->'kreis') @> jsonb_build_array($1::int)"
@@ -34,29 +35,31 @@ export function terminverwaltung(pool) {
   return {
     async liste(konto) {
       const {rows}=await pool.query(`SELECT inhalt FROM mitte.termin WHERE ${eingeladen}`,[konto])
-      return rows.map(t=>t.inhalt)
+      return rows.map(t=>ohnePost(t.inhalt))
     },
-    holen:(id,konto)=>terminLesen(pool,konto,id),
-    schreiben(id,befehl,profil) {
+    holen:async(id,konto)=>ohnePost(await terminLesen(pool,konto,id)),
+    schreiben(id,befehl,profil,perMail=false) {
       pruefe(!profil.freigabe,403)
       return transaktion(pool,async db=>{
         if (id) {
           const alt=await terminLesen(db,profil.id,id,true)
           await sitzungPruefen(db,profil)
           const neu=terminAendern(alt,befehl,profil.id)
+          if (befehl.aktion!=='antwort') planeTerminpost(neu,perMail)
           await db.query('UPDATE mitte.termin SET inhalt=$2 WHERE id=$1',[id,neu])
-          return neu
+          return ohnePost(neu)
         }
         await sitzungPruefen(db,profil)
         const {rows}=await db.query("SELECT id AS konto,name,'aktiv' AS status FROM mitte.konto WHERE aktiv AND uid IS NOT NULL")
         const quelle=await bezug(db,befehl?.quelle,profil.id,rows)
         const neu=neuerTermin(befehl,profil,quelle,rows)
+        planeTerminpost(neu,perMail)
         const ergebnis=await db.query('INSERT INTO mitte.termin(id,inhalt) VALUES ($1,$2) ON CONFLICT DO NOTHING',[neu.id,neu])
-        if (ergebnis.rowCount) return neu
+        if (ergebnis.rowCount) return ohnePost(neu)
         // Wiederholtes Abschicken nach einem Netzfehler überschreibt keine Antworten.
         const alt=await terminLesen(db,profil.id,neu.id)
         pruefe(alt.von===profil.id,409)
-        return alt
+        return ohnePost(alt)
       })
     }
   }

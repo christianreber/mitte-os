@@ -423,7 +423,7 @@ function leiste() {
     ${pfad.map(([titel,ziel],i)=>i<pfad.length-1?`<a class="kurz" href="/os/${text(ziel)}">${text(titel)}</a>`:`<span class="kurz" aria-current="page">${text(titel)}</span>`).join(icon('rechts',13))}
   </div>
   <div class="zeile oben">
-    ${profil().testbetrieb?'<span class="markierung testbetrieb" title="Änderungen sind auch auf mitte.de sichtbar und können in Rückblicken erscheinen. Staging selbst verschickt keine E-Mails.">Staging · Echte Daten</span>':''}
+    ${profil().testbetrieb?'<span class="markierung testbetrieb" title="Änderungen sind auch auf mitte.de sichtbar und können E-Mails auslösen.">Staging · Echte Daten</span>':''}
     ${taste('suche','suche','Suchen')}</div>`
   appHinweisEinsetzen()
   void desktopHinweis()

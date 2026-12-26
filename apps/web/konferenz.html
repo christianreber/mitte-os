@@ -10,18 +10,26 @@
 </head>
 <body data-konto="">
   <main>
-    <a id="zurueck" href="/os/termine">← Zurück zum Termin</a>
-    <h1>MITTE Video</h1>
-    <p id="status" role="status">Zugang wird geprüft …</p>
+    <header>
+      <a id="zurueck" href="/os/termine">← Zum Termin</a>
+      <h1>MITTE Video</h1>
+      <p id="status" role="status">Zugang wird geprüft …</p>
+    </header>
     <div id="runde"></div>
+    <nav id="seiten" aria-label="Weitere Teilnehmende" hidden>
+      <button id="vorher" aria-label="Vorherige Seite">←</button>
+      <span aria-live="polite"></span>
+      <button id="nachher" aria-label="Nächste Seite">→</button>
+    </nav>
+    <div id="audio" hidden></div>
     <button id="beitreten" hidden>Am Gespräch teilnehmen</button>
     <div id="werkzeuge" hidden>
+      <button id="ton" hidden>Ton aktivieren</button>
       <button id="mikrofon">Mikrofon an</button>
       <button id="kamera">Kamera an</button>
       <button id="teilen">Bildschirm teilen</button>
       <button id="verlassen">Verlassen</button>
     </div>
-    <button id="ton" hidden>Ton aktivieren</button>
   </main>
 </body>
 </html>

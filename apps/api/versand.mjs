@@ -32,7 +32,7 @@ export function sesVersand(umgebung,clientErstellen=optionen=>new SESv2Client(op
     }
   }
   const inhalt=Data=>({Data,Charset:'UTF-8'})
-  async function senden(mail,betreff,text,html,{hinweis=false,foto,fotos=[],antwort}={}) {
+  async function senden(mail,betreff,text,html,{hinweis=false,foto,fotos=[],antwort,kalender}={}) {
     if (antwort && !/^b-[a-f0-9]{48}@antwort\.mitte\.de$/.test(antwort)) throw new Error('Ungültige Antwortadresse.')
     if (!erlaubt(mail)) throw new Error('Diese Adresse ist für den Versandtest nicht freigegeben.')
     const bilder=[]
@@ -46,7 +46,10 @@ export function sesVersand(umgebung,clientErstellen=optionen=>new SESv2Client(op
     html=html?.replace(`src="${vorschauquelle}"`,()=>`src="${einbetten('wortmarke','image/png',wortmarke)}"`)
     if (foto) einbetten('profil','image/jpeg',foto)
     else fotos.forEach((bild,i)=>einbetten('profil-'+(i+1),'image/jpeg',bild))
-    const brief={Subject:inhalt((produktiv()?'':'[MITTE Test] ')+betreff),Body:{Text:inhalt(text),...(html?{Html:inhalt(html)}:{})}}
+    const brief={Subject:inhalt((umgebung.MITTE_TESTVERSAND==='aktiv'?'[MITTE Staging] ':produktiv()?'':'[MITTE Test] ')+betreff),Body:{Text:inhalt(text),...(html?{Html:inhalt(html)}:{})}}
+    if (kalender) bilder.push({FileName:'mitte.ics',ContentType:'text/calendar; charset=UTF-8; method='+
+      (kalender.includes('\r\nMETHOD:CANCEL\r\n')?'CANCEL':'REQUEST'),ContentDisposition:'ATTACHMENT',
+      ContentTransferEncoding:'BASE64',RawContent:Buffer.from(kalender)})
     if (bilder.length) brief.Attachments=bilder
     await client.send(new SendEmailCommand({
       FromEmailAddress:'MITTE <updates@mitte.de>',ReplyToAddresses:[antwort?antwort:hinweis?'nicht-antworten@mitte.de':'christian@mitte.de'],
