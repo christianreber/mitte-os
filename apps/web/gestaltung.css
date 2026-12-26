@@ -55,7 +55,7 @@ button, a {
   text-decoration:none; color:inherit; font-weight:460; transition:background-color .15s, color .15s, opacity .15s;
 }
 button {display:inline-flex; align-items:center; justify-content:center; gap:8px}
-button:active:not(:disabled):not(#navigation button) {transform:scale(.97)}
+button:active:not(:disabled, .planinhalt):not(#navigation button) {transform:scale(.97)}
 button:disabled {opacity:.42;cursor:default}
 :focus-visible {outline:2px solid var(--fokus);outline-offset:2px}
 svg, img {flex:none;display:block}
