@@ -142,7 +142,21 @@ Beim ersten Ausrollen müssen zuvor geöffnete Apps einmal neu geladen werden. D
 
 ### Automatische Prüfung und Testversion
 
-Der [Prüflauf](../.github/workflows/pruefen.yml) startet für Pull Requests und Änderungen an beiden Zweigen. Er verwendet nur lokale Testkonten und eine kurzlebige PostgreSQL-Datenbank ohne Netzwerkzugriff. Für den letzten Schritt läuft ein separater Auftrag ohne ausgecheckten Quelltext. Nur dieser Auftrag erhält bei Änderungen auf `staging` den Auslöser des Testdienstes.
+Der [Prüflauf](../.github/workflows/pruefen.yml) startet für Pull Requests und Änderungen an beiden Zweigen. Er verwendet nur lokale Testkonten und eine kurzlebige PostgreSQL-Datenbank ohne Netzwerkzugriff. Nur der Veröffentlichungsschritt auf `staging` erhält den Auslöser des Testdienstes. Er läuft vor dem Abruf des Prüfskripts für die öffentlichen Bilder.
+
+Die [Auswahl](../.github/pruefumfang.mjs) berücksichtigt alle geänderten, verschobenen und entfernten Dateien. Der umfangreichste betroffene Bereich entscheidet. Die fünf Pflichtprüfungen bleiben auf beiden Zweigen aktiv.
+
+| Umfang | Beispiele | Prüfungen |
+| --- | --- | --- |
+| Klein | Dokumentation, ausgewählte Stile und Symbole | Programm, Sicherheit, Datenbank, Chrome und aktuelle App mit Passkeys auf beiden Mac- und beiden Windows-Plattformen |
+| Standard | Aufgaben, Diskussionen, Darstellung und Fachfunktionen von MCP | Zusätzlich die früher veröffentlichten Desktop-Versionen mit dem aktuellen Dienst |
+| Vollständig | Anmeldung, Rechte, Datenbank, Desktop, Abhängigkeiten, Prüflogik und alles Unbekannte | Zusätzlich Windows-Pakete bauen, prüfen, installieren und deinstallieren |
+
+Die Zusammenfassung in GitHub zeigt den Umfang oder verlinkt den übernommenen Lauf. Bei einem internen Pull Request für `staging` müssen Ausgangsstand und eingereichter Commit zum tatsächlichen Merge passen. Für `main` zählt nur der erfolgreich veröffentlichte Stand des Testzweigs. In beiden Fällen müssen alle fünf Prüfungen, der gesamte Dateibaum samt Website, die Desktop-Markierungen und der Umfang übereinstimmen. Ein Nachweis gilt höchstens 24 Stunden. Ohne passenden Nachweis laufen die Tests erneut. Bei einem Fehler im Vergleich gilt der vollständige Umfang.
+
+Der Zwischenspeicher enthält nur npm-Downloads, Electron und die PostgreSQL-Archive, getrennt nach System, Prozessor und Abhängigkeiten. Die Neuinstallation und die Prüfung der Downloads bleiben aktiv. Keine Testdaten, Zugangsdaten oder installierten Programme aufnehmen.
+
+Der vollständige Lauf startet außerdem jede Nacht um 01:37 UTC, bei einem manuellen Start und bei Versionsmarkierungen. Diese zusätzlichen Läufe veröffentlichen nichts. Vor einem offiziellen Release die [Freigabeprüfung](freigabe.md#veröffentlichung) ausführen.
 
 1. In GitHub unter „Settings → Secrets and variables → Actions“ den [Deploy Hook](https://render.com/docs/deploy-hooks) von **mitte-os-testbetrieb-4ghk** als `MITTE_STAGING_DEPLOY_HOOK` hinterlegen. Die Adresse bleibt geheim. Bei einem Wechsel des Dienstes auch die geprüfte Dienstkennung im Prüflauf anpassen.
 2. Den automatischen Start bei Render für beide Dienste deaktivieren. So startet der Testdienst erst nach erfolgreicher Prüfung. Die Veröffentlichung von `main` erfolgt weiter separat.
