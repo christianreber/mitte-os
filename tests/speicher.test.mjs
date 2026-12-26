@@ -70,10 +70,20 @@ test('Auch lokal brauchen laufende Aufgaben eine verantwortliche Person',async t
   assert.equal((await lesen()).daten.aufgaben[1].person,'Kim Beispiel')
 })
 
-test('Aufgabe, Kommentar und Bild überstehen einen Neustart',async t=>{
-  const ordner=await mkdtemp(join(tmpdir(),'mitte-test-'))
-  const datei=join(ordner,'test.sqlite')
-  t.after(()=>rm(ordner,{recursive:true,force:true}))
+function testMitDatei(name,pruefen) {
+  test(name,async t=>{
+    const ordner=await mkdtemp(join(tmpdir(),'mitte-test-'))
+    try {
+      await pruefen(t,join(ordner,'test.sqlite'))
+    } finally {
+      // Die Abschlussfunktionen laufen in der Reihenfolge ihrer Anmeldung.
+      // Erst alle Dienste mit SQLite schließen, dann den Ordner entfernen.
+      t.after(()=>rm(ordner,{recursive:true,force:true}))
+    }
+  })
+}
+
+testMitDatei('Aufgabe, Kommentar und Bild überstehen einen Neustart',async (t,datei)=>{
   const erster=await starten(t,datei)
   assert.deepEqual(await erster.lesen(),{version:0,daten:null})
   const {daten}=arbeitsbereich()
@@ -358,10 +368,7 @@ test('Die lokale Vorschau trennt Gruppenchats und Bilder auch beim Speichern and
   assert.deepEqual((await lesen()).daten.nachrichten,[m])
 })
 
-test('Die erste Registrierung erhält den bisherigen Arbeitsstand ohne Beispielanmeldung',async t=>{
-  const ordner=await mkdtemp(join(tmpdir(),'mitte-alt-'))
-  const datei=join(ordner,'test.sqlite')
-  t.after(()=>rm(ordner,{recursive:true,force:true}))
+testMitDatei('Die erste Registrierung erhält den bisherigen Arbeitsstand ohne Beispielanmeldung',async (t,datei)=>{
   const {daten}=arbeitsbereich()
   daten.konten=daten.konten.filter(p=>!p.konto)
   daten.aufgaben[0].kommentare.push({inhalt:'Vor der Registrierung gespeichert'})
@@ -409,10 +416,7 @@ test('Ein Direktlink bleibt bei Anmeldung, Kontowechsel und Eingabefehlern erhal
   }
 })
 
-test('Profilfoto und Ort bleiben nach weiteren Änderungen und einem Neustart erhalten',async t=>{
-  const ordner=await mkdtemp(join(tmpdir(),'mitte-profil-'))
-  const datei=join(ordner,'test.sqlite')
-  t.after(()=>rm(ordner,{recursive:true,force:true}))
+testMitDatei('Profilfoto und Ort bleiben nach weiteren Änderungen und einem Neustart erhalten',async (t,datei)=>{
   const u=await starten(t,datei)
   const {daten}=arbeitsbereich()
   assert.equal((await u.schreiben(daten)).status,200)
@@ -435,10 +439,7 @@ test('Profilfoto und Ort bleiben nach weiteren Änderungen und einem Neustart er
   assert.equal((await neu.holen('/api/bilder/'+foto)).status,200)
 })
 
-test('Kontaktangaben ergänzen ein vorhandenes lokales Profil und überstehen ältere Anfragen',async t=>{
-  const ordner=await mkdtemp(join(tmpdir(),'mitte-kontakt-'))
-  const datei=join(ordner,'test.sqlite')
-  t.after(()=>rm(ordner,{recursive:true,force:true}))
+testMitDatei('Kontaktangaben ergänzen ein vorhandenes lokales Profil und überstehen ältere Anfragen',async (t,datei)=>{
   const u=await starten(t,datei)
   assert.equal((await u.schreiben(arbeitsbereich().daten)).status,200)
   const vorher=(await u.lesen()).daten.konten.find(k=>k.konto===1)

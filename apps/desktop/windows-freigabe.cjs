@@ -16,14 +16,22 @@ function signatur(umgebung) {
   const endpoint = umgebung.MITTE_SIGNATUR_ENDPUNKT
   const codeSigningAccountName = umgebung.MITTE_SIGNATUR_KONTO
   const certificateProfileName = umgebung.MITTE_SIGNATUR_PROFIL
-  if (endpoint || codeSigningAccountName || certificateProfileName) {
+  const azure = endpoint || codeSigningAccountName || certificateProfileName
+  const abdruck = umgebung.MITTE_WINDOWS_ZERTIFIKAT
+  if (abdruck !== undefined) {
+    if (!/^[0-9a-f]{40}$/i.test(abdruck)) throw new Error('Ungültiger Fingerabdruck des Windows-Zertifikats.')
+    if (azure || umgebung.WIN_CSC_LINK) throw new Error('Bitte nur eine Signaturquelle für Windows angeben.')
+  }
+  if (azure) {
     if (!/^https:\/\/[a-z0-9-]+\.codesigning\.azure\.net\/?$/.test(endpoint) ||
         !codeSigningAccountName || !certificateProfileName) {
       throw new Error('Endpunkt, Konto und Zertifikatsprofil für Microsoft Artifact Signing prüfen.')
     }
     return {azureSignOptions: {publisherName, endpoint, codeSigningAccountName, certificateProfileName}}
   }
-  const auswahl = umgebung.WIN_CSC_LINK ? {} : {certificateSubjectName: publisherName}
+  // Der Windows-Fingerabdruck dient nur zur Auswahl. Die Signatur verwendet SHA-256.
+  const auswahl = abdruck ? {certificateSha1: abdruck.toUpperCase()} :
+    umgebung.WIN_CSC_LINK ? {} : {certificateSubjectName: publisherName}
   return {signtoolOptions: {publisherName, ...auswahl, signingHashAlgorithms: ['sha256']}}
 }
 

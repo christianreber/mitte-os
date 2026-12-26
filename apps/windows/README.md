@@ -2,13 +2,13 @@
 
 Die App verwendet den [gemeinsamen Electron-Code](../desktop/) und lädt [mitte.de/os/](https://mitte.de/os/). Die installierte Version arbeitet mit echten Daten. Anmeldung, geschützte Entwürfe, Verlauf, Benachrichtigungen und Lesestand verwenden dieselben Abläufe wie auf dem Mac.
 
-## Öffentliche Beta
+## Installation und Updates
 
-Im Browser führt „Mitte App laden“ im Kontomenü zur aktuellen Fassung für [Intel und AMD](https://mitte.de/os/download/windows-x64) oder [ARM64](https://mitte.de/os/download/windows-arm64). Unter „Einstellungen → System → Info“ findest du den Systemtyp.
+Im Browser führt „Mitte App laden“ im Kontomenü zur aktuellen Fassung. Ab der signierten Version 0.2.0.4 wählt [Mitte installieren](https://mitte.de/os/download/windows) automatisch das passende Paket. Die Direktlinks für [Intel und AMD](https://mitte.de/os/download/windows-x64) und [ARM64](https://mitte.de/os/download/windows-arm64) bleiben verfügbar.
 
-Die Installer haben noch keine Windows-Codesignatur. Windows kann vor einem unbekannten Herausgeber warnen. Lass den Windows-Schutz eingeschaltet. Die Prüfsummen stehen bei der Veröffentlichung.
+Ab 0.2.0.4 tragen die Windows-App, beide Installer und der Starter eine Windows-Codesignatur. Du kannst sie in den Dateieigenschaften unter „Digitale Signaturen“ prüfen. Lass den Windows-Schutz eingeschaltet.
 
-Wer die erste Beta nutzt, beendet Mitte mit Strg + Q und installiert die neue Fassung einmal über die vorhandene App. Ab Beta 2 sucht Mitte kurz nach dem Start und anschließend etwa alle vier Stunden nach Updates. Im Menü kannst du jederzeit „Nach Updates suchen …“ wählen. Mitte lädt das passende Paket im Hintergrund. Erst „Neu starten“ installiert es. Ungespeicherte Eingaben können den Neustart aufhalten.
+Wer die erste Beta oder eine lokale Testversion nutzt, beendet Mitte mit Strg + Q und installiert die neue Fassung einmal über die vorhandene App. Ab Beta 2 sucht Mitte kurz nach dem Start und anschließend etwa alle vier Stunden nach Updates. Im Menü kannst du jederzeit „Nach Updates suchen …“ wählen. Mitte lädt das passende Paket im Hintergrund. Erst „Neu starten“ installiert es. Ungespeicherte Eingaben können den Neustart aufhalten.
 
 ### Beta-Updates veröffentlichen
 
@@ -33,7 +33,7 @@ Beim ersten Start zeigt Mitte die Symbolauswahl. Nach dem Abmelden und bei einer
 
 „Mitte → Mitte vollständig zurücksetzen …“ entfernt nach Bestätigung die lokale Anmeldung und Einstellungen und stellt das Standardsymbol wieder her. Offene Änderungen können das Zurücksetzen verhindern. Konto, Nachrichten und Passkeys bleiben erhalten. Auf einem gemeinsam verwendeten Rechner vor der Deinstallation abmelden oder zurücksetzen.
 
-Das Menü links oben und die Alt-Taste öffnen die Windows-Menüs. Strg + Komma öffnet die Symbolauswahl. Ein Klick zeigt eine Vorschau, Escape verwirft sie. Beim Bestätigen aktualisiert Mitte die eigenen Verknüpfungen im Startmenü und auf dem Desktop. Bereits angeheftete oder vom System zwischengespeicherte Symbole können ihr vorheriges Aussehen behalten. Entfernte Verknüpfungen werden nicht erneut angelegt.
+Das Menü links oben und die Alt-Taste öffnen die Windows-Menüs. Strg + Komma öffnet die Symbolauswahl. Schon beim ersten Start zeigt Mitte das gewählte Motiv direkt am Fenster, in der Taskleiste und im Infobereich. Beim späteren Wechsel stellt Escape das bisherige Motiv wieder her. Erst beim Bestätigen aktualisiert Mitte die eigenen Verknüpfungen im Startmenü und auf dem Desktop. Bereits angeheftete oder vom System zwischengespeicherte Symbole können ihr vorheriges Aussehen behalten. Entfernte Verknüpfungen werden nicht erneut angelegt.
 
 Das X blendet das Fenster in den Infobereich aus. Dort lässt es sich öffnen und beenden. Ist der Infobereich nicht verfügbar, beendet das X die App. Strg + Q beendet sie ebenfalls. Die Aufgabenleiste zeigt die Zahl der ungelesenen Nachrichten bis 9, danach „9+“. Im Infobereich steht die genaue Zahl. Die [Windows-Mitteilungen](https://www.electronjs.org/docs/latest/tutorial/notifications) nennen keine vertraulichen Inhalte. Ein Klick öffnet das zugehörige Gespräch.
 
@@ -82,18 +82,38 @@ Die Windows-Prüfung in GitHub Actions ist für [x64 und ARM64](https://docs.git
 
 Die lokale Testversion ist unsigniert. Der kleine Starter arbeitet mit den beigelegten Dateien. Die Windows-Updateprüfung ist deaktiviert.
 
-Der normale Paketbau bleibt auch auf einem eingerichteten Signierrechner unsigniert. Für die signierte Fassung auf Windows mit PowerShell 7 den exakten Zertifikatsnamen (CN) als `MITTE_WINDOWS_HERAUSGEBER` setzen. Zwei Wege stehen zur Verfügung.
+Der normale Paketbau bleibt auch auf einem eingerichteten Signierrechner unsigniert. Die Windows-Signatur und der Schlüssel für die Versionsliste der Beta haben getrennte Aufgaben. Der Windows-Signaturdienst benötigt keinen Zugriff auf den Beta-Schlüssel.
+
+### Certum mit SimplySign
+
+Für [Standard Code Signing in the Cloud](https://shop.certum.eu/standard-code-signing-in-the-cloud.html?___store=certum_en) die [Identität bei Certum bestätigen](https://support.certum.eu/en/code-signing-required-documents/) und [SimplySign auf dem Telefon und SimplySign Desktop auf Windows einrichten](https://support.certum.eu/en/installation-of-the-simplysign-applications/). Bei einer Ausstellung auf eine Privatperson erscheint deren Name als Herausgeber. Vor einem späteren Wechsel zu einer Organisation den Übergang für die Updateprüfung planen.
+
+Nach der Anmeldung in SimplySign Desktop im Stammverzeichnis mit PowerShell 7 ausführen.
+
+```powershell
+& .\apps\windows\certum-vorbereiten.ps1
+```
+
+Das Skript sucht im persönlichen Windows-Speicher ein zeitlich gültiges Certum-Zertifikat für Codesignaturen mit privatem Schlüssel. Bei mehreren Treffern den gewünschten Fingerabdruck aus `certmgr.msc` mit `-Fingerabdruck` angeben. Den angezeigten Herausgeber kontrollieren. Die Auswahl gilt nur für diese PowerShell. Der Befehl erzeugt keine Pakete und löst keine Signatur aus.
+
+Der Paketbau verwendet `MITTE_WINDOWS_ZERTIFIKAT` zur Auswahl und zur Prüfung der fertigen Dateien. Die Signatur verwendet SHA-256. Die App prüft bei Updates den Herausgeber aus `MITTE_WINDOWS_HERAUSGEBER`. Damit kann das Zertifikat unter demselben Namen erneuert werden.
+
+### Weitere Signaturwege
+
+Für andere Signaturwege in einer neuen PowerShell den exakten Zertifikatsnamen (CN) als `MITTE_WINDOWS_HERAUSGEBER` setzen.
 
 - Für [Microsoft Artifact Signing](https://learn.microsoft.com/en-us/azure/artifact-signing/quickstart) die Identität des Herausgebers bestätigen, ein öffentlich vertrauenswürdiges Zertifikatsprofil einrichten und der Build-Identität das Signieren für dieses Profil erlauben. Die authentifizierte Build-Umgebung stellt `MITTE_SIGNATUR_ENDPUNKT`, `MITTE_SIGNATUR_KONTO` und `MITTE_SIGNATUR_PROFIL` bereit. Electron Builder verwendet dafür sein Azure-Signaturmodul.
 - Für ein lokales Zertifikat die drei Dienstvariablen weglassen. Der Paketbau sucht den Herausgeber im Windows-Zertifikatsspeicher. Alternativ unterstützt Electron Builder `WIN_CSC_LINK` mit `WIN_CSC_KEY_PASSWORD`. Geheimnisse gehören ausschließlich in die geschützte Build-Umgebung.
 
-Vor dem Bau in [package.json](package.json) die dreiteilige technische `version` und die öffentliche `mitteVersion` kontrollieren. Für jedes Update muss die technische Version steigen. In `apps/desktop` mit `npm run paket:windows-signiert` beide Architekturen zusammen bauen. Dieser Befehl startet die Signierung. Er veröffentlicht nichts. Der Paketbau verlangt signierte Apps, Deinstallationsprogramme, beide NSIS-Installer und den Starter. Anschließend prüft er Paketinhalt, Updatekanal, Herausgeber, Signaturen und Zeitstempel von Apps, Installern und Starter. Das Ergebnis liegt unter `ausgabe/windows/Signiert/Freigabe-<Version>`.
+### Signierte Pakete erstellen
+
+Vor dem Bau in [package.json](package.json) die dreiteilige technische `version` und die öffentliche `mitteVersion` kontrollieren. Für jedes Update muss die technische Version steigen. In derselben PowerShell in `apps/desktop` mit `npm run paket:windows-signiert` beide Architekturen zusammen bauen. Dieser Befehl startet die Signierung. Er veröffentlicht nichts. Der Paketbau verlangt signierte Apps, Deinstallationsprogramme, beide NSIS-Installer und den Starter. Anschließend prüft er Paketinhalt, Updatekanal, Herausgeber, Signaturen und Zeitstempel von Apps, Installern und Starter. Das Ergebnis liegt unter `ausgabe/windows/Signiert/Freigabe-<Version>`.
 
 Für die Abnahme zwei signierte Versionen in einer isolierten Prüfung verwenden. Auf x64 und ARM64 mit einem Testkonto Installation, Versionswechsel, Downloadabbruch, Wiederholung, Deinstallation und erneute Installation prüfen. Auch den Herausgeber der installierten `Uninstall Mitte.exe` prüfen. Bei minimierter App und nach Klick auf das X müssen Benachrichtigungen ohne Nachrichteninhalt eintreffen. Der Klick soll das richtige Gespräch öffnen. Die lokalen Update-Tests verwenden einen HTTP-Dienst auf 127.0.0.1 und simulieren die Zertifikatsprüfung. Sie führen keine heruntergeladene Datei aus.
 
-## Reihenfolge für eine spätere signierte Freigabe
+## Reihenfolge für die signierte Freigabe
 
 1. Die drei EXE-Dateien aus `windows-v<Version>` unter der gleichnamigen GitHub-Veröffentlichung bereitstellen. Der Starter kennt die SHA-512-Prüfsummen beider Installer. Er kann die passende Datei aus dem Ordner oder von dieser festen Adresse laden.
 2. Beide Downloadziele prüfen. Dann die zwei geprüften Dateien `windows-x64.yml` und `windows-arm64.yml` aus `windows-aktuell` unter diesem festen Kanal bereitstellen. Sie verweisen direkt auf die signierten vollständigen Pakete der freigegebenen Version. Erst nach erfolgreichem Download und Signaturprüfung erscheint der Neustartknopf.
 3. Sobald die beiden Listen in `windows-aktuell` dieselbe Fassung nennen, wechselt das Kontomenü automatisch vom Beta-Hinweis zum Starter unter `/os/download/windows`. Die bisherigen Prozessorlinks führen ab dann ebenfalls zur regulären Ausgabe. Sind die Listen uneinheitlich, ist der Windows-Download vorübergehend gesperrt. Die Dateien in der Reihenfolge aus Schritt 1 und 2 bereitstellen und alle drei Browserlinks prüfen. Bei einem Wechsel den Beta-Kanal für installierte ältere Fassungen getrennt weiterführen.
-4. Wer die unsignierte Testversion verwendet, muss die erste signierte Version einmal manuell installieren. Eine Installation über die bisherige App behält die Symbolwahl bei.
+4. Für den einmaligen Wechsel von Beta 2 die beiden geprüften, bereits signierten Installer unverändert unter `windows-v0.2.0.4-beta.3` bereitstellen. Für die Beta-Liste dieselben Dateien in die jeweiligen Prozessorordner unter `ausgabe/windows/Beta` kopieren. Nur `node windows-beta-freigabe.cjs` in `apps/desktop` ausführen. Ein erneuter Beta-Bau würde die signierten Dateien ersetzen. Beide Downloads mit der neuen Liste vergleichen und erst danach die Liste unter `windows-beta-aktuell` freigeben. Die installierte Version wechselt mit dem Neustart auf `windows-aktuell`. Den Übergang für zurückkehrende Installationen verfügbar halten.

@@ -23,6 +23,26 @@
 !macroend
 
 !macro customUnInstall
+  # Windows kann die Programmdatei nach dem Beenden noch kurz sperren.
+  # Bei Updates übernimmt der Installer selbst das Verschieben und Zurücksetzen.
+  ${IfNot} ${isUpdated}
+    StrCpy $0 40
+    ${DoWhile} ${FileExists} "$INSTDIR\${APP_EXECUTABLE_FILENAME}"
+      ClearErrors
+      Delete "$INSTDIR\${APP_EXECUTABLE_FILENAME}"
+      ${IfNot} ${Errors}
+        ${ExitDo}
+      ${EndIf}
+      IntOp $0 $0 - 1
+      ${If} $0 == 0
+        # Bei einer dauerhaften Sperre die Registrierung für einen neuen Versuch behalten.
+        MessageBox MB_OK|MB_ICONEXCLAMATION "Mitte ist noch in Verwendung. Bitte beende Mitte und versuche die Deinstallation erneut." /SD IDOK
+        SetErrorLevel 1
+        Abort
+      ${EndIf}
+      Sleep 250
+    ${Loop}
+  ${EndIf}
   ReadRegStr $0 HKCU "Software\Classes\mitte\shell\open\command" ""
   ${If} $0 == '"$INSTDIR\${APP_EXECUTABLE_FILENAME}" -- "%1"'
     DeleteRegKey HKCU "Software\Classes\mitte"

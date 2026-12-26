@@ -75,10 +75,41 @@ function beschreibung(zahl) {
   return zahl ? zahl === 1 ? 'Eine ungelesene Nachricht' : zahl + ' ungelesene Nachrichten' : ''
 }
 
+function fenstersymbol(fenster, appId) {
+  let aktuell, marke, beschriftung
+  return {
+    setzen(icon) {
+      if (!appId) return fenster.setIcon(icon)
+      if (icon === aktuell) return
+      // Windows liest das Motiv beim Anlegen der Schaltfläche. Nur diesen Eintrag
+      // erneuern, damit das Fenster sichtbar und die App-Kennung gleich bleibt.
+      const erneuern = aktuell && fenster.isVisible() && !fenster.isMinimized()
+      if (erneuern) fenster.setSkipTaskbar(true)
+      try {
+        fenster.setAppDetails({appId, appIconPath: icon, appIconIndex: 0,
+          relaunchCommand: '"' + process.execPath + '"', relaunchDisplayName: 'Mitte'})
+        fenster.setIcon(icon)
+        aktuell = icon
+      } finally {
+        if (erneuern) {
+          fenster.setSkipTaskbar(false)
+          if (marke) fenster.setOverlayIcon(marke, beschriftung)
+        }
+      }
+    },
+    markieren(bild, text) {
+      marke = bild
+      beschriftung = text
+      fenster.setOverlayIcon(bild, text)
+    }
+  }
+}
+
 function taskleiste(fenster, zeigen, melden) {
   const {app, Menu, Tray, nativeImage, shell} = require('electron')
   const ort = symbole()
   const bild = nummer => join(ort, nummer + '.ico')
+  const anzeige = fenstersymbol(fenster, app.isPackaged ? kennung : null)
   let fach
   try {
     fach = new Tray(bild('6'))
@@ -98,28 +129,31 @@ function taskleiste(fenster, zeigen, melden) {
   return {
     imHintergrund: !!fach,
     vorschau(nummer) {
-      fenster.setIcon(bild(nummer))
+      try {
+        anzeige.setzen(bild(nummer))
+      } catch {
+        melden('Windows konnte die Symbolvorschau nicht aktualisieren.')
+      }
       fach?.setImage(bild(nummer))
     },
     dauerhaft(nummer, zuruecksetzen = false) {
       if (!app.isPackaged) return
       const icon = bild(nummer)
-      fenster.setAppDetails({appId: kennung, appIconPath: icon,
-        relaunchCommand: '"' + process.execPath + '"', relaunchDisplayName: 'Mitte'})
       try {
+        anzeige.setzen(icon)
         verknuepfungen(shell, [
           join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Mitte.lnk'),
           join(app.getPath('desktop'), 'Mitte.lnk')
         ], process.execPath, icon)
       } catch (fehler) {
         if (zuruecksetzen) throw fehler
-        melden('Windows konnte das Symbol einer Verknüpfung nicht aktualisieren.')
+        melden('Windows konnte das App-Symbol nicht überall aktualisieren.')
       }
     },
     zaehlen(zahl) {
       const text = beschreibung(zahl)
       const marke = zahl ? nativeImage.createFromPath(join(ort, 'neu-' + Math.min(10, zahl) + '.png')) : null
-      fenster.setOverlayIcon(marke, text)
+      anzeige.markieren(marke, text)
       fach?.setToolTip(text ? 'Mitte · ' + text : 'Mitte')
     }
   }
@@ -140,4 +174,4 @@ function updatedienst() {
   return dienst
 }
 
-module.exports = {registrieren, altTaste, passkeyAuswahl, updatedienst, kennung, mitteilungsId, symbole, startadresse, verknuepfungen, beschreibung, taskleiste}
+module.exports = {registrieren, altTaste, passkeyAuswahl, updatedienst, kennung, mitteilungsId, symbole, startadresse, verknuepfungen, beschreibung, fenstersymbol, taskleiste}
