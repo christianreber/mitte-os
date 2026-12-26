@@ -16,6 +16,7 @@ function palettenEintraege(wert='') {
     .map(([ziel,titel,symbol])=>({ziel,titel,symbol,art:'Befehl',gruppe:'Erstellen'}))
   const seiten=['start','aufgaben','fragen','entscheidungen','wissen','mitglieder','feedback','projekte','teams','nachrichten','neuigkeiten']
     .map(ziel=>({ziel,titel:bereiche[ziel][0],symbol:bereiche[ziel][1],art:'Bereich',gruppe:'Bereiche'}))
+  seiten.splice(2,0,{ziel:'aufgaben/roadmap',titel:'Roadmap',symbol:'verlauf',art:'Bereich',gruppe:'Bereiche'})
   seiten.splice(2,0,{ziel:'aufgaben/meine',titel:'Meine Aufgaben',symbol:'person',art:'Bereich',gruppe:'Bereiche'})
   if (!suche) return [...aktionen,...seiten]
 
@@ -26,7 +27,7 @@ function palettenEintraege(wert='') {
   }
   for (const a of aufgaben) {
     if (passt(kuerzel(a),a.titel,a.person,a.inhalt,...a.kommentare.map(k=>k.inhalt))) {
-      hinzufuegen('aufgabe/'+a.id,a.titel,'aufgaben',kuerzel(a))
+      hinzufuegen('aufgabe/'+a.id,a.titel,'aufgaben',kuerzel(a)+(a.status==='abgelehnt'?' · Abgelehnt':''))
     }
   }
   for (const t of daten.feedback||[]) {
@@ -95,7 +96,7 @@ const befehlspalette=(()=>{
     dialog.close()
     const imProjekt=seite==='projekt' && projekt
     if (ziel==='aufgabe/neu' && (imProjekt || seite==='aufgaben')) {
-      return navigieren(ausListe('aufgabe/neu'+(imProjekt?'/'+projekt.id:'')))
+      return navigieren(ausListe('aufgabe/neu'+neueAufgabeProjekt()))
     }
     if (ziel==='frage/neu' && (imProjekt || seite==='fragen')) return neueFrage()
     navigieren(ziel)

@@ -6,12 +6,12 @@ import { medium } from './dateien.mjs'
 const bereich=z.enum([...Object.keys(bereiche),'gespraeche'])
 const ab=z.number().int().nonnegative().optional().describe('Ab diesem Eintrag weiterlesen, siehe weiter_ab')
 const filter={
-  aufgaben:['person','status','projekt','prioritaet'],projekte:['person','status','team'],diskussionen:['person','status','projekt','gemerkt'],
+  aufgaben:['person','status','projekt','prioritaet','release'],projekte:['person','status','team'],diskussionen:['person','status','projekt','gemerkt'],
   artikel:[],teams:['person'],mitglieder:['team'],feedback:['person','status'],gespraeche:[]
 }
 // Was jemand sich merkt oder in Gruppen liest, erhöht die gemeinsame Version nicht. Hier zählt nur ein frischer Stand.
 const persoenlich=bereich=>['diskussionen','gespraeche'].includes(bereich)
-const zustaende={aufgaben:['offen','arbeit','fertig'],projekte:phasen,diskussionen:['offen','abgeschlossen','entschieden'],feedback:['offen','erledigt']}
+const zustaende={aufgaben:['offen','arbeit','fertig','abgelehnt'],projekte:phasen,diskussionen:['offen','abgeschlossen','entschieden'],feedback:['offen','erledigt']}
 
 export function lesewerkzeuge(werkzeug,{v,quellen,nurLesen}) {
   werkzeug('automationen',{title:'Automationen entdecken',description:'Zeigt Vorschläge für den Einstieg und die E-Mail-Einstellungen. Richtet nichts ein.',inputSchema:z.object({})},async()=>({
@@ -36,9 +36,9 @@ export function lesewerkzeuge(werkzeug,{v,quellen,nurLesen}) {
     inputSchema:z.object({})},async()=>{
     const alles=await v.lesen(true), {daten,profil,ich}=alles
     const fragen=[...daten.fragen].sort((a,b)=>b.zeit-a.zeit), offen=fragen.filter(f=>!abgeschlossen(f))
-    const meine=daten.aufgaben.filter(a=>a.person===ich && !a.fertig)
+    const meine=daten.aufgaben.filter(a=>a.person===ich && !a.fertig && a.status!=='abgelehnt')
     return {ich:{name:ich,verwaltung:!!profil.verwaltung,teams:daten.teams.filter(t=>t.mitglieder.includes(ich)).map(t=>t.name)},adresse:v.ursprung+'/os/',
-      anzahl:{aufgaben_offen:daten.aufgaben.filter(a=>!a.fertig).length,projekte:daten.projekte.length,diskussionen_offen:offen.length,artikel:daten.dokumente.length,
+      anzahl:{aufgaben_offen:daten.aufgaben.filter(a=>!a.fertig && a.status!=='abgelehnt').length,projekte:daten.projekte.length,diskussionen_offen:offen.length,artikel:daten.dokumente.length,
         mitglieder:daten.konten.filter(k=>k.status==='aktiv').length,feedback_offen:daten.feedback.filter(f=>!f.erledigt).length},
       meine_aufgaben:meine.slice(0,15).map(a=>zeile(alles,v.ursprung,'aufgaben',a)),
       ungelesene_nachrichten:gespraeche(alles,v.ursprung).filter(g=>g.ungelesen).map(({mit,ungelesen})=>({mit,ungelesen})),
@@ -51,9 +51,9 @@ export function lesewerkzeuge(werkzeug,{v,quellen,nurLesen}) {
     inputSchema:z.object({suche:z.string().trim().min(1).max(200),bereiche:z.array(bereich).min(1).optional(),ab,anzahl:z.number().int().min(1).max(50).default(20)})},
   async({suche,bereiche:auswahl,ab=0,anzahl})=>seite(durchsuchen(await v.lesen(),v.ursprung,suche,auswahl),ab,anzahl))
 
-  werkzeug('auflisten',{title:'Auflisten',description:'Listet einen Bereich auf. Status je Bereich: aufgaben offen|arbeit|fertig, projekte '+phasen.join('|')+', diskussionen offen|abgeschlossen|entschieden, feedback offen|erledigt.',
+  werkzeug('auflisten',{title:'Auflisten',description:'Listet einen Bereich auf. Status je Bereich: aufgaben offen|arbeit|fertig|abgelehnt (ohne Filter sind abgelehnte Aufgaben ausgeblendet), projekte '+phasen.join('|')+', diskussionen offen|abgeschlossen|entschieden, feedback offen|erledigt.',
     inputSchema:z.object({bereich,status:z.string().optional(),person:z.string().optional().describe('Name oder „ich“'),projekt:z.string().optional().describe('Titel oder id'),
-      team:z.string().optional().describe('Name oder id'),prioritaet:z.enum(['hoch','normal','niedrig']).optional(),gemerkt:z.boolean().optional().describe('Nur diskussionen: true zeigt die selbst gespeicherten'),ab,anzahl:z.number().int().min(1).max(100).default(30)})},
+      team:z.string().optional().describe('Name oder id'),release:z.string().optional().describe('Version wie v0.4, leer für Aufgaben ohne Release'),prioritaet:z.enum(['hoch','normal','niedrig']).optional(),gemerkt:z.boolean().optional().describe('Nur diskussionen: true zeigt die selbst gespeicherten'),ab,anzahl:z.number().int().min(1).max(100).default(30)})},
   async({bereich,ab=0,anzahl,...wahl})=>{
     const fremd=Object.keys(wahl).filter(k=>wahl[k]!==undefined && !filter[bereich].includes(k))
     if (fremd.length) throw new Hinweis(`${bereich} lässt sich nicht nach ${fremd.join(', ')} filtern.`)
@@ -62,6 +62,8 @@ export function lesewerkzeuge(werkzeug,{v,quellen,nurLesen}) {
     if (bereich==='gespraeche') return seite(gespraeche(alles,v.ursprung),ab,anzahl)
     const name=wahl.person && person(alles,wahl.person), projekt=wahl.projekt && finden(daten,'projekte',wahl.projekt), team=wahl.team && finden(daten,'teams',wahl.team)
     let liste=daten[bereiche[bereich]].map(e=>[e,zeile(alles,v.ursprung,bereich,e)]).filter(([e,z])=>
+      (bereich!=='aufgaben' || e.status!=='abgelehnt' || wahl.status==='abgelehnt') &&
+      (wahl.release===undefined || wahl.release===(z.release||'')) &&
       (!name || (bereich==='teams'?e.mitglieder.includes(name):e.person===name)) && (!projekt || e.projekt===projekt.id) &&
       (!team || (bereich==='mitglieder'?team.mitglieder.includes(e.name):e.team===team.id)) && (!wahl.prioritaet || e.prioritaet===wahl.prioritaet) && (wahl.gemerkt===undefined || !!z.gemerkt===wahl.gemerkt) &&
       (!wahl.status || wahl.status===(z.zustand??z.phase??(bereich==='feedback'?(e.erledigt?'erledigt':'offen'):e.status))))

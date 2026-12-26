@@ -11,9 +11,30 @@ test('Direktlinks bleiben unabhängig von der Projektzuordnung',()=>{
   assert.deepEqual(oeffnen('aufgabe/a1?aus=//fremd')[0],['Aufgaben','aufgaben'])
 })
 
+test('Die Roadmap zählt keine abgelehnten Aufgaben und behält die gewählte Projektansicht',()=>{
+  const {oeffnen,ausfuehren}=arbeitsbereich()
+  oeffnen('roadmap')
+  assert.equal(ausfuehren('location.pathname'),'/os/aufgaben/roadmap')
+  ausfuehren(`
+    projekte[0].releases=[{id:'beispiel',titel:'Plan',version:'v0.4',status:'geplant',ziel:''}]
+    aufgaben[0].release='beispiel'
+    Object.assign(aufgaben[1],{release:'beispiel',projekt:projekte[0].id,status:'abgelehnt',person:profil().name,hilfe:{}})
+  `)
+  const liste='aufgaben/roadmap/agenten'
+  oeffnen(liste)
+  assert.match(ausfuehren('aufgabenSeite()'),/1 von 1 erledigt/)
+  assert.deepEqual(oeffnen(ausfuehren("ausListe('aufgabe/a1')"))[0],['Roadmap',liste])
+  for (const ziel of ['aufgaben','aufgaben/meine','aufgaben/mithelfen']) {
+    oeffnen(ziel)
+    assert.doesNotMatch(ausfuehren('aufgabenSeite()'),/MIT-02/)
+  }
+  oeffnen('aufgaben/abgelehnt')
+  assert.match(ausfuehren('aufgabenSeite()'),/MIT-02/)
+})
+
 test('Filter bleiben beim Öffnen, Bearbeiten und Speichern erhalten',()=>{
   const {oeffnen,ausfuehren}=arbeitsbereich()
-  for (const [filter,name] of Object.entries({meine:'Meine Aufgaben',arbeit:'In Arbeit',fertig:'Erledigt',offen:'Offen',alle:'Aufgaben'})) {
+  for (const [filter,name] of Object.entries({meine:'Meine Aufgaben',arbeit:'In Arbeit',fertig:'Erledigt',offen:'Offen',abgelehnt:'Abgelehnt',roadmap:'Roadmap',alle:'Aufgaben'})) {
     const liste='aufgaben/'+filter
     oeffnen(liste)
     const link=ausfuehren("ausListe('aufgabe/a2')")

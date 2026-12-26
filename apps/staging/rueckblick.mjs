@@ -38,7 +38,7 @@ async function abschnitte(pool,von,bis,wochenbrief,morgen=false) {
     ) reaktion WHERE bereich='fragen'
       OR (bereich='projekte' AND angelegt >= $3 AND angelegt < $4)
       OR (bereich='aufgaben' AND inhalt->>'status'='fertig' AND erledigt_am >= $3 AND erledigt_am < $4)
-      OR ($5 AND bereich='aufgaben' AND COALESCE(zusatz,inhalt) ? 'hilfe' AND inhalt->>'status'<>'fertig')`,
+      OR ($5 AND bereich='aufgaben' AND COALESCE(zusatz,inhalt) ? 'hilfe' AND inhalt->>'status' IN ('offen','arbeit'))`,
     [+von,+bis,von,bis,wochenbrief])
   const fragen=[],vorstellungen=[],neu=[],antworten=[],entscheidungen=[],projekte=[],geschafft=[],hilfe=[]
   for (const e of rows) {

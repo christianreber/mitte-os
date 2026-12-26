@@ -11,7 +11,7 @@ MITTE OS kennt zwei Rollen:
 - **Mitglied** ist, wer ein aktives Konto hat.
 - **Verwaltung** ist ein zusätzliches Recht am Konto. Der [erste Start](../apps/staging/start.mjs) vergibt es an die Adresse aus `MITTE_STAGING_VERWALTUNG`. In der Anwendung lässt es sich weder vergeben noch entziehen.
 
-**Verantwortlich** ist keine eigene Rolle. Der Name im Projekt zeigt, wer sich kümmert, gibt aber kein Recht zum Bearbeiten. Dafür zählt, wer im Team ist.
+**Verantwortlich** ist keine eigene Kontorolle. Die im Projekt eingetragene Person kann dessen Releases planen. Für die übrigen Projektdaten gelten weiterhin die Regeln für Team und Verwaltung.
 
 ## Wer darf was?
 
@@ -25,6 +25,8 @@ MITTE OS kennt zwei Rollen:
 | Projekt mit Team bearbeiten | Nur im Team | Ja |
 | Projekt ohne Team bearbeiten | Nur, wer es erstellt hat | Ja |
 | Projekt aus einem Team nehmen oder einem anderen geben | Nein | Ja |
+| Releases anlegen und bearbeiten | Nur als eingetragene Projektleitung | Ja |
+| Aufgaben einem Release zuordnen, ablehnen oder wieder öffnen | Ja, alle | Ja, alle |
 | Aufgaben bearbeiten | Ja, alle | Ja, alle |
 | Diskussion abschließen oder wieder öffnen | Nur, wer sie eröffnet hat | Ja |
 | Entscheidung festhalten oder wieder öffnen | Nein | Ja. Zum Festhalten gehört eine Begründung |
@@ -54,7 +56,7 @@ Unter [MCP-Verbindungen](https://mitte.de/os/verbindungen) kannst du jede App ei
 
 **Projekte.** Wer ein Projekt bearbeiten darf, kann jedes aktive Mitglied als verantwortlich eintragen. Eine Zustimmung ist nicht nötig. Zum Zurückgeben wählst du „Noch offen“. Das Projekt wechselt dann auf „Geplant“, weil jeder andere Status ein Team und eine verantwortliche Person braucht.
 
-**Ohne Teammitgliedschaft.** Bist du verantwortlich, aber nicht im Team, kannst du das Projekt weder bearbeiten noch die Verantwortung zurückgeben. Bitte jemanden aus dem Team oder die Verwaltung darum. Bei einem Projekt ohne Team hilft die Person, die es erstellt hat, oder die Verwaltung.
+**Ohne Teammitgliedschaft.** Bist du verantwortlich, aber nicht im Team, kannst du die Releases planen, aber die übrigen Projektdaten und die Zuständigkeit nicht selbst ändern. Bitte jemanden aus dem Team oder die Verwaltung darum. Bei einem Projekt ohne Team hilft die Person, die es erstellt hat, oder die Verwaltung.
 
 **Aufgaben.** Alle Mitglieder können Aufgaben übernehmen und weitergeben. Für „In Arbeit“ muss ein aktives Mitglied verantwortlich sein. Wer die Zuweisung ganz entfernen möchte, setzt die Aufgabe zuerst auf „Offen“ oder „Erledigt“.
 

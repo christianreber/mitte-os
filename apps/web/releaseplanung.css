@@ -1,0 +1,53 @@
+.abgelehnt {display:inline-flex;color:var(--leise);border:1px solid currentColor;border-radius:50%}
+.versionsmarke,.releasestand {font-size:12px;line-height:18px;font-weight:470;border-radius:6px;white-space:nowrap;padding:1px 6px;background:var(--hover);color:var(--leise)}
+.eigenschaften select[name=release] {max-width:min(100%,260px)}
+.planwerkzeuge {margin:20px 0 16px}
+.planwerkzeuge select {min-width:0;max-width:65%}
+.planwerkzeuge button {flex:none}
+.planzeile {border-top:1px solid var(--linie)}
+.plankopf,.planinhalt,.plantitel {display:flex;align-items:center;gap:12px}
+.planinhalt {flex:1;min-width:0;padding:19px 0;text-align:left;justify-content:flex-start}
+.planinhalt>svg,.plankopf .symbol {color:var(--leise)}
+.planinhalt[aria-expanded=true]>svg {transform:rotate(90deg)}
+.planinhalt:hover strong,.plankopf .symbol:hover,.planaufgaben .weiter:hover {color:var(--blau)}
+.planziel {flex:1;min-width:0}
+.plantitel {flex-wrap:wrap;gap:5px 10px}
+.plantitel strong {font-weight:550;font-size:14px}
+.plantext {display:block;color:var(--leise);font-weight:400;margin-top:3px;white-space:pre-line}
+.releasestand.entwicklung {color:var(--blau);background:#dcece3}
+.releasestand.pausiert {color:#924913;background:#f8e7ce}
+.planfortschritt {display:grid;gap:6px;width:120px;color:var(--leise);font-size:12px;font-variant-numeric:tabular-nums}
+.planfortschritt progress {width:100%}
+.planaufgaben {margin:0 0 12px 27px}
+.planaufgaben .vorgang:first-child {border-top:1px solid var(--linie)}
+.planaufgaben .weiter {margin:4px 0;padding-inline:6px}
+#release-editor {width:min(440px,calc(100vw - 28px));max-height:calc(100dvh - 28px);overflow:auto;padding:22px;border:1px solid var(--linie);border-radius:17px;background:var(--rechts);color:var(--schrift);box-shadow:0 24px 70px -12px #291f1240}
+#release-editor::backdrop {background:rgb(37 32 23 / .20);backdrop-filter:blur(2px)}
+#release-editor form {display:grid;gap:16px;overflow-wrap:anywhere}
+#release-editor label {display:grid;gap:6px;min-width:0;margin:0}
+.planaufgaben select {font-size:12px;min-width:76px;max-width:116px}
+.planaufgaben select .auswahlmotiv {display:none}
+.planaufgaben .vorgang>a {gap:10px}
+#release-editor :is(input,textarea,select) {width:100%;min-width:0}
+#release-editor :is(input,textarea) {border:1px solid var(--kontur);border-radius:9px;background:var(--eingabe);padding:8px 10px}
+#release-editor .planfelder {display:grid;grid-template-columns:1fr 1.4fr;gap:10px}
+#release-editor .aktionen {justify-content:flex-end}
+#release-editor [role=alert] {margin:0;color:var(--orange)}
+@container (max-width:600px) {
+  .plankopf {align-items:flex-start;gap:0}
+  .plankopf .symbol {margin-top:11px}
+  .planinhalt {display:grid;grid-template-columns:16px minmax(0,1fr);gap:10px 6px;padding:16px 0}
+  .planinhalt>svg {align-self:start;margin-top:2px}
+  .planfortschritt,.planinhalt>.plantext {grid-column:2;width:auto;display:flex;align-items:center;gap:10px}
+  .planfortschritt progress {width:68px;margin-right:0}
+  .planaufgaben {margin-left:0}
+  .planaufgaben .vorgang>a {flex-wrap:wrap;gap:0 6px}
+  .planaufgaben .nummer {width:100%}
+  .planaufgaben .vorgang>a>span:last-child {display:none}
+  .planaufgaben select {max-width:100px}
+  .planwerkzeuge select {max-width:calc(100% - 150px)}
+  .vorgang strong {min-width:0}
+}
+@media (max-width:430px) {
+  #release-editor .planfelder {grid-template-columns:1fr}
+}
