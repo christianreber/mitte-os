@@ -7,6 +7,7 @@ const mitwirkende={
 
 // Nur veröffentlichte Videos eintragen.
 const versionsfilme=new Map([
+  ['0.3',{id:'Vm3iKtfdOWU',titel:'Windows & Mac Apps, MCP & mehr'}],
   ['0.2',{id:'OHd31crdyTs',titel:'5 neue Features für eine agentische Zukunft'}],
   ['0.1',{id:'zm8bHanrgQ0',titel:'Das Betriebssystem für moderne Demokratie'}]
 ])
