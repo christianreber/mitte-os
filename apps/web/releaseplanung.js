@@ -57,10 +57,7 @@ function releaseZeile(p,r,liste) {
   </section>`
 }
 
-function roadmap() {
-  const p=planProjekt()
-  if (!p) return '<p class="leer">Lege zuerst ein <a class="textlink" href="/os/projekt/neu">Projekt</a> für deine Roadmap an.</p>'
-  const plan=versionen(p)
+function planGruppen(p,plan) {
   const gruppen=new Map(plan.map(r=>[r.id,[]]))
   const frei=[]
   for (const a of aufgaben) {
@@ -68,6 +65,15 @@ function roadmap() {
     if (gruppen.has(a.release)) gruppen.get(a.release).push(a)
     else if (!a.fertig) frei.push(a)
   }
+  gruppen.set('ohne',frei)
+  return gruppen
+}
+
+function roadmap() {
+  const p=planProjekt()
+  if (!p) return '<p class="leer">Lege zuerst ein <a class="textlink" href="/os/projekt/neu">Projekt</a> für deine Roadmap an.</p>'
+  const plan=versionen(p)
+  const gruppen=planGruppen(p,plan)
   return `<div class="verteilt planwerkzeuge">
       ${eigenschaft('planprojekt','Projekt für die Roadmap',projektOptionen(p.id))}
       ${darfPlanen(p)?knopf('release',icon('plus',15)+' Neues Release'):''}
@@ -75,14 +81,41 @@ function roadmap() {
     ${plan.length?'':'<p class="leer">Für dieses Projekt sind noch keine Releases geplant. Die Projektleitung und die Verwaltung können Releases anlegen.</p>'}
     <div class="planliste">
       ${plan.map(r=>releaseZeile(p,r,gruppen.get(r.id))).join('')}
-      ${releaseZeile(p,null,frei)}
+      ${releaseZeile(p,null,gruppen.get('ohne'))}
     </div>`
 }
 function roadmapVerbinden() {
   const feld=$('[name=planprojekt]')
   if (!feld) return
   feld.onchange=()=>navigieren('aufgaben/roadmap/'+feld.value)
-  for (const auswahl of alle('[name=planrelease]')) {
+  planAuswahlVerbinden(alle('[name=planrelease]'))
+  const p=planProjekt()
+  const plan=versionen(p)
+  let gruppen
+  for (const taste of alle('[data-plan]')) {
+    taste.onclick=()=>{
+      // Den Kopf samt Fokus und Leseposition behalten. Nur die Aufgaben nachladen.
+      const liste=document.getElementById(taste.getAttribute('aria-controls'))
+      const offen=liste.hidden
+      if (offen && !liste.querySelector('.vorgaenge')) {
+        gruppen??=planGruppen(p,plan)
+        const eintraege=gruppen.get(taste.dataset.plan.split('/')[1])
+        if (eintraege.length) {
+          liste.insertAdjacentHTML('afterbegin',aufgabenliste(eintraege,plan))
+          const felder=liste.querySelectorAll('[name=planrelease]')
+          auswahlGestalten(felder)
+          planAuswahlVerbinden(felder)
+        }
+      }
+      offenePlaene.set(taste.dataset.plan,offen)
+      taste.setAttribute('aria-expanded',String(offen))
+      liste.hidden=!offen
+    }
+  }
+}
+
+function planAuswahlVerbinden(felder) {
+  for (const auswahl of felder) {
     auswahl.onchange=()=>{
       const a=aufgaben.find(a=>a.id===auswahl.dataset.aufgabe)
       const gruppe=auswahl.closest('.planzeile')
@@ -96,14 +129,6 @@ function roadmapVerbinden() {
       const fokus=ziel || alle('[data-plan]').find(k=>k.dataset.plan===key)
       fokus?.focus({preventScroll:true})
       hinweis(kuerzel(a)+(version?' für '+version+' eingeplant.':' aus dem Release genommen.'))
-    }
-  }
-  for (const taste of alle('[data-plan]')) {
-    taste.onclick=()=>{
-      const offen=taste.getAttribute('aria-expanded')!=='true'
-      offenePlaene.set(taste.dataset.plan,offen)
-      zeichnen()
-      alle('[data-plan]').find(k=>k.dataset.plan===taste.dataset.plan)?.focus({preventScroll:true})
     }
   }
 }
