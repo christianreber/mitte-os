@@ -49,7 +49,7 @@ export function mcpDienst({ursprung,ablage,nurLesen=true,quellen=bibliothek(),v=
         } catch (fehler) {
           if (erlaubt && fehler.status) {
             const text={401:'Verbindung abgelaufen.',403:'Keine Berechtigung.',404:'Eintrag nicht gefunden.',409:'Der Stand hat sich geändert. Bitte erneut lesen.'}
-            fehler=new Hinweis(text[fehler.status]||'Bitte überprüfe deine Angaben.')
+            fehler=new Hinweis(fehler.meldung||text[fehler.status]||'Bitte überprüfe deine Angaben.')
           }
           if (!(fehler instanceof Hinweis)) console.error(name,fehler.name)
           return {isError:true,content:[{type:'text',text:fehler instanceof Hinweis?fehler.message:'Unerwarteter Fehler in '+name+'.'}]}

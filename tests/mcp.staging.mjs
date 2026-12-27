@@ -52,7 +52,7 @@ async function starten(t,weitere=[]) {
 }
 
 test('Der veröffentlichte Dienst nimmt alle Änderungen des MCP-Servers an',async t=>{
-  const {Kim,Kai,post,ausgang}=await starten(t)
+  const {Kim,Kai,pool,post,ausgang}=await starten(t)
   assert.equal((await Kim.rufen('morgenueberblick')).zeitzone,'Europe/Berlin')
   assert.ok((await Kai.rufen('automationen')).vorschlaege.some(v=>v.auftrag.includes('roadmap')))
   const team=await Kai.rufen('team_erstellen',{name:'Technik',mitglieder:['ich']})
@@ -87,6 +87,10 @@ test('Der veröffentlichte Dienst nimmt alle Änderungen des MCP-Servers an',asy
   const frageMitStimme=await Kim.rufen('lesen',{bereich:'diskussionen',id:frage.id})
   assert.equal(frageMitStimme.punkte,-1)
   assert.equal(frageMitStimme.eigene_stimme,'dagegen')
+  // Eine laufende Abstimmung nennt den Grund, statt zum Wiederholen aufzufordern.
+  await pool.query('INSERT INTO mitte.beschlussvorlage(id,inhalt) VALUES($1,$2)',[frage.id,{id:frage.id,fassungen:[],punkte:[],pruefungen:[],abstimmungen:[{frist:Date.now()+60000}]}])
+  await Kai.scheitert('diskussion_umschalten',{id:frage.id,abgeschlossen:true},/läuft eine Abstimmung/)
+  await pool.query('DELETE FROM mitte.beschlussvorlage')
   await Kai.rufen('diskussion_umschalten',{id:frage.id,abgeschlossen:true})
   await Kim.scheitert('stimme_setzen',{id:frage.id,beitrag:0,stimme:'dafuer'},/abgeschlossen/)
   await Kim.rufen('diskussion_umschalten',{id:frage.id,abgeschlossen:false})

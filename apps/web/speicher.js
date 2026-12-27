@@ -370,7 +370,7 @@ async function speichern() {
         konflikt=true
         offen=true
         const grund=antwort.status===413?'Die Übertragung ist zu groß. Insgesamt sind 40 MB möglich, davon bis zu 25 MB für Anhänge und 10 MB je Datei.':
-          antwort.status===409?'Eine neuere Fassung liegt vor.':antwort.status===403?'Die Berechtigung fehlt.':'Bitte prüfe deine Eingaben und Anhänge.'
+          antwort.status===409?'Eine neuere Fassung liegt vor.':antwort.status===403?'Die Berechtigung fehlt.':antwort.status===422?'Zu dieser Diskussion läuft eine Abstimmung. Bis zu ihrem Ende bleibt sie offen.':'Bitte prüfe deine Eingaben und Anhänge.'
         fehlerZeigen(grund+' Deine Änderungen wurden nicht gespeichert. Sichere sie vor dem Neuladen.',()=>{
           offen=false
           location.reload()

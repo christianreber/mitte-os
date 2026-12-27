@@ -66,6 +66,9 @@ test('Tagesstand mit Historie, Medien und Konten ist vollständig und nur getren
   const umfrage={vorgabe:{optionen:['Ja','Nein'],mehrfach:false,ohneNamen:true,frist:null},stimmen:{1:[0]}}
   await u.pool.query("INSERT INTO mitte.eintrag(bereich,id,fassung,autor,inhalt,gegenstimmen,umfrage) VALUES ('fragen',$1,2,1,$2,$3,$4)",
     [randomUUID(),{titel:'Was fehlt?',beitraege:[{inhalt:'Ein Test.'}]},gegenstimmen,umfrage])
+  const {rows:[{id:frage}]}=await u.pool.query("SELECT id FROM mitte.eintrag WHERE bereich='fragen'")
+  const vorschlag={id:frage,fassungen:[{ziel:'Testziel'}],punkte:[],pruefungen:[],abstimmungen:[{stimmen:{1:'ja'}}]}
+  await u.pool.query('INSERT INTO mitte.beschlussvorlage(id,inhalt) VALUES ($1,$2)',[frage,vorschlag])
   await u.pool.query("INSERT INTO mitte.bild VALUES ($1,'dokumente',$2,'image/jpeg',$3)",[bild,id,pfad])
   await u.pool.query("INSERT INTO mitte.hinweis(konto,art,ziel,status) VALUES (1,'test','beispiel','offen')")
   await u.pool.query("INSERT INTO mitte.sitzung VALUES ('beispiel',1,now())")
@@ -96,6 +99,7 @@ test('Tagesstand mit Historie, Medien und Konten ist vollständig und nur getren
   assert.deepEqual((await wert("SELECT gegenstimmen FROM mitte.eintrag WHERE bereich='fragen'")).gegenstimmen,gegenstimmen)
   assert.deepEqual((await wert("SELECT umfrage FROM mitte.eintrag WHERE bereich='fragen'")).umfrage,umfrage)
   assert.deepEqual((await wert('SELECT inhalt FROM mitte.termin')).inhalt,termin)
+  assert.deepEqual((await wert('SELECT inhalt FROM mitte.beschlussvorlage')).inhalt,vorschlag)
   assert.equal((await wert('SELECT aktiv FROM mitte.konto')).aktiv,false)
   assert.equal((await wert('SELECT status FROM mitte.hinweis')).status,'gesperrt')
   assert.equal((await ziel.pool.query('SELECT * FROM mitte.sitzung')).rowCount,0)

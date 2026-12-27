@@ -77,6 +77,8 @@ try {
     if (speicher && env.MITTE_SICHERUNG_SPEICHER) beenden=tageslauf(pool,speicher,ziel(env))
     else console.warn('Datensicherung nicht eingerichtet')
   }
+  // Ohne die Tabelle würde schon das Abschließen einer Diskussion scheitern.
+  await pool.query('SELECT id,inhalt FROM mitte.beschlussvorlage LIMIT 0')
   const video=testbetrieb?konferenzZugang(env):undefined
   if (testbetrieb) {
     await pool.query('SELECT e.umfrage,t.inhalt FROM mitte.eintrag e,mitte.termin t LIMIT 0')

@@ -1,5 +1,6 @@
 import { oeffentlicheUpdates, versionsbeitraege } from '../web/neuerungen.js'
 import { rueckblickmail } from '../api/rueckblickmail.mjs'
+import { pruefungenErinnern } from './beschlussvorlagen.mjs'
 
 // Beide Rückblicke sind voreingestellt. Nur fehlende Felder erben den Standard.
 // JSON-null, Zeichenketten und fehlerhafte Einstellungsobjekte erlauben keinen Versand.
@@ -229,7 +230,7 @@ export async function rueckblickZustellen(pool,versand,ursprung,h,portraet) {
 export function rueckblickStarten(pool,versand,postausgang) {
   let lauf
   function pruefen() {
-    lauf??=rueckblickPlanen(pool,versand).then(neu=>{if (neu) return postausgang()})
+    lauf??=Promise.all([rueckblickPlanen(pool,versand),pruefungenErinnern(pool,versand)]).then(neu=>{if (neu.some(Boolean)) return postausgang()})
       .catch(()=>console.error('Rückblicke konnten nicht erstellt werden.'))
       .finally(()=>{lauf=null})
   }

@@ -1,0 +1,45 @@
+/* Dialoge übernehmen die Maße der Terminfenster. */
+.vorschlag-dialog {width:min(620px,calc(100vw - 24px))}
+.vorschlag-dialog textarea {width:100%;min-height:0;padding:9px 10px;resize:vertical;background:var(--eingabe);border:1px solid var(--kontur);border-radius:9px;line-height:1.5}
+.vorschlag-dialog label:has([type=checkbox]) {align-items:flex-start}
+.vorschlag-dialog label:has([type=checkbox]) span {min-width:0;overflow-wrap:anywhere}
+.vorschlag-dialog summary {cursor:pointer;min-height:32px;line-height:32px;color:var(--leise)}
+.vorschlag-dialog .vorschlag-kreis {max-height:190px;overflow:auto;gap:0}
+.vorschlag-wahl {margin:20px 0;padding:18px 20px;border:1px solid var(--linie);border-radius:14px;overflow-wrap:anywhere}
+.vorschlag-wahl h3 {margin:0 0 6px}
+.vorschlag-wahl[data-ausgang=angenommen] h3 {color:var(--gruen)}
+.vorschlag-wahl p {margin:10px 0 0}
+.vorschlag-wahl small,.vorschlag-punkt small,.vorschlag-verlauf small {display:block;color:var(--leise);font-size:12px;line-height:1.6}
+.vorschlag-wahl fieldset {min-width:0;margin:12px 0 0;padding:0;border:0}
+.vorschlag-wahl legend {padding:0 0 4px}
+.vorschlag-wahl .wahloption {display:flex;align-items:center;gap:10px;min-height:40px;margin:0;cursor:pointer}
+.vorschlag-wahl .wahloption input {appearance:auto;flex:none;width:17px;height:17px;margin:0;accent-color:var(--gruen)}
+.vorschlag-angaben,.vorschlag-verlauf li>div>small:first-of-type {display:flex;flex-wrap:wrap;align-items:center;gap:0 5px}
+.vorschlag-wahl summary,.vorschlag-verlauf summary {cursor:pointer;min-height:32px;line-height:32px;color:var(--leise);font-size:12px}
+.vorschlag-wahl .optionen {margin-top:12px}
+.vorschlag-stimmen,.vorschlag-punkte,.vorschlag-verlauf,.vorschlag-quellen {list-style:none;margin:0;padding:0}
+.vorschlag-stimmen li {display:flex;justify-content:space-between;gap:12px;padding:5px 0}
+.vorschlag-quellen .weiter {overflow-wrap:anywhere}
+.vorschlag-punkt {padding:14px 0;border-bottom:1px solid var(--linie);overflow-wrap:anywhere}
+.vorschlag-marken {display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin-bottom:6px}
+.vorschlag-marken span {font-weight:550}
+.vorschlag-marken [data-art=einwand] {color:var(--orange)}
+.vorschlag-marken [data-art=argument] {color:var(--gruen)}
+.vorschlag-antwort {margin-top:8px;color:var(--leise)}
+.vorschlag-verlauf li {display:grid;grid-template-columns:80px minmax(0,1fr)}
+.vorschlag-verlauf li>div {padding:6px 0 18px;overflow-wrap:anywhere}
+.vorschlag-verlauf li>div>strong {display:block;font-weight:550}
+.vorschlag-verlauf p {margin:4px 0 0}
+.vorschlag-verlauf [data-geplant] strong {color:var(--leise)}
+.vorschlag-verlauf .person,.vorschlag-angaben .person,.vorschlag-stimmen .person {width:20px;height:20px;font-size:10px}
+.vorschlag-ast {display:block;height:0;min-height:100%;overflow:visible;fill:none;stroke:var(--kontur);stroke-width:1.5}
+.vorschlag-ast .geplant {stroke-dasharray:3 4}
+.vorschlag-ast .marke {fill:var(--gruen);stroke:var(--gruen)}
+.vorschlag-verlauf [data-ereignis=punkt] .marke,.vorschlag-verlauf [data-ereignis=antwort] .marke {fill:var(--orange);stroke:var(--orange)}
+.vorschlag-verlauf .vorschlag-ast .marke.offen {fill:var(--rechts)}
+.umsetzungsstand {display:grid;gap:8px;margin:0 0 16px;color:var(--leise)}
+.umsetzungsstand progress {width:100%;height:6px;accent-color:var(--gruen)}
+@media (max-width:600px) {
+  .vorschlag-wahl {padding:16px}
+  .vorschlag-dialog .termin-inhalt {padding:18px 16px 14px}
+}

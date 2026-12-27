@@ -1,4 +1,5 @@
 import { auswerten } from '../api/umfragen.mjs'
+import { laeuft, waehrendAbstimmung } from '../api/beschlussvorlagen.mjs'
 import { hinweisPlanen } from './versandplan.mjs'
 import { bisherigeZeiten, zeitVergeben } from './zeitangaben.mjs'
 import { bereinigen } from './bildschutz.mjs'
@@ -233,6 +234,7 @@ async function eintragen(db,profil,aenderung,jetzt,stand,antwort) {
     antwort.nummern[e.id]=e.nummer
   }
   if (bereich==='fragen' && e.verlauf.length>(alt?.verlauf.length||0)) {
+    await keineAbstimmung(db,e.id)
     await db.query('INSERT INTO mitte.protokoll(konto,aktion,ziel) VALUES($1,$2,$3)',
       [profil.id,e.verlauf.at(-1).ergebnis?'Entscheidung':'Fragenstatus',e.id])
   }
@@ -266,6 +268,14 @@ async function eintragen(db,profil,aenderung,jetzt,stand,antwort) {
   if (Object.keys(neu).length) await db.query(`UPDATE mitte.eintrag SET umfrage=coalesce(umfrage,'{}'::jsonb) || $3::jsonb
     WHERE bereich=$1 AND id=$2`,[bereich,e.id,neu])
   antwort.fassungen[key]=fassung+1
+}
+
+// Während einer Abstimmung bleibt offen, wie sie ausgeht. Erst danach kann die Diskussion enden.
+async function keineAbstimmung(db,id) {
+  await db.query("SELECT 1 FROM mitte.eintrag WHERE bereich='fragen' AND id=$1 FOR UPDATE",[id])
+  const {rows:[v]}=await db.query('SELECT inhalt FROM mitte.beschlussvorlage WHERE id=$1',[id])
+  // Kein Konflikt: Ein neuer Versuch hilft erst, wenn die Abstimmung vorbei ist.
+  if (laeuft(v?.inhalt)) throw Object.assign(new Error('Abstimmung läuft'),{status:422,meldung:waehrendAbstimmung})
 }
 
 async function schreibzugriff(db,profil) {

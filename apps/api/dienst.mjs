@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { lokaleTermine, kalender, terminVorschau } from './termine.mjs'
 import { konferenzZugang, konferenzKopf, einlass } from './konferenz.mjs'
 import { auswerten, lokaleUmfragen, umfrageOrt } from './umfragen.mjs'
+import { lokaleBeschlussvorlagen, vorschlagsort, waehrendAbstimmung } from './beschlussvorlagen.mjs'
 import { appDownloads } from './app-download.mjs'
 import nachrichtenregeln from '../web/lesestand.js'
 import { beteiligt, empfaenger, lokaleNachrichten } from './nachrichten.mjs'
@@ -28,7 +29,7 @@ const kennung = /^[a-z0-9-]+$/
 const sammlungen = ['projekte','fragen','teams','aufgaben','dokumente']
 
 // Nur Seiten des Arbeitsbereichs laden die Oberfläche. Fehlende Dateien bleiben 404.
-const osSeite = /^\/os\/(?:aufgaben?|projekte?|fragen?|abgeschlossen|abstimmungen|termine|konferenz|entscheidungen|entscheidung|beschluss|teams|mitglieder|feedback|nachrichten|wissen|konto|suche|info|entwurf|start|posteingang|neuigkeiten|gespeichert|roadmap|architektur|funktionen|technologien|agenten)(?:\/[^/]+){0,2}\/?$/
+const osSeite = /^\/os\/(?:aufgaben?|projekte?|fragen?|abgeschlossen|abstimmungen|vorschlag|termine|konferenz|entscheidungen|entscheidung|beschluss|teams|mitglieder|feedback|nachrichten|wissen|konto|suche|info|entwurf|start|posteingang|neuigkeiten|gespeichert|roadmap|architektur|funktionen|technologien|agenten)(?:\/[^/]+){0,2}\/?$/
 function nachAnmeldung(ziel) {
   if (!ziel?.startsWith('/os/')) return '/os/'
   const {pathname,search}=new URL(ziel,'http://127.0.0.1')
@@ -161,6 +162,8 @@ export function lokalerDienst(datei,website=nachbarseite) {
     // Ein veralteter Stand ist ein Konflikt und kein Eingriff in fremde Stimmen.
     if (paket.version!==vorher.version) return 409
     lokaleUmfragen(paket.daten,alt,profil)
+    const alteFragen=new Map(alt?.fragen.map(f=>[f.id,f]))
+    if (paket.daten.fragen.some(f=>f.verlauf?.length!==(alteFragen.get(f.id)?.verlauf.length??0) && beschlussvorlagen.laeuft(f.id))) return 422
     if (!zustimmungenGueltig(paket.daten.fragen,alt?.fragen,profil.name)) return 403
     if (!lokaleKommentareGueltig(alt,paket.daten,profil.name)) return 403
     const nachrichten=lokaleNachrichten(alt?.nachrichten||[],paket.daten.nachrichten,profil.name,paket.daten.konten)
@@ -206,7 +209,7 @@ export function lokalerDienst(datei,website=nachbarseite) {
     }
   }
 
-  const termine=lokaleTermine(db)
+  const termine=lokaleTermine(db), beschlussvorlagen=lokaleBeschlussvorlagen(db)
   const zugang=konferenzZugang()
   const download=appDownloads()
   const dienst=createServer(async (anfrage,antwort)=>{
@@ -283,6 +286,17 @@ export function lokalerDienst(datei,website=nachbarseite) {
         if (!sitzung.gueltig()) return senden(401)
         return json(termine.schreiben(id,befehl,profil,id?null:JSON.parse(stand.get().inhalt),konten.mitglieder()))
       }
+      const vorschlag=vorschlagsort(pfad)
+      if (vorschlag) {
+        const fragen=()=>JSON.parse(stand.get().inhalt)?.fragen??[]
+        if (anfrage.method==='GET' && !vorschlag[1]) return json(beschlussvorlagen.liste(fragen(),profil,konten.mitglieder()))
+        if (anfrage.method!=='PUT' || !vorschlag[1]) return senden(405)
+        if (anfrage.headers['x-mitte-profil']!==String(profil.id)) return senden(401)
+        if (anfrage.headers['content-type']!=='application/json') return senden(415)
+        const befehl=JSON.parse(await lesen(anfrage,131072))
+        if (!sitzung.gueltig()) return senden(401)
+        return json(beschlussvorlagen.schreiben(vorschlag[1],befehl,fragen(),profil,konten.mitglieder()))
+      }
       const umfrage=umfrageOrt(pfad)
       if (umfrage) {
         const {id,bereich,nr,schluessel}=umfrage
@@ -353,7 +367,7 @@ export function lokalerDienst(datei,website=nachbarseite) {
         const paket=JSON.parse(await lesen(anfrage,40*1024*1024))
         if (!sitzung.gueltig()) return senden(401)
         const status=schreiben(paket,profil)
-        return status===200?json({version:paket.version+1}):senden(status)
+        return status===200?json({version:paket.version+1}):senden(status,status===422?waehrendAbstimmung:'')
       }
       if (anfrage.method!=='GET') return senden(405)
       if (['/werkstatt','/werkstatt/','/werkstatt/index.html'].includes(pfad)) return weiter('/os/'+url.search)

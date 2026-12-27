@@ -172,7 +172,7 @@ function hinweisliste(liste) {
     const gruppe=nachricht && Array.isArray(daten.nachrichten.find(m=>m.id===nachricht)?.an)
     const betreff=gruppe?'Du hast eine neue Gruppennachricht':h.art==='diskussion' && findeFrage(h.ziel.split('/')[1])?.vorstellung?'Neue Vorstellung':h.betreff
     return `<a class="reihe ${istNeu(h)?'ungelesen':''}" href="/os/${text(h.ziel)}">
-      ${icon(({erwaehnung:'person',zuweisung:'aufgaben',antwort:'chat',artikel:'buch',entscheidung:'entscheidung',diskussion:'diskussion',projekt:'projekte'})[h.art]||'post',17)}
+      ${icon(({erwaehnung:'person',zuweisung:'aufgaben',antwort:'chat',artikel:'buch',entscheidung:'entscheidung',pruefung:'entscheidung',diskussion:'diskussion',projekt:'projekte'})[h.art]||'post',17)}
       <span class="beschreibung"><strong>${text(titel||betreff)}</strong>${titel?`<small>${text(betreff)}</small>`:''}</span>
       <small>${abstand(h.zeit)}</small></a>`
   }).join('')}</div>`
@@ -188,7 +188,7 @@ function mailauswahl() {
     ${profil().terminversand?option('termin','Einladungen, Änderungen und Absagen zu Terminen'):''}
     ${option('antwort','Antworten auf meine Beiträge und in abonnierten Diskussionen')}
     ${option('zuweisung','Mir zugewiesene Aufgaben')}${option('aufgabe','Änderungen an meinen Aufgaben')}
-    ${option('entscheidung','Neue Entscheidungen')}${profil().verwaltung?option('feedback','Neues Feedback'):''}
+    ${option('entscheidung','Neue Entscheidungen')}${option('pruefung','Fällige Überprüfungen von Entscheidungen')}${profil().verwaltung?option('feedback','Neues Feedback'):''}
     <h2>Rückblicke</h2>
     ${option('tag','Täglich · Diskussionen und Projektaktivität vom Vortag')}
     ${profil().staging?option('morgen','Um 8 Uhr auch neue Mitglieder, Vorstellungen und Funktionen zeigen')+'<small>Erweitert den täglichen Rückblick und schaltet ihn bei Bedarf ein. Keine zusätzliche Tagesmail. Die Zeit gilt für Berlin.</small>':''}

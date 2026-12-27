@@ -13,6 +13,7 @@ const aktionen={
   projektNeu:['hat ein Projekt erstellt','Projekt öffnen'],
   diskussion:['hat die Diskussion eröffnet','Mitdiskutieren'],
   entscheidung:['hat die Entscheidung festgehalten','Zur Entscheidung'],
+  pruefung:['hat dich um diese Überprüfung gebeten','Wirkung dokumentieren'],
   geschlossen:['hat die Diskussion abgeschlossen','Zur Diskussion'],
   geoeffnet:['hat die Diskussion wieder geöffnet','Zur Diskussion'],
   feedback:['hat Feedback gegeben','Zum Feedback']
@@ -25,6 +26,7 @@ const gruende={
   artikel:'Du erhältst diese Mail, weil du am Artikel oder den Kommentaren mitgewirkt hast.',
   antwort:'Du erhältst diese Mail, weil du an diesem Austausch beteiligt bist oder ihn abonniert hast.',
   entscheidung:'Du erhältst diese Mail als Mitglied von MITTE OS.',
+  pruefung:'Du erhältst diese Mail, weil du für die Überprüfung zuständig bist.',
   feedback:'Du erhältst diese Mail, weil du Feedback verwaltest.'
 }
 const zeitformat=new Intl.DateTimeFormat('de-DE',{timeZone:'Europe/Berlin',dateStyle:'medium',timeStyle:'short'})
@@ -33,6 +35,7 @@ function betreff(typ,m,vorname) {
   if (typ==='direkt') return m.gruppe?'Neue Gruppennachricht in MITTE OS':'Neue Direktnachricht in MITTE OS'
   const nummer=m.objekt.startsWith('Aufgabe MIT-')?m.objekt.slice(8):''
   if (typ==='zuweisung') return 'Dir wurde '+nummer+' zugewiesen'
+  if (typ==='pruefung') return 'Was hat die Entscheidung bewirkt?'
   if (typ==='kommentar' && nummer) return vorname+' hat '+nummer+' kommentiert'
   if (typ==='aufgabe' && m.wechsel?.[0]?.[0]==='Status') return nummer+' · '+m.wechsel[0][2]
   return vorname+' '+aktionen[typ][0]

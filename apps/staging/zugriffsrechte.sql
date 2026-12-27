@@ -41,4 +41,8 @@ BEGIN
     GRANT SELECT, INSERT, UPDATE ON mitte.termin TO mitte_staging;
     CREATE POLICY anwendungsdienst ON mitte.termin TO mitte_staging USING (true) WITH CHECK (true);
   END IF;
+  IF to_regclass('mitte.beschlussvorlage') IS NOT NULL THEN
+    GRANT SELECT, INSERT, UPDATE ON mitte.beschlussvorlage TO mitte_staging;
+    CREATE POLICY anwendungsdienst ON mitte.beschlussvorlage TO mitte_staging USING (true) WITH CHECK (true);
+  END IF;
 END $$;
