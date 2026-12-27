@@ -10,6 +10,7 @@ const hinweise={
   aufgabe:['Aufgabe aktualisiert','Eine Aufgabe, an der du beteiligt bist, hat sich geändert.','Aufgabe öffnen'],
   diskussion:['Neue Diskussion','Ein Mitglied hat eine Frage gestellt. Was denkst du darüber?','Zur Diskussion'],
   entscheidung:['Neue Entscheidung','Lies nach, was entschieden wurde und welche Gründe dafür sprachen.','Entscheidung lesen'],
+  pruefung:['Was hat die Entscheidung bewirkt?','Der vereinbarte Prüftermin ist erreicht. Dokumentiere, was sich verändert hat.','Wirkung dokumentieren'],
   projekt:['Neues aus dem Projekt','In einem deiner Projekte hat sich etwas geändert.','Änderung ansehen'],
   feedback:['Neues Feedback','Ein Mitglied hat Feedback gegeben. Du kannst im Ticket antworten.','Feedback ansehen'],
   artikel:['Neuer Kommentar','Ein Mitglied hat einen Artikel in der Dokumentation kommentiert.','Zum Kommentar']

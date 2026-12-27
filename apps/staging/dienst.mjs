@@ -18,6 +18,8 @@ import { createServer } from 'node:http'
 import { ZodError } from 'zod'
 import { dateiLesen, integrieren, stagingseite } from '../api/website.mjs'
 import { umfrageOrt } from '../api/umfragen.mjs'
+import { vorschlagsort } from '../api/beschlussvorlagen.mjs'
+import { beschlussvorlagenLesen, vorschlagSpeichern } from './beschlussvorlagen.mjs'
 import { umfrageErgebnis, abgleichErstellen, bildLesen, laden, persoenlichSpeichern, profilSpeichern, speichern, vorschauSpeichern } from './daten.mjs'
 import { bewerbungspost } from './bewerbungspost.mjs'
 import { bewerbungsseite } from './bewerbungsseite.mjs'
@@ -298,6 +300,17 @@ export function dienst({pool,weiterleitung,postschluessel,anbieter,speicher,vers
           if (benachrichtigen) void terminSenden()
           return json(gespeichert)
         }
+        const vorschlag=vorschlagsort(pfad)
+        if (vorschlag) {
+          if (lesenAnfrage && !vorschlag[1]) return json(await beschlussvorlagenLesen(pool,profil))
+          pruefe(method==='PUT' && vorschlag[1],405)
+          pruefe(headers['x-mitte-profil']===String(profil.id),401)
+          pruefe(headers['content-type']?.split(';')[0]==='application/json',415)
+          const inhalt=await lesen(req,131072)
+          let befehl
+          try { befehl=JSON.parse(inhalt) } catch { pruefe(false) }
+          return json(await vorschlagSpeichern(pool,profil,vorschlag[1],befehl))
+        }
         const umfrage=umfrageOrt(pfad)
         if (umfrage) {
           let befehl
@@ -429,7 +442,7 @@ export function dienst({pool,weiterleitung,postschluessel,anbieter,speicher,vers
       const status=e instanceof ZodError?400:e.code==='ENOENT'?404:e.code==='23505'?409:meldungen[e.status]?e.status:503
       const referenz=status===503?protokoll(req,e,testbetrieb):null
       if (referenz) res.setHeader('X-Mitte-Referenz',referenz)
-      const meldung=meldungen[status]||'Der Dienst ist vorübergehend nicht erreichbar. Referenz '+referenz
+      const meldung=e.meldung||meldungen[status]||'Der Dienst ist vorübergehend nicht erreichbar. Referenz '+referenz
       if (req.url.startsWith('/api/')) return antwort(status,meldung)
       return html(seite('Bitte prüfen',`<p role="alert">${meldung}</p><p><a href="/">Zur Startseite</a></p>`),status)
     }

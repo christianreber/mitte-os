@@ -40,10 +40,11 @@ function postzeile([thema,hinweise]) {
   const anzahl=diskussion?neueAntworten(diskussion,ungelesen):kommentare.size
   const infos=[]
   const direkt=hinweise.filter(h=>!kommentarNummer(h))
-  const art=direkt.find(h=>['zuweisung','diskussion','entscheidung','feedback'].includes(h.art))?.art
+  const art=direkt.find(h=>['zuweisung','diskussion','entscheidung','pruefung','feedback'].includes(h.art))?.art
   if (art==='zuweisung') infos.push('Dir zugewiesen')
   if (art==='diskussion') infos.push(diskussion?.vorstellung?'Neue Vorstellung':'Neue Diskussion')
   if (art==='entscheidung') infos.push('Neue Entscheidung')
+  if (art==='pruefung') infos.push('Überprüfung fällig')
   if (art==='feedback') infos.push('Neues Feedback')
   if (anzahl) {
     const antwort=bereich==='frage' || bereich==='feedback'
@@ -103,6 +104,7 @@ function startseite() {
   const link=(titel,ziel)=>`<a href="/os/${ziel}" class="weiter">${titel}${icon('rechts',14)}</a>`
   return kopf(begruessung?'Willkommen, '+vorname:'Hallo, '+vorname)+begruessung+
     `<div class="startinhalt">
+      ${beschlussvorlagen.start()}
       ${abstimmungen.start()}
       ${termine.start()}
       ${eigene.length?`<section>${abschnitt('Meine Aufgaben',link('Alle ansehen','aufgaben/meine'))}

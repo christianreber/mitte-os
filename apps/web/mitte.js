@@ -202,9 +202,12 @@ function entwurf() {
 function umsetzung(f) {
   const auftrag = aufgaben.filter(a=>a.frage===f.id && a.status!=='abgelehnt')
   const folge = projekte.filter(p=>p.frage===f.id)
-  if (!auftrag.length && !folge.length) return ''
+  if (!auftrag.length && !folge.length) return seite==='entscheidung'?abschnitt('Umsetzung')+'<p class="leise">Noch keine Aufgaben. Lege fest, wer den nächsten Schritt übernimmt.</p>':''
+  const fertig=auftrag.filter(a=>a.fertig), offen=auftrag.filter(a=>!a.fertig), ohne=offen.filter(a=>!a.person).length
   return abschnitt('Umsetzung')+folge.map(p=>`<a class="weiter" href="/os/${ausListe('projekt/'+p.id)}">${text(p.titel)} ${icon('rechts',17)}</a>`).join('')+
-    (auftrag.length?aufgabenliste(auftrag):'')
+    (auftrag.length?`<div class="umsetzungsstand"><span>${fertig.length} von ${auftrag.length} Aufgaben erledigt${ohne?` · ${ohne===1?'1 offene ohne':ohne+' offene ohne'} Zuständigkeit`:''}</span>
+      <progress aria-label="Erledigte Aufgaben" value="${fertig.length}" max="${auftrag.length}"></progress></div>`:'')+
+    (offen.length?(fertig.length?'<h3>Offene Schritte</h3>':'')+aufgabenliste(offen):'')+(fertig.length?'<h3>Erledigt</h3>'+aufgabenliste(fertig):'')
 }
 function entscheidungsseite() {
   const b=beschluss(frage)
@@ -215,7 +218,8 @@ function entscheidungsseite() {
     <div class="optionen">
       ${knopf('aufgabe',icon('plus',16)+' Aufgabe')+knopf('projekt',icon('plus',16)+' Projekt','entscheidung')}
       ${profil().verwaltung?knopf('beschluss','Wieder öffnen','','dezent'):''}
-    </div>`
+    </div>
+    ${beschlussvorlagen.entscheidung()}`
 }
 function frageVerlauf(e) {
   const angabe=`${text(e.person)} ${punkt} ${datum(e.zeit)}`
@@ -244,6 +248,7 @@ function gespraech() {
     </div>
     ${f.grund?beitraege.lesen(f.grund):''}
     ${umfragen.rahmen(f)}
+    ${beschlussvorlagen.karte(f)}
     <div class="fragenaktionen">
       <div class="ausgang">${stimmknoepfe(f,fertig)}</div>
       ${f.vorstellung || b?'':`<div class="optionen">
@@ -376,8 +381,8 @@ function seiteBestimmen() {
   if (seite==='projekt' && reiter==='bearbeiten' && !darfProjektAendern(findeProjekt(id))) reiter='arbeit'
   if (seite==='projekt' && id!=='neu' && ((reiter==='ansicht' && id!=='werkstatt') || (reiter==='entwuerfe' && id!=='agenten'))) reiter='arbeit'
   if (!angemeldet() && seite!=='konto') { seite='konto'; id='start'; reiter='' }
-  frage = ['frage','entscheidung','beschluss'].includes(seite)?findeFrage(id):null
-  if ((seite==='entscheidung' && (!frage || !beschluss(frage))) || (seite==='beschluss' && (!frage || frage.vorstellung || !profil().verwaltung))) seite='frage'
+  frage = ['frage','entscheidung','beschluss','vorschlag'].includes(seite)?findeFrage(id):null
+  if ((seite==='entscheidung' && (!frage || !beschluss(frage))) || (seite==='beschluss' && (!frage || frage.vorstellung || !profil().verwaltung)) || (seite==='vorschlag' && (!frage || frage.vorstellung))) seite='frage'
   if (seite==='frage' && id!=='neu' && !frage) { seite='fragen'; id='' }
   if (seite==='aufgabe' && id!=='neu' && !aufgaben.some(a=>a.id===id)) { seite='aufgaben'; id='' }
   if (seite==='projekt' && id!=='neu' && !findeProjekt(id) ||
@@ -387,7 +392,7 @@ function seiteBestimmen() {
   const ansichten = {
     start:startseite,abstimmungen:abstimmungen.seite,termine:termine.seite,neuigkeiten,gespeichert:diskussionen,
     projekte:projektuebersicht,projekt:projektseite,frage:id==='neu' || korrektur?fragenEditor:gespraech,entwurf,
-    fragen:diskussionen,abgeschlossen:diskussionen,entscheidungen,entscheidung:entscheidungsseite,beschluss:entscheidungsEditor,
+    fragen:diskussionen,abgeschlossen:diskussionen,entscheidungen,entscheidung:entscheidungsseite,beschluss:entscheidungsEditor,vorschlag:beschlussvorlagen.seite,
     aufgaben:aufgabenSeite,aufgabe:aufgabenseite,teams:()=>gemeinsam.teams(id,reiter),mitglieder:gemeinsam.mitglieder,feedback:feedbackSeite,
     nachrichten:()=>gemeinsam.nachrichten(id),wissen:()=>dokumentation.seite(id,reiter),
     konto:()=>kontoSeite(id,reiter),info
@@ -482,6 +487,7 @@ function zeichnen(abgleich=false) {
   editorStart()
   umfragen.anzeigen()
   termine.anzeigen()
+  beschlussvorlagen.anzeigen()
   beitraege.nachher(bleibt)
   if (stelle) weiterlesen(stelle)
   lesenBeobachten()

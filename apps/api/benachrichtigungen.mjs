@@ -13,7 +13,8 @@ export const betreff = {
   aufgabe:'Eine Aufgabe wurde aktualisiert',
   diskussion:'Eine neue Diskussion wurde eröffnet',
   entscheidung:'Eine Entscheidung wurde festgehalten',
-  projekt:'Es gibt Neuigkeiten im Projekt'
+  projekt:'Es gibt Neuigkeiten im Projekt',
+  pruefung:'Eine Entscheidung ist zu überprüfen'
 }
 
 function erwaehnungen(inhalt,konten,namen,personen) {

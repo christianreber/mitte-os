@@ -98,6 +98,10 @@ Du musst dir die Namen nicht merken. Beschreibe dein Anliegen, der Agent wählt 
 - **Bilder und Videos.** Nenne dem Agenten den vollständigen Pfad der Datei. Bilder kannst du in Aufgaben, Diskussionen, Artikeln, Kommentaren, Nachrichten und Feedback verwenden, Videos nur im Feedback.
 - **Quellen für die Bibliothek.** `quelle_vorschlagen` bereitet einen Link zu GitHub vor. Den Vorschlag reichst du dort selbst ein.
 
+### Vorschläge und Entscheidungen
+
+[Vorschläge, Abstimmungen und Überprüfungen](../../dokumentation/entscheidungen.md) sind über beide MCP-Zugänge ausgeschlossen. Solange eine Abstimmung läuft, kann auch eine KI-App die Diskussion nicht abschließen. Sie erhält den Grund als Antwort.
+
 ### Umfragen
 
 Bei einer zentralen Abstimmung erscheint zusätzlich `zentral: true`. Eine KI-App kann mit den bestehenden Rechten weder eine Abstimmung auf die Startseite setzen noch eine Stimme abgeben. Private Terminvorschläge, Verfügbarkeiten und Videozugänge sind über beide MCP-Zugänge ausgeschlossen.

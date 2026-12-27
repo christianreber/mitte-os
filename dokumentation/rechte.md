@@ -32,7 +32,7 @@ MITTE OS kennt zwei Rollen:
 | Diskussion abschließen oder wieder öffnen | Nur, wer sie eröffnet hat | Ja |
 | Entscheidung festhalten oder wieder öffnen | Nein | Ja. Zum Festhalten gehört eine Begründung |
 
-Vorstellungen lassen sich nicht abschließen. Eine festgehaltene Entscheidung lässt sich nur ändern, indem die Verwaltung sie wieder öffnet und neu festhält. Der bisherige Stand bleibt im Verlauf.
+Vorstellungen lassen sich nicht abschließen. Eine festgehaltene Entscheidung lässt sich nur ändern, indem die Verwaltung sie wieder öffnet und neu festhält. Der bisherige Stand bleibt im Verlauf. Wer Vorschläge ausarbeiten, Abstimmungen starten und Entscheidungen überprüfen darf, steht unter [Vom Vorschlag zur Entscheidung](entscheidungen.md#wer-darf-was).
 
 Einladungen und Sperren prüft der [Zugang](../apps/staging/zugang.mjs). Für Bewerbungen und Passkeys gelten die oben verlinkten Regeln. Auf dem gemeinsamen Testdienst sind Bewerbungen gesperrt. Dort kann man sich mit bestehenden Passkeys anmelden. Die übrigen Rechte für gemeinsame Inhalte stehen in den [Regeln](../apps/staging/regeln.mjs).
 

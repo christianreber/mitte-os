@@ -81,6 +81,7 @@ function ausListe(ziel) {
   let quelle=seite==='start'?'start':weg()
   if (seite==='projekt') quelle='projekt/'+id+'/'+(Object.hasOwn(projektbereiche,reiter)?reiter:'arbeit')
   if (seite==='frage' || seite==='entscheidung') quelle=seite+'/'+id
+  if (seite==='vorschlag') quelle='frage/'+id
   return mitEinstieg(ziel,/^[a-z0-9/-]+$/.test(quelle) && quelle!=='aufgaben'?quelle:'')
 }
 function rueckweg(quelle) {
@@ -141,6 +142,7 @@ function navigationspfad() {
     const basis=b?von('Entscheidungen','entscheidungen'):von('Diskussionen','fragen')
     return [...basis,[b?b.ergebnis:frage.titel,mitEinstieg((b?'entscheidung/':'frage/')+frage.id)],[b?'Wieder öffnen':'Entscheidung festhalten']]
   }
+  if (seite==='vorschlag') return [...von('Diskussionen','fragen'),[frage.titel,mitEinstieg('frage/'+id)],['Vorschlag']]
   if (frage) {
     const filter=themenpfad(reiter)
     const basis=pfad.length?pfad:rueckweg((istAbgeschlossen(frage)?'abgeschlossen':'fragen')+filter)
@@ -327,7 +329,7 @@ function menueZiel() {
   if (seite==='entscheidungen' || seite==='entscheidung' || quelle==='entscheidung' || quelle==='abstimmungen' || frage?.umfrage?.zentral) return 'abstimmungen'
   if (quelle==='frage') return 'fragen'
   const bereich = {
-    beschluss:frage && beschluss(frage)?'entscheidungen':'fragen',frage:'fragen',
+    beschluss:frage && beschluss(frage)?'entscheidungen':'fragen',frage:'fragen',vorschlag:'fragen',
     gespeichert:'fragen',abgeschlossen:'fragen',entscheidung:'entscheidungen',aufgabe:'aufgaben'
   }
   return bereich[seite] || seite

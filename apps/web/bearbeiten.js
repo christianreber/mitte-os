@@ -511,7 +511,7 @@ async function speichereFrage(eingabe,form,key,entwurf) {
 }
 function entscheidungsEditor() {
   const b=beschluss(frage)
-  const f=vorlage() || {person:profil().name}
+  const f=vorlage() || {person:profil().name,...!b && beschlussvorlagen.vorlage(frage)}
   const ziel=mitEinstieg((b?'entscheidung/':'frage/')+frage.id)
   return `<form class="objekt-editor" data-editor id="entscheidung-editor" data-zurueck="${ziel}">
     ${kopf(b?'Frage wieder öffnen':'Entscheidung festhalten')}
