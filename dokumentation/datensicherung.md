@@ -11,7 +11,7 @@
 | Inhalt | Umfang des Tagesstands |
 | --- | --- |
 | Konten und Arbeitsbereich | Kontozuordnungen, Profile samt freiwilligen Kontaktangaben, Projekte, Teams, Aufgaben, Diskussionen mit Umfragen und Stimmen, Entscheidungen, Nachrichten, Feedback und Dokumente mit ihren Fassungen. |
-| Dateien | Bilder, PDFs und Videos aus dem privaten Speicher einschließlich des jeweils aktuellen Profilbilds. Eine [Datenbanksicherung von Supabase](https://supabase.com/docs/guides/platform/backups) allein erfasst die Dateien nicht. |
+| Dateien | Bilder, PDFs, Markdown-Dateien und Videos aus dem privaten Speicher einschließlich des jeweils aktuellen Profilbilds. Eine [Datenbanksicherung von Supabase](https://supabase.com/docs/guides/platform/backups) allein erfasst die Dateien nicht. |
 | Termine | Die Tabelle `mitte.termin` enthält die privaten Termine beider Dienste mit Eingeladenen, Vorschlägen, Antworten, Zu- und Absagen und gegebenenfalls offenen Versandaufträgen. Das Feld `live` trennt die Termine von mitte.de (`true`) und Staging (`false` oder fehlend). |
 | Bewerbungen | Bewerbungen und ihr Verlauf. Gelöschte Bewerbungen bleiben in älteren Tagesständen, bis diese ablaufen. |
 | Benachrichtigungen | Der Import sperrt offene Aufträge in `mitte.hinweis`. Für Kalenderpost gilt eine [eigene Prüfung vor dem Wiederanlauf](#kalenderpost-vor-dem-wiederanlauf-prüfen). |

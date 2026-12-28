@@ -48,7 +48,7 @@ Die Tabellen gehören der Rolle `postgres`. Der Zugang hat deshalb volle Rechte 
 
 ## Dateien und Anwesenheit vor v0.4 prüfen
 
-Die lokale Vorschau benötigt keine neue Datenbanktabelle. Vor der Freigabe den privaten Speicher für `application/pdf` prüfen. Bei deaktivierter automatischer Einrichtung muss das Format vor dem Start freigeschaltet sein. Die [Virenprüfung](virenpruefung.md) für beide Dienste getrennt einrichten und mit erfundenen Daten nachweisen. Den Datenschutzhinweis zu AWS ohne Opt-out und zur standardmäßig sichtbaren Anwesenheit prüfen. Die Online-Liste gilt pro Serverprozess.
+Die lokale Vorschau benötigt keine neue Datenbanktabelle. Vor der Freigabe den privaten Speicher für `application/pdf` und `text/markdown` prüfen. Bei deaktivierter automatischer Einrichtung müssen die Formate vor dem Start freigeschaltet sein. Die [Virenprüfung](virenpruefung.md) für beide Dienste getrennt einrichten und mit erfundenen Daten nachweisen. Den Datenschutzhinweis zu AWS ohne Opt-out und zur standardmäßig sichtbaren Anwesenheit prüfen. Die Online-Liste gilt pro Serverprozess.
 
 ## Veröffentlichung
 
