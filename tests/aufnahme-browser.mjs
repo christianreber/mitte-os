@@ -83,7 +83,11 @@ try {
     await p.goto(raum)
     await p.waitForSelector('#einstieg')
     assert.equal(await p.locator('#anwesend,#aufnahmehinweis').count(),0)
-    await p.getByRole('button',{name:'Aufnahme erlauben und beitreten'}).click()
+    const taste=p.getByRole('button',{name:'Beitreten',exact:true})
+    await taste.waitFor()
+    assert.equal(await taste.innerText(),'Beitreten')
+    await p.getByText('Mit dem Beitritt erlaubst du Aufnahmen.',{exact:true}).waitFor()
+    await taste.click()
   }
   for (const p of [kim,max]) {
     await beitreten(p)
@@ -163,7 +167,8 @@ try {
   }
   const lea=await anmelden('lea',900)
   await lea.goto(raum)
-  await lea.getByRole('button',{name:'Laufender Aufnahme zustimmen und beitreten'}).click()
+  await lea.getByText('Aufnahme läuft. Mit dem Beitritt stimmst du zu.',{exact:true}).waitFor()
+  await lea.getByRole('button',{name:'Beitreten',exact:true}).click()
   await lea.waitForSelector('#werkzeuge')
   await lea.waitForSelector('#aufnahme')
   assert.equal(await lea.isVisible('#aufnahmestopp'),false)

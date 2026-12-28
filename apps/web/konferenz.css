@@ -114,8 +114,8 @@ body:not(.gespraech) #status {flex-basis:100%}
 #geraete label:before {content:"";height:18px;border-left:1px solid var(--linie);position:absolute;left:0;top:12px}
 #geraete select {position:absolute;inset:0;width:100%;height:100%;opacity:0}
 #geraete label:focus-within {outline:2px solid var(--gruen);border-radius:8px}
-#hinweis,#einlass,#freigabe {margin-top:12px;color:var(--leise);font-size:13px}
-#freigabe {text-align:center}
+#hinweis,#einlass,#freigabe,#aufnahmeinfo {margin-top:12px;color:var(--leise);font-size:13px}
+#freigabe,#aufnahmeinfo {text-align:center}
 #hinweis {text-align:center;color:#aa4b13}
 #zeit {display:block;color:var(--leise);margin-top:10px;font-size:15px}
 #personen {list-style:none;padding:0;max-height:min(28vh,240px);overflow:auto;margin:26px 0 30px}

@@ -33,7 +33,7 @@ Die einzelne Webinstanz hält Einlassanfragen bis zu 90 Sekunden im Arbeitsspeic
 
 Ohne die folgende Einrichtung bleibt die Funktion ausgeblendet. Sind nur einzelne der fünf Speicherwerte gesetzt, startet der Dienst nicht. Direkte Anrufe lassen sich nicht aufzeichnen.
 
-Vor dem Beitritt bestätigen alle die mögliche Aufzeichnung. Alte Eintrittskarten gelten nur in Räumen ohne Aufnahmefunktion. Aktiviere oder deaktiviere die Funktion daher außerhalb laufender Termine.
+Bei aktivierter Aufnahmefunktion steht der Hinweis auf mögliche oder laufende Aufnahmen unter **Beitreten**. Der Klick bestätigt die Zustimmung. Alte Eintrittskarten gelten nur in Räumen ohne Aufnahmefunktion. Aktiviere oder deaktiviere die Funktion daher außerhalb laufender Termine.
 
 Alle im Gespräch sehen einen ausblendbaren Hinweis und können die Aufnahme starten. Der erste Start gilt für alle. Ein roter Punkt zeigt die laufende Aufnahme. Nur wer gestartet hat, kann sie stoppen. Bis zur Bestätigung des Stopps bleiben neue Starts und der Beitritt gesperrt. LiveKit zeichnet die [Galerie und geteilte Bildschirme](https://github.com/livekit/egress/blob/main/template-default/src/Room.tsx) als ein Video mit Ton auf. Der Chat bleibt außen vor.
 

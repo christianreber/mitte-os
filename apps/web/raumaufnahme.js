@@ -32,7 +32,8 @@ function fuellen(feld,titel,absaetze,tasten) {
 export function raumaufnahme(raum,pfad,headers,{melden,beenden}) {
   const holen=id=>document.getElementById(id)
   const frage=holen('aufnahmefrage'),start=holen('aufzeichnen'),stopp=holen('aufnahmestopp')
-  const beitreten=holen('beitreten'),anzeige=holen('aufnahme')
+  const info=holen('aufnahmeinfo'),anzeige=holen('aufnahme')
+  const erlaubnis='Mit dem Beitritt erlaubst du Aufnahmen.'
   const jetzt=holen('aufnahmestart'),aktiviert=!!document.body.dataset.aufnahmen
   let stand,verbunden=false,ende=false,uhr,gezeigt=false,abfrage=0,sendet=false
   const sichtbar=()=>!!stand?.aktiv || !!raum.isRecording
@@ -53,7 +54,8 @@ export function raumaufnahme(raum,pfad,headers,{melden,beenden}) {
     stand=neu
     const a=neu.aktiv
     if (!verbunden) {
-      beitreten.textContent=a?'Laufender Aufnahme zustimmen und beitreten':'Aufnahme erlauben und beitreten'
+      const text=a?'Aufnahme läuft. Mit dem Beitritt stimmst du zu.':erlaubnis
+      if (info.textContent!==text) info.textContent=text
       return
     }
     anzeige.hidden=!sichtbar()
@@ -141,7 +143,7 @@ export function raumaufnahme(raum,pfad,headers,{melden,beenden}) {
     laeuft:()=>!!stand?.aktiv,
     async vorbereiten() {
       if (!aktiviert) return
-      beitreten.textContent='Aufnahme erlauben und beitreten'
+      info.textContent=erlaubnis
       await aktualisieren()
     },
     async verbinden() {
