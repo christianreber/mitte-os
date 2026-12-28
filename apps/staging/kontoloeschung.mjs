@@ -78,15 +78,18 @@ async function beitraegeAnonymisieren(db,id) {
 async function aufnahmenPruefen(db,id,bestaetigt) {
   const {rows:[{vorhanden}]}=await db.query("SELECT to_regclass('mitte.aufnahme') IS NOT NULL AS vorhanden")
   if (!vorhanden) return
-  const aktiv=await db.query(`SELECT 1 FROM mitte.aufnahme
-    WHERE von=$1 AND status IN ('startet','laeuft','stoppt') FOR UPDATE`,[id])
+  // Auch eine andere Person kann das letzte Löschrecht haben, etwa nach
+  // einer Sperre des Kontos, das die Aufnahme gestartet hat.
+  const allein=`$1=ANY(a.beteiligte) AND NOT EXISTS (
+    SELECT 1 FROM mitte.konto k WHERE k.id=ANY(a.beteiligte)
+      AND k.id<>$1 AND k.aktiv AND k.uid IS NOT NULL)`
+  const aktiv=await db.query(`SELECT 1 FROM mitte.aufnahme a
+    WHERE a.status IN ('startet','laeuft','stoppt') AND (a.von=$1 OR (${allein})) FOR UPDATE`,[id])
   pruefe(!aktiv.rowCount,423)
   // Das letzte Mitglied mit Löschrecht entscheidet selbst. Ohne Bestätigung
   // wird die ganze Transaktion einschließlich dieser Vormerkung zurückgerollt.
   const letzte=await db.query(`UPDATE mitte.aufnahme a SET status='geloescht'
-    WHERE a.status='fertig' AND $1=ANY(a.beteiligte) AND NOT EXISTS (
-      SELECT 1 FROM mitte.konto k WHERE k.id=ANY(a.beteiligte)
-        AND k.id<>$1 AND k.aktiv AND k.uid IS NOT NULL)`,[id])
+    WHERE a.status='fertig' AND ${allein}`,[id])
   pruefe(!letzte.rowCount || bestaetigt===true,428)
 }
 

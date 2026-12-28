@@ -105,7 +105,7 @@ async function sicherheitVerbinden() {
             '<label><input type="checkbox" required name="aufnahmenLoeschen"> Ich möchte auch alle Aufnahmen, die nur ich noch löschen kann, für alle endgültig löschen. Heruntergeladene Kopien bleiben erhalten.</label>')
         }
         info.textContent=e.status===429?'Zu viele Versuche. Bitte warte zehn Minuten.':
-          loeschen && e.status===423?'Dein Konto bleibt erhalten. Beende zuerst deine Aufnahme und warte, bis sie verarbeitet ist.':
+          loeschen && e.status===423?'Dein Konto bleibt erhalten. Beende zuerst die Aufnahme, falls du sie gestartet hast. Warte, bis sie verarbeitet ist.':
           loeschen && e.status===428?'Dein Konto bleibt erhalten. Nur du kannst noch bestimmte Aufnahmen löschen. Prüfe die zusätzliche Bestätigung oben.':
           e.status===409?'Die Anfrage ist abgelaufen oder bereits erledigt. Lade die Seite neu.':
           e.status===403||e.status===401?'Prüfe deine Anmeldung und den aktuellen Code.':

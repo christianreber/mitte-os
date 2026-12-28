@@ -160,6 +160,15 @@ test('Eigene laufende Aufnahmen verhindern die Löschung. Die letzte Löschberec
     assert.equal(await status(allein),wert)
   }
   await pool.query("UPDATE mitte.aufnahme SET status='fertig' WHERE id=$1",[allein])
+  // Ist die startende Person gesperrt, hat nur Lea noch ein Löschrecht.
+  await pool.query('UPDATE mitte.konto SET aktiv=false WHERE id=$1',[kim.id])
+  for (const wert of ['startet','laeuft','stoppt']) {
+    await pool.query('UPDATE mitte.aufnahme SET status=$2 WHERE id=$1',[zusammen,wert])
+    assert.equal((await lea.b(pfad,mitAufnahmen,lea.id)).status,423)
+    assert.equal(await status(zusammen),wert)
+  }
+  await pool.query("UPDATE mitte.aufnahme SET status='fertig' WHERE id=$1",[zusammen])
+  await pool.query('UPDATE mitte.konto SET aktiv=true WHERE id=$1',[kim.id])
   assert.equal((await kim.b(pfad,bestaetigt,kim.id)).status,428)
   assert.equal(await status(allein),'fertig')
   assert.equal((await kim.b(pfad,mitAufnahmen,kim.id)).status,200)
