@@ -32,6 +32,9 @@ MITTE OS kennt zwei Rollen:
 | Kommentare und Antworten bearbeiten | Nur eigene. In Diskussionen, solange sie offen sind | Nur eigene. In Diskussionen, solange sie offen sind |
 | Kommentare und Antworten löschen | Nur eigene. In Diskussionen, solange sie offen sind | Ja, alle. Auch in abgeschlossenen Diskussionen |
 | Diskussion abschließen oder wieder öffnen | Nur, wer sie eröffnet hat | Ja |
+| [Aufnahme eines Termins](staging.md#aufnahmen-von-terminen) anfragen | Nur, wer ihn organisiert | Nur, wer ihn organisiert |
+| Aufnahme ansehen | Nur Eingeladene | Nur Eingeladene |
+| Aufnahme beenden oder für alle löschen | Nur Aufgezeichnete | Nur Aufgezeichnete |
 | Entscheidung festhalten oder wieder öffnen | Nein | Ja. Zum Festhalten gehört eine Begründung |
 
 Vorstellungen lassen sich nicht abschließen. Eine festgehaltene Entscheidung lässt sich nur ändern, indem die Verwaltung sie wieder öffnet und neu festhält. Der bisherige Stand bleibt im Verlauf.
