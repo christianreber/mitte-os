@@ -20,7 +20,7 @@ const beitraege = (() => {
     else normalisieren(treffer)
   }
   const bildadresse = new RegExp('^('+dateiarten.namen+'):([a-f0-9]{16})$')
-  const verweis = new RegExp('!\\[([^\\]\\n]*)\\]\\(('+dateiarten.namen+'):([a-f0-9]{16})\\)','g')
+  const {verweis}=dateiarten
   const erlaubt = /^(https?:\/\/|mailto:|\/os\/|#)/i
   markdown.validateLink = url => erlaubt.test(url) || bildadresse.test(url)
   markdown.renderer.rules.image = (teile, i, optionen, umgebung) => {
@@ -55,6 +55,12 @@ const beitraege = (() => {
   function lesen(inhalt='') {
     return `<div class="lesefassung">${markdown.render(inhalt)}</div>`
   }
+  // Projektziele und Begründungen wurden früher als Klartext gespeichert.
+  // Eine alleinstehende Linkdefinition würde in Markdown vollständig verschwinden.
+  function beschreibung(inhalt='') {
+    const html=markdown.render(inhalt)
+    return `<div class="lesefassung">${html.trim()?html:'<p>'+mitLinks(inhalt)+'</p>'}</div>`
+  }
   // Angaben am Dateianfang als Block zeigen. Sonst entstünde daraus eine Überschrift.
   function dateiLesen(inhalt) {
     const lesbar=inhalt.replace(/^\uFEFF/,'').replace(/^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?=\r?\n|$)/,(_t,angaben)=>'~~~~yaml\n'+angaben+'\n~~~~')
@@ -86,8 +92,14 @@ const beitraege = (() => {
   // Bilder aus Entwürfen bleiben bis zum Absenden im Arbeitsspeicher dieses Tabs.
   // Gespeicherte Fassungen verweisen auch in der Historie auf dieselbe Datei.
   const vorlaeufig = new Map()
+  // Auch serialisierte Änderungspakete enthalten das Ziel unverändert,
+  // während Anführungszeichen im optionalen Titel maskiert sein können.
+  function verwendet(inhalt,id) {
+    const datei=vorlaeufig.get(id)
+    return !!datei && inhalt.includes(dateiarten.vonFormat(datei.type)+':'+id)
+  }
   function bildpaket(inhalt) {
-    return [...vorlaeufig].filter(([id])=>inhalt.includes(':'+id+')')).map(([id,datei])=>
+    return [...vorlaeufig].filter(([id])=>verwendet(inhalt,id)).map(([id,datei])=>
       new Promise((resolve,reject)=>{
         const leser=new FileReader()
         leser.onerror=()=>reject(leser.error)
@@ -105,7 +117,7 @@ const beitraege = (() => {
     const neu=new Map()
     let groesse=0
     for (const [,,art,id] of grund.matchAll(verweis)) {
-      if (alt.includes(']('+art+':'+id+')')) continue
+      if (alt.includes(art+':'+id)) continue
       if (neu.get(id)?.art===art) continue
       const b=bilder.find(b=>b.id===id)
       if (!b || dateiarten.vonFormat(b.format)!==art || typeof b.inhalt!=='string') throw new Error()
@@ -123,7 +135,11 @@ const beitraege = (() => {
       vorlaeufig.set(n.id,n.datei)
       form.entwurfsbilder.add(n)
     }
-    return grund.replace(verweis,(treffer,name,art,id)=>neu.has(id)?'!['+name+']('+art+':'+neu.get(id).id+')':treffer)
+    return grund.replace(verweis,(treffer,name,art,id)=>{
+      if (!neu.has(id)) return treffer
+      const start=treffer.indexOf(art+':',name.length+2)+art.length+1
+      return treffer.slice(0,start)+neu.get(id).id+treffer.slice(start+id.length)
+    })
   }
   const adressen = new Map()
   function bilderAnzeigen() {
@@ -336,7 +352,7 @@ const beitraege = (() => {
             hinweis(`Bitte wähle eine ${art==='md'?'.md-Datei':'Datei'} mit höchstens ${grenze/1024/1024} MB.`)
             continue
           }
-          const vorhanden=[...vorlaeufig].filter(([id])=>feld.value.includes(':'+id+')'))
+          const vorhanden=[...vorlaeufig].filter(([id])=>verwendet(feld.value,id))
           if (vorhanden.length>=20 || vorhanden.reduce((summe,[,bild])=>summe+bild.size,datei.size)>25*1024*1024) {
             hinweis('Pro Beitrag sind höchstens 20 Dateien und insgesamt 25 MB möglich.')
             continue
@@ -364,7 +380,7 @@ const beitraege = (() => {
     let medienstand=''
     function anpassen() {
       const inhalt=feld.value
-      vorschauKnopf.disabled = !laengePruefen(feld,inhalt,100000) || !inhalt.trim()
+      vorschauKnopf.disabled = (feld.name!=='ziel' && !laengePruefen(feld,inhalt,100000)) || !inhalt.trim()
       if (entwurf) {
         entwurf.inhalt=inhalt
         feld.form.querySelector('[type=submit]').disabled=vorschauKnopf.disabled || entwurf.basis===inhalt ||
@@ -430,7 +446,7 @@ const beitraege = (() => {
       bilderHinzufuegen([...e.dataTransfer.files])
     })
     feld.form?.addEventListener('submit',e => {
-      const bilder=new Set([...feld.value.matchAll(verweis)].map(treffer=>treffer[3]).filter(id=>vorlaeufig.has(id)))
+      const bilder=new Set([...vorlaeufig.keys()].filter(id=>verwendet(feld.value,id)))
       const groesse=[...bilder].reduce((summe,id)=>summe+vorlaeufig.get(id).size,0)
       if (rahmen.ariaBusy!=='true' && groesse<=25*1024*1024 && bilder.size<=20) return
       e.preventDefault()
@@ -479,7 +495,7 @@ const beitraege = (() => {
   }
   function beenden(i,gespeichert='') {
     for (const id of korrekturen.get(schluessel(i)).dateien) {
-      if (!gespeichert.includes(':'+id+')')) vorlaeufig.delete(id)
+      if (!verwendet(gespeichert,id)) vorlaeufig.delete(id)
     }
     korrekturen.delete(schluessel(i))
     zeichnen()
@@ -536,5 +552,5 @@ const beitraege = (() => {
     bilderAnzeigen()
   }
   const hatEntwurf=()=>umfrageanhaenge.hatEntwurf() || korrekturen.size>0 || vorlaeufig.size>0
-  return {hatEntwurf,lesen,dateiLesen,mitLinks,kurz,editor,nachher,bildpaket,bestaetigen,entwurfLaden,korrektur,bearbeiten,beenden,speichern,loeschen}
+  return {hatEntwurf,lesen,beschreibung,dateiLesen,mitLinks,kurz,editor,nachher,bildpaket,verwendet,bestaetigen,entwurfLaden,korrektur,bearbeiten,beenden,speichern,loeschen}
 })()

@@ -4,9 +4,10 @@ const entwurfSchluessel = () => JSON.stringify([profil().name,weg()+location.sea
 const vorlage = () => objektEntwuerfe.get(entwurfSchluessel())?.inhalt
 const titelFeld = (titel,wert='',laenge=160) =>
   `<input class="objekttitel" name="titel" aria-label="${titel}" placeholder="${titel}" required data-grenze="${laenge}" autocomplete="off" value="${text(wert)}">`
-const editorAktionen = titel => `<div class="aktionen">
+const editorAktionen = titel => `<div class="entwurfsfehler" role="alert" hidden></div>
+<div class="aktionen">
   ${knopf('verwerfen','Abbrechen','','weiter')}
-  <button type="submit" class="primaer">${titel} ${icon('pfeil',15)}</button>
+  <button type="submit" class="primaer"><span>${titel}</span> ${icon('pfeil',15)}</button>
 </div>`
 let groessenbeobachter
 function editorStart() {
@@ -45,11 +46,12 @@ function editorStart() {
     entwurf.inhalt=werte()
     if (form.id==='fragen-editor') {
       entwurf.frageId??=frage?.id || neuId()
-      if (beginn) frageStatus(form,entwurf)
+      if (beginn) editorStatus(form,entwurf)
     }
     objektEntwuerfe.set(key,entwurf)
   }
   if (seite==='frage') frageVerbinden(form,entwurf)
+  else if (seite==='projekt' || seite==='beschluss') editorStatus(form,entwurf)
   form.onkeydown=e=>{
     if (e.isComposing) return
     if (e.key==='Enter' && e.target.name==='titel' && !(e.metaKey||e.ctrlKey)) {
@@ -81,12 +83,18 @@ function editorStart() {
       form.oninput()
       return speichereFrage(inhalt,form,key,entwurf)
     }
-    const ziel=({feedback:speichereTicket,aufgabe:speichereAufgabe,projekt:speichereProjekt,beschluss:speichereBeschluss})[seite](inhalt)
+    if (seite==='projekt' || seite==='beschluss') {
+      form.oninput()
+      const aenderung=seite==='projekt'?projektVorbereiten(inhalt,entwurf):beschlussVorbereiten(inhalt)
+      if (aenderung) return entwurfSpeichern(aenderung,form,key,entwurf)
+      return
+    }
+    const ziel=({feedback:speichereTicket,aufgabe:speichereAufgabe})[seite](inhalt)
     if (!ziel) return
     sichern()
     umfrageanhaenge.entfernen(form)
     // Eingefügte und wieder entfernte Dateien verwerfen.
-    beitraege.bestaetigen([...entwurf.bilder].filter(b=>!Object.values(inhalt).some(w=>typeof w==='string' && w.includes(':'+b.id+')'))))
+    beitraege.bestaetigen([...entwurf.bilder].filter(b=>!Object.values(inhalt).some(w=>typeof w==='string' && beitraege.verwendet(w,b.id))))
     objektEntwuerfe.delete(key)
     ersetzeSeite(ziel)
   }
@@ -189,19 +197,18 @@ function projektEditor() {
     ${editorAktionen(alt?'Speichern':'Projekt erstellen')}
   </form>`
 }
-function speichereProjekt(inhalt) {
+function projektVorbereiten(inhalt,entwurf) {
   const alt=findeProjekt(id)
   const unveraendert=alt && alt.team===inhalt.team && alt.person===inhalt.person && alt.phase===Number(inhalt.phase)
   if (!unveraendert && Number(inhalt.phase)!==geplant && (!teamVon(inhalt) || !teamnamen().includes(inhalt.person))) {
     return hinweis('Wähle ein Team und eine verantwortliche Person oder behalte „Geplant“ bei.')
   }
-  const p=alt || {id:neuId(),frage:findeFrage(reiter)?.id}
-  Object.assign(p,{titel:inhalt.titel,ziel:inhalt.ziel,symbol:inhalt.symbol,phase:Number(inhalt.phase),person:inhalt.person,team:inhalt.team})
-  if (!alt) {
-    projekte.unshift(p)
-    profil().eigeneProjekte?.push(p.id)
-  }
-  return projektRueckweg(p.id)
+  // Dieselbe Kennung auch bei einem erneuten Versuch nach einem Verbindungsabbruch.
+  entwurf.projektId??=alt?.id || neuId()
+  const basis=alt || {id:entwurf.projektId,frage:findeFrage(reiter)?.id}
+  const wert={...basis,
+    titel:inhalt.titel,ziel:inhalt.ziel,symbol:inhalt.symbol,phase:Number(inhalt.phase),person:inhalt.person,team:inhalt.team}
+  return {bereich:'projekte',wert,alt,ziel:projektRueckweg(wert.id)}
 }
 
 const eigenschaft = (name,titel,optionen) =>
@@ -461,14 +468,16 @@ function frageVerbinden(form,entwurf) {
       sicherungSpeichern({aenderungen:[{bereich:'fragen',wert,fassung,basis:alt?entwurf.stand:undefined}],bilder})
     } catch { hinweis('Die Sicherung ist fehlgeschlagen. Lass den Entwurf geöffnet und versuche es erneut.') }
   }
-  frageStatus(form,entwurf)
+  editorStatus(form,entwurf)
 }
-function frageStatus(form,entwurf) {
+function editorStatus(form,entwurf) {
   const fehler=form.querySelector('.entwurfsfehler')
   fehler.hidden=!entwurf.fehler
   fehler.textContent=entwurf.fehler||''
-  form.querySelector('[data-oeffnen]').hidden=!!entwurf.inhalt
-  form.querySelector('[data-sichern]').hidden=!entwurf.inhalt
+  if (form.id==='fragen-editor') {
+    form.querySelector('[data-oeffnen]').hidden=!!entwurf.inhalt
+    form.querySelector('[data-sichern]').hidden=!entwurf.inhalt
+  }
   form.inert=!!entwurf.sendet
   form.ariaBusy=String(form.inert)
   const titel=form.querySelector('[type=submit] span')
@@ -500,10 +509,13 @@ async function speichereFrage(eingabe,form,key,entwurf) {
   if (umfrage) f.umfrage=umfrage
   if (quelle.ansicht && projekt==='werkstatt') f.ansicht=true
   const ziel=mitEinstieg('frage/'+f.id+(!alt && zumThema(quelle.thema)(f)?themenpfad(quelle.thema):''))
+  return entwurfSpeichern({bereich:'fragen',wert:f,alt,ziel},form,key,entwurf)
+}
+async function entwurfSpeichern({bereich,wert,alt,ziel},form,key,entwurf) {
   entwurf.sendet=true
   entwurf.fehler=''
-  frageStatus(form,entwurf)
-  entwurf.fehler=await frageUebertragen(f,alt)
+  editorStatus(form,entwurf)
+  entwurf.fehler=await eintragUebertragen(bereich,wert,alt)
   entwurf.sendet=false
   if (!entwurf.fehler) {
     beitraege.bestaetigen(entwurf.bilder)
@@ -511,9 +523,9 @@ async function speichereFrage(eingabe,form,key,entwurf) {
   }
   if (entwurfSchluessel()!==key) return
   if (!entwurf.fehler) return ersetzeSeite(ziel)
-  const aktuell=$('#fragen-editor')
+  const aktuell=$('form[data-editor]')
   if (aktuell) {
-    frageStatus(aktuell,entwurf)
+    editorStatus(aktuell,entwurf)
     aktuell.querySelector('.entwurfsfehler').scrollIntoView({block:'nearest'})
   }
 }
@@ -532,10 +544,11 @@ function entscheidungsEditor() {
     ${editorAktionen(b?'Wieder öffnen':'Festhalten')}
   </form>`
 }
-function speichereBeschluss({person,grund,ergebnis}) {
+function beschlussVorbereiten({person,grund,ergebnis}) {
   if (!profil().verwaltung) return
   const b=beschluss(frage)
-  frage.zeit=Date.now()
-  frage.verlauf.push(b?{zeit:frage.zeit,person:profil().name}:{zeit:frage.zeit,person,grund,ergebnis})
-  return (b?'frage/':'entscheidung/')+frage.id
+  const zeit=Date.now()
+  const schritt=b?{zeit,person:profil().name}:{zeit,person,grund,ergebnis}
+  const wert={...frage,zeit,verlauf:[...frage.verlauf,schritt]}
+  return {bereich:'fragen',wert,alt:frage,ziel:(b?'frage/':'entscheidung/')+frage.id}
 }

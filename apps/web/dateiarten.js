@@ -9,6 +9,9 @@ const dateiarten=(()=>{
     md:{titel:'Markdown',formate:['text/markdown'],endung:/\.(?:md|markdown)$/i,grenze:mb,dokument:true}
   }
   const namen=Object.keys(arten).join('|')
+  // Ein Markdown-Ziel darf in spitzen Klammern stehen und einen Titel tragen.
+  const titel=String.raw`(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\((?:\\.|[^)\\])*\))`
+  const verweis=new RegExp(String.raw`!\[([^\]\n]*)\]\(\s*<?(${namen}):([a-f0-9]{16})>?(?:\s+${titel})?\s*\)`,'g')
   const hoechstens=art=>arten[art].grenze||10*mb
   const vonFormat=format=>Object.keys(arten).find(art=>arten[art].formate.includes(format))
   // Für .md melden Browser je nach System kein oder ein allgemeines Format.
@@ -40,7 +43,7 @@ const dateiarten=(()=>{
     }
   }
   return {
-    arten,namen,hoechstens,vonFormat,bestimmen,einheitlich,pruefen,
+    arten,namen,verweis,hoechstens,vonFormat,bestimmen,einheitlich,pruefen,
     auswahl:[...Object.values(arten).flatMap(a=>a.formate),'.md','.markdown'].join(','),
     hilfe:'Bitte wähle ein Bild, ein PDF, eine .md-Datei oder ein Video im Format MP4, MOV oder WebM.'
   }

@@ -272,6 +272,10 @@ async function markdownPruefen(a,b) {
     await a.waitForFunction(()=>document.querySelector('#fragen-editor .schreibfeld').ariaBusy==='false')
   }
   assert.equal(await form.locator('[name=grund]').inputValue(),grund)
+  // Markdown erlaubt spitze Klammern um das Ziel und einen Titel dahinter.
+  await form.locator('[data-format=markdown]').click()
+  const mitTitel=grund.replace('(md:','(<md:').replace(')','> "Ablauf")')
+  await form.locator('[name=grund]').fill(mitTitel)
   const sichern=a.waitForEvent('download')
   await form.getByText('Entwurf sichern').click()
   const entwurf=await sichern
@@ -279,6 +283,9 @@ async function markdownPruefen(a,b) {
   await oeffnen(a,'frage/neu')
   await form.locator('[data-entwurf]').setInputFiles(await entwurf.path())
   await block.waitFor()
+  const geladenesZiel=await form.locator('[name=grund]').inputValue()
+  assert.match(geladenesZiel,/\(<md:[a-f0-9]{16}> "Ablauf"\)/)
+  assert.notEqual(geladenesZiel,mitTitel)
   await speichern(a,()=>form.locator('[type=submit]').click())
   await a.waitForURL(/\/os\/frage\/(?!neu)/)
   await oeffnen(b,'frage/'+await a.evaluate(()=>id))

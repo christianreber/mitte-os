@@ -26,6 +26,8 @@ node --input-type=module -e "import {writeFileSync} from 'node:fs'; import {frei
 
 Lege eine Diskussion mit Titel und Text an. Füge `Ablehnung.pdf` ein und sende ab. Der Editor bleibt mit dem vollständigen Entwurf geöffnet. Das zweite Konto sieht keinen Beitrag. Ersetze die Datei durch `Freigabe.pdf` und sende erneut. Jetzt kann das zweite Konto den Beitrag samt PDF öffnen. Nur die exakten Testdaten der roten PDF-Seite lösen die simulierte Ablehnung aus. Eine Umbenennung hat keinen Einfluss.
 
+Wiederhole den Test in einer Projektbeschreibung und als Kim beim Festhalten einer Entscheidung. Prüfe nach der Ablehnung, dass der Text im Editor bleibt und die Änderung auch im zweiten Fenster erst nach dem erfolgreichen Versuch erscheint. Probiere bei einem Anhang im Markdown-Quelltext zusätzlich spitze Klammern und einen Titel aus, zum Beispiel `![Plan.md](<md:0123456789abcdef> "Ablauf")`. Behalte dabei die Kennung der eingefügten Datei bei. Prüfe nach dem Speichern und Neuladen, dass du die Datei öffnen kannst.
+
 ## Abstimmungen, Terminfindung und Video lokal testen
 
 In der gemeinsamen Vorschau kannst du direkt mit den folgenden Schritten beginnen. Für Video müssen beim Start die unten genannten LiveKit-Variablen für einen lokalen Server gesetzt sein. Ohne ihn enthalten die Testtermine Beispiellinks.

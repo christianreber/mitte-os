@@ -334,37 +334,45 @@ async function stimmenAbgleichen(paket,versuche) {
   return true
 }
 
-// Der Startbeitrag bleibt bis zur Bestätigung im Editor. Erst dann darf er in
-// der Liste auftauchen, Antworten erhalten oder mit anderen Daten gesendet werden.
-async function frageUebertragen(f,alt) {
+// Diskussionen, Entscheidungen und Projekte bleiben bis zur Bestätigung im Editor.
+// Eine abgelehnte Datei lässt sich so entfernen, ohne andere Änderungen zu blockieren.
+async function eintragUebertragen(bereich,wert,alt) {
   if (offen || schreibt || konflikt) return 'Bitte warte, bis deine anderen Änderungen gespeichert sind.'
   schreibt=true
   try {
-    const key='fragen/'+f.id
-    const bilder=await Promise.all(beitraege.bildpaket(f.grund))
+    const key=bereich+'/'+wert.id
+    const liste=daten[bereich]
+    const text=bereich==='projekte'?wert.ziel:alt && wert.verlauf.length>alt.verlauf.length?wert.verlauf.at(-1).grund:wert.grund
+    const bilder=await Promise.all(beitraege.bildpaket(text||''))
     const paket=profil().staging
-      ? {aenderungen:[{bereich:'fragen',wert:f,fassung:alt?fassungen[key]:0}],bilder}
-      : {version,daten:{...daten,fragen:alt?fragen.map(e=>e.id===f.id?f:e):[f,...fragen]},bilder}
+      ? {aenderungen:[{bereich,wert,fassung:alt?fassungen[key]:0}],bilder}
+      : {version,daten:{...daten,[bereich]:alt?liste.map(e=>e.id===wert.id?wert:e):[wert,...liste]},bilder}
     const antwort=await schreiben(paket)
     const hinweisDatei=dateifehler(antwort)
     if (hinweisDatei) return hinweisDatei
     if (antwort.status===429) return 'Zu viele Versuche. Bitte warte zehn Minuten und versuche es erneut.'
     if (antwort.status===413) return 'Die Anhänge sind nach der Verarbeitung zu groß. Entferne oder verkleinere ein Bild und versuche es erneut.'
-    if (antwort.status===409) return 'Der Stand hat sich geändert. Prüfe die Diskussion vor einem weiteren Versuch.'
+    if (antwort.status===409) return 'Der Stand hat sich geändert. Prüfe den aktuellen Eintrag vor einem weiteren Versuch.'
     if (antwort.status===401) return 'Deine Sitzung ist abgelaufen. Sichere deinen Entwurf vor der erneuten Anmeldung.'
-    if (antwort.status===403) return 'Du kannst diese Diskussion gerade nicht ändern.'
+    if (antwort.status===403) return 'Du kannst diesen Eintrag gerade nicht ändern.'
     if ([400,415,422].includes(antwort.status)) return 'Bitte prüfe deine Eingaben und die Dateien.'
     if (!antwort.ok) throw new Error()
     const ergebnis=await antwort.json()
     if (profil().staging) {
       if (!ergebnis.fassungen?.[key]) throw new Error()
-      for (const [feld,,,zeit] of ergebnis.zeiten?.[key]||[]) if (!feld) f.zeit=zeit
+      for (const [feld,i,,zeit] of ergebnis.zeiten?.[key]||[]) {
+        const eintrag=feld?wert[feld][i]:wert
+        eintrag.zeit=zeit
+      }
       fassungen[key]=ergebnis.fassungen[key]
-      grundstand.set(key,JSON.stringify(f))
+      grundstand.set(key,JSON.stringify(wert))
     } else version=ergebnis.version
     abgleich++
-    if (alt) Object.assign(alt,f)
-    else fragen.unshift(f)
+    if (alt) Object.assign(alt,wert)
+    else {
+      liste.unshift(wert)
+      if (bereich==='projekte') profil().eigeneProjekte?.push(wert.id)
+    }
     beitraege.bestaetigen(bilder)
   } catch {
     return 'Keine Bestätigung erhalten. Prüfe deine Verbindung und versuche es erneut.'
@@ -488,7 +496,7 @@ async function standAktualisieren() {
 }
 
 window.addEventListener('beforeunload',e=>{
-  if (!verlassen && (schreibt || offen || [...objektEntwuerfe.values()].some(e=>e.frageId))) {
+  if (!verlassen && (schreibt || offen || [...objektEntwuerfe.values()].some(e=>e.frageId || e.projektId || e.fehler))) {
     e.preventDefault()
     e.returnValue=true
   }

@@ -37,3 +37,38 @@ test('Eine Markdown-Datei zeigt weder HTML noch Bilder oder fremde Anhänge',()=
   assert.match(ausfuehren(`beitraege.lesen('![Plan.md](md:1234567890abcdef)')`),/data-art="md"/)
   assert.equal(ausfuehren(`beitraege.kurz('![Plan.md](md:1234567890abcdef)')`),'Plan.md')
 })
+
+test('Ein altes Projektziel und eine protokollierte Begründung bleiben als Klartext sichtbar',()=>{
+  const {ausfuehren}=arbeitsbereich()
+  const text='[Konzept]: https://example.org/plan'
+  const html=ausfuehren('beitraege.beschreibung('+JSON.stringify(text)+')')
+  assert.match(html,/\[Konzept\]: <a .*href="https:\/\/example.org\/plan"/)
+  assert.match(ausfuehren("beitraege.beschreibung('**Ergebnis**')"),/<strong>Ergebnis<\/strong>/)
+})
+
+test('Anhänge mit Markdown-Titel und spitzen Klammern überstehen die Entwurfssicherung',async()=>{
+  const {ausfuehren}=arbeitsbereich()
+  const laden=ausfuehren(`(async (text,dateien,umgebung)=>{
+    Object.assign(globalThis,umgebung)
+    const form={isConnected:true,entwurfsbilder:new Set()}
+    const grund=await beitraege.entwurfLaden(text,dateien,'',form)
+    const bilder=await Promise.all(beitraege.bildpaket(JSON.stringify({grund})))
+    return {grund,bilder,html:beitraege.lesen(grund)}
+  })`)
+  class FileReader {
+    async readAsDataURL(datei) {
+      this.result='data:'+datei.type+';base64,'+Buffer.from(await datei.arrayBuffer()).toString('base64')
+      this.onload()
+    }
+  }
+  const id='1234567890abcdef',datei={id,format:'text/markdown',inhalt:Buffer.from('# Plan').toString('base64')}
+  for (const ziel of ['md:'+id,'md:'+id+' "Titel"','<md:'+id+'>','<md:'+id+'> "Titel"']) {
+    const text='![Plan.md]('+ziel+')'
+    const {grund,bilder,html}=await laden(text,[datei],{FileReader,atob,Blob,TextDecoder})
+    assert.equal(bilder.length,1)
+    assert.equal(bilder[0].inhalt,datei.inhalt)
+    assert.notEqual(bilder[0].id,id)
+    assert.equal(grund,text.replace(id,bilder[0].id))
+    assert.ok(html.includes('data-dokument="'+bilder[0].id+'"'))
+  }
+})

@@ -1,7 +1,7 @@
 // Das Textfeld behält den Originaltext für Speichern, Entwürfe und ältere Clients.
 // Die sichtbaren Abschnitte merken sich ihre Grenzen darin, auch bei umbenannten @-Zielen.
 const schreibansicht = (() => {
-  const anhang=new RegExp('(?<!\\\\)!\\[([^\\]\\n]*)\\]\\(('+dateiarten.namen+'):([a-f0-9]{16})\\)')
+  const anhang=new RegExp('(?<!\\\\)'+dateiarten.verweis.source)
   function abschnitte(quelle,markdown) {
     const teile=[]
     let von=0,position=0,zaun=''

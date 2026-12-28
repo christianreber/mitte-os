@@ -7,7 +7,7 @@ const schluss=[]
 const u=await pruefumgebung({after:fn=>schluss.push(fn)},4347)
 let browser
 const fehler=[]
-let konfliktErwartet=false,ablehnungErwartet=false
+let konfliktErwartet=false,ablehnungErwartet=false,dateifehlerErwartet=false
 const seiten=[]
 async function zeitangabePruefen(kopf) {
   const versatz=await kopf.evaluate(el=>{
@@ -55,6 +55,7 @@ try {
     p.on('response',r=>{
       if (r.status()===401 && r.url()===erwartet) erwartet=null
       else if (konfliktErwartet && r.status()===409 && r.request().method()==='PUT' && r.url()===ort+'/api/stand') konfliktErwartet=false
+      else if (dateifehlerErwartet && r.status()===422 && r.url()===ort+'/api/stand') dateifehlerErwartet=false
       else if (ablehnungErwartet && r.status()===400 && r.url()===ort+'/api/profil') ablehnungErwartet=false
       else if (r.status()>=400) {console.log(r.status(),r.url());fehler.push(r.url())}
     })
@@ -342,7 +343,11 @@ try {
   await symbolwahl.click()
   await a.getByRole('option',{name:'Entwicklung',exact:true}).click()
   await a.waitForSelector('.symbolwahl selectedcontent [data-projektsymbol=code]')
+  // Ältere Projekte besitzen keine Längenbegrenzung für das Ziel.
   const beschreibung=a.locator('#projekt-editor [name=ziel]')
+  await beschreibung.fill('Wort '.repeat(20000)+'Z')
+  assert.equal(await beschreibung.evaluate(f=>f.checkValidity()),true)
+  await beschreibung.fill('')
   const lang='\n'+'Mitmachen und gemeinsam Ideen entwickeln.\n\n'.repeat(80)+'Ende …  '
   const mindesthoehe=await beschreibung.evaluate(f=>f.clientHeight)
   await beschreibung.focus()
@@ -392,6 +397,22 @@ try {
   await beschreibung.evaluate(f=>f.setSelectionRange(f.value.length,f.value.length))
   await a.setInputFiles('#projekt-editor .schreibfeld input[type=file]',{name:'Plan.md',mimeType:'',buffer:Buffer.from('# Unser Plan')})
   await a.locator('#projekt-editor .schreibmedium .dokumentblock').waitFor()
+  async function dateiAblehnen(form,feld) {
+    const vorher=await form.locator(feld).inputValue()
+    const pruefen=u.speicher.pruefen
+    try {
+      u.speicher.pruefen=async()=>'UNSUPPORTED'
+      dateifehlerErwartet=true
+      const antwort=a.waitForResponse(r=>speichert(r))
+      await form.locator('[type=submit]').click()
+      assert.equal((await antwort).status(),422)
+      assert.equal(dateifehlerErwartet,false)
+      await form.locator('.entwurfsfehler').filter({hasText:'Entferne oder ersetze'}).waitFor()
+      assert.equal(await form.locator(feld).inputValue(),vorher)
+      assert.ok(await a.evaluate(()=>!offen && !konflikt && objektEntwuerfe.has(entwurfSchluessel())))
+    } finally { u.speicher.pruefen=pruefen }
+  }
+  await dateiAblehnen(a.locator('#projekt-editor'),'[name=ziel]')
   await projektSpeichern()
   await a.waitForSelector('#liste-projekte [data-projektsymbol=forschung]')
   assert.equal(await a.getAttribute('.projektbeschreibung li a','href'),'https://mitte.de/os/fragen')
@@ -937,6 +958,12 @@ try {
   await a.getByText('Wie geht es weiter?',{exact:true}).first().click()
   await a.getByText('Entscheidung festhalten',{exact:true}).first().click()
   await a.fill('[name=ergebnis]','Mit dem Test beginnen')
+  await a.fill('[name=grund]','Erste Begründung')
+  await a.setInputFiles('#entscheidung-editor input[type=file]',{name:'Plan.md',mimeType:'',buffer:Buffer.from('# Plan')})
+  await a.locator('#entscheidung-editor .dokumentblock').waitFor()
+  await dateiAblehnen(a.locator('#entscheidung-editor'),'[name=grund]')
+  assert.equal(await a.evaluate(()=>!!beschluss(frage)),false)
+  await a.click('#entscheidung-editor [data-format=markdown]')
   await a.fill('[name=grund]','**Fehler** vor dem Start erkennen')
   const entscheidung=a.waitForResponse(r=>speichert(r))
   await a.click('#entscheidung-editor button[type=submit]')
