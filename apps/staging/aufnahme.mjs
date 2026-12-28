@@ -18,7 +18,7 @@ const melden=(text,fehler)=>console.error(text,/^[a-zA-Z0-9_]{2,48}$/.test(fehle
 
 export function aufnahmen({pool,zugang,termine,live,dienst,speicher}) {
   if (!zugang || !termine || !dienst || !speicher) return
-  const lesen=async(id,termin)=>(await pool.query('SELECT * FROM mitte.aufnahme WHERE id=$1 AND termin=$2 AND bis>now()',[id,termin])).rows[0]
+  const lesen=async(id,termin)=>(await pool.query('SELECT * FROM mitte.aufnahme WHERE id=$1 AND termin=$2',[id,termin])).rows[0]
   const anstossen=a=>dienst.melden(a.raum).catch(()=>{})
   const starts=new Set()
   let wach=true
@@ -49,11 +49,11 @@ export function aufnahmen({pool,zugang,termine,live,dienst,speicher}) {
 
   async function bereinigen(a) {
     await speicher.loeschen(bildDatei(a))
-    await pool.query('UPDATE mitte.aufnahme SET bereinigt=true WHERE id=$1',[a.id])
+    await pool.query('UPDATE mitte.aufnahme SET bereinigt_am=now() WHERE id=$1',[a.id])
   }
 
   async function zeigen(t,konto,gast) {
-    const {rows}=await pool.query(`SELECT *,${aktiv} AS aktiv FROM mitte.aufnahme WHERE termin=$1 AND bis>now() ORDER BY beginn`,[t.id])
+    const {rows}=await pool.query(`SELECT *,${aktiv} AS aktiv FROM mitte.aufnahme WHERE termin=$1 ORDER BY beginn`,[t.id])
     const kreis=t.kreis.includes(konto)
     pruefe(kreis || gast || rows.some(a=>a.beteiligte.includes(konto)),404)
     const a=rows.find(a=>a.aktiv)
@@ -63,9 +63,9 @@ export function aufnahmen({pool,zugang,termine,live,dienst,speicher}) {
       aktiv:a && (kreis || gast || a.beteiligte.includes(konto))?{id:a.id,status:a.status,eigene:a.von===konto}:null,
       letzte:letzte && (kreis || gast)?{id:letzte.id,status:letzte.status}:null,
       aufnahmen:rows.filter(a=>!a.aktiv && (kreis || a.beteiligte.includes(konto)))
-        .map(a=>({id:a.id,status:a.status,beginn:a.beginn.getTime(),dauer:a.dauer,bis:a.bis.getTime(),
+        .map(a=>({id:a.id,status:a.status,beginn:a.beginn.getTime(),dauer:a.dauer,
           loeschbar:a.status==='fertig' && a.beteiligte.includes(konto),
-          ...kreis && a.status==='fertig' && {abspielbar:true}}))
+          ...kreis && a.status==='fertig' && {abspielbar:true,groesse:Number(a.groesse)}}))
     }
   }
 
@@ -77,7 +77,7 @@ export function aufnahmen({pool,zugang,termine,live,dienst,speicher}) {
     // Ein veralteter Klick darf auch nach einem schnellen Stopp keine neue Aufnahme erzeugen.
     const {rows:[a]}=await pool.query(`INSERT INTO mitte.aufnahme(id,termin,raum,von,beteiligte)
       SELECT $1,$2,$3,$4,$5 WHERE $6::uuid IS NOT DISTINCT FROM
-        (SELECT id FROM mitte.aufnahme WHERE termin=$2 AND bis>now() ORDER BY beginn DESC LIMIT 1)
+        (SELECT id FROM mitte.aufnahme WHERE termin=$2 ORDER BY beginn DESC LIMIT 1)
       ON CONFLICT DO NOTHING RETURNING *`,[randomUUID(),t.id,raum,konto,da,vorher])
     if (!a) return
     wach=true
@@ -141,7 +141,7 @@ export function aufnahmen({pool,zugang,termine,live,dienst,speicher}) {
     return zeigen(t,konto,gast)
   }
 
-  async function senden(t,profil,id,req,res) {
+  async function senden(t,profil,id,req,res,download=false) {
     pruefe(t.kreis.includes(profil.id),404)
     const a=nr.safeParse(id).success && await lesen(id,t.id)
     pruefe(a?.status==='fertig',404)
@@ -157,6 +157,10 @@ export function aufnahmen({pool,zugang,termine,live,dienst,speicher}) {
       return res.end()
     }
     pruefe(r.inhalt,404)
+    if (download) {
+      const zeit=a.beginn.toISOString().slice(0,19).replaceAll(':','-')
+      res.setHeader('Content-Disposition','attachment; filename="MITTE-Video-'+zeit+'Z-'+a.id.slice(0,8)+'.mp4"')
+    }
     res.writeHead(r.bereich?206:200,{'Content-Type':'video/mp4','Accept-Ranges':'bytes','Content-Length':r.laenge,
       ...r.bereich && {'Content-Range':r.bereich}})
     if (req.method==='HEAD') {
@@ -176,26 +180,23 @@ export function aufnahmen({pool,zugang,termine,live,dienst,speicher}) {
 
   async function pflegen(a) {
     if (a.aktiv) {
-      if (a.faellig) {
-        await pool.query("UPDATE mitte.aufnahme SET status='stoppt' WHERE id=$1 AND status IN ('laeuft','startet')",[a.id])
-        a.status='stoppt'
-      }
       // Ein Fehler beim Abruf der Teilnehmenden darf den Stopp nicht verzögern.
       if (a.status!=='stoppt') await dienst.anwesende(a.raum).then(da=>beteiligen(a,da)).catch(f=>melden('Teilnahme nicht abgeglichen',f))
       return abgleichen(a)
     }
-    if (!a.bereinigt) await bereinigen(a)
-    if (a.faellig) await pool.query('DELETE FROM mitte.aufnahme WHERE id=$1',[a.id])
+    if (!['geloescht','fehlgeschlagen'].includes(a.status)) return
+    if (!a.bereinigt_am) return bereinigen(a)
+    await pool.query("DELETE FROM mitte.aufnahme WHERE id=$1 AND status IN ('geloescht','fehlgeschlagen')",[a.id])
   }
 
   let lauf,runde=0
   function takt(sofort=false) {
     if (!sofort && !wach && runde++%12) return lauf
     lauf??=(async()=>{
-      const {rows}=await pool.query(`SELECT a.*,a.bis<=now() AS faellig,a.${aktiv} AS aktiv,
+      const {rows}=await pool.query(`SELECT a.*,a.${aktiv} AS aktiv,
         extract(epoch FROM now()-a.beginn)::int AS laufzeit FROM mitte.aufnahme a JOIN mitte.termin t ON t.id=a.termin
-        WHERE COALESCE((t.inhalt->>'live')::boolean,false)=$1 AND (a.bis<=now() OR a.${aktiv} OR
-          (a.status IN ('geloescht','fehlgeschlagen') AND NOT a.bereinigt)) ORDER BY a.beginn`,[!!live])
+        WHERE COALESCE((t.inhalt->>'live')::boolean,false)=$1 AND a.status<>'fertig'
+          AND (a.bereinigt_am IS NULL OR a.bereinigt_am<=now()-interval '30 days') ORDER BY a.beginn`,[!!live])
       wach=rows.some(a=>a.aktiv)
       for (const a of rows) await pflegen(a).catch(fehler=>melden('Aufnahme nicht abgeglichen',fehler))
     })().catch(fehler=>melden('Aufnahmen nicht abgeglichen',fehler)).finally(()=>{lauf=null})

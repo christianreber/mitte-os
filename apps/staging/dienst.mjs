@@ -296,7 +296,7 @@ export function dienst({pool,weiterleitung,postschluessel,terminschluessel,anbie
           pruefe(t,404)
           if (mitschnitt[2]) {
             pruefe(lesenAnfrage,405)
-            return await aufzeichnung.senden(t,profil,mitschnitt[2],req,res)
+            return await aufzeichnung.senden(t,profil,mitschnitt[2],req,res,url.searchParams.get('download')==='1')
           }
           const gast=empfang.zugelassen(t,profil.id)
           if (lesenAnfrage) return json(await aufzeichnung.zeigen(t,profil.id,gast))

@@ -152,6 +152,7 @@ test('Eingeladene spielen die Aufnahme ab, andere nicht',async t=>{
   const {lk,kim,max,lea,pfad,stand,aufzeichnen,frei,pool}=await umgebung(t)
   const a=await aufzeichnen(),datei=pfad+'/'+a+'.mp4'
   assert.equal((await max(datei)).status,404)
+  assert.equal((await max(datei+'?download=1')).status,404)
   assert.equal((await max(pfad,'POST',{aktion:'beenden',aufnahme:a})).status,403)
   assert.equal((await kim(pfad,'POST',{aktion:'beenden',aufnahme:a})).status,200)
   assert.ok([...lk.vorgaenge.values()][0].angehalten)
@@ -165,6 +166,8 @@ test('Eingeladene spielen die Aufnahme ab, andere nicht',async t=>{
   const ganz=await max(datei)
   assert.equal(ganz.status,200)
   assert.equal(ganz.headers.get('content-type'),'video/mp4')
+  assert.equal(ganz.headers.get('content-disposition'),null)
+  assert.equal(e.groesse,lk.inhalt.length)
   assert.match(ganz.headers.get('cache-control'),/no-store/)
   assert.equal(await ganz.text(),lk.inhalt.toString())
   const teil=await max(datei,'GET',undefined,{range:'bytes=2-5'})
@@ -178,25 +181,51 @@ test('Eingeladene spielen die Aufnahme ab, andere nicht',async t=>{
   // Private Aufnahmen erscheinen nicht im gemeinsamen Stand und nicht beim getrennten Hauptdienst.
   assert.doesNotMatch(await (await max('/api/stand')).text(),new RegExp(a))
   const haupt=aufnahmen({pool,zugang:video,termine:terminverwaltung(pool,true),live:true,...lk})
-  await pool.query('UPDATE mitte.aufnahme SET bis=now()')
+  await pool.query("UPDATE mitte.aufnahme SET status='geloescht'")
   await haupt.takt(true)
   assert.equal(lk.dateien.size,1)
 })
 
-test('Nach 30 Tagen verschwinden Datei und Eintrag, auch wenn der Speicher zunächst ausfällt',async t=>{
-  const {lk,pool,zeile,fertig,frei}=await umgebung(t)
-  await fertig()
-  const z=await zeile()
-  assert.equal(Math.round((z.bis-z.beginn)/86400000),30)
-  await pool.query('UPDATE mitte.aufnahme SET bis=now()')
+test('Fertige Videos bleiben auch nach Jahren im Termin und als MP4 verfügbar',async t=>{
+  const {lk,kim,max,lea,id,pfad,stand,pool,fertig,frei}=await umgebung(t)
+  const a=await fertig(),datei=pfad+'/'+a+'.mp4?download=1'
+  await pool.query("UPDATE mitte.aufnahme SET beginn=now()-interval '10 years'")
+  await frei()
+  const [e]=(await stand(max)).aufnahmen
+  assert.ok(e.abspielbar && !('bis' in e))
+  const download=await max(datei)
+  assert.equal(download.status,200)
+  assert.equal(download.headers.get('content-type'),'video/mp4')
+  assert.match(download.headers.get('content-disposition'),/^attachment; filename="MITTE-Video-[0-9TZ-]+[a-f0-9]{8}\.mp4"$/)
+  assert.match(download.headers.get('cache-control'),/no-store/)
+  assert.deepEqual(Buffer.from(await download.arrayBuffer()),lk.inhalt)
+  const teil=await kim(datei,'GET',undefined,{range:'bytes=3-7'})
+  assert.equal(teil.status,206)
+  assert.equal(teil.headers.get('content-disposition'),download.headers.get('content-disposition'))
+  assert.deepEqual(Buffer.from(await teil.arrayBuffer()),lk.inhalt.subarray(3,8))
+  assert.equal((await lea(datei)).status,404)
+  await pool.query("UPDATE mitte.termin SET inhalt=jsonb_set(inhalt,'{kreis}','[1]') WHERE id=$1",[id])
+  assert.equal((await max(datei)).status,404,'Entfernte Eingeladene dürfen auch über alte Links nichts herunterladen')
+  assert.equal((await kim(datei,'HEAD')).status,200)
+})
+
+test('Löschen sperrt Downloads sofort. Die Bereinigung wird bei Speicherausfall wiederholt',async t=>{
+  const {lk,kim,max,pfad,pool,zeile,fertig,frei}=await umgebung(t)
+  const a=await fertig(),datei=pfad+'/'+a+'.mp4?download=1'
   const loeschen=lk.speicher.loeschen
   lk.speicher.loeschen=async()=>{throw Error('Speicher nicht erreichbar')}
+  assert.equal((await max(pfad,'POST',{aktion:'loeschen',aufnahme:a})).status,200)
+  assert.equal((await kim(datei)).status,404)
   await frei()
-  assert.ok(await zeile())
+  assert.equal(lk.dateien.size,1)
+  assert.equal((await zeile()).bereinigt_am,null)
   lk.speicher.loeschen=loeschen
   await frei()
-  assert.equal(await zeile(),undefined)
   assert.equal(lk.dateien.size,0)
+  assert.ok((await zeile()).bereinigt_am)
+  await pool.query("UPDATE mitte.aufnahme SET bereinigt_am=now()-interval '31 days'")
+  await frei()
+  assert.equal(await zeile(),undefined)
 })
 
 test('Wer dabei war, kann die einzige Videodatei für alle löschen',async t=>{
@@ -205,7 +234,7 @@ test('Wer dabei war, kann die einzige Videodatei für alle löschen',async t=>{
   assert.deepEqual([...lk.dateien.keys()],['aufnahmen/'+a+'.mp4'])
   assert.equal((await max(pfad,'POST',{aktion:'loeschen',aufnahme:a})).status,200)
   assert.equal(lk.dateien.size,0)
-  assert.ok((await zeile()).bereinigt)
+  assert.ok((await zeile()).bereinigt_am)
   const [e]=(await stand(kim)).aufnahmen
   assert.equal(e.status,'geloescht')
   assert.ok(!e.abspielbar)
@@ -227,7 +256,7 @@ test('Eine unterbrochene Startantwort gibt den Raum erst nach dem tatsächlichen
   lk.abschliessen()
   await frei()
   assert.equal((await zeile()).status,'fehlgeschlagen')
-  assert.equal((await zeile()).bereinigt,true)
+  assert.ok((await zeile()).bereinigt_am)
   assert.equal(lk.dateien.size,0)
 })
 
@@ -248,6 +277,7 @@ test('Eingelassene Gäste können starten und löschen, erhalten aber keine Wied
   assert.equal(a.loeschbar,true)
   assert.equal(a.abspielbar,undefined)
   await assert.rejects(direkt.senden(termin,lea,aktiv.id,{headers:{}},{}),{status:404})
+  await assert.rejects(direkt.senden(termin,lea,aktiv.id,{headers:{}},{},true),{status:404})
   await direkt.bearbeiten(termin,lea,{aktion:'loeschen',aufnahme:aktiv.id},false)
   assert.equal(lk.dateien.size,0)
 })

@@ -47,7 +47,7 @@ Die Tests `node --test tests/termine.test.mjs` und `node tests/termine-browser.m
 
 ### Aufnahmen ohne Cloud-Zugang prüfen
 
-`node --test tests/aufnahme.test.mjs tests/aufnahme.staging.mjs` prüft Beitritt, gleichzeitige Starts, Stopp, Zugriffsrechte, Fristen und Löschung mit PostgreSQL. `node tests/aufnahme-browser.mjs` prüft in drei Browserfenstern das Ausblenden, den Aufnahmestart durch eine eingeladene Person, die Stopptaste, den späteren Beitritt und das Löschen. Mit `LIVEKIT_URL=ws://127.0.0.1:7880` und den Zugangsdaten eines lokalen LiveKit-Servers verwendet der Test echte Verbindungen und überträgt eine künstliche Bildschirmfreigabe. Die Aufzeichnung und S3 sind immer simuliert. Mit `MITTE_TESTVIDEO` kann eine lokale MP4-Testdatei für die Wiedergabe angegeben werden.
+`node --test tests/aufnahme.test.mjs tests/aufnahme.staging.mjs` prüft Beitritt, gleichzeitige Starts, Stopp, Zugriffsrechte, die Verfügbarkeit einer zehn Jahre alten Aufnahme und die Löschung bei Speicherausfall mit PostgreSQL. `node tests/aufnahme-browser.mjs` prüft in drei Browserfenstern das Ausblenden, den Aufnahmestart durch eine eingeladene Person, die Stopptaste, den späteren Beitritt und das Löschen. Der Test vergleicht die heruntergeladene MP4-Datei byteweise mit der Testdatei. Mit `LIVEKIT_URL=ws://127.0.0.1:7880` und den Zugangsdaten eines lokalen LiveKit-Servers verwendet der Test echte Verbindungen und überträgt eine künstliche Bildschirmfreigabe. Die Aufzeichnung und S3 sind immer simuliert. Mit `MITTE_TESTVIDEO` kann eine lokale MP4-Testdatei für die Wiedergabe angegeben werden.
 
 ### Kalendereinladungen und Antworten
 

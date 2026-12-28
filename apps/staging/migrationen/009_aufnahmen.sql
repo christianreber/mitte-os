@@ -11,10 +11,12 @@ CREATE TABLE mitte.aufnahme (
   dauer integer,
   groesse bigint,
   bildspur text,
-  bis timestamptz NOT NULL DEFAULT now()+interval '30 days',
-  bereinigt boolean NOT NULL DEFAULT false
+  -- Nur nach dem Entfernen einer Datei wird der Eintrag zur Bereinigung vorgemerkt.
+  bereinigt_am timestamptz
 );
 CREATE INDEX aufnahme_termin ON mitte.aufnahme(termin,beginn);
+-- Fertige Videos ohne Ablaufdatum bei der regelmäßigen Prüfung überspringen.
+CREATE INDEX aufnahme_bereinigung ON mitte.aufnahme(bereinigt_am) WHERE status<>'fertig';
 -- Erst die Bestätigung des Aufnahmedienstes gibt den nächsten Start frei.
 CREATE UNIQUE INDEX aufnahme_aktiv ON mitte.aufnahme(termin) WHERE status IN ('startet','laeuft','stoppt');
 ALTER TABLE mitte.aufnahme ENABLE ROW LEVEL SECURITY;

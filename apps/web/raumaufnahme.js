@@ -174,7 +174,7 @@ export async function gastaufnahmen(pfad,headers,feld) {
     const eigene=stand.aufnahmen.filter(a=>a.loeschbar)
     feld.hidden=!eigene.length
     if (!eigene.length) return feld.replaceChildren()
-    fuellen(feld,'Du bist in einer Aufnahme zu hören',['Du kannst deine Zustimmung widerrufen. Das Video wird dann für alle gelöscht.'],
+    fuellen(feld,'Du bist in einer Aufnahme zu hören',['Du kannst deine Zustimmung widerrufen. Das Video wird aus MITTE gelöscht. Bereits heruntergeladene Kopien bleiben erhalten.'],
       eigene.map(a=>['Aufnahme vom '+new Date(a.beginn).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'})+' löschen',async()=>{
         try { await zeichnen(await abrufen(pfad,headers,{aktion:'loeschen',aufnahme:a.id})) }
         catch { feld.querySelector('p').textContent='Das Löschen hat nicht geklappt. Bitte versuche es erneut.' }

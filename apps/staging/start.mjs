@@ -94,7 +94,7 @@ try {
   if (terminschluessel && terminschluessel.length<32) throw new Error('Empfangsschlüssel für Kalenderantworten prüfen.')
   const mitschnitte=video?aufnahmeZugang(env):undefined
   // Die Tabelle wird erst gebraucht, wenn die Zugänge hinterlegt sind.
-  if (mitschnitte) await pool.query('SELECT bildspur FROM mitte.aufnahme LIMIT 0')
+  if (mitschnitte) await pool.query('SELECT bildspur,bereinigt_am FROM mitte.aufnahme LIMIT 0')
   const aufnahme=mitschnitte && {speicher:mitschnitte.speicher,dienst:aufnahmedienst(video,mitschnitte.ziel)}
   const server=dienst({aufnahme,pool,liveTermine,video,terminschluessel,weiterleitung:env.MITTE_WEITERLEITUNG,postschluessel:testbetrieb?undefined:env.MITTE_POST_GEHEIMNIS,anbieter:supabase,speicher,versand,testbetrieb,testversand,anschrift:env.MITTE_ANSCHRIFT,ursprung,links:'https://mitte.de',
     // Der Browser sieht die eigene Domain, nicht die Adresse des Dienstes hinter Cloudflare.

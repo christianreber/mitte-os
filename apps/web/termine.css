@@ -141,4 +141,8 @@
 [data-aufnahmen] article {border-top:1px solid var(--linie);padding:16px 0;overflow-wrap:anywhere}
 [data-aufnahmen] video {display:block;width:100%;max-width:820px;aspect-ratio:16/9;margin:12px 0;border-radius:12px;background:#101110}
 [data-aufnahmen] small {display:block;color:var(--leise);font-size:12px;line-height:1.6}
-.aufnahme-kopf {display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.aufnahme-kopf {display:flex;justify-content:space-between;align-items:center;gap:4px 16px;flex-wrap:wrap;max-width:820px}
+.aufnahme-aktionen {display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.aufnahme-aktionen .weiter {gap:6px;min-height:36px}
+.aufnahme-aktionen a.weiter {color:var(--gruen)}
+.aufnahme-aktionen button.weiter {color:var(--orange)}
