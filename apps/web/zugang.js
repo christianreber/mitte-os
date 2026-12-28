@@ -207,7 +207,18 @@ const {profil, teamnamen, mitgliedskonto, kontaktliste, kontoSeite, profilVerbin
         <div id="sitzungen"></div>
         <div id="geraeteinfo" role="status"></div>
       </section>
+      ${kontoloeschung()}
     </div>`
+  }
+
+  function kontoloeschung() {
+    if (!profil().staging) return ''
+    const inhalt=profil().testbetrieb?'<small>Dein Konto löschst du auf <a class="textlink" href="https://mitte.de/os/konto/sicherheit">mitte.de</a>.</small>':
+      profil().verwaltung?'<small>Verwaltungskonten lassen sich hier nicht löschen. Zuerst muss der Betrieb das Verwaltungsrecht entziehen.</small>':
+      `<small>Dein Profil und deine Zugänge werden entfernt. Deine Beiträge bleiben ohne deinen Namen erhalten.</small>
+        <div class="zeile"><button class="sekundaer" type="button" data-weg="loeschen">Konto löschen</button></div>
+        <div id="loeschnachweis"></div><div role="status" id="loeschinfo"></div>`
+    return `<section class="geraete" id="kontoloeschung" aria-labelledby="loeschtitel"><h2 id="loeschtitel">Konto löschen</h2>${inhalt}</section>`
   }
 
   function passkeysVerbinden() {

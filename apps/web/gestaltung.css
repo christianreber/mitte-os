@@ -574,7 +574,10 @@ body[data-seite=info] #seite {max-width:calc(700px + 2 * var(--rand))}
 .geraet {padding:12px 0;border-bottom:1px solid var(--linie)}
 .geraet .zeile {gap:10px;flex-wrap:wrap}
 #rueckweg>a.textlink {display:inline-block;margin-top:12px}
-:is(#geraeteinfo,#passkeyinfo):not(:empty) {margin-top:12px}
+#kontoloeschung .zeile {margin-top:12px;gap:10px;flex-wrap:wrap}
+#loeschnachweis form {margin-top:14px}
+#kontoloeschung ul {margin:10px 0;padding-left:20px;line-height:1.5}
+:is(#geraeteinfo,#passkeyinfo,#loeschinfo):not(:empty) {margin-top:12px}
 #passkey-bestaetigung {margin-top:12px;padding:14px;border:1px solid var(--linie);border-radius:12px}
 #passkey-bestaetigung label {display:block;margin-top:12px}
 #passkey-bestaetigung .zeile {gap:10px;flex-wrap:wrap;margin-top:14px}

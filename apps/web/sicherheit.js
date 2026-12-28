@@ -29,29 +29,39 @@ async function sicherheitVerbinden() {
   try { zeichnen(await laden('/api/sicherheit')) }
   catch { box.textContent='Kontosicherheit konnte nicht geladen werden. Lade die Seite erneut.'; return }
   let laeuft=false
-  box.onclick=e=>{
+  const klick=e=>{
     const taste=e.target.closest('button[data-weg]')
     if (!taste || laeuft) return
     const aktion=taste.dataset.weg,antrag=taste.closest('[data-antrag]')?.dataset.antrag
-    const ziel=$('#nachweis')
+    const loeschen=aktion==='loeschen'
+    const ziel=$(loeschen?'#loeschnachweis':'#nachweis')
+    const meldung=()=>$(loeschen?'#loeschinfo':'#sicherheitsinfo')
     const wechseln=aktion==='wechsel'
     const frage={
       codes:'Neue Codes ersetzen alle bisherigen Codes. Du siehst sie nur einmal.',
       wechsel:'Gib dein Passwort und den bisherigen App-Code ein. Die alte App bleibt bis zur Bestätigung aktiv. Bei Verlust kannst du stattdessen dein Passwort und einen Passkey verwenden. Das startet sofort die Ersatzeinrichtung und beendet deine Sitzungen.',
       freigeben:'Bestätige die Identität über einen bereits bekannten Kontaktweg. Nach der letzten Freigabe erhält das Mitglied einen einmaligen Code an seine bisherige Adresse.',
-      ablehnen:'Wir informieren das Mitglied per E-Mail. Der Zugang bleibt unverändert.'
+      ablehnen:'Wir informieren das Mitglied per E-Mail. Der Zugang bleibt unverändert.',
+      loeschen:'Das lässt sich nicht rückgängig machen.'
     }
     const person=taste.closest('[data-antrag]')?.querySelector('strong')?.textContent
-    $('#sicherheitsinfo').textContent=''
+    meldung().textContent=''
     ziel.innerHTML=`<form method="post" action="/api/sicherheit">
-      <strong>${text(taste.textContent)}${person?' · '+text(person):''}</strong>
+      ${loeschen?'':`<strong>${text(taste.textContent)}${person?' · '+text(person):''}</strong>`}
       <p>${frage[aktion]}</p>
+      ${loeschen?`<ul>
+        <li>Name, E-Mail-Adresse, Profil, Foto, Einstellungen und deine Bewerbung werden gelöscht. Alle Geräte und KI-Apps werden abgemeldet.</li>
+        <li>Beiträge, Kommentare, Artikel, Abstimmungen und gesendete Nachrichten bleiben. Statt deines Namens steht dort „Ehemaliges Mitglied“ mit einer Nummer. Was du selbst in Texte geschrieben hast, ändern wir nicht. Kommentare kannst du vorher einzeln löschen.</li>
+        <li>Kommende Termine, die du organisierst, werden abgesagt. Aus Teams und anderen kommenden Terminen scheidest du aus.</li>
+        <li>In Sicherungen können deine Angaben noch rund 31 Tage stehen.</li>
+      </ul>`:''}
       ${aktion==='freigeben'?'<label><input type="checkbox" required name="geprueft"> Ich habe die Identität unabhängig geprüft.</label>':''}
+      ${loeschen?'<label><input type="checkbox" required name="geprueft"> Ich möchte mein Konto endgültig löschen.</label>':''}
       <label>E-Mail-Adresse<input readonly name="username" autocomplete="username" value="${text(profil().mail)}"></label>
       <label>Passwort<input type="password" name="password" required autocomplete="current-password"></label>
-      <label>Bisheriger App-Code<input name="code" required inputmode="numeric" pattern="[0-9]{6}" autocomplete="one-time-code" data-1p-ignore></label>
-      <div class="zeile"><button class="primaer" type="submit">${wechseln?'Neue App einrichten':'Bestätigen'}</button>
-        ${passkeygeraet.verfuegbar && $('#passkeyliste .geraet')?`<button class="sekundaer" type="submit" value="passkey" formnovalidate>${wechseln?'App mit Passkey ersetzen':'Mit Passkey bestätigen'}</button>`:''}
+      <label>${loeschen?'App-Code':'Bisheriger App-Code'}<input name="code" required inputmode="numeric" pattern="[0-9]{6}" autocomplete="one-time-code" data-1p-ignore></label>
+      <div class="zeile"><button class="primaer" type="submit">${wechseln?'Neue App einrichten':loeschen?'Endgültig löschen':'Bestätigen'}</button>
+        ${passkeygeraet.verfuegbar && $('#passkeyliste .geraet')?`<button class="sekundaer" type="submit" value="passkey" formnovalidate>${wechseln?'App mit Passkey ersetzen':loeschen?'Mit Passkey löschen':'Mit Passkey bestätigen'}</button>`:''}
         <button class="weiter" type="button">Abbrechen</button></div></form>`
     const form=ziel.querySelector('form')
     form.elements.password.focus()
@@ -63,7 +73,7 @@ async function sicherheitVerbinden() {
       if (passkey && wechseln && !form.elements.password.reportValidity()) return
       if (form.elements.geprueft && !form.elements.geprueft.reportValidity()) return
       laeuft=true
-      const info=$('#sicherheitsinfo')
+      const info=meldung()
       info.textContent='Wird geprüft …'
       const daten={aktion,antrag,geprueft:form.elements.geprueft?.checked}
       for (const t of form.querySelectorAll('button')) t.disabled=true
@@ -72,6 +82,7 @@ async function sicherheitVerbinden() {
         if (passkey) daten.passkey=await passkeygeraet.verwenden(await laden('/api/passkeys/pruefung',{}))
         else daten.code=form.elements.code.value
         const antwort=await laden('/api/sicherheit',daten)
+        if (loeschen) return zurStartseite(antwort.ziel)
         if (antwort.ziel) return location.assign('/zweiter-faktor')
         if (!box.isConnected) return
         if (antwort.codes) {
@@ -99,4 +110,7 @@ async function sicherheitVerbinden() {
       }
     }
   }
+  box.onclick=klick
+  const loeschbereich=$('#kontoloeschung')
+  if (loeschbereich) loeschbereich.onclick=klick
 }

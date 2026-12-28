@@ -106,8 +106,8 @@ async function beanspruchen(pool,live) {
     await db.query('UPDATE mitte.termin SET inhalt=$2 WHERE id=$1',[t.id,t])
     const {rows:[gast]}=await db.query(`SELECT g.mail,v.name
       FROM mitte.konto g JOIN mitte.konto v ON v.id=$2
-      WHERE g.id=$1 AND g.aktiv AND g.uid IS NOT NULL AND v.aktiv AND v.uid IS NOT NULL
-      AND COALESCE(g.persoenlich#>'{mail,termin}','true'::jsonb)='true'::jsonb`,[ziel,t.von])
+      WHERE g.id=$1 AND g.aktiv AND g.uid IS NOT NULL AND v.uid IS NOT NULL AND (v.aktiv OR $3)
+      AND COALESCE(g.persoenlich#>'{mail,termin}','true'::jsonb)='true'::jsonb`,[ziel,t.von,!!t.abgesagt])
     const entfernt=post.absagen?.[ziel]
     if (entfernt && !t.kreis.includes(ziel)) {
       return {t:{...t,...entfernt,abgesagt:true},ziel,gast,entfernt:true}

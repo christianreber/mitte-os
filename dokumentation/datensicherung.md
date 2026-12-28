@@ -50,6 +50,10 @@ Die [Probe](../apps/staging/wiederherstellen.mjs) legt eine leere Datenbank mit 
 4. Anzahl der Konten, Einträge und Dateien mit dem gewählten Tagesstand vergleichen. Der Kurzbericht enthält keine eigenen Zahlen für Termine und Bewerbungen. Ein erfolgreicher Import reicht als Nachweis nicht aus. Fehlen in älteren Ständen die Listen für Termine, Bewerbungen oder den Bewerbungsverlauf, legt der Import sie leer an.
 5. Zwei Fassungen eines Artikels, eine Umfrage mit Stimmen, eine Bewerbung mit Verlauf und je ein vorhandenes Bild, PDF und Video prüfen. Termine beider Dienste getrennt mit dem Tagesstand abgleichen. Bei Abweichungen die Ursache klären und bei Bedarf einen älteren Stand in einer weiteren leeren Umgebung prüfen.
 
+### Gelöschte Konten erneut löschen
+
+Ein älterer Stand enthält auch Mitglieder, die ihr [Konto](rechte.md#eigenes-konto-löschen) danach gelöscht haben. Diese Konten vor dem Wiederanlauf erneut löschen. In der bisherigen Datenbank stehen ihre Nummern in `mitte.protokoll` unter der Aktion `konto-geloescht`. Das Protokoll gehört nicht zum Tagesstand. Ist auch die bisherige Datenbank verloren, zeigen neuere Tagesstände die Löschung in `mitte.konto` an einer `mail` mit dem Anfang `geloescht:` oder `loeschung-offen:`.
+
 ### Kalenderpost vor dem Wiederanlauf prüfen
 
 **Den Mailversand beider Dienste gesperrt lassen.** Der Import sperrt offene Benachrichtigungen in `mitte.hinweis`, lässt [Versandaufträge im Termin](../apps/staging/terminpost.mjs) aber unverändert. Eine Einladung oder Absage kann seit dem Tagesstand bereits versandt worden sein. Auch eine vorgemerkte Aktualisierung für die Organisation könnte erneut ausgelöst werden.

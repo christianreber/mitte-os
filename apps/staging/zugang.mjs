@@ -17,6 +17,8 @@ const hash=wert=>createHash('sha256').update(wert).digest('hex')
 const text=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 export const adresse=z.string().trim().toLowerCase().max(254).pipe(z.email())
 const name=z.string().trim().min(2).max(48).regex(/^[\p{L}\p{N}][\p{L}\p{M}\p{N} .'-]+$/u)
+// Diesen Namen tragen Beiträge gelöschter Konten. Niemand soll sich so anmelden können.
+export const ehemalig='Ehemaliges Mitglied'
 const passwort=z.string().min(12).max(256)
 const mailfeld=(mail='',fest=false,login=false)=>`<label for="username">E-Mail-Adresse</label>
   <input id="username" name="mail" type="email" autocomplete="username${login?' webauthn':''}" data-grenze="254" value="${text(mail)}" ${fest?'readonly':'required'}>`
@@ -42,8 +44,8 @@ const passkeyknopf=`<button type="button" id="passkey-anmelden" class="knopf" hi
     <circle cx="9" cy="7" r="4"/><path d="M2 20v-1a7 7 0 0 1 10-6.3"/><circle cx="18" cy="12" r="3.5"/><path d="M18 15.5V22m0-3h2"/>
   </svg>Mit Passkey anmelden</button>
   <div class="alternative">oder</div><script defer src="/os/passkey.js"></script>`
-function anmelden(ziel,mail='',meldung='') {
-  return seite('Anmelden',fehler(meldung)+passkeyknopf+formular('/anmelden',verborgen('weiter',weiter(ziel))+mailfeld(mail,false,true)+kennwort(false),'Weiter')+
+function anmelden(ziel,mail='',meldung='',hinweis='') {
+  return seite('Anmelden',fehler(meldung)+(hinweis?`<p role="status">${text(hinweis)}</p>`:'')+passkeyknopf+formular('/anmelden',verborgen('weiter',weiter(ziel))+mailfeld(mail,false,true)+kennwort(false),'Weiter')+
     '<p class="wechsel"><a href="/registrieren">Für das Kernteam bewerben</a> · <a href="/passwort">Passwort vergessen?</a></p>')
 }
 
@@ -109,6 +111,19 @@ export function seite(titel,inhalt,konto) {
     ${online?'<script defer src="/os/anwesenheit.js"></script>':''}</head>
     <body class="zugang"${online?` data-konto="${konto}"`:''}><header><a class="marke" href="/"><img src="/os/medien/zeichen.webp" alt="">Mitte</a></header>
     <main><h1>${titel}</h1>${inhalt}<small>MITTE OS · Interne Testphase</small></main></body></html>`
+}
+
+export async function sperren(db,id,aktiv) {
+  pruefe((await db.query('UPDATE mitte.konto SET aktiv=$2,generation=generation+1 WHERE id=$1 RETURNING id',[id,aktiv])).rowCount)
+  await db.query('DELETE FROM mitte.sitzung WHERE konto=$1',[id])
+  await db.query('DELETE FROM mitte.mcp_verbindung WHERE konto=$1',[id])
+  await db.query('DELETE FROM mitte.einmal WHERE konto=$1',[id])
+  // Nach Sperre oder Passwortwechsel gelten nur noch Passwort und zweiter Faktor.
+  await db.query('DELETE FROM mitte.passkey WHERE konto=$1',[id])
+  await db.query('UPDATE mitte.rueckweg SET antrag=NULL,erste=NULL,freigabe=NULL,bis=NULL WHERE konto=$1',[id])
+  if (!aktiv) await db.query("UPDATE mitte.rueckweg SET codes='{}' WHERE konto=$1",[id])
+  if (!aktiv) await db.query('DELETE FROM mitte.einladungslink WHERE konto=$1',[id])
+  if (!aktiv) await db.query("UPDATE mitte.hinweis SET status='gesperrt' WHERE konto=$1 AND status='offen'",[id])
 }
 
 export function zugang(pool,anbieter,versand,ursprung,speicher,testbetrieb=false,webauthn={ursprung,domain:new URL(ursprung).hostname}) {
@@ -260,6 +275,7 @@ export function zugang(pool,anbieter,versand,ursprung,speicher,testbetrieb=false
     const pw=passwort.safeParse(felder.passwort)
     const erneut=(status,meldung)=>({status,html:zugangsdaten(pfad,mail,felder,meldung)})
     if (neu && !anzeige.success) return erneut(400,'Wähle einen Anzeigenamen mit 2 bis 48 Zeichen. Beginne mit einem Buchstaben oder einer Zahl.')
+    if (neu && anzeige.data.toLowerCase().startsWith(ehemalig.toLowerCase())) return erneut(409,'Dieser Anzeigename ist reserviert. Wähle einen anderen.')
     if (!pw.success) return erneut(400,'Dein Passwort muss 12 bis 256 Zeichen lang sein.')
     const profil=neu?await profilPruefen(felder):null
     if (profil?.fehler) return erneut(400,profil.fehler)
@@ -320,18 +336,6 @@ export function zugang(pool,anbieter,versand,ursprung,speicher,testbetrieb=false
     if (!neu) await hilfsdienst.melden(mail,'Passwort geändert','Dein Passwort für MITTE wurde geändert. Alle bisherigen Sitzungen und Passkeys sind ungültig.')
     return {ziel:'/anmelden',nachweis:'',vorstufe:''}
   }
-  async function sperren(db,id,aktiv) {
-    pruefe((await db.query('UPDATE mitte.konto SET aktiv=$2,generation=generation+1 WHERE id=$1 RETURNING id',[id,aktiv])).rowCount)
-    await db.query('DELETE FROM mitte.sitzung WHERE konto=$1',[id])
-    await db.query('DELETE FROM mitte.mcp_verbindung WHERE konto=$1',[id])
-    await db.query('DELETE FROM mitte.einmal WHERE konto=$1',[id])
-    // Nach Sperre oder Passwortwechsel gelten nur noch Passwort und zweiter Faktor.
-    await db.query('DELETE FROM mitte.passkey WHERE konto=$1',[id])
-    await db.query('UPDATE mitte.rueckweg SET antrag=NULL,erste=NULL,freigabe=NULL,bis=NULL WHERE konto=$1',[id])
-    if (!aktiv) await db.query("UPDATE mitte.rueckweg SET codes='{}' WHERE konto=$1",[id])
-    if (!aktiv) await db.query('DELETE FROM mitte.einladungslink WHERE konto=$1',[id])
-    if (!aktiv) await db.query("UPDATE mitte.hinweis SET status='gesperrt' WHERE konto=$1 AND status='offen'",[id])
-  }
   // Ein optionaler Abschluss gehört zur selben Transaktion und läuft vor dem Versand.
   async function einladen(profil,empfang,abschluss) {
     const mail=adresse.parse(empfang)
@@ -373,6 +377,8 @@ export function zugang(pool,anbieter,versand,ursprung,speicher,testbetrieb=false
         } else {
           id=Number(felder.id)
           pruefe(Number.isSafeInteger(id) && id!==profil.id && ['sperren','aktivieren'].includes(felder.aktion),403)
+          // Gelöschte Konten haben keine Adresse mehr und lassen sich nicht wieder freigeben.
+          pruefe((await db.query("SELECT 1 FROM mitte.konto WHERE id=$1 AND mail LIKE '%@%'",[id])).rowCount,404)
           await sperren(db,id,felder.aktion==='aktivieren')
         }
         await db.query('INSERT INTO mitte.protokoll(konto,aktion,ziel) VALUES($1,$2,$3)',[profil.id,felder.aktion,String(id)])
@@ -381,7 +387,7 @@ export function zugang(pool,anbieter,versand,ursprung,speicher,testbetrieb=false
       return {ziel:'/verwaltung'}
     }
     const {rows}=await pool.query(`SELECT k.id,k.name,k.mail,k.aktiv,e.name AS von FROM mitte.konto k
-      LEFT JOIN mitte.konto e ON k.eingeladen_von=e.id ORDER BY k.id`)
+      LEFT JOIN mitte.konto e ON k.eingeladen_von=e.id WHERE k.mail LIKE '%@%' ORDER BY k.id`)
     return seite('Zugänge',`<p><a href="/os/mitglieder">Zurück zu den Mitgliedern</a></p>
       <p>Alle Mitglieder haben einen <a href="/os/mitglieder/einladen">persönlichen Einladungslink</a>. Hier kannst du auch einzelne Adressen für die <a href="/einladung">Registrierung</a> freigeben.</p>`+
       formular('/verwaltung',verborgen('aktion','einladen')+
@@ -402,7 +408,7 @@ export function zugang(pool,anbieter,versand,ursprung,speicher,testbetrieb=false
     if (pfad==='/verwaltung') return verwaltung(profil,felder)
     if (pfad==='/anmelden') {
       if (profil) return {ziel:'/os/'}
-      if (!felder) return anmelden(url.searchParams.get('weiter'))
+      if (!felder) return anmelden(url.searchParams.get('weiter'),'','',url.searchParams.has('geloescht')?'Dein Konto wurde gelöscht.':'')
       const mail=adresse.parse(felder.mail)
       begrenzen('ip'+ip,90)
       try {

@@ -21,6 +21,11 @@ export function anbieter(url,oeffentlich,geheim) {
     async passwort(uid,password) {
       daten(await admin.updateUserById(uid,{password}))
     },
+    async entfernen(uid) {
+      const {error}=await admin.deleteUser(uid)
+      // Bei einer Wiederholung kann die Anmeldung schon entfernt sein.
+      if (error && error.status!==404) throw error
+    },
     async anmelden(konto,password) {
       const {auth}=createClient(url,oeffentlich,optionen)
       const {data,error}=await auth.signInWithPassword({email:konto.mail,password})

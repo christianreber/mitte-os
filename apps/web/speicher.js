@@ -1,10 +1,10 @@
 // Die Sitzung gilt für den Browser, ungespeicherte Eingaben bleiben im Tab.
 let verlassen=false
-function zurStartseite() {
+function zurStartseite(ziel='/') {
   verlassen=true
   systemhinweise.zuruecksetzen()
   document.body.replaceChildren()
-  location.replace('/')
+  location.replace(ziel)
 }
 async function abmelden() {
   if (offen || schreibt) return hinweis('Bitte warte, bis deine Änderungen gespeichert sind.')

@@ -4,6 +4,7 @@ import { rueckblickStarten } from './rueckblick.mjs'
 import { ziel, tageslauf } from './sicherung.mjs'
 import { sesVersand } from '../api/versand.mjs'
 import { dateiLesen, integrieren, stagingseite } from '../api/website.mjs'
+import { loeschlauf } from './kontoloeschung.mjs'
 import { dienst } from './dienst.mjs'
 import { anbieter } from './supabase.mjs'
 import { guardDuty } from './virenpruefung.mjs'
@@ -95,9 +96,11 @@ try {
     // Der Browser sieht die eigene Domain, nicht die Adresse des Dienstes hinter Cloudflare.
     passkeys:{ursprung:testbetrieb?'https://staging.mitte.de':'https://mitte.de',domain:'mitte.de'}})
   const stoppen=!testbetrieb && supabase?rueckblickStarten(pool,versand,server.postausgang):null
+  const loeschungen=!testbetrieb && supabase?loeschlauf(pool,supabase,speicher):null
   server.listen(Number(env.PORT||10000),'0.0.0.0',()=>console.log(supabase?'MITTE bereit':'MITTE geschlossen. Supabase-Schlüssel fehlt.'))
   process.once('SIGTERM',()=>{
     beenden?.()
+    loeschungen?.()
     server.close(async()=>{
       await stoppen?.()
       await server.postausgang.warten()

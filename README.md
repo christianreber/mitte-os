@@ -60,6 +60,8 @@ Die Anmeldung gilt 31 Tage. Beim Öffnen und bei der Rückkehr in den sichtbaren
 
 Unter [Sicherheit](https://mitte.de/os/konto/sicherheit) siehst du die Sitzungen deiner Browser. Du kannst einen anderen Browser abmelden, ohne die aktuelle Sitzung zu beenden. Die angezeigte Uhrzeit entspricht der letzten Verlängerung. Ältere Sitzungen erhalten ihre Geräteangabe beim nächsten Besuch. Die Testversion verwaltet nur ihre eigenen Sitzungen.
 
+Unten auf derselben Seite kannst du dein Konto löschen. Du bestätigst das mit Passwort und App-Code oder mit einem Passkey. Profil und Zugänge entfallen, deine Beiträge bleiben ohne deinen Namen stehen. [Was gelöscht wird und was bleibt](dokumentation/rechte.md#eigenes-konto-löschen)
+
 ## Architektur der geschlossenen Beta
 
 **Stand 28. Dezember 2026 · MITTE OS v0.4** · [Infrastruktur für Mitglieder](https://mitte.de/os/wissen/148b73de-57a6-4068-90b2-b731c49b5f59) · [Datenschutz](https://mitte.de/datenschutz/)

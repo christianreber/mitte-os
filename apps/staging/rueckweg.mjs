@@ -16,11 +16,11 @@ const konto=async(db,k)=>{
 }
 
 export function rueckwege(pool,anbieter,versand,ursprung,passkeys,begrenzen) {
-  async function mail(an,titel,inhalt,verwaltung=false) {
-    const ziel=ursprung+(verwaltung?'/os/konto/sicherheit':'/anmelden')
+  async function mail(an,titel,inhalt,verwaltung=false,geloescht=false) {
+    const ziel=ursprung+(geloescht?'/':verwaltung?'/os/konto/sicherheit':'/anmelden')
     const ende=fusszeile(ursprung,'Wenn du das nicht veranlasst hast, melde dich sofort bei der MITTE-Verwaltung.','')
     const html=mailvorlage({ursprung,titel,rubrik:'Kontosicherheit',ueberschrift:titel,einleitung:inhalt,
-      aktion:{ziel,label:verwaltung?'Anfrage prüfen':'Zur Anmeldung'},ende})
+      aktion:{ziel,label:geloescht?'Zu mitte.de':verwaltung?'Anfrage prüfen':'Zur Anmeldung'},ende})
     await versand.senden(an,titel,inhalt+'\n\n'+ziel+'\n\n'+ende.text,html)
   }
   async function melden(...inhalt) {

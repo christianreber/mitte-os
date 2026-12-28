@@ -50,6 +50,7 @@ export async function pruefumgebung(t,port=0,geschlossen=false,testbetrieb=false
       konten.set(uid,pw)
       return uid
     },
+    async entfernen(uid){konten.delete(uid)},
     async passwort(uid,pw){konten.set(uid,pw)},
     async anmelden(k,pw) {
       if (konten.get(k.uid)!==pw) throw Object.assign(new Error(),{status:401})

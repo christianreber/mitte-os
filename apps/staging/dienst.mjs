@@ -28,6 +28,7 @@ import { bewerbungen } from './bewerbungen.mjs'
 import { postausgang } from './postausgang.mjs'
 import { pruefe } from './regeln.mjs'
 import { seite, zugang } from './zugang.mjs'
+import { kontoloeschung } from './kontoloeschung.mjs'
 import { eigenerLink } from './einladungslink.mjs'
 import { abmeldepfad, passkeypfad, sitzungsdauer } from '../api/sitzung.mjs'
 import { oberflaeche, oberflaechenVersion, statischeDatei } from './dateien.mjs'
@@ -70,6 +71,7 @@ export function dienst({pool,weiterleitung,postschluessel,terminschluessel,anbie
     'SELECT name FROM mitte.konto WHERE id=$1 AND aktiv AND uid IS NOT NULL',[nr])).rows[0],undefined,(von,an,zeit)=>anrufVermerken(pool,von,an,zeit))
   const konto=zugang(pool,anbieter,versand,links,speicher,testbetrieb,passkeys)
   const mcpRoute=mcpZugang({pool,konto,testbetrieb,ursprung:passkeys.ursprung})
+  const {loeschen}=kontoloeschung(pool,anbieter,speicher)
   const online=anwesenheit()
   const abgleichen=abgleichErstellen()
   const beitragsbild=beitragsbilder(pool,speicher)
@@ -258,6 +260,18 @@ export function dienst({pool,weiterleitung,postschluessel,terminschluessel,anbie
           pruefe(method==='PUT' && headers['content-type']?.split(';')[0]==='application/json')
           let f
           try { f=JSON.parse(await lesen(req,32768)) } catch { pruefe(false) }
+          if (f?.aktion==='loeschen') {
+            pruefe(!profil.verwaltung && f.geprueft===true,403)
+            konto.begrenzen('sicherheit'+profil.id,12)
+            await konto.passkeys.bestaetigen(profil,f,false)
+            await loeschen(profil)
+            online.entfernen(profil.id)
+            void terminSenden?.()
+            await konto.hilfsdienst.melden(profil.mail,'Dein MITTE-Konto wurde gelöscht',
+              'Dein Profil und deine Zugänge sind entfernt. Deine Beiträge bleiben ohne deinen Namen erhalten. In Sicherungen können deine Angaben noch rund 31 Tage stehen.',false,true)
+            res.setHeader('Set-Cookie',cookie('sitzung','',0))
+            return json({ziel:'/anmelden?geloescht=1'})
+          }
           if (f?.aktion==='wechsel') {
             const v=await konto.hilfsdienst.geraet(profil,f)
             res.setHeader('Set-Cookie',cookie('anmeldung',konto.tauschMerken(v),300))
