@@ -23,14 +23,15 @@ test('LiveKit erhält nur das Schreibrecht und den genauen Dateinamen',async t=>
     const fertig=new EgressInfo({egressId:'EG_1',status:EgressStatus.EGRESS_COMPLETE,
       fileResults:[{duration:61000000000n,size:1234n}]}).toJson()
     res.setHeader('Content-Type','application/json')
+    const start=new EgressInfo({egressId:'EG_1',status:EgressStatus.EGRESS_STARTING}).toJson()
     res.end(JSON.stringify(req.url.endsWith('ListEgress')?{items:[fertig]}:req.url.endsWith('ListParticipants')
-      ?{participants:[{identity:'mitglied-7'},{identity:'EG_1'}]}:fertig))
+      ?{participants:[{identity:'mitglied-7'},{identity:'EG_1'}]}:start))
   }).listen(0,'127.0.0.1')
   await once(server,'listening')
   t.after(()=>server.close())
   const dienst=aufnahmedienst({url:'ws://127.0.0.1:'+server.address().port,key:'test',secret:'x'.repeat(32)},aufnahmeZugang(env).ziel)
   assert.deepEqual(await dienst.anwesende('raum'),[7])
-  assert.equal(await dienst.starten('raum','aufnahmen/a.mp4'),'EG_1')
+  assert.deepEqual(await dienst.starten('raum','aufnahmen/a.mp4'),{id:'EG_1',laeuft:false})
   assert.deepEqual(await dienst.stand('EG_1'),{beendet:true,datei:{dauer:61,groesse:1234}})
   const [bild]=anfragen.filter(a=>a.weg.endsWith('/StartEgress')).map(a=>StartEgressRequest.fromJson(a.inhalt))
   assert.equal(bild.outputs[0].config.value.filepath,'aufnahmen/a.mp4')
@@ -38,7 +39,34 @@ test('LiveKit erhält nur das Schreibrecht und den genauen Dateinamen',async t=>
   assert.equal(bild.storage.provider.value.accessKey,'schreiben')
   assert.equal(bild.source.value.audioOnly,false)
   assert.equal(bild.source.value.layout,'grid','Die Galerie wechselt bei einer Freigabe zur Bildschirmansicht')
+  assert.equal(bild.encoding.value.framerate,30)
+  assert.equal(bild.encoding.value.audioFrequency,48_000)
   assert.doesNotMatch(JSON.stringify(anfragen),/geheim-lesen/)
+})
+
+test('LiveKit Cloud meldet einzelne MP4-Dateien auch ohne Dateiliste',async t=>{
+  const datei={duration:59711808767n,size:4532782n}
+  const ausgabe=(status=EgressStatus.EGRESS_COMPLETE,wert=datei)=>new EgressInfo({
+    egressId:'EG_2',status,result:{case:'file',value:wert}
+  }).toJson()
+  let antwort=ausgabe()
+  const server=createServer((req,res)=>{
+    req.resume()
+    res.setHeader('Content-Type','application/json')
+    res.end(JSON.stringify({items:[antwort]}))
+  }).listen(0,'127.0.0.1')
+  await once(server,'listening')
+  t.after(()=>server.close())
+  const dienst=aufnahmedienst({url:'ws://127.0.0.1:'+server.address().port,key:'test',secret:'x'.repeat(32)},{})
+  assert.deepEqual(await dienst.stand('EG_2'),{beendet:true,datei:{dauer:60,groesse:4532782}})
+  antwort=ausgabe(EgressStatus.EGRESS_ACTIVE)
+  assert.deepEqual(await dienst.stand('EG_2'),{beendet:false,laeuft:true})
+  antwort=ausgabe(EgressStatus.EGRESS_ENDING)
+  assert.deepEqual(await dienst.stand('EG_2'),{beendet:false,stoppt:true})
+  antwort=ausgabe(EgressStatus.EGRESS_FAILED)
+  assert.deepEqual(await dienst.stand('EG_2'),{beendet:true})
+  antwort=ausgabe(EgressStatus.EGRESS_COMPLETE,{...datei,size:0n})
+  assert.deepEqual(await dienst.stand('EG_2'),{beendet:true})
 })
 
 test('Der Speicher reicht Ausschnitte weiter und meldet fehlende Dateien',async()=>{

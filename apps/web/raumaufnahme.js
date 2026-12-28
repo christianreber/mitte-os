@@ -54,7 +54,8 @@ export function raumaufnahme(raum,pfad,headers,{melden,beenden}) {
     stand=neu
     const a=neu.aktiv
     if (!verbunden) {
-      const text=a?'Aufnahme läuft. Mit dem Beitritt stimmst du zu.':erlaubnis
+      const text=a?.status==='startet'?'Aufnahme startet. Mit dem Beitritt stimmst du zu.':
+        a?.status==='laeuft'?'Aufnahme läuft. Mit dem Beitritt stimmst du zu.':erlaubnis
       if (info.textContent!==text) info.textContent=text
       return
     }

@@ -112,10 +112,31 @@ test('Fehler beim Stoppen hält Einlass und weitere Aufnahmen bis zur Bestätigu
   await aufnahmen.takt(true)
   assert.ok([...lk.vorgaenge.values()][0].angehalten)
   assert.equal((await stand(kim)).aktiv.status,'stoppt')
+  const erneut=t.mock.method(lk.dienst,'beenden')
+  await aufnahmen.takt(true)
+  assert.equal(erneut.mock.callCount(),0,'Während der Verarbeitung ist kein weiterer Stopp nötig')
   lk.abschliessen()
   await aufnahmen.takt(true)
   assert.equal((await stand(kim)).aktiv,null)
   assert.equal((await max(weg+'/einlass','POST',undefined,ja)).status,200)
+})
+
+test('Eine Kennung allein bestätigt noch keine laufende Aufnahme',async t=>{
+  const {lk,kim,max,raum,stand,starten,stoppen,zeile,aufnahmen}=await umgebung(t)
+  lk.anwesend(raum,1,2)
+  lk.wartet=true
+  await starten()
+  await aufnahmen.warten()
+  assert.ok((await zeile()).bildspur)
+  await aufnahmen.takt(true)
+  const {aktiv}=await stand(kim)
+  assert.equal(aktiv.status,'startet')
+  lk.wartet=false
+  await aufnahmen.takt(true)
+  assert.equal((await stand(max)).aktiv.status,'laeuft')
+  await stoppen(aktiv.id)
+  await aufnahmen.takt(true)
+  assert.equal((await stand(kim)).aktiv.status,'stoppt')
 })
 
 test('Bei einem Beitritt während des Starts bleibt der Stopp der startenden Person vorbehalten',async t=>{

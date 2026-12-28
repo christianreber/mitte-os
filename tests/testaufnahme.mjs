@@ -22,10 +22,12 @@ export function testaufnahme() {
       if (u.stoerung) throw Error('Kontingent erschöpft')
       const id='EG_'+ ++nr
       vorgaenge.set(id,{raum,datei,fertig:false})
-      return id
+      return {id,laeuft:!u.wartet}
     },
     async stand(id){
       const v=vorgaenge.get(id)
+      if (v?.angehalten && !v.fertig) return {beendet:false,stoppt:true}
+      if (v && !v.fertig) return {beendet:false,laeuft:!u.wartet}
       return {beendet:!v || v.fertig,...v?.gut && {datei:{dauer:125,groesse:u.inhalt.length}}}
     },
     async beenden(id){vorgaenge.get(id).angehalten=true},

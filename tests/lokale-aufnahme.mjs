@@ -38,7 +38,7 @@ export async function lokaleAufnahme(video) {
       })
       await seite.evaluate(aufzeichnen,{url:video.url,token:await karte.toJwt()})
       offen.set(id,vorgang)
-      return id
+      return {id,laeuft:true}
     } catch (fehler) {
       await seite.close()
       throw fehler
@@ -65,7 +65,7 @@ export async function lokaleAufnahme(video) {
 async function aufzeichnen({url,token}) {
   const {Room,RoomEvent,Track}=window.LivekitClient
   const raum=new Room()
-  const ton=new AudioContext(),mischung=ton.createMediaStreamDestination()
+  const ton=new AudioContext({sampleRate:48_000}),mischung=ton.createMediaStreamDestination()
   // Auch ohne Mikrofon muss die Tonspur ab dem ersten Bild laufen.
   const stille=ton.createConstantSource()
   stille.offset.value=0
@@ -74,18 +74,36 @@ async function aufzeichnen({url,token}) {
   const flaeche=document.createElement('canvas'),pinsel=flaeche.getContext('2d')
   flaeche.width=1280
   flaeche.height=720
-  const strom=flaeche.captureStream(15)
+  const bildrate=30
+  // Ein Takt für Zeichnen und Aufnehmen, auch beim Wechsel der Freigabe.
+  const strom=flaeche.captureStream(0)
+  const [bildspur]=strom.getVideoTracks()
   strom.addTrack(mischung.stream.getAudioTracks()[0])
   const recorder=new MediaRecorder(strom,{mimeType:'video/mp4;codecs=avc1.42E01E,mp4a.40.2',videoBitsPerSecond:1200000})
   const bilder=new Map(),toene=new Map()
-  let empfangen=false
-  raum.on(RoomEvent.TrackSubscribed,spur=>{
+  let empfangen=false,rueckkehr
+  // Für kleine Kacheln nur die benötigte Bildgröße anfordern. Bei einem
+  // schnellen Wechsel der Freigabe nicht kurz auf das volle Bild umschalten.
+  function bildgroesse() {
+    clearTimeout(rueckkehr)
+    if (!bilder.size) return
+    const spalten=Math.ceil(Math.sqrt(bilder.size))
+    const groesse={width:Math.ceil(flaeche.width/spalten),height:Math.ceil(flaeche.height/spalten)}
+    function anfordern() {
+      for (const {info} of bilder.values()) info.setVideoDimensions(groesse)
+    }
+    if (bilder.size===1) rueckkehr=setTimeout(anfordern,1500)
+    else anfordern()
+  }
+  raum.on(RoomEvent.TrackSubscribed,(spur,info)=>{
     const element=spur.attach()
     element.muted=true
     document.body.append(element)
     void element.play().catch(()=>{})
-    if (spur.kind===Track.Kind.Video) bilder.set(spur,element)
-    else {
+    if (spur.kind===Track.Kind.Video) {
+      bilder.set(spur,{element,info})
+      bildgroesse()
+    } else {
       const quelle=ton.createMediaStreamSource(new MediaStream([spur.mediaStreamTrack]))
       quelle.connect(mischung)
       toene.set(spur,quelle)
@@ -93,22 +111,26 @@ async function aufzeichnen({url,token}) {
   }).on(RoomEvent.TrackUnsubscribed,spur=>{
     toene.get(spur)?.disconnect()
     toene.delete(spur)
-    bilder.delete(spur)
+    if (bilder.delete(spur)) bildgroesse()
     for (const element of spur.detach()) element.remove()
   })
   function zeichnen() {
     const aktiv=spur=>!spur.isMuted && !spur.mediaStreamTrack.muted
-    const sichtbar=[...bilder].filter(([spur,v])=>aktiv(spur) && v.readyState>=2)
+    const sichtbar=[]
+    for (const [spur,{element}] of bilder) {
+      if (aktiv(spur) && element.readyState>=2) sichtbar.push(element)
+    }
     empfangen ||= sichtbar.length>0 || [...toene.keys()].some(aktiv)
     pinsel.fillStyle='#181818'
     pinsel.fillRect(0,0,1280,720)
     const spalten=Math.ceil(Math.sqrt(sichtbar.length))
-    for (const [i,[,bild]] of sichtbar.entries()) {
+    for (const [i,bild] of sichtbar.entries()) {
       const w=1280/spalten,h=720/Math.ceil(sichtbar.length/spalten)
       const faktor=Math.min(w/bild.videoWidth,h/bild.videoHeight)
       const breite=bild.videoWidth*faktor,hoehe=bild.videoHeight*faktor
       pinsel.drawImage(bild,i%spalten*w+(w-breite)/2,Math.floor(i/spalten)*h+(h-hoehe)/2,breite,hoehe)
     }
+    bildspur.requestFrame()
   }
   await ton.resume()
   await raum.connect(url,token)
@@ -120,6 +142,7 @@ async function aufzeichnen({url,token}) {
   recorder.onerror=()=>{empfangen=false}
   recorder.onstop=async()=>{
     clearInterval(uhr)
+    clearTimeout(rueckkehr)
     const dauer=Math.max(1,Math.round((performance.now()-beginn)/1000))
     try {
       await raum.disconnect()
@@ -132,7 +155,7 @@ async function aufzeichnen({url,token}) {
   raum.on(RoomEvent.ParticipantDisconnected,()=>{
     if (!raum.remoteParticipants.size) window.anhalten()
   }).on(RoomEvent.Disconnected,window.anhalten)
-  const uhr=setInterval(zeichnen,1000/15)
+  const uhr=setInterval(zeichnen,1000/bildrate)
   recorder.start(1000)
   zeichnen()
   if (!raum.remoteParticipants.size) window.anhalten()

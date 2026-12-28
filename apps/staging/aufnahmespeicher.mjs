@@ -51,7 +51,8 @@ export function aufnahmedienst(zugang,ziel) {
     // Der Inhalt ist nur ein Anstoß. Den Stand holt jeder Browser selbst vom Dienst.
     melden:raum=>raeume.sendData(raum,new Uint8Array([1]),0,{topic:'mitte.aufnahme'}),
     async starten(raum,datei) {
-      const encoding={width:1280,height:720,framerate:15,videoCodec:VideoCodec.H264_MAIN,videoBitrate:1200,audioCodec:AudioCodec.AAC,audioBitrate:96}
+      const encoding={width:1280,height:720,framerate:30,videoCodec:VideoCodec.H264_MAIN,videoBitrate:1200,
+        audioCodec:AudioCodec.AAC,audioFrequency:48_000,audioBitrate:96}
       const info=await egress.startEgress(new StartEgressRequest({
         roomName:raum,
         source:{case:'template',value:new TemplateSource({layout:'grid'})},
@@ -60,13 +61,16 @@ export function aufnahmedienst(zugang,ziel) {
           fileType:EncodedFileType.MP4})}})],
         storage:new StorageConfig({provider:{case:'s3',value:new S3Upload(ziel)}})
       }))
-      return info.egressId
+      return {id:info.egressId,laeuft:info.status===EgressStatus.EGRESS_ACTIVE}
     },
     async stand(id) {
       const [e]=await egress.listEgress({egressId:id})
       // LiveKit hält abgeschlossene Vorgänge nur eine Zeit lang vor.
       if (!e) throw new Error('Das Aufnahmeende ist nicht bestätigt.')
-      const datei=e.fileResults[0]
+      if (e.status===EgressStatus.EGRESS_ACTIVE) return {beendet:false,laeuft:true}
+      if (e.status===EgressStatus.EGRESS_ENDING) return {beendet:false,stoppt:true}
+      // Bei einem einzelnen MP4-Ziel liefert LiveKit Cloud teils nur das Einzelergebnis.
+      const datei=e.fileResults[0]??(e.result.case==='file'?e.result.value:undefined)
       const gut=[EgressStatus.EGRESS_COMPLETE,EgressStatus.EGRESS_LIMIT_REACHED].includes(e.status)
       return {beendet:beendet(e),...gut && datei?.size>0n && {
         datei:{dauer:Math.round(Number(datei.duration)/1e9),groesse:Number(datei.size)}}}

@@ -39,7 +39,11 @@ export function aufnahmen({pool,zugang,termine,live,dienst,speicher}) {
     }
     const s=await dienst.stand(a.bildspur)
     if (!s.beendet) {
-      if (a.status==='stoppt') await dienst.beenden(a.bildspur)
+      if (a.status==='stoppt' && !s.stoppt) await dienst.beenden(a.bildspur)
+      if (a.status==='startet' && s.laeuft) {
+        const {rowCount}=await pool.query("UPDATE mitte.aufnahme SET status='laeuft' WHERE id=$1 AND status='startet'",[a.id])
+        if (rowCount) await anstossen(a)
+      }
       return
     }
     const {rowCount}=await pool.query(`UPDATE mitte.aufnahme SET status=$2,dauer=$3,groesse=$4 WHERE id=$1 AND ${aktiv}`,
@@ -90,11 +94,13 @@ export function aufnahmen({pool,zugang,termine,live,dienst,speicher}) {
   async function aufzeichnen(a) {
     let bild
     try {
-      bild=await dienst.starten(a.raum,bildDatei(a))
+      // Ohne Ton und Bild kann LiveKit schon eine Kennung liefern und noch auf Medien warten.
+      const start=await dienst.starten(a.raum,bildDatei(a))
+      bild=start.id
       // Ein Stopp während des Starts hat Vorrang, auch bei einer verspäteten Antwort.
       const {rows:[neu]}=await pool.query(`UPDATE mitte.aufnahme SET bildspur=$2,
-        status=CASE WHEN status='stoppt' THEN 'stoppt' ELSE 'laeuft' END
-        WHERE id=$1 AND status IN ('startet','stoppt') RETURNING *`,[a.id,bild])
+        status=CASE WHEN status='startet' AND $3 THEN 'laeuft' ELSE status END
+        WHERE id=$1 AND status IN ('startet','stoppt') RETURNING *`,[a.id,bild,start.laeuft])
       if (!neu || neu.status==='stoppt') await dienst.beenden(bild)
     } catch (fehler) {
       melden('Aufnahmestart nicht bestätigt',fehler)

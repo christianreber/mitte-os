@@ -124,19 +124,23 @@ try {
   await bild(max,'4-stopp')
   if (echt) {
     // Ein erfundener Bildschirm statt einer Freigabe des echten Schreibtisches.
-    await kim.evaluate(aufnehmen=>{
+    await kim.evaluate(({aufnehmen,standbild})=>{
       let impuls=()=>false
       const testbild=(farbe,hell)=>{
         const bild=document.createElement('canvas'),pinsel=bild.getContext('2d')
         bild.width=960
         bild.height=540
-        const strom=bild.captureStream(30)
+        const strom=bild.captureStream(0)
+        const [spur]=strom.getVideoTracks()
         const uhr=setInterval(()=>{
           pinsel.fillStyle=impuls()?hell:farbe
           pinsel.fillRect(0,0,bild.width,bild.height)
           pinsel.fillStyle='#ffffff'
           pinsel.fillText('Testfreigabe '+Date.now(),24,36)
+          // Wie beim Cloud-Test einen laufenden Zeitzeiger zwischen den Farbwechseln zeigen.
+          if (!standbild) pinsel.fillRect((performance.now()/4)%bild.width,80,40,40)
           if (!strom.active) clearInterval(uhr)
+          else spur.requestFrame()
         },33)
         return strom
       }
@@ -160,7 +164,7 @@ try {
         }
       }
       navigator.mediaDevices.getUserMedia=async({video})=>video?testbild('#ed2031','#ffee10'):ziel.stream
-    },aufnehmen)
+    },{aufnehmen,standbild:process.argv.includes('--standbild')})
     if (aufnehmen) {
       await kim.click('#kamera')
       // Das Mikrofon absichtlich erst nach dem Aufnahmestart einschalten.
@@ -169,19 +173,25 @@ try {
       await kim.waitForSelector('#mikrofon[aria-pressed=true]')
       await kim.waitForSelector('#kamera[aria-pressed=true]')
     }
-    await kim.click('#teilen')
-    await max.waitForFunction(()=>document.querySelector('.freigabe video')?.videoWidth>0)
-    assert.ok(await max.isVisible('#aufnahme'))
-    const voll=max.locator('.freigabe [data-vollbild]')
-    await voll.click()
-    await max.waitForFunction(()=>getComputedStyle(document.querySelector('.freigabe'),'::before').width==='10px')
-    await voll.click()
-    if (aufnehmen) {
-      await kim.evaluate(()=>window.impulse())
-      await kim.waitForTimeout(3400)
+    // Die zweite Freigabe hat eine neue Videospur. Auch sie muss zum laufenden Ton passen.
+    const anzahl=aufnehmen?2:1
+    for (let runde=0;runde<anzahl;runde++) {
+      await kim.click('#teilen')
+      await max.waitForFunction(()=>document.querySelector('.freigabe video')?.videoWidth>0)
+      assert.ok(await max.isVisible('#aufnahme'))
+      if (runde===0) {
+        const voll=max.locator('.freigabe [data-vollbild]')
+        await voll.click()
+        await max.waitForFunction(()=>getComputedStyle(document.querySelector('.freigabe'),'::before').width==='10px')
+        await voll.click()
+      }
+      if (aufnehmen) {
+        await kim.evaluate(()=>window.impulse())
+        await kim.waitForTimeout(3400)
+      }
+      await kim.click('#teilen')
+      await max.locator('.freigabe video').waitFor({state:'detached'})
     }
-    await kim.click('#teilen')
-    await max.locator('.freigabe video').waitFor({state:'detached'})
   }
   const lea=await anmelden('lea',900)
   await lea.goto(raum)
@@ -214,9 +224,9 @@ try {
   assert.equal(await status.textContent(),'')
   if (aufnehmen) {
     const signale=await detail.locator('[data-aufnahmen] video').evaluate(messen)
-    assert.equal(signale.ton.length,3,'Drei Tonimpulse in der MP4 erwartet')
+    assert.equal(signale.ton.length,6,'Sechs Tonimpulse in der MP4 erwartet')
     for (const name of ['kamera','freigabe']) {
-      assert.equal(signale[name].length,3,'Drei Bildimpulse für '+name+' erwartet')
+      assert.equal(signale[name].length,6,'Sechs Bildimpulse für '+name+' erwartet')
       const abstand=signale[name].map((t,i)=>Math.round((t-signale.ton[i])*1000))
       console.log(name,'Bild minus Ton in Millisekunden',abstand)
       assert.ok(abstand.every(ms=>Math.abs(ms)<200),'Bild und Ton deutlich versetzt')
@@ -265,7 +275,7 @@ async function messen(video) {
   }
   await ton.resume()
   await video.play()
-  const ende=Date.now()+15000
+  const ende=Date.now()+22000
   while (!video.ended && Date.now()<ende) {
     pinsel.drawImage(video,0,0,2,1)
     const [r1,g1,,,r2,g2]=pinsel.getImageData(0,0,2,1).data
@@ -275,7 +285,7 @@ async function messen(video) {
     const laut=Math.max(...frequenzen)
     const hz=frequenzen.indexOf(laut)*ton.sampleRate/analyse.fftSize
     messenBeginn('ton',laut>-32 && Math.abs(hz-523)<35)
-    if (Object.values(signal).every(zeiten=>zeiten.length>=3)) break
+    if (Object.values(signal).every(zeiten=>zeiten.length>=6)) break
     await new Promise(fertig=>setTimeout(fertig,15))
   }
   await ton.close()
