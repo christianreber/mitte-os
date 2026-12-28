@@ -10,7 +10,14 @@ import {konferenzZugang} from '../apps/api/konferenz.mjs'
 const video=konferenzZugang()
 if (video && !video.lokal) throw new Error('Die gemeinsame Vorschau erlaubt nur lokales LiveKit.')
 const ende=[]
-const u=await pruefumgebung({after:fn=>ende.push(fn)},Number(process.argv[2]||4328),false,false,'127.0.0.1',undefined,video,true,true)
+let aufnahme
+if (process.argv.includes('--aufnahme')) {
+  const {lokaleAufnahme}=await import('./lokale-aufnahme.mjs')
+  aufnahme=await lokaleAufnahme(video)
+  ende.push(aufnahme.schliessen)
+  console.log('Lokale Aufnahme aktiv. Mitschnitte bleiben bis zum Löschen oder zum Ende der Vorschau im Arbeitsspeicher.')
+}
+const u=await pruefumgebung({after:fn=>ende.push(fn)},Number(process.argv[2]||4328),false,false,'127.0.0.1',undefined,video,true,true,false,aufnahme)
 u.speicher.pruefen=lokalePruefung()
 const passwort='Mitte-Roadmap-2026!'
 const id='04abcde0-1234-41bc-beef-001122334456'

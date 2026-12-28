@@ -18,9 +18,12 @@ const aufnahmen=(()=>{
     a.status==='fehlgeschlagen' && 'Fehlgeschlagen',
     a.status==='geloescht' && 'Gelöscht'
   ].filter(Boolean).join(' · ')}</small>`
-  function zeichnen(feld,termin,liste) {
-    feld.hidden=!liste.length
-    if (!feld.firstChild) feld.innerHTML=abschnitt('Aufnahmen')
+  function zeichnen(feld,termin,{aufnahmen:liste,aktiv}) {
+    feld.hidden=!liste.length && !aktiv
+    if (!feld.firstChild) feld.innerHTML=abschnitt('Aufnahmen')+'<small role="status"></small>'
+    const stand=feld.querySelector('[role=status]')
+    const meldung={startet:'Die Aufnahme startet …',laeuft:'Die Aufnahme läuft.',stoppt:'Die Aufnahme wird verarbeitet …'}[aktiv?.status] || ''
+    if (stand.textContent!==meldung) stand.textContent=meldung
     const alt=new Map([...feld.querySelectorAll('article')].map(e=>[e.dataset.aufnahme,e]))
     for (const a of liste) {
       let e=alt.get(a.id)
@@ -37,7 +40,7 @@ const aufnahmen=(()=>{
           </div>`:''}</div>
           ${a.abspielbar?`<video controls preload="metadata" playsinline src="${datei}" aria-label="Aufnahme vom ${tag(a.beginn)}"></video>`:''}`
         if (e) e.replaceWith(neu)
-        else feld.append(neu)
+        else stand.after(neu)
         e=neu
         const taste=e.querySelector('[data-loeschen]')
         if (taste) taste.onclick=()=>loeschen(feld,termin,a.id)
@@ -49,7 +52,7 @@ const aufnahmen=(()=>{
     const r=await fetch('/api/termine/'+termin+'/aufnahme',{method:befehl?'POST':'GET',body:JSON.stringify(befehl),
       headers:{'X-Mitte-Profil':String(profil().id),'Content-Type':'application/json'}})
     if (!r.ok) throw Object.assign(new Error(),{status:r.status})
-    return (await r.json()).aufnahmen
+    return r.json()
   }
   function loeschen(feld,termin,aufnahme) {
     const form=termine.dialog('Aufnahme löschen?','<p>Das Video wird für alle aus MITTE gelöscht. Bereits heruntergeladene Kopien bleiben erhalten.</p>','Für alle löschen')
@@ -59,10 +62,13 @@ const aufnahmen=(()=>{
       if (taste.disabled) return
       taste.disabled=true
       try {
-        const liste=await abrufen(termin,{aktion:'loeschen',aufnahme})
-        ++abfrage
+        const neu=await abrufen(termin,{aktion:'loeschen',aufnahme})
         form.closest('dialog').close()
-        if (feld.isConnected) zeichnen(feld,termin,liste)
+        if (feld.isConnected) {
+          ++abfrage
+          zeichnen(feld,termin,neu)
+          planen(neu.aktiv)
+        }
         hinweis('Aufnahme gelöscht.')
       } catch {
         form.querySelector('.termin-fehler').textContent='Löschen nicht möglich. Bitte versuche es erneut.'
@@ -70,15 +76,20 @@ const aufnahmen=(()=>{
       }
     }
   }
+  function planen(aktiv) {
+    clearTimeout(uhr)
+    uhr=setTimeout(anzeigen,document.hidden?60000:aktiv?2000:15000)
+  }
   async function anzeigen() {
     clearTimeout(uhr)
     const feld=$('[data-aufnahmen]'),nr=++abfrage,konto=profil().id
     if (!feld || !profil().aufnahmen) return
     const termin=feld.dataset.aufnahmen
+    let neu
     try {
-      const liste=await abrufen(termin)
+      neu=await abrufen(termin)
       if (nr!==abfrage || !feld.isConnected || konto!==profil().id) return
-      zeichnen(feld,termin,liste)
+      zeichnen(feld,termin,neu)
     } catch (e) {
       // Wer nicht mehr eingeladen ist, behält auch keine geöffnete Aufnahme.
       if (nr===abfrage && [401,403,404].includes(e.status)) {
@@ -86,7 +97,11 @@ const aufnahmen=(()=>{
         return feld.replaceChildren()
       }
     }
-    if (nr===abfrage) uhr=setTimeout(anzeigen,document.hidden?60000:15000)
+    if (nr===abfrage) planen(neu?.aktiv)
   }
+  // Ein Anruf öffnet sich in einem eigenen Tab. Beim Zurückkehren sofort nachsehen.
+  document.addEventListener('visibilitychange',()=>{
+    if (!document.hidden && $('[data-aufnahmen]')) void anzeigen()
+  })
   return {anzeigen}
 })()

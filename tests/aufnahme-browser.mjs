@@ -1,5 +1,5 @@
 // Prüft Zustimmung, Anzeige, Wiedergabe und Löschen in Chrome. LiveKit und S3 sind durch erfundene Dienste ersetzt.
-// Mit LIVEKIT_URL eines lokalen Servers laufen Raum und Hinweise echt. Nur die Aufnahme bleibt erfunden.
+// Mit lokalem LiveKit und --aufnahme müssen Testbild und Testton im fertigen Video ankommen.
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
 import {readFile} from 'node:fs/promises'
@@ -8,15 +8,17 @@ import {once} from 'node:events'
 import {chromium} from 'playwright-core'
 import {pruefumgebung} from './pruefumgebung.mjs'
 import {testaufnahme} from './testaufnahme.mjs'
+import {lokaleAufnahme} from './lokale-aufnahme.mjs'
 import {konferenzZugang} from '../apps/api/konferenz.mjs'
 import {aufnahmedienst} from '../apps/staging/aufnahmespeicher.mjs'
 
 const echt=konferenzZugang()
 if (echt && !echt.lokal) throw new Error('Nur ein lokaler LiveKit-Server ist zulässig.')
 const video=echt??{url:'ws://127.0.0.1:57999',key:'test',secret:'x'.repeat(32),lokal:true}
-const lk=testaufnahme()
-if (process.env.MITTE_TESTVIDEO) lk.inhalt=await readFile(process.env.MITTE_TESTVIDEO)
-if (echt) {
+const aufnehmen=process.argv.includes('--aufnahme')
+const lk=aufnehmen?await lokaleAufnahme(echt):testaufnahme()
+if (!aufnehmen && process.env.MITTE_TESTVIDEO) lk.inhalt=await readFile(process.env.MITTE_TESTVIDEO)
+if (echt && !aufnehmen) {
   const {anwesende,melden}=aufnahmedienst(echt,{})
   Object.assign(lk.dienst,{anwesende,melden})
 }
@@ -74,7 +76,7 @@ try {
     return r.json()
   })
   const raum=u.ort+'/os/konferenz/'+termin.id,name='aufnahme-termin-'+termin.id+'-0'
-  const anwesend=(...k)=>lk.anwesend(name,...k)
+  const anwesend=(...k)=>{ if (!echt) lk.anwesend(name,...k) }
   const anstossen=async(...seiten)=>{ if (!echt) for (const p of seiten) await p.evaluate(()=>
     window.testRaum.ereignisse.DataReceived.forEach(f=>f(new Uint8Array([1]),undefined,0,'mitte.aufnahme'))) }
   async function beitreten(p) {
@@ -118,14 +120,14 @@ try {
   await bild(max,'4-stopp')
   if (echt) {
     // Ein erfundener Bildschirm statt einer Freigabe des echten Schreibtisches.
-    await kim.evaluate(()=>{
-      navigator.mediaDevices.getDisplayMedia=async()=>{
+    await kim.evaluate(aufnehmen=>{
+      const testbild=farbe=>{
         const bild=document.createElement('canvas'),pinsel=bild.getContext('2d')
         bild.width=960
         bild.height=540
         const strom=bild.captureStream(10)
         const uhr=setInterval(()=>{
-          pinsel.fillStyle='#16754c'
+          pinsel.fillStyle=farbe
           pinsel.fillRect(0,0,bild.width,bild.height)
           pinsel.fillStyle='#ffffff'
           pinsel.fillText('Testfreigabe '+Date.now(),24,36)
@@ -133,7 +135,20 @@ try {
         },100)
         return strom
       }
-    })
+      navigator.mediaDevices.getDisplayMedia=async()=>testbild('#16754c')
+      if (!aufnehmen) return
+      const ton=new AudioContext(),quelle=ton.createOscillator(),ziel=ton.createMediaStreamDestination()
+      quelle.frequency.value=523
+      quelle.connect(ziel)
+      quelle.start()
+      navigator.mediaDevices.getUserMedia=async({video})=>video?testbild('#ed2031'):ziel.stream
+    },aufnehmen)
+    if (aufnehmen) {
+      await kim.click('#kamera')
+      await kim.click('#mikrofon')
+      await kim.waitForSelector('#mikrofon[aria-pressed=true]')
+      await kim.waitForSelector('#kamera[aria-pressed=true]')
+    }
     await kim.click('#teilen')
     await max.waitForFunction(()=>document.querySelector('.freigabe video')?.videoWidth>0)
     assert.ok(await max.isVisible('#aufnahme'))
@@ -141,6 +156,8 @@ try {
     await voll.click()
     await max.waitForFunction(()=>getComputedStyle(document.querySelector('.freigabe'),'::before').width==='10px')
     await voll.click()
+    // Die Freigabe über mehrere Bilder der Aufnahme hinweg übertragen.
+    if (aufnehmen) await kim.waitForTimeout(1400)
     await kim.click('#teilen')
     await max.locator('.freigabe video').waitFor({state:'detached'})
   }
@@ -151,10 +168,18 @@ try {
   await lea.waitForSelector('#aufnahme')
   assert.equal(await lea.isVisible('#aufnahmestopp'),false)
   assert.equal(await lea.isVisible('#aufnahmefrage'),false)
+  const detail=await max.context().newPage()
+  await detail.setViewportSize({width:390,height:800})
+  await detail.goto(u.ort+'/os/termine/'+termin.id)
+  const status=detail.locator('[data-aufnahmen] [role=status]')
+  await status.getByText('Die Aufnahme läuft.').waitFor({timeout:5000})
   await max.click('#aufnahmestopp')
   await max.waitForSelector('#aufnahmestopp:disabled')
   assert.ok(await max.isVisible('#aufnahme'))
-  lk.abschliessen()
+  if (!aufnehmen) {
+    await status.getByText('Die Aufnahme wird verarbeitet …').waitFor({timeout:5500})
+    lk.abschliessen()
+  }
   await u.aufnahmen.takt(true)
   await u.aufnahmen.warten()
   await anstossen(kim,max,lea)
@@ -162,6 +187,13 @@ try {
     await p.locator('#aufnahme').waitFor({state:'hidden',timeout:15000})
     assert.equal(await p.isVisible('#aufnahmefrage'),false)
   }
+  await detail.locator('[data-aufnahmen] video').waitFor({timeout:5500})
+  assert.equal(await status.textContent(),'')
+  if (aufnehmen) {
+    const signale=await detail.locator('[data-aufnahmen] video').evaluate(messen)
+    assert.deepEqual(signale,{kamera:true,ton:true,freigabe:true})
+  }
+  await detail.close()
   for (const p of [kim,max]) await p.goto(u.ort+'/os/termine/'+termin.id)
   await kim.locator('[data-aufnahmen] video').waitFor()
   if (process.env.MITTE_TESTVIDEO) await kim.waitForFunction(()=>document.querySelector('[data-aufnahmen] video').readyState>0)
@@ -171,7 +203,7 @@ try {
   await bild(max,'5-herunterladen')
   const [datei]=await Promise.all([max.waitForEvent('download'),laden.click()])
   assert.match(datei.suggestedFilename(),/^MITTE-Video-.*\.mp4$/)
-  assert.deepEqual(await readFile(await datei.path()),lk.inhalt)
+  assert.deepEqual(await readFile(await datei.path()),aufnehmen?[...lk.dateien.values()][0]:lk.inhalt)
   await datei.delete()
   await max.locator('[data-loeschen]').click()
   await max.getByRole('button',{name:'Für alle löschen'}).click()
@@ -180,8 +212,38 @@ try {
   assert.equal(await laden.count(),0)
   assert.equal(lk.dateien.size,0)
   assert.deepEqual(fehler,[])
-  console.log('Aufnahme mit Zustimmung, Wiedergabe, Download und Löschen geprüft'+(echt?' (lokaler LiveKit-Server)':''))
+  console.log('Aufnahme mit Zustimmung, Wiedergabe, Download und Löschen geprüft'+
+    (aufnehmen?' (lokale Aufnahme mit Kamera, Ton und Freigabe)':' (simulierte Aufnahme)'))
 } finally {
   await browser?.close()
+  await lk.schliessen?.()
   for (const fn of ende.reverse()) await fn()
+}
+
+// Auf der Empfängerseite die MP4-Datei abspielen, ohne den Ton auszugeben.
+async function messen(video) {
+  const ton=new AudioContext(),analyse=ton.createAnalyser()
+  ton.createMediaElementSource(video).connect(analyse)
+  const frequenzen=new Float32Array(analyse.frequencyBinCount)
+  const bild=document.createElement('canvas'),pinsel=bild.getContext('2d',{willReadFrequently:true})
+  const signal={kamera:false,ton:false,freigabe:false}
+  await ton.resume()
+  await video.play()
+  const ende=Date.now()+10000
+  while (!video.ended && Date.now()<ende) {
+    pinsel.drawImage(video,0,0,2,1)
+    for (const x of [0,1]) {
+      const [r,g,b]=pinsel.getImageData(x,0,1,1).data
+      signal.kamera ||= r>180 && g<80 && b<90
+      signal.freigabe ||= r<70 && g>90 && g>b
+    }
+    analyse.getFloatFrequencyData(frequenzen)
+    const laut=Math.max(...frequenzen)
+    const hz=frequenzen.indexOf(laut)*ton.sampleRate/analyse.fftSize
+    signal.ton ||= laut>-45 && Math.abs(hz-523)<35
+    if (Object.values(signal).every(Boolean)) break
+    await new Promise(fertig=>setTimeout(fertig,60))
+  }
+  await ton.close()
+  return signal
 }
