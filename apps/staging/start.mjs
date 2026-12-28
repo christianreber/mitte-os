@@ -56,9 +56,9 @@ try {
   if (!passkeys.rowCount) throw Object.assign(new Error('Datenbank für Passkeys fehlt.'),{code:'SCHEMA_FEHLT'})
   const pruefen=guardDuty(env)
   const speicher=await supabase?.speicher({einrichten:!testbetrieb,
-    pdfStand:testbetrieb && pruefen?env.MITTE_STAGING_PDF_STAND:undefined})
+    speicherStand:testbetrieb && pruefen?env.MITTE_STAGING_MARKDOWN_STAND:undefined})
   if (speicher) speicher.pruefen=pruefen
-  if (!pruefen) console.warn('Virenprüfung fehlt. Neue PDFs und Videos sind gesperrt.')
+  if (!pruefen) console.warn('Virenprüfung fehlt. Neue PDFs, Videos und Markdown-Dateien sind gesperrt.')
   let beenden,versand
   const testversand=testbetrieb && env.MITTE_TESTVERSAND==='aktiv'
   if (!testbetrieb || testversand) {

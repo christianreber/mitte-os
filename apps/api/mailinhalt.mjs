@@ -29,7 +29,7 @@ export function erwaehnungsquellen(inhalt) {
 
 const kompakt=text=>String(text??'').replace(/[\s\p{Cc}]+/gu,' ').trim()
 export function auszug(inhalt,name) {
-  let bilder=0,videos=0,pdfs=0
+  let bilder=0,videos=0,pdfs=0,texte=0
   const teile=[]
   for (const block of markdown.parse(inhalt||'',{})) {
     if (block.type==='inline') {
@@ -38,6 +38,7 @@ export function auszug(inhalt,name) {
         if (teil.type==='image') {
           if (teil.attrGet('src')?.startsWith('video:')) videos++
           else if (teil.attrGet('src')?.startsWith('pdf:')) pdfs++
+          else if (teil.attrGet('src')?.startsWith('md:')) texte++
           else bilder++
         } else if (['text','code_inline'].includes(teil.type)) {
           // Das @ kennzeichnet einen Seitenverweis nur im Markdown. In der Mail steht der Titel allein.
@@ -50,7 +51,7 @@ export function auszug(inhalt,name) {
       teile.push(zeile)
     } else if (['fence','code_block'].includes(block.type)) teile.push(block.content)
   }
-  const anhang=[bilder && bilder+(bilder===1?' Bild':' Bilder'),videos && videos+(videos===1?' Video':' Videos'),pdfs && pdfs+(pdfs===1?' PDF':' PDFs')].filter(Boolean).join(' · ')
+  const anhang=[bilder && bilder+(bilder===1?' Bild':' Bilder'),videos && videos+(videos===1?' Video':' Videos'),pdfs && pdfs+(pdfs===1?' PDF':' PDFs'),texte && texte+(texte===1?' Markdown-Datei':' Markdown-Dateien')].filter(Boolean).join(' · ')
   let text=kompakt(teile.join(' '))
   // Bei langen Beiträgen den Satz um die Erwähnung mitnehmen.
   if (text.length>500 && name) {

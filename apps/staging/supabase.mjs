@@ -2,6 +2,7 @@ import { bekanntesPasswort } from './passwortschutz.mjs'
 import { randomUUID } from 'node:crypto'
 import { createClient } from '@supabase/supabase-js'
 import { pruefe } from './regeln.mjs'
+import { medienformate } from '../api/medien.mjs'
 
 const optionen={auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}}
 function daten(antwort) {
@@ -67,11 +68,10 @@ export function anbieter(url,oeffentlich,geheim) {
         return true
       }}
     },
-    async speicher({einrichten=true,pdfStand}={}) {
+    async speicher({einrichten=true,speicherStand}={}) {
       const name='mitte-staging'
       const vorhanden=daten(await dienst.storage.listBuckets()).find(b=>b.id===name)
-      const formate=['image/png','image/jpeg','image/webp','image/avif','image/gif',
-        'video/mp4','video/webm','video/quicktime','application/pdf']
+      const formate=medienformate, neu='text/markdown'
       if (!vorhanden) {
         pruefe(einrichten,503)
         daten(await dienst.storage.createBucket(name,{public:false,fileSizeLimit:10485760,
@@ -80,11 +80,11 @@ export function anbieter(url,oeffentlich,geheim) {
       const eimer=daten(await dienst.storage.getBucket(name))
       pruefe(eimer.public===false,503)
       if (!formate.every(typ=>eimer.allowed_mime_types?.includes(typ))) {
-        // Staging darf nur PDF zum ausdrücklich geprüften Stand hinzufügen.
+        // Staging darf nur Markdown zum ausdrücklich geprüften Stand hinzufügen.
         // Jede spätere Änderung des Speichers macht diese Freigabe ungültig.
         if (!einrichten) {
-          const vorher=formate.filter(typ=>typ!=='application/pdf')
-          pruefe(pdfStand && Date.parse(pdfStand)===Date.parse(eimer.updated_at) &&
+          const vorher=formate.filter(typ=>typ!==neu)
+          pruefe(speicherStand && Date.parse(speicherStand)===Date.parse(eimer.updated_at) &&
             eimer.id===name && Number(eimer.file_size_limit)===10485760 &&
             vorher.length===eimer.allowed_mime_types?.length &&
             vorher.every(typ=>eimer.allowed_mime_types.includes(typ)),503)

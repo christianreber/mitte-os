@@ -15,7 +15,7 @@ import { beitragsbilder } from './beitragsbilder.mjs'
 import { sicherheitskopf, mailvorschau, videoseite } from '../api/sicherheitskopf.mjs'
 import { profilAenderung, profilFormular } from '../api/profil.mjs'
 import { anwesenheit } from '../api/anwesenheit.mjs'
-import { mediumSenden } from '../api/medien.mjs'
+import { medienart, mediumSenden } from '../api/medien.mjs'
 import { Prueffehler } from './virenpruefung.mjs'
 import { createServer } from 'node:http'
 import { ZodError } from 'zod'
@@ -467,7 +467,7 @@ export function dienst({pool,weiterleitung,postschluessel,terminschluessel,anbie
           const inhalt=await lesen(req,40*1024*1024)
           let paket
           try { paket=JSON.parse(inhalt) } catch { pruefe(false) }
-          if (Array.isArray(paket?.bilder) && paket.bilder.some(b=>/^(application\/pdf|video\/)/.test(b?.format))) {
+          if (Array.isArray(paket?.bilder) && paket.bilder.some(b=>['pdf','video','md'].includes(medienart(b?.format)))) {
             konto.begrenzen('dateipruefung:'+profil.id,60)
           }
           const stand=await speichern(pool,profil,paket,speicher,versand)

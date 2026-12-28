@@ -1,15 +1,27 @@
 import {fileTypeFromBuffer} from 'file-type'
 
-export function medienart(format) {
-  if (format==='application/pdf') return 'pdf'
-  if (/^video\/(mp4|webm|quicktime)$/.test(format)) return 'video'
-  if (/^image\/(png|gif|webp|jpeg|avif)$/.test(format)) return 'bild'
+// Dieselben Arten wie in apps/web/dateiarten.js, hier als verbindliche Prüfung.
+const arten={
+  bild:['image/png','image/jpeg','image/webp','image/avif','image/gif'],
+  video:['video/mp4','video/webm','video/quicktime'],
+  pdf:['application/pdf'],
+  md:['text/markdown']
+}
+export const medienformate=Object.values(arten).flat()
+export const medienart=format=>Object.keys(arten).find(art=>arten[art].includes(format))
+export const markdownGrenze=1024*1024
+
+// Für Textdateien gibt es keine Kennung am Dateianfang. Nur vollständig lesbares UTF-8 gilt.
+function istText(puffer) {
+  if (puffer.length>markdownGrenze || puffer.includes(0)) return false
+  try { return !!new TextDecoder('utf-8',{fatal:true}).decode(puffer).trim() } catch { return false }
 }
 
 // Für beide Dienste gelten dieselben Dateitypen. PDFs brauchen auch einen
 // abgeschlossenen Dokumentverweis. Die Vorschau zeichnet nur die Seiten.
 export async function formatPasst(format,puffer) {
   if (!medienart(format)) return false
+  if (format==='text/markdown') return istText(puffer)
   if (format==='application/pdf' && (
     !/^%PDF-[12]\.\d/.test(puffer.subarray(0,8).toString('latin1')) ||
     !/startxref\s+\d+\s+%%EOF\s*$/.test(puffer.subarray(-1024).toString('latin1'))
@@ -22,8 +34,9 @@ export async function formatPasst(format,puffer) {
 export function mediumSenden(req,res,format,inhalt) {
   const daten=Buffer.from(inhalt)
   let status=200,teil=daten
-  if (format==='application/pdf') {
-    res.setHeader('Content-Disposition','attachment; filename="Dokument.pdf"')
+  const art=medienart(format)
+  if (['pdf','md'].includes(art)) {
+    res.setHeader('Content-Disposition','attachment; filename="Dokument.'+art+'"')
     res.setHeader('Content-Security-Policy',"default-src 'none'; frame-ancestors 'none'; sandbox")
   }
   res.setHeader('Accept-Ranges','bytes')
@@ -39,6 +52,6 @@ export function mediumSenden(req,res,format,inhalt) {
     teil=daten.subarray(start,ende+1)
     status=206
   }
-  res.writeHead(status,{'Content-Type':format,'Content-Length':teil.length})
+  res.writeHead(status,{'Content-Type':art==='md'?format+'; charset=utf-8':format,'Content-Length':teil.length})
   res.end(teil)
 }

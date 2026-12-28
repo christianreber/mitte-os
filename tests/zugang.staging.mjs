@@ -551,6 +551,26 @@ test('PDF in einer Nachricht nur für Beteiligte, kein fremdes oder unvollständ
   assert.deepEqual(Buffer.from(await antwort.arrayBuffer()),beispielPdf())
 })
 
+test('Markdown-Datei nur nach Freigabe, für Beteiligte und als Download',async t=>{
+  const {a,b,c,speicher}=await starten(t)
+  const id='aa11223344556688',inhalt='# Plan\n<script>alert(1)</script>'
+  const datei={id,format:'text/markdown',inhalt:Buffer.from(inhalt).toString('base64')}
+  const m={id:randomUUID(),von:'Kai',an:'Lea',inhalt:'![Plan.md](md:'+id+')',zeit:Date.now(),gelesen:[]}
+  for (const falsch of [{format:'text/html'},{inhalt:Buffer.from('Text\0').toString('base64')}]) {
+    assert.equal((await schreiben(b,2,'nachrichten',m,0,[{...datei,...falsch}])).status,400)
+  }
+  const pruefen=speicher.pruefen
+  speicher.pruefen=async()=>'THREATS_FOUND'
+  assert.notEqual((await schreiben(b,2,'nachrichten',m,0,[datei])).status,200)
+  speicher.pruefen=pruefen
+  assert.equal((await schreiben(b,2,'nachrichten',m,0,[datei])).status,200)
+  assert.equal((await a('/api/bilder/'+id)).status,404)
+  const antwort=await c('/api/bilder/'+id)
+  assert.equal(antwort.headers.get('content-type'),'text/markdown; charset=utf-8')
+  assert.match(antwort.headers.get('content-disposition'),/^attachment/)
+  assert.equal(await antwort.text(),inhalt)
+})
+
 test('Nachricht, Anhang und Benachrichtigung bleiben privat. Fremde Profilkennung wird abgelehnt',async t=>{
   const {a,b,c,post,ursprung}=await starten(t)
   const id='1234567812345678'
