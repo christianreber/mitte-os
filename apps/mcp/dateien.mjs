@@ -48,7 +48,9 @@ export async function anhaengen(text,pfade=[],videos=false) {
   return {text:[mitBildern,...rest].filter(Boolean).join('\n\n'),bilder}
 }
 
-export async function medium(verbindung,id,ziel) {
+// Lange Texte kommen in Abschnitten, damit sie in die Antwort einer KI-App passen.
+const abschnitt=40000
+export async function medium(verbindung,id,ziel,ab=0) {
   const antwort=await verbindung.holen('/api/bilder/'+id)
   const format=antwort.headers.get('content-type')?.split(';')[0], inhalt=Buffer.from(await antwort.arrayBuffer())
   if (ziel) {
@@ -58,6 +60,11 @@ export async function medium(verbindung,id,ziel) {
     })
     await writeFile(griff,inhalt).finally(()=>griff.close())
     return {content:[{type:'text',text:JSON.stringify({gespeichert:pfad(ziel),format,bytes:inhalt.length})}]}
+  }
+  if (format==='text/markdown') {
+    const zeichen=Array.from(inhalt.toString('utf8')),ende=ab+abschnitt
+    return {content:[{type:'text',text:JSON.stringify({format,zeichen:zeichen.length,inhalt:zeichen.slice(ab,ende).join(''),
+      ...ende<zeichen.length && {weiter_ab:ende}})}]}
   }
   if (!format?.startsWith('image/')) throw new Hinweis('PDFs und Videos lassen sich im Arbeitsbereich öffnen. Zum lokalen Speichern ist ziel nötig.')
   const klein=await sharp(inhalt).rotate().resize(1568,1568,{fit:'inside',withoutEnlargement:true}).flatten({background:'#fff'}).jpeg({quality:80}).toBuffer()

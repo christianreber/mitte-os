@@ -44,7 +44,7 @@ async function starten(t,befuellen=true) {
   assert.equal(antwort.status,303)
   const cookie=antwort.headers.get('set-cookie').split(';')[0]
   const stand=async()=>(await fetch(ort+'/api/stand',{headers:{cookie}})).json()
-  const schreiben=async(daten,version)=>fetch(ort+'/api/stand',{method:'PUT',headers:{origin:ort,cookie,'X-Mitte-Profil':'1','Content-Type':'application/json'},body:JSON.stringify({daten,version,bilder:[]})})
+  const schreiben=async(daten,version,bilder=[])=>fetch(ort+'/api/stand',{method:'PUT',headers:{origin:ort,cookie,'X-Mitte-Profil':'1','Content-Type':'application/json'},body:JSON.stringify({daten,version,bilder})})
   if (befuellen) {
     const {daten}=arbeitsbereich()
     Object.assign(daten.konten.find(k=>k.konto===1),(await stand()).mitglieder[0])
@@ -221,6 +221,14 @@ test('Ein ganzer Arbeitsablauf bleibt gespeichert',async t=>{
   await rufen('medium_lesen',{id:'bild:'+id,ziel})
   assert.deepEqual(await readFile(ziel),await readFile(pfad))
   await scheitert('medium_lesen',{id,ziel},/schon/)
+  // Angehängte Markdown-Dateien kommen als Text, lange Dateien in Abschnitten.
+  const vorAnhang=await u.stand()
+  const lang='# Plan\n'+'ü'.repeat(40000)
+  vorAnhang.daten.aufgaben.find(a=>a.id===aufgabe.id).kommentare.push({person:'Kim Beispiel',zeit:Date.now(),inhalt:'![Plan.md](md:aabbccddeeff0011)'})
+  assert.equal((await u.schreiben(vorAnhang.daten,vorAnhang.version,[{id:'aabbccddeeff0011',format:'text/markdown',inhalt:Buffer.from(lang).toString('base64')}])).status,200)
+  const erster=await rufen('medium_lesen',{id:'md:aabbccddeeff0011'})
+  assert.equal(erster.weiter_ab,40000)
+  assert.equal(erster.inhalt+(await rufen('medium_lesen',{id:'md:aabbccddeeff0011',zeichen_ab:erster.weiter_ab})).inhalt,lang)
 
   await scheitert('aufgabe_bearbeiten',{id:aufgabe.id,inhalt:'Neu'},/stand/)
   await rufen('aufgabe_bearbeiten',{id:aufgabe.id,inhalt:'Neu',stand:gelesen.stand,status:'fertig'})
