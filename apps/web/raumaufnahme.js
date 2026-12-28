@@ -32,7 +32,7 @@ function fuellen(feld,titel,absaetze,tasten) {
 export function raumaufnahme(raum,pfad,headers,{melden,beenden}) {
   const holen=id=>document.getElementById(id)
   const frage=holen('aufnahmefrage'),start=holen('aufzeichnen'),stopp=holen('aufnahmestopp')
-  const beitreten=holen('beitreten'),hinweis=holen('aufnahmehinweis'),anzeige=holen('aufnahme')
+  const beitreten=holen('beitreten'),anzeige=holen('aufnahme')
   const jetzt=holen('aufnahmestart'),aktiviert=!!document.body.dataset.aufnahmen
   let stand,verbunden=false,ende=false,uhr,gezeigt=false,abfrage=0,sendet=false
   const sichtbar=()=>!!stand?.aktiv || !!raum.isRecording
@@ -53,8 +53,7 @@ export function raumaufnahme(raum,pfad,headers,{melden,beenden}) {
     stand=neu
     const a=neu.aktiv
     if (!verbunden) {
-      hinweis.hidden=false
-      hinweis.querySelector('h2').textContent=a?'Dieses Gespräch wird aufgezeichnet':'Aufnahmen in diesem Gespräch'
+      beitreten.textContent=a?'Laufender Aufnahme zustimmen und beitreten':'Aufnahme erlauben und beitreten'
       return
     }
     anzeige.hidden=!sichtbar()
@@ -142,12 +141,7 @@ export function raumaufnahme(raum,pfad,headers,{melden,beenden}) {
     laeuft:()=>!!stand?.aktiv,
     async vorbereiten() {
       if (!aktiviert) return
-      fuellen(hinweis,'Aufnahmen in diesem Gespräch',[
-        'Alle im Gespräch können eine Aufnahme starten. Mit dem Beitritt stimmst du der Aufnahme von Ton, Bild, Namen und Bildschirmfreigaben zu. Der Chat bleibt außen vor.',
-        'Die Eingeladenen können das Video 30 Tage ansehen. Nur wer startet, kann stoppen. Wer dabei war, kann das Video für alle löschen.'
-      ],[])
-      beitreten.textContent='Zustimmen und beitreten'
-      beitreten.setAttribute('aria-describedby',hinweis.id)
+      beitreten.textContent='Aufnahme erlauben und beitreten'
       await aktualisieren()
     },
     async verbinden() {
@@ -169,7 +163,7 @@ export function raumaufnahme(raum,pfad,headers,{melden,beenden}) {
     beenden() {
       ende=true
       clearTimeout(uhr)
-      hinweis.hidden=frage.hidden=start.hidden=stopp.hidden=anzeige.hidden=true
+      frage.hidden=start.hidden=stopp.hidden=anzeige.hidden=true
     }
   }
 }

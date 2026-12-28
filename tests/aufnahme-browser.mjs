@@ -80,11 +80,13 @@ try {
   async function beitreten(p) {
     await p.goto(raum)
     await p.waitForSelector('#einstieg')
-    await p.getByRole('button',{name:'Zustimmen und beitreten'}).click()
+    assert.equal(await p.locator('#anwesend,#aufnahmehinweis').count(),0)
+    await p.getByRole('button',{name:'Aufnahme erlauben und beitreten'}).click()
   }
   for (const p of [kim,max]) {
     await beitreten(p)
     await p.waitForSelector('#werkzeuge')
+    assert.equal(await p.locator('#anwesend').count(),0)
     await p.getByText('Möchtest du ein Recording starten?').waitFor()
     assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
   }
@@ -144,8 +146,7 @@ try {
   }
   const lea=await anmelden('lea',900)
   await lea.goto(raum)
-  await lea.getByText('Dieses Gespräch wird aufgezeichnet').waitFor()
-  await lea.getByRole('button',{name:'Zustimmen und beitreten'}).click()
+  await lea.getByRole('button',{name:'Laufender Aufnahme zustimmen und beitreten'}).click()
   await lea.waitForSelector('#werkzeuge')
   await lea.waitForSelector('#aufnahme')
   assert.equal(await lea.isVisible('#aufnahmestopp'),false)
