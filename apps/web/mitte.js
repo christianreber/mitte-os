@@ -477,6 +477,8 @@ function zeichnen(abgleich=false) {
   document.body.classList.toggle('gast',!angemeldet())
   if (angemeldet()) leiste()
   else {
+    seitensuche.zuruecksetzen()
+    glocke.schliessen()
     $('#navigation').replaceChildren()
     $('header').replaceChildren()
   }
@@ -504,6 +506,7 @@ function zeichnen(abgleich=false) {
   beitraege.nachher(bleibt)
   if (stelle) weiterlesen(stelle)
   lesenBeobachten()
+  seitensuche.aktualisieren()
   $('#seite [autofocus]')?.focus({preventScroll:true})
 }
 function wechselSeite(zurueck=false) {
@@ -519,6 +522,8 @@ function wechselSeite(zurueck=false) {
     if (raum) history.replaceState(null,'','/os/'+raum.ziel+location.search)
   }
   befehlspalette.schliessen()
+  seitensuche.schliessen(false)
+  glocke.schliessen()
   // Alte Direktlinks öffnen die Palette über der Aufgabenliste.
   const suchlink=weg()==='suche'
   if (suchlink) history.replaceState(null,'','/os/aufgaben')
@@ -545,6 +550,7 @@ function wechselSeite(zurueck=false) {
     }
   }
   zielGelesen()
+  systemhinweise.abgleichen(gemeinsam.lesestand())
   if (suchlink && angemeldet()) befehlspalette.umschalten()
 }
 let markierungTimer
@@ -669,10 +675,12 @@ document.addEventListener('keydown',e=>{
   if ($('#app-laden')?.open || $('#release-editor')?.open) return
   if ((e.metaKey||e.ctrlKey) && e.key.toLowerCase()==='k' && !e.isComposing) {
     e.preventDefault()
+    seitensuche.schliessen(false)
     if (!e.repeat) befehlspalette.umschalten()
     return
   }
-  if (befehlspalette.offen()) return
+  if (document.querySelector('dialog[open]')) return
+  if (seitensuche.taste(e)) return
   if ((e.ctrlKey || e.metaKey) && e.key==='Enter' && !e.isComposing && e.target.closest('.austausch form')) {
     e.preventDefault()
     return e.target.closest('form').requestSubmit()
@@ -698,6 +706,7 @@ document.addEventListener('click',e=>{
   if(zugang(aktion,wert)||gemeinsam.aktion(aktion,wert)) return
   switch(aktion) {
     case 'profil': $('#profilmenue').hidden?profilOeffnen():profilSchliessen(); break
+    case 'anrufen': void anrufe.starten(Number(wert)); break
     case 'einstieg-fertig': einstiegSchliessen(); break
     case 'post-sprung': {
       if (wert==='0') {
@@ -722,6 +731,7 @@ document.addEventListener('click',e=>{
       break
     }
     case 'post-lesen': void persoenlichSpeichern({art:'post',nummern:neuePost().map(h=>h.id)}); break
+    case 'post-alle': navigieren('start'); $('.eingang')?.scrollIntoView(); break
     case 'info': navigieren('info'); break
     case 'release': releaseDialog(wert); break
     case 'app-laden': appLaden(); break
@@ -803,13 +813,39 @@ function abgleichen(alt,neu) {
     return Object.assign(alt,eintrag)
   })
 }
-function uebernehmen(stand,konto) {
-  kontenLaden(stand,konto)
-  const aktiv=document.activeElement
+// Nach einem Abgleich kann das ursprüngliche Feld durch ein neues ersetzt sein.
+function fokusMerken(aktiv) {
+  if (!(aktiv instanceof HTMLElement) || aktiv === document.body) return ()=>null
+  // Die formatierte Ansicht hat den Fokus, das zugehörige Textfeld kennt Inhalt und Auswahl.
   const fokus=aktiv.matches('.schreibansicht')?aktiv.closest('.schreibfeld').querySelector('textarea'):aktiv
-  const feld=fokus.closest('main form')?.id
+  const formular=fokus.closest('main form')?.id
   const position=fokus.selectionStart, ende=fokus.selectionEnd, richtung=fokus.selectionDirection
   const feldposition=aktiv.scrollTop
+  return ()=>{
+    let eingabe=fokus
+    if (!fokus.isConnected) {
+      if (!formular || !fokus.matches('textarea,input,select')) return
+      const form=document.getElementById(formular)
+      const name=fokus.id || fokus.name
+      eingabe=fokus.dataset.mail?form?.querySelector('[data-mail="'+CSS.escape(fokus.dataset.mail)+'"]'):
+        name?form?.elements.namedItem(name):form?.querySelector('textarea')
+      // Bei mehreren gleichnamigen Feldern die konkrete Option wieder fokussieren.
+      if (eingabe instanceof RadioNodeList) eingabe=Array.from(eingabe).find(f=>f.value===fokus.value)
+      if (!eingabe || eingabe.type!==fokus.type) return
+    }
+    const ersetzt=eingabe!==fokus && position!=null
+    if (ersetzt) eingabe.setSelectionRange(position,ende,richtung)
+    schreibansicht.fokussieren(eingabe,{preventScroll:true})
+    const ansicht=eingabe.editor?.ansicht
+    if (ansicht && !ansicht.hidden) ansicht.scrollTop=feldposition
+    else if (ersetzt) eingabe.scrollTop=feldposition
+    return eingabe
+  }
+}
+function uebernehmen(stand,konto) {
+  kontenLaden(stand,konto)
+  const fokus=document.activeElement
+  const wiederherstellen=fokusMerken(fokus)
   const verweis=verweise.offen()
   const details=$('.gruppenmitglieder, .mithelfenhinweis')
   for(const key of ['aufgaben','projekte','fragen','teams','dokumente','feedback']) if(stand[key]) stand[key]=abgleichen(daten[key],stand[key])
@@ -818,26 +854,20 @@ function uebernehmen(stand,konto) {
   aufgaben=daten.aufgaben
   fragen=daten.fragen
   // Ein Abgleich darf eine laufende Wiedergabe im Changelog nicht unterbrechen.
-  if (seite==='neuigkeiten' && angemeldet() && $('.versionsliste iframe')) return leiste()
+  if (seite==='neuigkeiten' && angemeldet() && $('.versionsliste iframe')) {
+    leiste()
+    systemhinweise.abgleichen(gemeinsam.lesestand())
+    return
+  }
   zeichnen(true)
+  systemhinweise.abgleichen(gemeinsam.lesestand())
   if (details) {
     const neu=$('.gruppenmitglieder, .mithelfenhinweis')
     if (neu) neu.open=details.open
   }
-  if (feld && !fokus.isConnected && ['TEXTAREA','INPUT','SELECT'].includes(fokus.tagName)) {
-    // Bei mehreren gleichnamigen Feldern die konkrete Option wieder fokussieren.
-    const eingabe=fokus.name?$('#'+feld)?.elements.namedItem(fokus.id||fokus.name):$('#'+feld+' textarea')
-    if (fokus.type==='checkbox' && eingabe && !eingabe.focus) {
-      Array.from(eingabe).find(f=>f.value===fokus.value)?.focus({preventScroll:true})
-    } else eingabe?.focus({preventScroll:true})
-    if (position!=null && eingabe) {
-      eingabe.setSelectionRange(position,ende,richtung)
-      if (eingabe.editor && !eingabe.editor.ansicht.hidden) {
-        eingabe.editor.fokus({preventScroll:true})
-        eingabe.editor.ansicht.scrollTop=feldposition
-      } else eingabe.scrollTop=feldposition
-    }
-    if (verweis) verweise.fortsetzen(eingabe,verweis)
+  if (!fokus?.isConnected) {
+    const eingabe=wiederherstellen()
+    if (verweis && eingabe) verweise.fortsetzen(eingabe,verweis)
   }
 }
 

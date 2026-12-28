@@ -2,6 +2,7 @@
 let verlassen=false
 function zurStartseite() {
   verlassen=true
+  systemhinweise.zuruecksetzen()
   document.body.replaceChildren()
   location.replace('/')
 }
@@ -452,13 +453,18 @@ function abgleichMoeglich() {
   return !verlassen && !document.hidden && !ausstehend && !schreibt && !offen && !konflikt &&
     !document.querySelector('.schreibfeld[aria-busy="true"], #passkeybereich[aria-busy="true"], #passkeybereich[data-bereit]') &&
     !document.querySelector('.termin-dialog[open], [data-terminantwort][data-eingabe], .umfragedialog[open], .anhangmenue:popover-open, :is(select:open), #aufgabenstart[open], #release-editor[open]') &&
-    !document.querySelector('#nachweis:not(:empty), #einladungslink, #passkey-bestaetigung:not([hidden]), #konto-formular[data-geaendert], [data-abbruch]:not([hidden])') && !document.activeElement.closest('#konto-formular input, #passkeybereich input')
+    !document.querySelector('#nachweis:not(:empty), #einladungslink, #passkey-bestaetigung:not([hidden]), #konto-formular[data-geaendert], [data-abbruch]:not([hidden])') && !document.activeElement.closest('#konto-formular input:not([type=checkbox]), #passkeybereich input')
 }
 
-async function aktualisieren() {
-  if (liest) return
+function aktualisieren() {
+  // Auch ein Klick auf eine Mitteilung wartet auf einen bereits laufenden Abgleich.
+  if (liest) return liest
   if (!abgleichMoeglich()) return planen(wartezeit())
-  liest=true
+  liest=standAktualisieren()
+  return liest
+}
+
+async function standAktualisieren() {
   const vorher=version
   const vorgang=abgleich
   try {

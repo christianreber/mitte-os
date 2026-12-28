@@ -5,12 +5,18 @@ import {raumgeraete} from './raumgeraete.js'
   const holen=id=>document.getElementById(id)
   const id=location.pathname.split('/').at(-1)
   const headers={'X-Mitte-Profil':document.body.dataset.konto}
-  const pfad='/api/termine/'+id
+  // Ein direkter Anruf hat genau zwei Beteiligte und weder Termin noch Einlass.
+  const direkt=document.body.dataset.anruf!==undefined
+  const pfad=(direkt?'/api/anrufe/':'/api/termine/')+id
+  // Nur der Klick auf „Anrufen“ oder „Annehmen“ überspringt die Vorschau, kein kopierter Link.
+  const sofort=direkt && location.hash==='#direkt'
+  if (sofort) history.replaceState(null,'',location.pathname)
   const melden=s=>{holen('status').textContent=s}
   const beitreten=holen('beitreten')
   const konto=Number(headers['X-Mitte-Profil'])
   const profile=new Map(JSON.parse(decodeURIComponent(document.body.dataset.profile||'[]')).map(p=>[p.konto,p]))
   const gast=!profile.has(konto)
+  const partner=direkt?[...profile.values()].find(p=>p.konto!==konto)??{konto:0,name:'Mitglied'}:null
   let eigeneAnfrage
   async function empfang(aktion,anfrage=eigeneAnfrage,signal) {
     const r=await fetch(pfad+'/wartebereich',{method:'POST',headers:{...headers,'Content-Type':'application/json'},
@@ -74,10 +80,10 @@ import {raumgeraete} from './raumgeraete.js'
     if (gast) return (await empfang('status',eigeneAnfrage,signal)).raum
     const r=await fetch(pfad,{headers,signal})
     if (!r.ok) throw Object.assign(new Error(),{status:r.status})
-    return r.json()
+    return direkt?{...await r.json(),titel:'Anruf mit '+partner.name}:r.json()
   }
   let termin
-  try { termin=gast?await anklopfen():await laden() } catch { return melden('Der Termin ist nicht verfügbar.') }
+  try { termin=gast?await anklopfen():await laden() } catch { return melden(direkt?'Der Anruf ist nicht mehr verfügbar.':'Der Termin ist nicht verfügbar.') }
   const symbol=pfad=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${pfad}"/></svg>`
   const mikrofon=symbol('M9 5a3 3 0 016 0v6a3 3 0 01-6 0z M5 10v1a7 7 0 0014 0v-1 M12 18v4')
   const lautlos=symbol('M9 5a3 3 0 016 0v5 M9 9v2a3 3 0 004.4 2.6 M5 10v1a7 7 0 0012 4.9 M19 12v-2 M12 18v4 M2 2l20 20')
@@ -113,6 +119,12 @@ import {raumgeraete} from './raumgeraete.js'
       holen('personen').hidden=true
       holen('eigenname').textContent='Du'
       holen('vorschau').prepend(bild(konto,'Du'))
+    } else if (direkt) {
+      const ziel='/os/nachrichten/mitglied-'+encodeURIComponent(partner.name)
+      holen('zurueck').textContent='← Zu den Nachrichten'
+      holen('termin').textContent='Nachricht schreiben'
+      holen('zurueck').href=holen('termin').href=ziel
+      holen('zeit').hidden=true
     } else holen('zurueck').href=holen('termin').href='/os/termine/'+termin.id
     holen('titel').textContent=holen('raumtitel').textContent=termin.titel
     document.title=gast?'MITTE Video':termin.titel+' · MITTE Video'
@@ -120,12 +132,12 @@ import {raumgeraete} from './raumgeraete.js'
       holen('zeit').textContent='Du wurdest eingelassen. Tritt innerhalb einer Minute bei.'
       return
     }
-    const zeit=new Date(termin.zeit)
+    const zeit=new Date(termin.zeit??termin.beginn)
     holen('zeit').dateTime=zeit.toISOString()
-    holen('zeit').textContent=zeit.toLocaleDateString('de-DE',{weekday:'short',day:'numeric',month:'short',year:'numeric'})
+    if (!direkt) holen('zeit').textContent=zeit.toLocaleDateString('de-DE',{weekday:'short',day:'numeric',month:'short',year:'numeric'})
       .replace(',','').replace(/\. (?=\d{4}$)/,' ')+' · '+
       zeit.toLocaleTimeString('de-DE',{timeStyle:'short'}).replace(/^0/,'').replace(/:00$/,'')+' Uhr · '+termin.dauer+' Min'
-    for (const nr of termin.kreis) {
+    for (const nr of termin.kreis??[konto,partner.konto]) {
       const name=profile.get(nr)?.name??'Ehemaliges Mitglied'
       const zeile=document.createElement('li')
       zeile.append(bild(nr,name),name)
@@ -331,7 +343,14 @@ import {raumgeraete} from './raumgeraete.js'
   }
   function person(p) {
     if (ende) return
-    kachel(p)
+    const k=kachel(p)
+    if (direkt && p!==ich) {
+      k.classList.remove('klingelt')
+      gemeinsam=true
+      freiton?.()
+      melden('Verbunden')
+      alleinPruefen()
+    }
     netz(p.connectionQuality,p)
     beschriften()
   }
@@ -367,6 +386,7 @@ import {raumgeraete} from './raumgeraete.js'
   function weg(p) {
     for (const [spur,info] of spuren) if (info.p===p) entfernen(spur)
     loeschen(kacheln.get('kamera:'+p.identity))
+    if (direkt) alleinPruefen()
   }
   function stumm(info) {
     const medium=spuren.get(info.track)?.medium
@@ -440,7 +460,7 @@ import {raumgeraete} from './raumgeraete.js'
       probeStoppen(g)
       g.wahl.replaceChildren()
       g.wahl.parentElement.hidden=true
-      hinweis.textContent=g.titel+' nicht verfügbar. Prüfe das Gerät und die Berechtigung im Browser.'
+      hinweis.textContent=g.titel+' nicht verfügbar. Prüfe das Gerät und die Zugriffsrechte.'
     } finally {
       if (g.wartet===anfrage) {
         g.wartet=null
@@ -485,10 +505,30 @@ import {raumgeraete} from './raumgeraete.js'
     }
   }
   let ende=false
+  // Beim direkten Anruf wartet niemand allein im Raum. Eine kurze Frist überbrückt
+  // Verbindungsabbrüche und den Wechsel auf ein anderes Gerät.
+  let gemeinsam=false,teilgenommen=false,uebernommen=false,freiton,alleinUhr
+  function klingeln() {
+    if (ende || raum.remoteParticipants.size) return
+    kachel({identity:'mitglied-'+partner.konto,name:partner.name}).classList.add('klingelt')
+    freiton=klingelton(false)
+    anordnen()
+  }
+  function alleinPruefen() {
+    clearTimeout(alleinUhr)
+    if (ende || raum.remoteParticipants.size || !gemeinsam && termin.status==='klingelt') return
+    alleinUhr=setTimeout(()=>beenden(gemeinsam?partner.name+' ist nicht mehr verbunden.':partner.name+' konnte nicht beitreten.'),15000)
+  }
+  function anrufende(a) {
+    if (a.grund==='abgelehnt') return beenden(partner.name+' kann gerade nicht sprechen.','Anruf abgelehnt')
+    if (a.grund==='verpasst') return beenden(partner.name+(termin.von===konto?' hat nicht abgenommen.':' hat aufgelegt.'),
+      termin.von===konto?'Nicht erreicht':'Verpasster Anruf')
+    beenden(termin.titel)
+  }
   const anfragen=holen('anfragenliste'),anruflink=holen('anruflink')
   let empfangUhr
   async function einlassPruefen() {
-    if (ende || gast) return
+    if (ende || gast || direkt) return
     try {
       const {anfragen:liste}=await empfang('liste')
       if (ende) return
@@ -524,12 +564,17 @@ import {raumgeraete} from './raumgeraete.js'
     try {
       await navigator.clipboard.writeText(location.origin+location.pathname)
       melden('Link kopiert · Neue Gäste müssen Einlass anfragen.')
-    } catch { melden('Bitte kopiere die Adresse aus dem Browser.') }
+    } catch { melden('Der Anruflink konnte nicht kopiert werden. Bitte versuche es erneut.') }
   }
-  function beenden(meldung) {
+  function beenden(meldung,ueberschrift) {
     if (ende) return
     ende=true
     clearTimeout(empfangUhr)
+    clearTimeout(alleinUhr)
+    freiton?.()
+    // Auflegen beendet den direkten Anruf für beide. Ein übernommenes Gespräch läuft weiter.
+    if (teilgenommen && !uebernommen) void fetch(pfad+'/beenden',{method:'POST',headers,keepalive:true}).catch(()=>{})
+    if (ueberschrift) holen('abschluss').querySelector('h1').textContent=ueberschrift
     anfragen.hidden=anruflink.hidden=true
     zurueckziehen()
     clearTimeout(wechsel)
@@ -573,7 +618,13 @@ import {raumgeraete} from './raumgeraete.js'
       melden('Wieder verbunden')
       beschriften()
     })
-    .on(RoomEvent.Disconnected,()=>{
+    .on(RoomEvent.Disconnected,grund=>{
+      if (direkt && grund!==undefined) {
+        const {DUPLICATE_IDENTITY,ROOM_DELETED}=window.LivekitClient.DisconnectReason
+        uebernommen=grund===DUPLICATE_IDENTITY
+        if (uebernommen) return beenden('Du führst das Gespräch in einem anderen Fenster oder auf einem anderen Gerät weiter.','Anruf übernommen')
+        if (grund===ROOM_DELETED) return void laden().then(anrufende,()=>beenden(termin.titel))
+      }
       if (einstieg.hidden) beenden('Die Verbindung zum Anruf wurde beendet.')
     })
   holen('ton').onclick=()=>raum.startAudio()
@@ -587,13 +638,13 @@ import {raumgeraete} from './raumgeraete.js'
     const taste=holen(id)
     taste.onclick=async()=>{
       taste.disabled=true
-      try { await umschalten(); beschriften(); melden('Verbunden') }
-      catch { melden('Freigabe abgebrochen oder nicht möglich. Prüfe die Berechtigungen im Browser.') }
+      try { await umschalten(); beschriften(); melden(direkt && !gemeinsam?'Es klingelt …':'Verbunden') }
+      catch { melden('Freigabe abgebrochen oder nicht möglich. Prüfe die Zugriffsrechte.') }
       finally { taste.disabled=false }
     }
   }
-  const beginn=gast?0:termin.zeit-15*60000
-  const schluss=gast?termin.schluss:termin.zeit+(termin.dauer+15)*60000
+  const beginn=gast || direkt?0:termin.zeit-15*60000
+  const schluss=direkt?Infinity:gast?termin.schluss:termin.zeit+(termin.dauer+15)*60000
   const einlassEnde=schluss-15*60000
   let frist
   function bereit() {
@@ -612,6 +663,7 @@ import {raumgeraete} from './raumgeraete.js'
   beitreten.onclick=async()=>{
     if (verbindung || ende || beitreten.disabled) return
     verbindung=true
+    teilgenommen=direkt
     // Später erteilte Browserfreigaben dürfen beim Beitritt nichts mehr einschalten.
     for (const g of geraete) g.wartet=null
     aktualisieren()
@@ -625,35 +677,52 @@ import {raumgeraete} from './raumgeraete.js'
       if (ende) return raum.disconnect()
       einstieg.hidden=true
       document.body.classList.add('gespraech')
-      anruflink.hidden=gast
+      anruflink.hidden=gast || direkt
       void einlassPruefen()
       holen('raumtitel').hidden=holen('bereich').hidden=false
       holen('aufnahme').hidden=!raum.isRecording
       person(ich)
       raum.remoteParticipants.forEach(person)
+      if (direkt && termin.von===konto && termin.status==='klingelt') klingeln()
       beitreten.hidden=true
       holen('werkzeuge').hidden=false
       for (const g of geraete) holen(g.art==='video'?'kamera':'mikrofon').disabled=!!g.spur
       beschriften()
       anordnen()
       holen('teilen').hidden=!navigator.mediaDevices?.getDisplayMedia
-      melden('Verbunden · '+(url.startsWith('ws:')?'Lokaler Test':'LiveKit Cloud'))
+      melden(direkt?(gemeinsam?'Verbunden':'Es klingelt …'):'Verbunden · '+(url.startsWith('ws:')?'Lokaler Test':'LiveKit Cloud'))
+      let ausfall=0
+      // Den Stand schon prüfen, während der Browser noch nach dem Mikrofon fragt.
+      if (direkt) void gueltig()
       await Promise.all(geraete.map(uebernehmen))
       if (ende) return
+      if (sofort) {
+        await ich.setMicrophoneEnabled(true).catch(()=>{
+          if (!ende) melden('Dein Mikrofon ist aus. Prüfe die Berechtigung und schalte es unten ein.')
+        })
+        if (ende) return
+      }
       holen('mikrofon').disabled=holen('kamera').disabled=false
       if (document.activeElement===document.body) holen('mikrofon').focus()
       beschriften()
       // Ein kurzer Ausfall des Dienstes unterbricht das laufende Gespräch nicht.
       // Eine eindeutige Ablehnung beendet es sofort, fehlende Antworten nach einer Minute.
-      let ausfall=0
       async function gueltig() {
         if (ende) return
         let pause=15000
         try {
           const t=await laden(AbortSignal.timeout(10000))
-          if (t.folge!==termin.folge || t.abgesagt) return beenden('Der Termin wurde geändert oder ist beendet.')
+          if (direkt) {
+            if (ende) return
+            termin.status=t.status
+            if (t.status==='beendet') return anrufende(t)
+            if (t.status==='klingelt') pause=2000
+            else if (!gemeinsam && !alleinUhr) alleinPruefen()
+          } else if (t.folge!==termin.folge || t.abgesagt) return beenden('Der Termin wurde geändert oder ist beendet.')
           ausfall=0
         } catch (fehler) {
+          // Nach einem Neustart kennt der Dienst den Anruf nicht mehr. Das Gespräch läuft weiter.
+          if (direkt && gemeinsam && fehler.status===404) return
           ausfall||=Date.now()
           if ([401,403,404].includes(fehler.status) || Date.now()-ausfall>=60000) {
             return beenden('Der Zugang lässt sich nicht mehr bestätigen.')
@@ -663,17 +732,25 @@ import {raumgeraete} from './raumgeraete.js'
         if (Date.now()>=schluss) return beenden('Der Termin wurde geändert oder ist beendet.')
         setTimeout(gueltig,pause)
       }
-      gueltig()
+      if (!direkt) gueltig()
     } catch {
       if (ende) return
       if (einstieg.hidden) return beenden('Die Verbindung wurde unterbrochen.')
       if (gast) return beenden('Bitte öffne den Anruflink erneut und frage nach Einlass.')
+      if (direkt) {
+        // Der Anruf kann während des Beitritts abgelehnt oder beendet worden sein.
+        const stand=await laden().catch(()=>null)
+        if (ende) return
+        if (stand?.status==='beendet') return anrufende(stand)
+      }
       verbindung=false
       bereit()
-      holen('einlass').textContent='Verbindung fehlgeschlagen. Prüfe den Termin und versuche es erneut.'
+      holen('einlass').textContent='Verbindung fehlgeschlagen. '+(direkt?'Versuche es erneut.':'Prüfe den Termin und versuche es erneut.')
     }
   }
+  if (direkt && termin.status==='beendet') return anrufende(termin)
   melden('')
   einstieg.hidden=false
   bereit()
+  if (sofort) beitreten.click()
 })()

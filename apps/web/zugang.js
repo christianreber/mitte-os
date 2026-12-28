@@ -86,6 +86,7 @@ const {profil, teamnamen, mitgliedskonto, kontaktliste, kontoSeite, profilVerbin
     if (profil().testbetrieb && !profil().terminversand) return kontoinhalt('Benachrichtigungen',`
       <p>Der Testdienst verschickt keine E-Mails. Beide Dienste nutzen dasselbe Konto.</p>
       <a class="textlink" href="https://mitte.de/os/konto/benachrichtigungen">E-Mail-Einstellungen auf mitte.de ändern →</a>
+      ${systemhinweise.auswahlHtml()}
       ${zuletzt}`)
     return kontoinhalt('Benachrichtigungen',`
       <p class="leise">${profil().versand?'Wähle, welche Nachrichten du zusätzlich per E-Mail erhalten möchtest.':'E-Mail-Vorschau · Es werden keine E-Mails verschickt.'}</p>
@@ -98,6 +99,7 @@ const {profil, teamnamen, mitgliedskonto, kontaktliste, kontoSeite, profilVerbin
         <small id="vorschauhilfe">Bis zu 500 Zeichen. Name und Profilbild bleiben auch ohne Text sichtbar.</small>
         <span role="status" id="vorschauinfo"></span>
       </div>`:''}
+      ${systemhinweise.auswahlHtml()}
       ${zuletzt}`)
   }
   // Die Bestätigung ist ein eigenes Formular. Zugangsdaten gehören nie in die Profiländerung.
@@ -459,6 +461,7 @@ const {profil, teamnamen, mitgliedskonto, kontaktliste, kontoSeite, profilVerbin
     void anzeigen()
   }
   function profilVerbinden() {
+    systemhinweise.verbinden()
     const schalter=$('#mailvorschau')
     if (schalter) {
       schalter.onchange=async()=>{

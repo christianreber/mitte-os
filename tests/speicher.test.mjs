@@ -331,6 +331,28 @@ test('Die lokale Vorschau zeigt nur eigene Hinweise und versendet keine Nachrich
   const stand=await (await fetch(ort+'/api/stand',{headers:{cookie}})).json()
   assert.deepEqual(stand.profil.hinweise.map(h=>h.ziel),['nachrichten'])
   assert.deepEqual((await (await holen('/api/stand')).json()).profil.hinweise,[])
+
+  // Der Kurzabgleich liefert ungelesene Nachrichten und Posteingangs-Hinweise getrennt ohne Textinhalte.
+  const frageId=randomUUID()
+  const aktuell=await (await holen('/api/stand')).json()
+  aktuell.daten.fragen.push({
+    id:frageId,titel:'Hinweischeck',grund:'Hallo @Noa Beispiel, bitte ansehen.',person:konto.name,
+    zeit:Date.now(),entwurf:'',projekt:'',verlauf:[],beitraege:[],zustimmung:[]
+  })
+  assert.equal((await schreiben(aktuell.daten,aktuell.version)).status,200)
+  const kurz=await (await fetch(ort+'/api/stand?posteingang=1',{headers:{cookie}})).json()
+  assert.equal(kurz.konto,2)
+  assert.equal(kurz.post.length,1)
+  assert.deepEqual(kurz.hinweise.map(({art,ziel})=>({art,ziel})),[{art:'erwaehnung',ziel:'frage/'+frageId}])
+  assert.equal(JSON.stringify(kurz).includes('Hallo'),false)
+  assert.equal(JSON.stringify(kurz).includes('Nur ein Test'),false)
+  const gelesen=await fetch(ort+'/api/persoenlich',{
+    method:'PUT',headers:{cookie,origin:ort,'Content-Type':'application/json','X-Mitte-Profil':'2'},
+    body:JSON.stringify({art:'post',nummern:[kurz.hinweise[0].id]})
+  })
+  assert.equal(gelesen.status,200)
+  const danach=await (await fetch(ort+'/api/stand?posteingang=1',{headers:{cookie}})).json()
+  assert.deepEqual(danach.hinweise,[])
 })
 
 test('Die lokale Vorschau trennt Gruppenchats und Bilder auch beim Speichern anderer Konten',async t=>{

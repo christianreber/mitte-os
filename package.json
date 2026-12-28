@@ -10,7 +10,7 @@
     "staging": "node apps/staging/start.mjs",
     "sicherung:pruefen": "node apps/staging/wiederherstellen.mjs",
     "test:staging": "node --test tests/*.staging.mjs",
-    "test:browser": "node tests/browser.mjs && node tests/gemeinschaft.mjs && node tests/termine-browser.mjs && node tests/bewerbungen.mjs && node tests/dialog.mjs && node tests/passkey.mjs && node tests/mcp-browser.mjs",
+    "test:browser": "node tests/browser.mjs && node tests/gemeinschaft.mjs && node tests/termine-browser.mjs && node tests/anrufe-browser.mjs && node tests/bewerbungen.mjs && node tests/dialog.mjs && node tests/passkey.mjs && node tests/mcp-browser.mjs",
     "test": "node --test tests/*.test.mjs"
   },
   "dependencies": {

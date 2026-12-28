@@ -117,7 +117,7 @@ const gemeinsam = (() => {
     const kontakt = kontaktliste(konto.kontakt)
     const aktion = konto.konto === profil().id
       ? profilBearbeiten(icon('stift',16) + 'Mein Profil bearbeiten', 'zeile sekundaer')
-      : `<a class="zeile sekundaer" href="/os/${direkt(konto.name)}">${icon('post',16)}Nachricht schreiben</a>`
+      : `<div class="zeile">${anrufe.taste(konto.konto,konto.name)}<a class="zeile sekundaer" href="/os/${direkt(konto.name)}">${icon('post',16)}Nachricht schreiben</a></div>`
     return kopf(`<span class="zeile mitgliedsname">${bild(konto.name)}<span>${text(konto.name)}</span></span>`, aktion) +
       liste(angaben) + (kontakt.length ? abschnitt('Kontakt und Links') + liste(kontakt) : '')
   }
@@ -345,8 +345,14 @@ const gemeinsam = (() => {
   function gespraeche() {
     return nachrichtenregeln.gespraeche(profil(), daten.nachrichten, teamnamen(), weg())
   }
+  function offenesThema() {
+    if (document.hidden || typeof seite !== 'string') return
+    if (!['aufgabe','frage','entscheidung','projekt','wissen','feedback'].includes(seite) || !id || id==='neu') return
+    if (reiter==='bearbeiten' || (seite==='wissen' && reiter && reiter!=='kommentare')) return
+    return seite + '/' + id
+  }
   function lesestand() {
-    return nachrichtenregeln.lesestand(profil(), gespraeche(), document.hidden ? undefined : weg())
+    return nachrichtenregeln.lesestand(profil(), gespraeche(), document.hidden ? undefined : weg(), profil().hinweise, offenesThema())
   }
   function ungelesen() {
     return lesestand().post.length
@@ -358,9 +364,9 @@ const gemeinsam = (() => {
       .sort((a,b) => letzteZeit(b) - letzteZeit(a))
       .map(g => {
         const m = g.verlauf.at(-1)
-        const von = m.von === profil().name ? 'Du · ' : g.start ? m.von+' · ' : ''
+        const von = m.anruf ? '' : m.von === profil().name ? 'Du · ' : g.start ? m.von+' · ' : ''
         const bilder = g.start ? `<span class="teamfotos" role="img" aria-label="Gruppenchat">${g.an.slice(0,2).map(bild).join('')}</span>` : bild(g.name)
-        const kurz = beitraege.kurz(m.inhalt)
+        const kurz = m.anruf ? anruftext(m) : beitraege.kurz(m.inhalt)
         return `<a class="reihe gespraech" href="/os/${g.ziel}">
           ${bilder}
           <span class="beschreibung"><strong>${text(g.name)}</strong>
@@ -374,6 +380,8 @@ const gemeinsam = (() => {
       `<div class="liste">${reihen || '<p class="leer">Du hast noch keine Nachrichten.</p>'}</div>`
   }
 
+  const anruftext = m => m.von === profil().name ? 'Anruf nicht angenommen' : 'Verpasster Anruf'
+  const rueckruf = name => anrufe.taste(mitgliedskonto(name)?.konto,name).replace('Anrufen</button>','Zurückrufen</button>')
   function nachricht(m) {
     const zeit = new Date(m.zeit)
     const tag = zeit.toDateString() === new Date().toDateString() ? '' : datum(m.zeit) + ' · '
@@ -381,7 +389,8 @@ const gemeinsam = (() => {
     return `<div class="nachricht" data-verlauf-zeit="${Number(m.zeit)}" data-nachricht="${text(m.id||'')}">
       <div>
         ${profilverweis(m.von,m.von === profil().name ? 'Du' : text(m.von))} <time datetime="${zeit.toISOString()}">${tag}${uhr}</time>
-        ${m.umfrage && m.inhalt===m.umfrage.titel?'':beitraege.lesen(m.inhalt)}
+        ${m.anruf ? `<p class="anrufvermerk">${icon('telefon',15)}${anruftext(m)}</p>${m.von===profil().name?'':rueckruf(m.von)}` :
+          m.umfrage && m.inhalt===m.umfrage.titel?'':beitraege.lesen(m.inhalt)}
         ${umfragen.rahmen(m,'nachrichten/'+m.id)}
       </div>
     </div>`
@@ -422,7 +431,7 @@ const gemeinsam = (() => {
     </div><div class="gruppenhinweis" hidden>Im Gruppenchat sehen alle ausgewählten Personen die Antworten.</div>`
     const feld = `<textarea name="inhalt" aria-label="${g ? 'Nachricht an '+text(g.name) : 'Nachricht'}" placeholder="Nachricht schreiben …" rows="1" required>${text(eingabe.inhalt || '')}</textarea>`
     const senden = `<button type="submit" class="primaer" aria-label="Senden" title="Senden (⌘ oder Strg + Eingabe)" ${eingabe.inhalt?.trim() && (g || eingabe.an?.length && !eingabe.suche?.trim())?'':'disabled'}>${icon('hoch',17)}</button>`
-    return kopf(g ? text(g.name) : 'Neue Nachricht', g ? '' : knopf('nachricht-abbrechen','Abbrechen','','weiter')) +
+    return kopf(g ? text(g.name) : 'Neue Nachricht', g ? (g.start ? '' : anrufe.taste(mitgliedskonto(g.name)?.konto,g.name)) : knopf('nachricht-abbrechen','Abbrechen','','weiter')) +
       `<div class="unterhaltung">
         ${g?.start ? gruppeZeigen(g) : ''}
         ${g ? `<div id="nachrichtenverlauf" role="log" aria-label="Verlauf" tabindex="0">${g.verlauf.map(nachricht).join('') || '<p class="leer">Schreibe die erste Nachricht.</p>'}${termine.verlauf('chat',g.verlauf.find(m=>m.id)?.id)}</div>` : ''}

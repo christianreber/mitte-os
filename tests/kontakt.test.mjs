@@ -63,6 +63,10 @@ test('Das Mitgliedsprofil zeigt nur ausgefüllte Angaben und gibt sie sicher aus
   assert.match(seite,/href="mailto:kai%2Ba@example\.org"/)
   assert.match(seite,/href="https:\/\/github\.com\/kai" rel="noreferrer">github\.com\/kai</)
   assert.match(seite,/Nachricht schreiben/)
+  assert.doesNotMatch(seite,/data-aktion="anrufen"/)
+  // Erst mit eingerichtetem Videodienst gibt es den Knopf, nie für das eigene Profil.
+  ausfuehren("profil().konferenz='cloud'")
+  assert.match(ausfuehren('gemeinsam.mitglieder()'),/data-aktion="anrufen" data-wert="2"\s+aria-label="Kai &lt;b&gt; anrufen"/)
   assert.doesNotMatch(seite,/href="javascript|<script>|Kai <b>|Instagram|LinkedIn|Profil bearbeiten/)
 
   oeffnen('mitglieder/1')

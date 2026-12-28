@@ -19,7 +19,7 @@
 ### Was fehlt nach einer Wiederherstellung?
 
 - **Anmeldung und Freigaben.** Passwörter, zweite Faktoren, Passkeys, Einmalcodes, Sitzungen, Einladungslinks und MCP-Verbindungen fehlen im Export. Die Kontodaten enthalten die Zuordnung zum bisherigen Anmeldedienst. Geht auch dieser verloren, müssen Mitglieder nach Identitätsprüfung einen neuen Zugang und einen neuen zweiten Faktor erhalten. [Passkeys](passkeys.md) und Verbindungen zu KI-Apps neu einrichten.
-- **Vorübergehende Daten.** Online-Anzeige, Einlassanfragen, Ton, Bild und Chat aus Videoanrufen, befristete Bewerbungsentwürfe aus KI-Apps, eingegangene Originalmails mit Kalenderantworten und [Prüfkopien von Uploads](virenpruefung.md) sind vom Export ausgenommen. Bereits verarbeitete Kalenderantworten bleiben im Termin erhalten.
+- **Vorübergehende Daten.** Online-Anzeige, Einlassanfragen, direkte Anrufe, Ton, Bild und Chat aus Videoanrufen, befristete Bewerbungsentwürfe aus KI-Apps, eingegangene Originalmails mit Kalenderantworten und [Prüfkopien von Uploads](virenpruefung.md) sind vom Export ausgenommen. Verpasste Anrufe stehen als private Nachricht in der Datenbank. Bereits verarbeitete Kalenderantworten bleiben im Termin erhalten.
 - **Betrieb.** Betriebsprotokolle, E-Mail-Postfächer und die öffentliche Aufrufstatistik sind nicht enthalten. Konfiguration und Zugangsdaten gesondert im freigegebenen Passwortmanager verwalten. Der Quellcode liegt in den beiden Git-Repositories.
 
 ## Ablauf und Kontrolle

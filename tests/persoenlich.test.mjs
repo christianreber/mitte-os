@@ -80,6 +80,7 @@ test('v0.3 ist veröffentlicht und nennt die Beiträge zu beiden Desktop-Apps',(
   const [aktuell,vorschau]=ausfuehren('neuigkeiten()').split('</section>')
   assert.equal(ausfuehren('aktuelleVersion'),'0.4')
   assert.match(aktuell,/MITTE Video/)
+  assert.ok(aktuell.includes('src="https://www.youtube-nocookie.com/embed/1PHm21A-qi4?'))
   assert.match(vorschau,/<h2>v0\.3/)
   assert.doesNotMatch(vorschau,/In Entwicklung/)
   assert.match(vorschau,/signierte Installationsprogramm für Windows[\s\S]*pull\/49"[\s\S]*commit\/ddc5ab4/)

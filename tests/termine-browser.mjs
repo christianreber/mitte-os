@@ -64,6 +64,19 @@ try {
   await kim.waitForSelector('.termin-detail .termin-beitritt')
   assert.equal(await kim.locator('h1').innerText(),'Videoraum ausprobieren')
   assert.equal(await kim.locator('.termin-detail .termin-beitritt').getAttribute('href'),raum)
+  assert.equal(await kim.locator('a[href$="#browser"],[data-anruflink]').count(),0)
+  // Ältere Desktop-Apps können den Raum noch nicht in einem eigenen Fenster öffnen.
+  const alteApp=await kim.context().newPage()
+  await alteApp.addInitScript(()=>{
+    Object.defineProperty(navigator,'userAgent',{value:'Electron/40'})
+    Object.defineProperty(navigator,'clipboard',{value:{writeText:async wert=>{ window.kopiert=wert }}})
+  })
+  await alteApp.goto(kim.url())
+  await alteApp.getByRole('button',{name:'Anruflink für den Browser kopieren'}).click({timeout:5000})
+  assert.equal(await alteApp.evaluate(()=>window.kopiert),basis+raum)
+  assert.equal(await alteApp.locator('.termin-detail .termin-beitritt').count(),0)
+  assert.ok(!(await alteApp.locator('.termin-detail').innerText()).includes(raum))
+  await alteApp.close()
   assert.equal(await kim.locator('[data-absagen]').isVisible(),true)
   const anruf=await kim.context().newPage()
   anruf.setDefaultTimeout(5000)
@@ -98,8 +111,11 @@ try {
     }
     window.LivekitClient={Room,createLocalTracks,RoomEvent:new Proxy({},{get:(_,name)=>name}),Track:{Kind:{Audio:'audio'},Source:{ScreenShare:'teilen'}}}
   `}))
+  const aktivitaet=anruf.waitForResponse(r=>r.url()===basis+'/api/anwesenheit' && r.request().method()==='PUT')
   await anruf.goto(basis+raum)
   await anruf.waitForSelector('#einstieg')
+  assert.ok((await aktivitaet).ok())
+  assert.equal(await anruf.locator('#anwesend').count(),0)
   assert.deepEqual(await anruf.locator('#personen li').allTextContents().then(l=>l.map(t=>t.replace(/^(KB|MB)/,''))),
     ['Kim Beispiel(du)','Max Beispiel'])
   assert.equal(await anruf.locator('#personen img').count(),2)
@@ -122,10 +138,7 @@ try {
   assert.ok(await anruf.evaluate(()=>!window.geteilt && !window.testRaum))
   await anruf.press('#beitreten','Enter')
   await anruf.waitForSelector('#werkzeuge')
-  const [mitglieder]=await Promise.all([anruf.waitForEvent('popup'),anruf.click('a#anwesend')])
-  await mitglieder.locator('.onlinefenster[open]').waitFor()
-  assert.equal(new URL(mitglieder.url()).pathname,'/os/mitglieder')
-  await mitglieder.close()
+  assert.equal(await anruf.locator('#anwesend').count(),0)
   assert.ok(await anruf.isVisible('#werkzeuge'))
   assert.ok(await anruf.evaluate(()=>window.geteilt===window.probe))
   await anruf.evaluate(()=>window.testRaum.ereignisse.ActiveSpeakersChanged([window.testRaum.localParticipant]))

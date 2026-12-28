@@ -1,0 +1,111 @@
+/* Schwebende Suche auf der aktuellen Seite, abgestimmt auf die Desktop-Suchleiste. */
+#seitensuche {
+  position: fixed;
+  top: 8px;
+  right: 16px;
+  z-index: 30;
+  width: min(352px, calc(100vw - 24px));
+  height: 42px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 6px 0 11px;
+  background: var(--eingabe, #fffefa);
+  color: var(--schrift, #191919);
+  border: 1px solid #0000001f;
+  border-radius: 12px;
+  box-shadow: 0 6px 20px #221e1e1a, 0 1px 3px #221e1e12;
+  font-synthesis-weight: none;
+  user-select: none;
+}
+#seitensuche:has(#seitensuche-feld:focus) { border-color: var(--fokus, #2874cd) }
+#seitensuche .lupe {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin-right: 6px;
+  color: var(--leise, #606060);
+}
+#seitensuche-feld {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  outline: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  user-select: text;
+}
+#seitensuche-feld::placeholder { color: var(--leise, #606060); opacity: .85 }
+#seitensuche-stand {
+  flex: none;
+  font-size: 12px;
+  color: var(--leise, #606060);
+  font-variant-numeric: tabular-nums;
+  padding: 0 6px;
+  white-space: nowrap;
+}
+#seitensuche-stand:empty { display: none }
+#seitensuche.leer #seitensuche-stand { color: var(--mitteilung, #db2b26) }
+#seitensuche .trenner {
+  flex: none;
+  width: 1px;
+  height: 18px;
+  margin: 0 2px;
+  background: var(--linie, #0000001a);
+}
+#seitensuche button {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: #494640;
+  display: grid;
+  place-items: center;
+}
+#seitensuche button:hover:enabled { background: var(--hover, #0000000a); color: var(--schrift, #191919) }
+#seitensuche button:active:enabled { background: var(--aktiv, #00000010); transform: none }
+#seitensuche button:disabled { opacity: .35; cursor: default }
+#seitensuche button:focus-visible { outline: 2px solid var(--fokus, #2874cd); outline-offset: -2px }
+#seitensuche svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.65;
+  width: 15px;
+  height: 15px;
+}
+/* In mehrzeilig gekürzten Titeln zeichnet Safari keine Suchmarkierungen.
+   Während der Suche bleiben auch Treffer jenseits der letzten Zeile sichtbar. */
+body:has(> #seitensuche:not([hidden]) > #seitensuche-feld:not(:placeholder-shown)) #seite .beschreibung strong {
+  display: block;
+}
+::highlight(mitte-suche) {
+  background-color: #fde68a;
+  color: #191919;
+}
+::highlight(mitte-suche-aktiv) {
+  background-color: #f59e0b;
+  color: #191919;
+}
+@media (max-width: 600px) {
+  #seitensuche {
+    top: calc(var(--oben, 52px) + 6px);
+    right: 12px;
+    width: calc(100vw - 24px);
+  }
+  #seitensuche-feld { font-size: 16px }
+}
+@media (forced-colors: active) {
+  #seitensuche { border: 1px solid CanvasText; box-shadow: none }
+  #seitensuche button:focus-visible { outline: 2px solid Highlight }
+  ::highlight(mitte-suche), ::highlight(mitte-suche-aktiv) {
+    background-color: Highlight;
+    color: HighlightText;
+  }
+}

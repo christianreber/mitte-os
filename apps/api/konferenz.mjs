@@ -17,14 +17,14 @@ export async function einlass(t,profil,zugang,jetzt=Date.now()) {
   if (!zugang || !t.kreis.includes(profil.id) || !offen(t,jetzt)) {
     throw Object.assign(new Error('Der Raum ist geschlossen.'),{status:403})
   }
-  return zugangskarte(t,profil,zugang,120)
+  return zugangskarte(raumname(t,zugang),profil,zugang,120)
 }
 
-async function zugangskarte(t,profil,zugang,ttl) {
+export async function zugangskarte(raum,profil,zugang,ttl) {
   const karte=new AccessToken(zugang.key,zugang.secret,{
     identity:'mitglied-'+profil.id,name:profil.name,ttl
   })
-  karte.addGrant({roomJoin:true,room:raumname(t,zugang),canPublish:true,
+  karte.addGrant({roomJoin:true,room:raum,canPublish:true,
     canSubscribe:true,canPublishData:true,canPublishSources:[TrackSource.CAMERA,TrackSource.MICROPHONE,TrackSource.SCREEN_SHARE,TrackSource.SCREEN_SHARE_AUDIO]})
   return {url:zugang.url,token:await karte.toJwt()}
 }
@@ -100,7 +100,7 @@ export function wartebereich(zugang,lesen,dienst) {
       pruefe(a.status==='erlaubt' && a.bis>Date.now() && anfragen.has(a.anfrage),403)
       a.status='verbunden'
       a.bis=Date.now()+verbindungsfrist
-      return zugangskarte(t,profil,zugang,30)
+      return zugangskarte(raumname(t,zugang),profil,zugang,30)
     }
     pruefe(aktion==='status',400)
     if (a.status==='verbunden') a.bis=Date.now()+verbindungsfrist
@@ -132,10 +132,10 @@ export function wartebereich(zugang,lesen,dienst) {
 }
 
 // Der Raum braucht weder die E-Mail-Adressen noch die übrigen Profildaten.
-export function raumseite(vorlage,konto,personen) {
+export function raumseite(vorlage,konto,personen,direkt=false) {
   const profile=personen.map(({konto,name,foto})=>({konto,name,foto}))
   return vorlage.toString().replace('data-konto=""',()=>
-    'data-konto="'+konto+'" data-profile="'+encodeURIComponent(JSON.stringify(profile))+'"')
+    'data-konto="'+konto+'" data-profile="'+encodeURIComponent(JSON.stringify(profile))+'"'+(direkt?' data-anruf':''))
 }
 
 export function konferenzKopf(antwort,zugang) {

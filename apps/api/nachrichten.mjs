@@ -7,8 +7,11 @@ const person=z.string().min(1).max(48)
 export const nachricht=z.strictObject({
   id:z.uuid().optional(),umfrage:umfrage.optional(),an:z.union([person,z.array(person).min(2)]),von:person,
   zeit:z.number().int().positive().max(8640000000000000),
-  inhalt:z.string().min(1).max(100000),gelesen:z.array(person).max(1)
+  inhalt:z.string().min(1).max(100000),anruf:z.literal('verpasst').optional(),gelesen:z.array(person).max(1)
 })
+
+// Nur der Dienst legt diese Nachricht an. Ältere Fassungen und KI-Apps zeigen den Text.
+export const verpassterAnruf=(id,von,an,zeit)=>({id,an,von,zeit,inhalt:'Verpasster Anruf',anruf:'verpasst',gelesen:[]})
 
 export const empfaenger=m=>Array.isArray(m.an)?m.an:[m.an]
 export const beteiligt=(m,ich)=>m.von===ich || empfaenger(m).includes(ich)
@@ -16,7 +19,7 @@ export const beteiligt=(m,ich)=>m.von===ich || empfaenger(m).includes(ich)
 export function neueNachrichtGueltig(m,ich,konten) {
   const an=empfaenger(m)
   const aktiv=new Set(konten.filter(k=>k.status==='aktiv').map(k=>k.name))
-  return m.von===ich && !m.gelesen.length && !!m.inhalt.trim() && (!!m.id || an.length===1) &&
+  return m.von===ich && !m.anruf && !m.gelesen.length && !!m.inhalt.trim() && (!!m.id || an.length===1) &&
     new Set(an).size===an.length && an.every(n=>n!==ich && aktiv.has(n))
 }
 

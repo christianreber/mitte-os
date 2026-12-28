@@ -21,16 +21,7 @@ function erwaehnteStellen(hinweise) {
   return [...new Set(hinweise.filter(h=>h.art==='erwaehnung').map(kommentarNummer))].sort((a,b)=>a-b)
 }
 function istNeu(h) {
-  if (h.art==='direkt' || persoenlich().post?.includes(h.id)) return false
-  // Nur vor der Umstellung war auch der Lesefortschritt eine Bestätigung.
-  // Eine spätere Erwähnung im selben Beitrag bleibt ein eigener Hinweis.
-  if (h.art==='antwort' || h.art==='diskussion') {
-    const [bereich,kennung]=postThema(h.ziel).split('/')
-    const alt=persoenlich().frueherGelesen??persoenlich().gelesen
-    const gelesen=bereich==='frage' && alt?.[kennung]
-    if (gelesen && (h.art==='diskussion' || gelesen>=(kommentarNummer(h)||Infinity))) return false
-  }
-  return true
+  return nachrichtenregeln.istNeuHinweis(profil(),h)
 }
 const neuePost=()=>imPosteingang().filter(istNeu)
 let ausstehend=0
@@ -52,6 +43,7 @@ async function persoenlichSpeichern(befehl) {
       // Lesestatus darf weder ein offenes Formular noch den Scrollpunkt verändern.
       if (['start','fragen','abgeschlossen','gespeichert'].includes(seite)) zeichnen()
       else leiste()
+      systemhinweise.abgleichen(gemeinsam.lesestand())
     }
     return true
   } catch {

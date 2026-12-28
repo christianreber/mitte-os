@@ -611,7 +611,9 @@ test('Gruppennachrichten, Bilder und E-Mails sind auf die gewählte Runde beschr
   }
   const kurz='/api/stand?posteingang=1'
   const eingang=await (await c(kurz)).json()
-  assert.deepEqual(Object.keys(eingang).sort(),['konto','post','privat','version'])
+  assert.deepEqual(Object.keys(eingang).sort(),['hinweise','konto','post','privat','version'])
+  assert.deepEqual(eingang.hinweise,[])
+  assert.equal((await browser()(kurz)).status,401)
   assert.deepEqual(eingang.post,[{id:m.id,ziel:'nachrichten/gruppe-'+m.id}])
   assert.deepEqual((await (await a(kurz)).json()).post,[])
   assert.deepEqual((await (await b(kurz)).json()).post,[])
@@ -1096,7 +1098,12 @@ test('Artikel benachrichtigen pro Fassung nur neu erwähnte Mitglieder mit einem
   const ziel='wissen/'+artikel.id
   await speichern('Bitte prüfen, [@Kai](/os/mitglieder/2) und @Kai. Beispiel: `@Lea`')
   assert.deepEqual(post.map(m=>m.mail),[zweite])
-  assert.equal((await lesen(b)).profil.hinweise[0].ziel,ziel)
+  const hinweis=(await lesen(b)).profil.hinweise[0]
+  assert.equal(hinweis.ziel,ziel)
+  const kurz='/api/stand?posteingang=1'
+  const {hinweise}=await (await b(kurz)).json()
+  assert.deepEqual(hinweise,[{id:hinweis.id,art:'erwaehnung',ziel}])
+  assert.deepEqual((await (await c(kurz)).json()).hinweise,[])
   assert.ok(post[0].text.includes('/os/'+ziel))
   assert.equal((await lesen(c)).profil.hinweise.length,0)
   await speichern('Danke @Kai. Siehe [@Lea](/os/wissen/'+artikel.id+').')

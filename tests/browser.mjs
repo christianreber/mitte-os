@@ -45,7 +45,8 @@ try {
   for (const [name,nr] of [['Kim',1],['Kai',2]]) {
     const mail=name.toLowerCase()+'@example.org'
     await pool.query('INSERT INTO mitte.konto(mail,verwaltung) VALUES($1,$2)',[mail,nr===1])
-    const p=await browser.newPage()
+    const kontext=await browser.newContext()
+    const p=await kontext.newPage()
     seiten.push(p)
     p.setDefaultTimeout(4500)
     await p.addInitScript(()=>document.addEventListener('securitypolicyviolation',e=>{throw new Error('Verstoß gegen '+e.violatedDirective)}))
@@ -1122,6 +1123,16 @@ try {
   const freieAufgabe=a.getByRole('button',{name:/Person auswählen und starten · Zuweisung testen/})
   for (const width of [320,1280]) {
     await a.setViewportSize({width,height:800})
+    const anfaenge=await a.locator('#seite').evaluate(seite=>{
+      const beispiele=[5,108,1000].map(nummer=>({...aufgaben[0],nummer}))
+      seite.insertAdjacentHTML('beforeend',aufgabenliste(beispiele))
+      const liste=seite.lastElementChild
+      const links=[...liste.querySelectorAll('.vorgang strong')].map(el=>el.getBoundingClientRect().left)
+      liste.remove()
+      return links
+    })
+    assert.equal(anfaenge.length,3)
+    assert.equal(new Set(anfaenge).size,1,'Aufgabentitel beginnen bei '+width+' Pixeln bündig')
     await freieAufgabe.press('Enter')
     assert.ok(await startdialog.evaluate(el=>el.scrollWidth<=el.clientWidth))
     assert.ok(await startdialog.locator('[type=submit]').isDisabled())
@@ -1142,6 +1153,7 @@ try {
   assert.equal(await zustandPerson.inputValue(),'Kai')
   console.log('Zuständigkeit in Entwurf, Detailansicht und Liste geprüft')
   await roadmapPruefen(a,weg,absenden)
+  await seitensuchePruefen(a,weg)
   await weg(a,'nachrichten/neu')
   // Nur im Browser ergänzen. Beim nächsten Seitenaufruf verschwinden die Testprofile.
   await a.evaluate(()=>{
@@ -1163,6 +1175,226 @@ try {
     return [stil.fontSynthesisWeight,stil.fontWeight]
   })
   assert.deepEqual(schrift,['none','460'])
+
+  // Optionale Systembenachrichtigungen im Browser (getrennt für Nachrichten und Posteingang, ohne doppelte Meldungen in zwei Tabs).
+  const benachrichtigungSimulieren=async (seite,erlaubnis)=>{
+    await seite.addInitScript(wert=>{
+      window.__meldungen=[]
+      window.__erlaubnis=wert
+      window.__naechsteErlaubnis='granted'
+      class TestNotification {
+        constructor(title,optionen={}) {
+          this.title=title
+          this.body=optionen.body
+          this.tag=optionen.tag
+          this.closed=false
+          window.__meldungen.push(this)
+        }
+        close() { this.closed=true }
+        static get permission() { return window.__erlaubnis }
+        static async requestPermission() {
+          window.__erlaubnis=window.__naechsteErlaubnis
+          return window.__erlaubnis
+        }
+      }
+      Object.defineProperty(window,'Notification',{value:TestNotification,configurable:true})
+    },erlaubnis)
+  }
+  const zwischenspeicher=()=>b.evaluate(()=>Object.keys(localStorage).filter(k=>/^mitte-systemhinweise-(gesehen|abruf)-/.test(k)))
+  assert.deepEqual(await zwischenspeicher(),[])
+  await benachrichtigungSimulieren(b,'default')
+  await weg(b,'konto/benachrichtigungen')
+  await b.evaluate(()=>{ window.__naechsteErlaubnis='denied' })
+  await b.locator('#system-posteingang').click()
+  assert.equal(await b.locator('#system-posteingang').isChecked(),false)
+  assert.match(await b.locator('#systemstatus').innerText(),/blockiert/)
+  await b.evaluate(()=>{ window.__erlaubnis='default'; window.__naechsteErlaubnis='granted' })
+  // Ein blockierter Schreibzugriff darf weder Erfolg melden noch den Schalter setzen.
+  await b.evaluate(()=>{
+    const schreiben=Storage.prototype.setItem
+    Storage.prototype.setItem=function(key,wert) {
+      if (key==='mitte-systemhinweise-'+profil().id) throw new DOMException('Speicher voll','QuotaExceededError')
+      schreiben.call(this,key,wert)
+    }
+    window.speicherFreigeben=()=>{ Storage.prototype.setItem=schreiben }
+  })
+  await b.locator('#system-posteingang').click()
+  assert.equal(await b.locator('#system-posteingang').isChecked(),false)
+  assert.match(await b.locator('#systemstatus').innerText(),/nicht gespeichert/)
+  await b.evaluate(()=>window.speicherFreigeben())
+  await b.locator('#system-posteingang').focus()
+  await b.keyboard.press('Space')
+  assert.equal(await b.locator('#system-posteingang').isChecked(),true)
+  assert.equal(await b.locator('#system-nachrichten').isChecked(),false)
+  assert.equal(await b.locator('#systemstatus').innerText(),'Aktiviert')
+
+  const sperreAbwarten=tab=>tab.evaluate(()=>navigator.locks.request('mitte-systemhinweise-'+profil().id,()=>{}))
+  const neuerTab=async()=>{
+    const tab=await b.context().newPage()
+    await benachrichtigungSimulieren(tab,'granted')
+    await weg(tab,'aufgaben')
+    await sperreAbwarten(tab)
+    assert.equal(await tab.evaluate(()=>window.__meldungen.length),0)
+    return tab
+  }
+  const pausieren=async tab=>{
+    await tab.waitForFunction(()=>!liest && !ausstehend)
+    await tab.evaluate(()=>clearTimeout(timer))
+  }
+  const b2=await neuerTab()
+  await Promise.all([b,b2].map(pausieren))
+  await eintragen(a,'frage/neu','fragen-editor',{titel:'Hinweisprüfung',grund:'Hallo @Kai, bitte kurz prüfen.'})
+  await a.waitForURL(url=>url.pathname.startsWith('/os/frage/') && url.pathname!=='/os/frage/neu')
+  const diskussionUrl=new URL(a.url()).pathname
+  // Der Anfangsbestand eines später geöffneten Tabs darf die Meldung in beiden laufenden Tabs nicht unterdrücken.
+  const nachErwaehnung=await neuerTab()
+  await nachErwaehnung.close()
+
+  // Beide Tabs müssen den neuen Stand verarbeitet haben, bevor wir die Meldungen zählen.
+  const abgleichen=async (tab,stand)=>{
+    await tab.evaluate(()=>planen(0))
+    await tab.waitForFunction(v=>version>=v,stand)
+    await sperreAbwarten(tab)
+  }
+  const versionLesen=async()=>Number((await pool.query('SELECT version FROM mitte.stand')).rows[0].version)
+  const nachFrage=await versionLesen()
+  await Promise.all([b,b2].map(tab=>abgleichen(tab,nachFrage)))
+  const bMeldungen=await b.evaluate(()=>window.__meldungen.map(m=>({title:m.title,body:m.body})))
+  const b2Meldungen=await b2.evaluate(()=>window.__meldungen.map(m=>({title:m.title,body:m.body})))
+  assert.equal(bMeldungen.length+b2Meldungen.length,1,'Zwei Tabs erzeugen genau eine Systembenachrichtigung')
+  const treffer=bMeldungen[0]||b2Meldungen[0]
+  assert.equal(treffer.title,'MITTE OS')
+  assert.equal(treffer.body,'Du wurdest erwähnt')
+  const melder=bMeldungen.length?b:b2
+  await melder.evaluate(()=>window.__meldungen[0].onclick?.())
+  await melder.waitForURL(ort+diskussionUrl)
+
+  // Direktnachrichten bleiben still, solange nur der Posteingang eingeschaltet ist.
+  await weg(a,'nachrichten/mitglied-Kai')
+  await a.fill('#direktnachricht textarea','Stille Nachricht ohne Schalter')
+  const stilleAntwort=a.waitForResponse(r=>speichert(r))
+  await a.click('#direktnachricht [type=submit]')
+  assert.equal((await stilleAntwort).status(),200)
+  const nachNachricht=await versionLesen()
+  await Promise.all([b,b2].map(tab=>abgleichen(tab,nachNachricht)))
+  assert.deepEqual(await b.evaluate(()=>JSON.parse(localStorage.getItem('mitte-systemhinweise-gesehen-'+profil().id)).nachrichten),[])
+  assert.equal((await b.evaluate(()=>window.__meldungen.length))+(await b2.evaluate(()=>window.__meldungen.length)),1)
+
+  // Jetzt getrennt Direktnachrichten einschalten.
+  await b2.close()
+  await b.evaluate(()=>navigieren('konto/benachrichtigungen'))
+  await b.locator('#system-nachrichten').check()
+  // Ein neuer Tab sieht die Nachricht als Anfangsbestand vor dem nächsten Abgleich im ersten Tab.
+  await pausieren(b)
+  await a.fill('#direktnachricht textarea','Aktive Browser-Meldung')
+  const aktiveAntwort=a.waitForResponse(r=>speichert(r))
+  await a.click('#direktnachricht [type=submit]')
+  assert.equal((await aktiveAntwort).status(),200)
+  const spaeter=await neuerTab()
+  await abgleichen(b,await versionLesen())
+  assert.equal(await b.evaluate(()=>window.__meldungen.filter(m=>m.body==='Eine neue Nachricht').length),1)
+  await spaeter.close()
+  // Ein Klick auf eine Mitteilung schützt angezeigte Wiederherstellungscodes und übernimmt bei konkurrierenden Klicks nur den letzten.
+  await b.evaluate(()=>{
+    navigieren('konto/sicherheit')
+  })
+  await b.waitForSelector('#nachweis',{state:'attached'})
+  await b.evaluate(()=>{
+    document.querySelector('#nachweis').innerHTML='<section><strong>Jetzt sicher aufbewahren</strong><pre>CODE-1234</pre></section>'
+    return systemhinweise.oeffnen('start',profil().id,version)
+  })
+  assert.equal(new URL(b.url()).pathname,'/os/konto/sicherheit')
+  assert.match(await b.locator('#meldung').innerText(),/Codes/)
+  await b.evaluate(()=>{ document.querySelector('#nachweis').textContent='' })
+  // Das Formular vor den Codes ist ebenfalls geschützt, enthält aber noch nichts zum Sichern.
+  await b.locator('[data-weg=codes]').click()
+  await b.locator('#nachweis [name=password]').waitFor()
+  await b.evaluate(()=>systemhinweise.oeffnen('start',profil().id,version))
+  assert.equal(new URL(b.url()).pathname,'/os/konto/sicherheit')
+  assert.match(await b.locator('#meldung').innerText(),/schließe zuerst deine Eingabe ab/)
+  await b.locator('#nachweis').getByRole('button',{name:'Abbrechen'}).click()
+  // Auch offene Termin- und Umfragedialoge behalten ihre Eingaben.
+  for (const art of ['termin-dialog','umfragedialog']) {
+    await b.evaluate(async art=>{
+      const fenster=document.createElement('dialog')
+      fenster.className=art
+      document.body.append(fenster)
+      fenster.showModal()
+      $('#meldung').textContent=''
+      await systemhinweise.oeffnen('start',profil().id,version)
+      fenster.remove()
+    },art)
+    assert.equal(new URL(b.url()).pathname,'/os/konto/sicherheit',art)
+    assert.match(await b.locator('#meldung').innerText(),/schließe zuerst deine Eingabe ab/)
+  }
+  await b.evaluate(()=>{
+    Object.defineProperty(document,'hidden',{value:true,configurable:true})
+    void systemhinweise.oeffnen('aufgaben',profil().id,version)
+    void systemhinweise.oeffnen('nachrichten',profil().id,version)
+    delete document.hidden
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  await b.waitForURL(ort+'/os/nachrichten')
+  await b.evaluate(()=>navigieren('konto/benachrichtigungen'))
+  await b.waitForSelector('#system-nachrichten')
+  assert.ok((await zwischenspeicher()).length>0)
+  await b.locator('#system-posteingang').uncheck()
+  await b.locator('#system-nachrichten').uncheck()
+  assert.deepEqual(await zwischenspeicher(),[])
+  await b.locator('#system-nachrichten').check()
+  assert.ok((await zwischenspeicher()).length>0)
+
+  // Der eigene Abgleich vor dem Ausblenden verzögert den ersten Abruf im Hintergrund nicht. Der eines anderen Tabs schon.
+  await pausieren(b)
+  const imHintergrund=fremd=>b.evaluate(async fremd=>{
+    const spaeter=window.setTimeout,holen=window.fetch
+    const fristen=[]
+    let abrufe=0
+    window.setTimeout=(arbeit,ms,...rest)=>{
+      if (ms===5000||ms===15000) fristen.push(ms)
+      return spaeter(arbeit,ms===5000?20:ms,...rest)
+    }
+    window.fetch=(adresse,...rest)=>{
+      if (String(adresse).startsWith('/api/stand?posteingang=1')) abrufe++
+      return holen(adresse,...rest)
+    }
+    try {
+      systemhinweise.abgleichen(gemeinsam.lesestand())
+      if (fremd) localStorage.setItem('mitte-systemhinweise-abruf-'+profil().id,String(Date.now()-1000))
+      Object.defineProperty(document,'hidden',{value:true,configurable:true})
+      document.dispatchEvent(new Event('visibilitychange'))
+      for (let i=0;i<100 && fristen.length<2;i++) await new Promise(fertig=>spaeter(fertig,20))
+      return {abrufe,fristen}
+    } finally {
+      window.setTimeout=spaeter
+      window.fetch=holen
+      delete document.hidden
+      document.dispatchEvent(new Event('visibilitychange'))
+    }
+  },fremd)
+  assert.deepEqual(await imHintergrund(false),{abrufe:1,fristen:[5000,15000]})
+  await pausieren(b)
+  assert.deepEqual(await imHintergrund(true),{abrufe:0,fristen:[5000,15000]})
+
+  // Endet die Sitzung während der Berechtigungsabfrage, bleibt die Einstellung unverändert.
+  const abfrage=await b.context().newPage()
+  await benachrichtigungSimulieren(abfrage,'default')
+  await weg(abfrage,'konto/benachrichtigungen')
+  await abfrage.evaluate(()=>{
+    Notification.requestPermission=()=>new Promise(fertig=>{ window.__antworten=fertig })
+  })
+  await abfrage.locator('#system-posteingang').click()
+  await abfrage.waitForFunction(()=>!!window.__antworten)
+  await Promise.all([abfrage.waitForURL(ort+'/os/'),abfrage.evaluate(()=>{
+    window.__erlaubnis='granted'
+    zurStartseite()
+    window.__antworten('granted')
+  })])
+  await abfrage.waitForSelector('#profilknopf')
+  assert.deepEqual(await b.evaluate(()=>JSON.parse(localStorage.getItem('mitte-systemhinweise-'+profil().id))),{nachrichten:true,posteingang:false})
+  await abfrage.close()
+  console.log('Systembenachrichtigungen im Browser (Rechte, Posteingang, Nachrichten, zwei Tabs) ok')
+
   await a.setViewportSize({width:390,height:844})
   for(const s of ['start','posteingang','posteingang/ungelesen','neuigkeiten','gespeichert','fragen/vorstellungen','aufgaben/mithelfen','aufgaben/roadmap','aufgaben/abgelehnt','aufgaben','fragen','konto/sicherheit','mitglieder','mitglieder/einladen','feedback','feedback/neu','feedback/erledigt','projekte','wissen','teams','nachrichten','entscheidungen','konto/benachrichtigungen','info']) {
     await a.goto(ort+'/os/'+s)
@@ -1177,6 +1409,7 @@ try {
   await b.getByText('Abmelden',{exact:true}).first().click()
   await b.waitForURL(ort+'/')
   await b.locator('header a[href="/anmelden"]').waitFor()
+  assert.deepEqual(await zwischenspeicher(),[])
   // Selbst wenn das Marketing-Skript nie lädt, öffnet sich der Arbeitsbereich.
   await a.route('**/seite.js',route=>route.abort())
   await a.goto(ort+'/',{waitUntil:'commit'})
@@ -1301,4 +1534,143 @@ async function roadmapPruefen(a,weg,absenden) {
   await a.reload()
   assert.equal(await a.locator('[name=release]').inputValue(),'')
   console.log('Roadmap, Fortschritt, Versionswechsel, Ablehnen und erneutes Einplanen geprüft')
+}
+
+async function seitensuchePruefen(a,weg) {
+  await weg(a,'aufgaben')
+  await a.keyboard.press('Control+f')
+  const leiste=a.locator('#seitensuche')
+  const feld=a.locator('#seitensuche-feld')
+  await leiste.waitFor({state:'visible'})
+  assert.equal(await feld.evaluate(el=>document.activeElement===el),true)
+  // Einträge aus der linken Navigation dürfen im Inhalt keine Treffer liefern.
+  await feld.fill('Dokumentation')
+  assert.equal(await a.locator('#seitensuche-stand').textContent(),'0 / 0')
+  assert.equal(await leiste.locator('[data-suche=weiter]').isDisabled(),true)
+  // Im Inhalt sichtbare Treffer werden über CSS.highlights markiert.
+  await feld.fill('Aufgabe')
+  const stand=await a.locator('#seitensuche-stand').textContent()
+  const teile=stand.match(/^1 \/ (\d+)$/)
+  assert.ok(teile && Number(teile[1])>=1)
+  assert.equal(await a.evaluate(()=>CSS.highlights.get('mitte-suche-aktiv')?.size===1 &&
+    (CSS.highlights.get('mitte-suche')?.size||0)+1===Number(document.querySelector('#seitensuche-stand').textContent.split('/')[1])),true)
+  if (Number(teile[1])>=2) {
+    await a.keyboard.press('Enter')
+    assert.equal(await a.locator('#seitensuche-stand').textContent(),'2 / '+teile[1])
+    await a.keyboard.press('Shift+Enter')
+    assert.equal(await a.locator('#seitensuche-stand').textContent(),'1 / '+teile[1])
+  }
+  // Schmale und breite Darstellung ohne Überlauf.
+  const vorher=a.viewportSize()
+  for (const width of [375,1280]) {
+    await a.setViewportSize({width,height:800})
+    const kasten=await leiste.boundingBox()
+    assert.ok(kasten.x>=0 && kasten.x+kasten.width<=width && kasten.y>=(width<=600?52:0))
+  }
+  await a.setViewportSize(vorher)
+  // Escape schließt die Suche, räumt die Hervorhebung auf und fokussiert main statt body.
+  await a.keyboard.press('Escape')
+  await leiste.waitFor({state:'hidden'})
+  assert.equal(await a.evaluate(()=>CSS.highlights.has('mitte-suche') || CSS.highlights.has('mitte-suche-aktiv')),false)
+  await a.evaluate(()=>document.activeElement?.blur())
+  assert.equal(await a.evaluate(()=>document.activeElement===document.body),true)
+  await a.keyboard.press('Control+f')
+  await leiste.waitFor({state:'visible'})
+  await a.keyboard.press('Escape')
+  await leiste.waitFor({state:'hidden'})
+  assert.equal(await a.evaluate(()=>document.activeElement===document.querySelector('main')),true)
+
+  // Ein Listentitel wie unter „Abstimmungen“. WebKit zählt Treffer auch dann,
+  // wenn die gekürzte Darstellung ihre Markierung unterdrückt.
+  await a.evaluate(()=>{
+    const liste=document.createElement('div')
+    liste.id='suchprobe'
+    liste.innerHTML='<a class="reihe"><span class="beschreibung"><strong>İstanbul · Was wollen wir beim nächsten Treffen vertiefen?</strong></span></a>'
+    document.querySelector('#seite').prepend(liste)
+  })
+  const titel=a.locator('#suchprobe strong')
+  const markierung=()=>a.evaluate(()=>[...CSS.highlights.get('mitte-suche-aktiv')||[]].map(r=>r.toString()))
+  await a.keyboard.press('Control+f')
+  await feld.fill('WOLLEN')
+  assert.deepEqual(await markierung(),['wollen'])
+  assert.equal(await titel.evaluate(el=>getComputedStyle(el).display),'block')
+  await feld.fill('vertiefen?')
+  assert.deepEqual(await markierung(),['vertiefen?'])
+  // Wie beim Filtern und Sortieren in der Mitgliederliste werden Zeilen ersetzt.
+  await titel.evaluate(el=>el.replaceChildren('Kein Ergebnis'))
+  assert.equal(await a.locator('#seitensuche-stand').textContent(),'0 / 0')
+  assert.deepEqual(await markierung(),[])
+  await titel.evaluate(el=>{el.innerHTML='Was ver<em>tiefen</em>?'})
+  assert.deepEqual(await markierung(),['vertiefen?'])
+  await a.keyboard.press('Escape')
+  await a.locator('#suchprobe').evaluate(el=>el.remove())
+
+  // Mit visibility:hidden ausgeblendeter Text wird nicht als Treffer gezählt und lange Eingaben auf 500 Zeichen begrenzt.
+  await a.evaluate(()=>{
+    const p=document.createElement('p')
+    p.style.visibility='hidden'
+    p.textContent='VersteckterTestbegriff777'
+    document.querySelector('#seite').append(p)
+  })
+  await a.keyboard.press('Control+f')
+  await feld.fill('VersteckterTestbegriff777')
+  assert.equal(await a.locator('#seitensuche-stand').textContent(),'0 / 0')
+  await feld.fill('a'.repeat(550))
+  assert.equal((await feld.inputValue()).length,500)
+  await a.keyboard.press('Escape')
+  await leiste.waitFor({state:'hidden'})
+
+  await weg(a,'aufgabe/neu')
+  const editor=a.locator('#aufgaben-editor')
+  await editor.locator('.anhangwahl').click()
+  await editor.locator('[data-umfrage-wahl]').click()
+  const frage=a.locator('.umfragedialog [name=titel]')
+  await frage.fill('Wo treffen wir uns?')
+  // Im modalen Dialog muss das Kürzel für die Browser-Suche frei bleiben.
+  for (const key of ['f','g','F3']) {
+    assert.equal(await frage.evaluate((el,key)=>el.dispatchEvent(new KeyboardEvent('keydown',{
+      key,ctrlKey:key!=='F3',bubbles:true,cancelable:true
+    })),key),true)
+  }
+  assert.equal(await leiste.isVisible(),false)
+  await a.locator('.umfragedialog .weiter').click()
+
+  const entwurf=editor.locator('textarea[name=inhalt]')
+  await entwurf.fill('Musteraufgabe')
+  await entwurf.evaluate(el=>el.setSelectionRange(2,7,'backward'))
+  await a.keyboard.press('Control+f')
+  await feld.fill('Musteraufgabe')
+  await a.evaluate(()=>uebernehmen({},{...profil()}))
+  assert.equal(await feld.evaluate(el=>document.activeElement===el),true)
+  assert.equal(await a.locator('#seitensuche-stand').textContent(),'0 / 0')
+  await a.keyboard.press('Escape')
+  assert.deepEqual(await entwurf.evaluate(el=>[document.activeElement===el,el.value,
+    el.selectionStart,el.selectionEnd,el.selectionDirection]),[true,'Musteraufgabe',2,7,'backward'])
+  // Nach dem Überschreiben enthält der Textknoten noch den alten Anfangswert.
+  await entwurf.fill('Ersatztext')
+  await a.keyboard.press('Control+f')
+  await feld.fill('Musteraufgabe')
+  assert.equal(await a.locator('#seitensuche-stand').textContent(),'0 / 0')
+  await a.keyboard.press('Escape')
+  assert.equal(await entwurf.inputValue(),'Ersatztext')
+  // Formatierte Entwürfe erscheinen in der Schreibansicht. Auch sie liefert keine Treffer
+  // und erhält Fokus und Auswahl zurück, mit und ohne Abgleich während der Suche.
+  await entwurf.fill('Ein **Schreibansichtsbegriff** im Entwurf')
+  const ansicht=editor.locator('.schreibansicht')
+  await ansicht.waitFor({state:'visible'})
+  for (const abgleich of [false,true]) {
+    await entwurf.evaluate(el=>{el.setSelectionRange(8,12,'backward');el.editor.fokus()})
+    assert.equal(await ansicht.evaluate(el=>document.activeElement===el),true)
+    await a.keyboard.press('Control+f')
+    await feld.fill('Schreibansichtsbegriff')
+    assert.equal(await a.locator('#seitensuche-stand').textContent(),'0 / 0')
+    if (abgleich) await a.evaluate(()=>uebernehmen({},{...profil()}))
+    await a.keyboard.press('Escape')
+    assert.equal(await ansicht.evaluate(el=>document.activeElement===el),true)
+    assert.equal(await a.evaluate(()=>getSelection().toString()),'hrei')
+    assert.deepEqual(await entwurf.evaluate(el=>[el.value,el.selectionStart,el.selectionEnd,el.selectionDirection]),
+      ['Ein **Schreibansichtsbegriff** im Entwurf',8,12,'backward'])
+  }
+  await entwurf.evaluate(el=>{el.value='Ersatztext';el.dispatchEvent(new Event('input',{bubbles:true}))})
+  console.log('Suche auf der Seite in der Web-App geprüft')
 }
