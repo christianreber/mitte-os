@@ -7,6 +7,11 @@ import {migrationen} from '../apps/staging/migrationen.mjs'
 import {hinweisPlanen} from '../apps/staging/versandplan.mjs'
 import {laden,speichern} from '../apps/staging/daten.mjs'
 
+// Der Stand vor der achten Erweiterung. Der Entwurf entfällt in den Prüfungen mit seiner Tabelle.
+const ohneMcpKonto=`DROP TRIGGER mcp_konto_zuordnen ON mitte.mcp_verbindung; DROP FUNCTION mitte.mcp_konto();
+  ALTER TABLE mitte.mcp_verbindung DROP COLUMN konto, DROP COLUMN generation, DROP COLUMN geheimnis, ALTER COLUMN sitzung SET NOT NULL;
+  ALTER TABLE mitte.mcp_verbraucht DROP COLUMN zeit`
+
 async function umgebung(t) {
   const u=await pruefumgebung(t)
   for (const name of ['Lea','Jona','Nora']) {
@@ -118,6 +123,7 @@ test('Ein wieder vergebener Name öffnet weder alte Nachrichten noch deren Hinwe
 
 test('Schon vor der Umstellung geänderte Namen bleiben bei älteren Schreibzugriffen eindeutig',async t=>{
   const {pool,profil,versand}=await alsLea(t)
+  await pool.query(ohneMcpKonto)
   await pool.query(`DROP TABLE mitte.bewerbungsentwurf,mitte.termin; DROP TRIGGER namenswechsel ON mitte.konto;
     DROP FUNCTION mitte.namenswechsel();
     DROP TRIGGER bezuege_sichern ON mitte.eintrag;
@@ -134,7 +140,7 @@ test('Schon vor der Umstellung geänderte Namen bleiben bei älteren Schreibzugr
   const alt=await lesen()
   await pool.query("UPDATE mitte.konto SET name='Jona Neu' WHERE id=2")
   await pool.query("UPDATE mitte.konto SET name='Jona' WHERE id=3")
-  await migrationen(pool,{anwenden:true,erwartet:['003_namenswechsel.sql','004_umfragen.sql','005_termine.sql','006_bewerbungsentwurf.sql','007_geloeschte_kommentare.sql']})
+  await migrationen(pool,{anwenden:true,erwartet:['003_namenswechsel.sql','004_umfragen.sql','005_termine.sql','006_bewerbungsentwurf.sql','007_geloeschte_kommentare.sql','008_mcp_konto.sql']})
   const stand=await lesen()
   assert.ok(stand.version>alt.version)
   assert.equal(stand.fassungen['fragen/'+id],2)
@@ -294,6 +300,7 @@ test('Stundenlimit zählt versandfähige Aufträge und lässt andere Auslöser u
 
 test('Bisherige Datenbank bleibt vor der Freigabe mit dem neuen Dienst lesbar',async t=>{
   const {pool,versand}=await umgebung(t)
+  await pool.query(ohneMcpKonto)
   await pool.query(`DROP TABLE mitte.bewerbungsentwurf,mitte.termin; DROP TRIGGER namenswechsel ON mitte.konto;
     DROP FUNCTION mitte.namenswechsel();
     DROP TRIGGER bezuege_sichern ON mitte.eintrag;
@@ -306,7 +313,7 @@ test('Bisherige Datenbank bleibt vor der Freigabe mit dem neuen Dienst lesbar',a
   const p={id:1,name:'Lea',mail:'lea@example.org'}
   const vorher=await laden(pool,p,null,versand)
   const offen=await migrationen(pool)
-  assert.deepEqual(offen,['001_kontobezuege.sql','002_versand.sql','003_namenswechsel.sql','004_umfragen.sql','005_termine.sql','006_bewerbungsentwurf.sql','007_geloeschte_kommentare.sql'])
+  assert.deepEqual(offen,['001_kontobezuege.sql','002_versand.sql','003_namenswechsel.sql','004_umfragen.sql','005_termine.sql','006_bewerbungsentwurf.sql','007_geloeschte_kommentare.sql','008_mcp_konto.sql'])
   await assert.rejects(migrationen(pool,{anwenden:true,erwartet:[]}),/Freigabe/)
   await migrationen(pool,{anwenden:true,erwartet:offen})
   assert.deepEqual((await laden(pool,p,null,versand)).daten,vorher.daten)

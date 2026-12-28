@@ -127,6 +127,7 @@ export function rueckwege(pool,anbieter,versand,ursprung,passkeys,begrenzen) {
       await db.query('UPDATE mitte.konto SET generation=generation+1 WHERE id=$1',[k.id])
       await db.query('DELETE FROM mitte.einmal WHERE konto=$1',[k.id])
       await db.query('DELETE FROM mitte.sitzung WHERE konto=$1',[k.id])
+      await db.query('DELETE FROM mitte.mcp_verbindung WHERE konto=$1',[k.id])
       await protokoll(db,k.id,'app-ersatz-begonnen')
     })
     await melden(k.mail,'Neue Authenticator-App angefordert','Die Einrichtung einer Ersatz-App hat begonnen. Deine bisherigen Sitzungen wurden beendet.')
@@ -146,6 +147,7 @@ export function rueckwege(pool,anbieter,versand,ursprung,passkeys,begrenzen) {
       if (!await v.faktor.bestaetigen(code)) return false
       await db.query('UPDATE mitte.konto SET generation=generation+1 WHERE id=$1',[k.id])
       await db.query('DELETE FROM mitte.sitzung WHERE konto=$1',[k.id])
+      await db.query('DELETE FROM mitte.mcp_verbindung WHERE konto=$1',[k.id])
       await db.query('DELETE FROM mitte.einmal WHERE konto=$1',[k.id])
       if (v.wechsel && !v.passkey) await db.query('DELETE FROM mitte.passkey WHERE konto=$1',[k.id])
       await db.query('DELETE FROM mitte.rueckweg WHERE konto=$1',[k.id])

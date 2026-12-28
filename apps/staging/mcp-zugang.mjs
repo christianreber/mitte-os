@@ -1,4 +1,4 @@
-import { randomBytes, createHash, timingSafeEqual } from 'node:crypto'
+import { randomBytes, createHash, createHmac, timingSafeEqual } from 'node:crypto'
 import { transaktion, sitzungPruefen } from './daten.mjs'
 import { anpassen } from '../api/persoenlich.mjs'
 import { pruefe } from './regeln.mjs'
@@ -7,6 +7,9 @@ import { seite } from './zugang.mjs'
 
 const neu=()=>randomBytes(32).toString('base64url')
 const hash=wert=>createHash('sha256').update(wert).digest('base64url')
+// Aus demselben Schlüssel entsteht derselbe Nachfolger. Dafür braucht es zusätzlich das
+// Geheimnis der Verbindung, ein abgefangener alter Schlüssel allein genügt nicht.
+const ableiten=(v,art,alt)=>createHmac('sha256',v.geheimnis).update(art+':'+alt).digest('base64url')
 const rechte=['mitte.lesen','mitte.schreiben','mitte.nachrichten','mitte.umfragen','mitte.releases','mitte.bewerbungen','offline_access']
 const verfahren=['none','client_secret_post','client_secret_basic']
 const uniq=(p)=>{
@@ -41,6 +44,7 @@ export function mcpZugang({pool,ursprung,konto,testbetrieb}) {
     if (Date.now()-bereinigt<3600000) return
     await pool.query(`DELETE FROM mitte.mcp_verbindung v USING mitte.mcp_programm p
       WHERE p.id=v.programm AND p.ursprung=$1 AND v.bis<=now()`,[ursprung])
+    await pool.query("DELETE FROM mitte.mcp_verbraucht WHERE zeit<now()-interval '90 days'")
     await pool.query(`DELETE FROM mitte.mcp_programm p WHERE ursprung=$1 AND zuletzt<now()-interval '90 days'
       AND NOT EXISTS (SELECT 1 FROM mitte.mcp_verbindung v WHERE v.programm=p.id)`,[ursprung])
     bereinigt=Date.now()
@@ -112,8 +116,8 @@ export function mcpZugang({pool,ursprung,konto,testbetrieb}) {
       await transaktion(pool,async db=>{
         const {rows:[k]}=await db.query('SELECT persoenlich FROM mitte.konto WHERE id=$1 FOR UPDATE',[profil.id])
         await sitzungPruefen(db,profil)
-        await db.query(`INSERT INTO mitte.mcp_verbindung(programm,sitzung,ziel,rechte,nachweis,code,bis)
-          VALUES ($1,$2,$3,$4,$5,$6,now()+interval '90 seconds')`,[a.programm,profil.kennung,a.ziel,wahl,a.nachweis,hash(code)])
+        await db.query(`INSERT INTO mitte.mcp_verbindung(programm,konto,generation,ziel,rechte,nachweis,code,bis)
+          VALUES ($1,$2,$3,$4,$5,$6,$7,now()+interval '90 seconds')`,[a.programm,profil.id,profil.generation,a.ziel,wahl,a.nachweis,hash(code)])
         if (!testbetrieb && f.morgen==='ja') {
           const p=anpassen(k.persoenlich,{art:'mail',schalter:'morgen',aktiv:true})
           await db.query('UPDATE mitte.konto SET persoenlich=$1 WHERE id=$2',[p,profil.id])
@@ -132,11 +136,22 @@ export function mcpZugang({pool,ursprung,konto,testbetrieb}) {
     pruefe(typeof wert==='string' && wert.length===43)
     const alt=hash(wert)
     return transaktion(pool,async db=>{
-      const {rows:[v]}=await db.query(`SELECT v.* FROM mitte.mcp_verbindung v
-        JOIN mitte.sitzung s ON s.kennung=v.sitzung JOIN mitte.konto k ON k.id=s.konto
-        WHERE v.programm=$1 AND v.${start?'code':'erneuerung'}=$2 AND v.bis>now()
-        AND s.bis>now() AND k.aktiv AND COALESCE(s.testbetrieb,false)=$3 FOR UPDATE OF v`,[p.id,alt,testbetrieb])
+      const suchen=async bedingung=>(await db.query(`SELECT v.*,v.gueltig>now()+interval '59 minutes' AS gerade,
+          floor(extract(epoch FROM v.gueltig-now()))::int AS rest
+        FROM mitte.mcp_verbindung v JOIN mitte.konto k ON k.id=v.konto
+        WHERE v.programm=$1 AND ${bedingung} AND v.bis>now()
+        AND k.aktiv AND k.generation=v.generation FOR UPDATE OF v`,[p.id,alt])).rows[0]
+      const antwort=(v,umfang,dauer)=>({access_token:ableiten(v,'zugriff',wert),token_type:'Bearer',expires_in:dauer,
+        refresh_token:ableiten(v,'erneuerung',wert),scope:umfang.join(' ')})
+      const v=await suchen(`v.${start?'code':'erneuerung'}=$2`)
       if (!v) {
+        // Geht die Antwort verloren oder erneuern zwei Fenster gleichzeitig, gilt eine Minute
+        // lang derselbe Nachfolger. Sobald dieser selbst erneuert wurde, endet die Nachsicht.
+        const w=start?null:await suchen('v.id=(SELECT verbindung FROM mitte.mcp_verbraucht WHERE wert=$2)')
+        if (w?.gerade && w.erneuerung===hash(ableiten(w,'erneuerung',wert))) {
+          pruefe(umfang(f.scope,w.rechte).length===w.rechte.length)
+          return antwort(w,w.rechte,w.rest)
+        }
         // Ein bereits eingetauschter Schlüssel wurde erneut verwendet.
         await db.query(`DELETE FROM mitte.mcp_verbindung WHERE programm=$1 AND id IN
           (SELECT verbindung FROM mitte.mcp_verbraucht WHERE wert=$2)`,[p.id,alt])
@@ -147,23 +162,26 @@ export function mcpZugang({pool,ursprung,konto,testbetrieb}) {
           hash(f.code_verifier)===v.nachweis)
       }
       const aktiv=start?v.rechte:umfang(f.scope,v.rechte)
-      const token=neu(),erneuern=neu()
+      const ergebnis=antwort(v,aktiv,3600)
       await db.query('INSERT INTO mitte.mcp_verbraucht(wert,verbindung) VALUES ($1,$2)',[alt,v.id])
-      await db.query(`UPDATE mitte.mcp_verbindung SET code=NULL,nachweis=NULL,zugriff=$2,erneuerung=$3,
-        rechte=$4,gueltig=now()+interval '1 hour',bis=CASE WHEN code IS NOT NULL THEN now()+interval '31 days' ELSE bis END
-        WHERE id=$1`,[v.id,hash(token),hash(erneuern),aktiv])
+      // Der Zugriff gilt nur eine Stunde. Eine genutzte App erneuert ihn und damit auch die Frist.
+      // 90 Tage und eine Stunde in Stunden, damit die Sommerzeit nichts abzieht.
+      // Frühere Verbindungen lösen sich dabei von der Browsersitzung.
+      await db.query(`UPDATE mitte.mcp_verbindung SET code=NULL,nachweis=NULL,sitzung=NULL,zugriff=$2,erneuerung=$3,
+        rechte=$4,gueltig=now()+interval '1 hour',bis=now()+interval '2161 hours'
+        WHERE id=$1`,[v.id,hash(ergebnis.access_token),hash(ergebnis.refresh_token),aktiv])
       await db.query('UPDATE mitte.mcp_programm SET zuletzt=now() WHERE id=$1',[p.id])
-      return {access_token:token,token_type:'Bearer',expires_in:3600,refresh_token:erneuern,scope:aktiv.join(' ')}
+      return ergebnis
     })
   }
 
   async function betreten(auth) {
     const token=/^Bearer ([\w-]{43})$/i.exec(auth||'')?.[1]
     if (!token) return
-    const {rows:[v]}=await pool.query(`SELECT v.rechte,v.ziel,v.id AS freigabe,k.id,k.name,k.mail,k.verwaltung,k.generation,s.kennung
-      FROM mitte.mcp_verbindung v JOIN mitte.mcp_programm p ON p.id=v.programm JOIN mitte.sitzung s ON s.kennung=v.sitzung
-      JOIN mitte.konto k ON k.id=s.konto WHERE v.zugriff=$1 AND p.ursprung=$2 AND COALESCE(s.testbetrieb,false)=$3
-      AND s.bis>now() AND k.aktiv AND v.gueltig>now() AND v.bis>now()`,[hash(token),ursprung,testbetrieb])
+    const {rows:[v]}=await pool.query(`SELECT v.rechte,v.ziel,v.id AS freigabe,k.id,k.name,k.mail,k.verwaltung,k.generation
+      FROM mitte.mcp_verbindung v JOIN mitte.mcp_programm p ON p.id=v.programm
+      JOIN mitte.konto k ON k.id=v.konto WHERE v.zugriff=$1 AND p.ursprung=$2
+      AND k.aktiv AND k.generation=v.generation AND v.gueltig>now() AND v.bis>now()`,[hash(token),ursprung])
     return v
   }
 
@@ -225,17 +243,18 @@ export function mcpZugang({pool,ursprung,konto,testbetrieb}) {
     if (get && !profil) return weiter('/anmelden?weiter='+encodeURIComponent(pfad))
     pruefe(profil,401)
     if (verwaltung && get) {
-      const {rows}=await pool.query(`SELECT v.id,v.ziel,v.rechte,least(v.bis,s.bis) AS bis FROM mitte.mcp_verbindung v
-        JOIN mitte.sitzung s ON s.kennung=v.sitzung JOIN mitte.mcp_programm p ON p.id=v.programm
-        WHERE s.konto=$1 AND p.ursprung=$2 AND s.bis>now() AND v.bis>now() AND v.code IS NULL ORDER BY v.erstellt DESC`,[profil.id,ursprung])
+      const {rows}=await pool.query(`SELECT v.id,v.ziel,v.rechte,v.bis FROM mitte.mcp_verbindung v
+        JOIN mitte.mcp_programm p ON p.id=v.programm
+        WHERE v.konto=$1 AND v.generation=$3 AND p.ursprung=$2 AND v.bis>now() AND v.code IS NULL
+        ORDER BY v.erstellt DESC`,[profil.id,ursprung,profil.generation])
       return html(verwalten(rows,ursprung,profil.id))
     }
     if (!get) pruefe(req.method==='POST' && req.headers['content-type']?.split(';')[0]==='application/x-www-form-urlencoded')
     const f=get?{}:uniq(new URLSearchParams(await lesen(req,4096)))
     if (pfad==='/oauth/trennen' && !get) {
       pruefe(/^[0-9a-f-]{36}$/.test(f.id))
-      await pool.query(`DELETE FROM mitte.mcp_verbindung v USING mitte.sitzung s,mitte.mcp_programm p
-        WHERE v.sitzung=s.kennung AND s.konto=$1 AND p.id=v.programm AND p.ursprung=$2 AND v.id::text=$3`,[profil.id,ursprung,f.id])
+      await pool.query(`DELETE FROM mitte.mcp_verbindung v USING mitte.mcp_programm p
+        WHERE v.konto=$1 AND p.id=v.programm AND p.ursprung=$2 AND v.id::text=$3`,[profil.id,ursprung,f.id])
       return weiter('/os/verbindungen')
     }
     const a=anfragen.get(get?pfad.split('/').at(-1):f.nummer)

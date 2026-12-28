@@ -296,15 +296,21 @@ async function schreibzugriff(db,profil) {
 // Zwischen dem Eingang einer Anfrage und dem Schreiben können Abmeldung,
 // Sperre oder ein Wechsel der Verwaltungsrechte liegen.
 export async function sitzungPruefen(db,profil) {
+  // KI-Apps haben eine eigene Freigabe und keine Browsersitzung.
+  if (profil.freigabe) {
+    const konto=await db.query('SELECT 1 FROM mitte.konto WHERE id=$1 AND aktiv AND generation=$2 AND verwaltung=$3',
+      [profil.id,profil.generation,profil.verwaltung])
+    pruefe(konto.rowCount,401)
+    const r=await db.query(`SELECT 1 FROM mitte.mcp_verbindung WHERE id=$1 AND konto=$2 AND generation=$3
+      AND gueltig>clock_timestamp() AND bis>clock_timestamp() AND rechte @> $4::text[] FOR SHARE`,
+      [profil.freigabe,profil.id,profil.generation,profil.rechte])
+    pruefe(r.rowCount,403)
+    return
+  }
   const gueltig=await db.query(`SELECT 1 FROM mitte.konto k JOIN mitte.sitzung s ON k.id=s.konto
     WHERE k.id=$1 AND k.aktiv AND k.generation=$2 AND s.kennung=$3 AND s.bis>clock_timestamp()
       AND k.verwaltung=$4 FOR SHARE OF s`,[profil.id,profil.generation,profil.kennung,profil.verwaltung])
   pruefe(gueltig.rowCount,401)
-  if (profil.freigabe) {
-    const r=await db.query(`SELECT 1 FROM mitte.mcp_verbindung WHERE id=$1 AND sitzung=$2 AND gueltig>clock_timestamp()
-      AND bis>clock_timestamp() AND rechte @> $3::text[] FOR SHARE`,[profil.freigabe,profil.kennung,profil.rechte])
-    pruefe(r.rowCount,403)
-  }
 }
 
 // Abstimmungen sperren nur die betroffene Diskussion und verändern weder Lesestand noch Beitragsfassung.

@@ -51,7 +51,7 @@ try {
   await pool.query('SELECT wechsel,antrag FROM mitte.rueckweg LIMIT 0')
   await pool.query('SELECT passkey_bis,passkey_abfrage FROM mitte.sitzung LIMIT 0')
   await pool.query('SELECT beitragskonto FROM mitte.konto LIMIT 0')
-  await pool.query('SELECT p.ursprung,v.rechte,e.wert FROM mitte.mcp_programm p,mitte.mcp_verbindung v,mitte.mcp_verbraucht e LIMIT 0')
+  await pool.query('SELECT p.ursprung,v.konto,v.geheimnis,e.zeit FROM mitte.mcp_programm p,mitte.mcp_verbindung v,mitte.mcp_verbraucht e LIMIT 0')
   const passkeys=await pool.query("SELECT 1 WHERE to_regclass('mitte.passkey') IS NOT NULL")
   if (!passkeys.rowCount) throw Object.assign(new Error('Datenbank für Passkeys fehlt.'),{code:'SCHEMA_FEHLT'})
   const pruefen=guardDuty(env)

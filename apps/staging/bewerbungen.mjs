@@ -59,10 +59,10 @@ export function bewerbungen(pool,einladen,post) {
     // Vor der separaten Freigabe der Migration bleibt die manuelle Bearbeitung verfügbar.
     if (!entwuerfe) return ergebnis
     const {rows:[entwurf]}=await pool.query(`SELECT e.id,e.art,e.nachricht,e.app,e.bis FROM mitte.bewerbungsentwurf e
-      JOIN mitte.sitzung s ON s.kennung=e.sitzung LEFT JOIN mitte.mcp_verbindung v ON v.id=e.freigabe
-      WHERE e.bewerbung=$1 AND e.konto=$2 AND e.stand=$3 AND e.mail=$4 AND e.bis>now() AND s.bis>now()
-      AND (e.freigabe IS NULL OR (v.gueltig>now() AND v.bis>now() AND v.rechte @> ARRAY['mitte.bewerbungen','mitte.schreiben']))`,
-      [bewerbung.id,profil.id,bewerbung.verlauf.length,bewerbung.mail])
+      LEFT JOIN mitte.sitzung s ON s.kennung=e.sitzung LEFT JOIN mitte.mcp_verbindung v ON v.id=e.freigabe
+      WHERE e.bewerbung=$1 AND e.konto=$2 AND e.stand=$3 AND e.mail=$4 AND e.bis>now()
+      AND ((e.freigabe IS NULL AND s.bis>now()) OR (v.generation=$5 AND v.gueltig>now() AND v.bis>now() AND v.rechte @> ARRAY['mitte.bewerbungen','mitte.schreiben']))`,
+      [bewerbung.id,profil.id,bewerbung.verlauf.length,bewerbung.mail,profil.generation])
     return {...ergebnis,entwurf}
   }
 
@@ -108,7 +108,7 @@ export function bewerbungen(pool,einladen,post) {
     try {
       await sitzungPruefen(db,{...p,kennung:e.sitzung,freigabe:e.freigabe,rechte:['mitte.bewerbungen','mitte.schreiben']})
     } catch (fehler) {
-      // Nur die App-Sitzung kann hier abgelaufen sein. Die Browseranmeldung bleibt gültig.
+      // Nur die Sitzung der App kann hier abgelaufen sein. Die Browseranmeldung bleibt gültig.
       if (fehler.status===401) pruefe(false,409)
       throw fehler
     }

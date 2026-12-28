@@ -323,6 +323,7 @@ export function zugang(pool,anbieter,versand,ursprung,speicher,testbetrieb=false
   async function sperren(db,id,aktiv) {
     pruefe((await db.query('UPDATE mitte.konto SET aktiv=$2,generation=generation+1 WHERE id=$1 RETURNING id',[id,aktiv])).rowCount)
     await db.query('DELETE FROM mitte.sitzung WHERE konto=$1',[id])
+    await db.query('DELETE FROM mitte.mcp_verbindung WHERE konto=$1',[id])
     await db.query('DELETE FROM mitte.einmal WHERE konto=$1',[id])
     // Nach Sperre oder Passwortwechsel gelten nur noch Passwort und zweiter Faktor.
     await db.query('DELETE FROM mitte.passkey WHERE konto=$1',[id])

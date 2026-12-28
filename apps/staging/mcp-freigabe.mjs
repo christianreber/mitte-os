@@ -19,7 +19,7 @@ export function freigabe({ziel,umfang,nummer},profil,mail,testbetrieb) {
       ${profil.verwaltung && !testbetrieb && umfang.includes('mitte.bewerbungen')?auswahl('bewerbungen','Bewerbungen einbeziehen','Der Anbieter erhält Bewerbungstexte, Kontaktdaten und den Verlauf mit internen Notizen. Mit Schreibrecht kann die App Rückfragen, Zu- und Absagen vorbereiten. Nur du kannst die konkrete E-Mail in MITTE OS bestätigen und senden.'):''}
       ${umfang.includes('mitte.schreiben')?auswahl('schreiben','In meinem Namen schreiben','Die App darf gemeinsame Inhalte ändern und Beiträge bewerten. Das kann E-Mails auslösen. Mit Nachrichtenzugriff darf sie auch privat schreiben.'):''}
       ${umfang.includes('mitte.releases') && umfang.includes('mitte.schreiben')?auswahl('releases','Releases planen','Als Projektleitung oder Admin kannst du die App Releases anlegen und bearbeiten lassen.'):''}
-      <p class="mcp-fuss">Gilt bis zu 31 Tage. Abmelden in diesem Browser beendet die Verbindung. Du kannst sie unter „MCP-Verbindungen“ jederzeit trennen.</p>
+      <p class="mcp-fuss">Die Verbindung gehört zu deinem Konto und gilt bis 90 Tage nach der letzten Nutzung, auch wenn du dich im Browser abmeldest. Du kannst sie unter „MCP-Verbindungen“ jederzeit trennen. Ein neues Passwort beendet alle Verbindungen.</p>
       <h2>Dein Morgenüberblick</h2>
       ${testbetrieb?'<p>Den Morgenüberblick kannst du im Chat abrufen oder in deinen Benachrichtigungen aktivieren.</p>':
         aktiv?'<p>Dein erweiterter Tagesrückblick ist bereits aktiv. Du erhältst keine zweite E-Mail.</p>':
@@ -35,9 +35,10 @@ export function verwalten(verbindungen,ursprung,konto) {
     <p>Kopiere diese Adresse in den MCP-Einstellungen deiner KI-App und bestätige anschließend hier den Zugriff.</p>
     <input aria-label="MCP-Adresse" readonly value="${text(ursprung)}/mcp">
     <h2>Deine Verbindungen</h2>
+    <p>Abmelden im Browser trennt keine App. Trenne hier Apps, die du nicht mehr nutzt.</p>
     ${verbindungen.map(({id,ziel,rechte,bis})=>`<form class="mcp-ziel" method="post" action="/oauth/trennen">
       <strong>${host(ziel)}</strong>
-      <small>${rechte.includes('mitte.schreiben')?'Lesen und schreiben':'Nur lesen'}${rechte.includes('mitte.nachrichten')?' · inkl. Nachrichten':''}${rechte.includes('mitte.bewerbungen')?' · Bewerbungen':''}${rechte.includes('mitte.umfragen')?' · Umfragen':''}${rechte.includes('mitte.releases') && rechte.includes('mitte.schreiben')?' · Releaseplanung':''} · bis ${bis.toLocaleDateString('de-DE',{timeZone:'Europe/Berlin'})}</small>
+      <small>${rechte.includes('mitte.schreiben')?'Lesen und schreiben':'Nur lesen'}${rechte.includes('mitte.nachrichten')?' · inkl. Nachrichten':''}${rechte.includes('mitte.bewerbungen')?' · Bewerbungen':''}${rechte.includes('mitte.umfragen')?' · Umfragen':''}${rechte.includes('mitte.releases') && rechte.includes('mitte.schreiben')?' · Releaseplanung':''} · ohne weitere Nutzung bis ${bis.toLocaleDateString('de-DE',{timeZone:'Europe/Berlin'})}</small>
       <button name="id" value="${id}" aria-label="${host(ziel)} trennen">Trennen</button></form>`).join('')||'<p>Du hast noch keine App verbunden.</p>'}
     <h2>Automationen</h2><p>Erfahre morgens um 8 Uhr, was gestern passiert ist. Montags zeigt dir der Wochenbrief, wer sich vorgestellt hat, was wir erreicht haben und wo Hilfe gesucht wird. Er ersetzt an diesem Tag den Tagesrückblick. Du kannst beide E-Mails unabhängig von deiner KI-App verwalten.</p>
     <p><a href="/os/konto/benachrichtigungen">E-Mail-Rückblicke verwalten →</a></p>

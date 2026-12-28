@@ -56,7 +56,7 @@ Für [Bewerbungen](../apps/mcp/README.md#bewerbungen) braucht jede App eine eige
 
 Einladungen, Kontoverwaltung, Profileinstellungen und lokale Dateien bleiben über den Webzugang gesperrt. Die App kann dort auch keine Kommentare löschen und keine Entscheidungen festhalten oder aufheben. Das gilt selbst für Verwaltungskonten.
 
-Unter [MCP-Verbindungen](https://mitte.de/os/verbindungen) kannst du jede App einzeln trennen. Die Freigabe endet auch beim Abmelden der zugehörigen Browsersitzung oder spätestens nach 31 Tagen. Den Morgenüberblick per E-Mail schaltest du unabhängig davon unter [Benachrichtigungen](https://mitte.de/os/konto/benachrichtigungen) aus.
+Unter [MCP-Verbindungen](https://mitte.de/os/verbindungen) kannst du jede App einzeln trennen. Abmelden im Browser beendet die Freigabe nicht. Sie endet 90 Tage nach der letzten Nutzung sowie bei einem neuen Passwort, einer neuen Authenticator-App oder einer Kontosperre. Den Morgenüberblick per E-Mail schaltest du unabhängig davon unter [Benachrichtigungen](https://mitte.de/os/konto/benachrichtigungen) aus.
 
 **Lokal eingerichtete KI-Apps** nutzen eine eigene Sitzung mit deinen Kontorechten. Schon beim Lesen können sie auf deine Nachrichten zugreifen. Die Einstellung `MITTE_SCHREIBEN=1` schaltet zusätzliche Werkzeuge frei, etwa für Einladungen und bei Verwaltungskonten auch für Entscheidungen. Details stehen in der [Anleitung für den lokalen Zugang](../apps/mcp/README.md#was-der-lokale-agent-kann).
 

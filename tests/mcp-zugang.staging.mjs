@@ -2,6 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { createServer } from 'node:net'
+import { readFile, readdir } from 'node:fs/promises'
 import { createHash, randomUUID } from 'node:crypto'
 import { Client, StreamableHTTPClientTransport, UnauthorizedError } from '@modelcontextprotocol/client'
 import { pruefumgebung } from './pruefumgebung.mjs'
@@ -160,17 +161,66 @@ test('Werkzeuge, private Nachrichten und Schreibrecht sind je Freigabe getrennt'
   assert.ok(!await u.gueltig(ohne.access_token))
   assert.ok(await u.gueltig(mit.access_token))
   await u.b('/abmelden',{})
-  assert.ok(!await u.gueltig(mit.access_token))
+  assert.ok(await u.gueltig(mit.access_token))
+  assert.match((await mit.rufen('aufgabe_erstellen',{titel:'Nach dem Abmelden'})).content[0].text,/MIT-03/)
+  assert.ok((await u.erneuern(mit.refresh_token)).ok)
 })
 
-test('Erneuerung ersetzt den Zugang, doppelte Verwendung und Widerruf beenden ihn',async t=>{
+test('Nutzung verlängert auf 90 Tage, ohne Nutzung endet die Freigabe',async t=>{
+  const u=await starten(t)
+  const a=await u.verbinden()
+  const tage=async()=>(await u.pool.query('SELECT extract(epoch FROM bis-now())/86400 AS n FROM mitte.mcp_verbindung')).rows[0].n
+  assert.ok(await tage()>90)
+  await u.pool.query("UPDATE mitte.mcp_verbindung SET bis=now()+interval '1 day'")
+  const b=await (await u.erneuern(a.refresh_token)).json()
+  assert.ok(await tage()>90)
+  await u.pool.query("UPDATE mitte.mcp_verbindung SET bis=now()-interval '1 second'")
+  assert.ok(!await u.gueltig(b.access_token))
+  assert.equal((await u.erneuern(b.refresh_token)).status,400)
+})
+
+test('Eine Kontosperre und jede neue Generation des Kontos beenden alle Verbindungen',async t=>{
+  const u=await starten(t)
+  await u.pool.query('UPDATE mitte.konto SET verwaltung=true WHERE id=2')
+  const kai=await u.anmelden(2)
+  const a=await u.verbinden()
+  assert.equal((await kai('/verwaltung',{aktion:'sperren',id:'1'})).status,303)
+  assert.equal((await u.pool.query('SELECT 1 FROM mitte.mcp_verbindung')).rowCount,0)
+  await kai('/verwaltung',{aktion:'aktivieren',id:'1'})
+  assert.ok(!await u.gueltig(a.access_token))
+  assert.equal((await u.erneuern(a.refresh_token)).status,400)
+  // Auch wenn die vorherige Anwendung nur die Generation erhöht, gilt der Zugang nicht mehr.
+  const b=await u.anmelden(1)
+  const weg=(await b('/oauth/authorize?'+new URLSearchParams({response_type:'code',client_id:u.client_id,redirect_uri:ziel,
+    code_challenge_method:'S256',code_challenge:pruefwert}))).headers.get('location')
+  await b(weg)
+  const r=await b('/oauth/freigabe',{nummer:weg.split('/').at(-1),aktion:'erlauben'})
+  const c=await (await u.token(new URL(r.headers.get('location')).searchParams.get('code'))).json()
+  assert.ok(await u.gueltig(c.access_token))
+  await u.pool.query('UPDATE mitte.konto SET generation=generation+1 WHERE id=1')
+  assert.ok(!await u.gueltig(c.access_token))
+  assert.equal((await u.erneuern(c.refresh_token)).status,400)
+})
+
+test('Erneuerung ersetzt den Zugang, späte Wiederholung und Widerruf beenden ihn',async t=>{
   const u=await starten(t)
   const a=await u.verbinden()
   const b=await (await u.erneuern(a.refresh_token)).json()
   assert.ok(await u.gueltig(b.access_token))
   assert.ok(!await u.gueltig(a.access_token))
+  // Eine verlorene Antwort darf die App kurz darauf noch einmal abholen.
+  const nochmal=await (await u.erneuern(a.refresh_token)).json()
+  assert.equal(nochmal.refresh_token,b.refresh_token)
+  assert.equal(nochmal.access_token,b.access_token)
+  assert.ok(nochmal.expires_in>3500 && nochmal.expires_in<=3600)
+  await u.pool.query("UPDATE mitte.mcp_verbindung SET gueltig=gueltig-interval '61 seconds'")
   assert.equal((await u.erneuern(a.refresh_token)).status,400)
   assert.ok(!await u.gueltig(b.access_token))
+  const d=await u.verbinden(), e=await (await u.erneuern(d.refresh_token)).json()
+  assert.ok((await u.erneuern(e.refresh_token)).ok)
+  // Der Nachfolger wurde bereits verwendet. Damit endet die Nachsicht für den ersten Schlüssel.
+  assert.equal((await u.erneuern(d.refresh_token)).status,400)
+  assert.equal((await u.erneuern(e.refresh_token)).status,400)
   const c=await u.verbinden()
   await u.post('/oauth/revoke',{client_id:u.client_id,token:c.refresh_token})
   assert.ok(!await u.gueltig(c.access_token))
@@ -194,13 +244,52 @@ test('Programme mit eigenem Geheimnis verwenden das angemeldete Verfahren und k�
   }
 })
 
-test('Bei einer parallelen Erneuerung bleibt kein zweiter Zugang bestehen',async t=>{
+test('Parallele Erneuerungen erhalten denselben Zugang',async t=>{
   const u=await starten(t)
   const {refresh_token}=await u.verbinden()
   const zwei=await Promise.all([u.erneuern(refresh_token),u.erneuern(refresh_token)])
-  assert.deepEqual(zwei.map(r=>r.status).sort(),[200,400])
-  const {access_token}=await zwei.find(r=>r.ok).json()
-  assert.ok(!await u.gueltig(access_token))
+  assert.deepEqual(zwei.map(r=>r.status),[200,200])
+  const [a,b]=await Promise.all(zwei.map(r=>r.json()))
+  assert.equal(a.access_token,b.access_token)
+  assert.equal(a.refresh_token,b.refresh_token)
+  assert.ok(await u.gueltig(a.access_token))
+  assert.ok((await u.erneuern(a.refresh_token)).ok)
+})
+
+test('Bestehende Verbindungen und Freigaben der vorherigen Anwendung wechseln zum Konto',async t=>{
+  const u=await starten(t)
+  const ordner=new URL('../apps/staging/',import.meta.url)
+  const {rows:[alt]}=await u.pool.query('SELECT (SELECT jsonb_agg(k) FROM mitte.konto k) AS konten')
+  await u.pool.query('DROP SCHEMA mitte CASCADE')
+  await u.pool.query(await readFile(new URL('schema.sql',ordner),'utf8'))
+  const dateien=(await readdir(new URL('migrationen/',ordner))).sort()
+  const anwenden=async name=>u.pool.query(await readFile(new URL('migrationen/'+name,ordner),'utf8'))
+  for (const name of dateien.filter(n=>n<'008')) await anwenden(name)
+  for (const k of alt.konten) {
+    await u.pool.query('INSERT INTO mitte.konto(mail,name,uid,generation) VALUES($1,$2,$3,3)',[k.mail,k.name,k.uid])
+  }
+  await u.pool.query("INSERT INTO mitte.sitzung(kennung,konto,bis) VALUES('alt',1,now()+interval '1 day')")
+  await u.pool.query("INSERT INTO mitte.mcp_programm(id,ursprung,ziele,verfahren,umfang) VALUES('app',$1,$2,'none',$3)",
+    [u.ort,[ziel],['mitte.lesen']])
+  const schluessel=n=>n.repeat(43), hash=n=>createHash('sha256').update(schluessel(n)).digest('base64url')
+  const eintragen=n=>u.pool.query(`INSERT INTO mitte.mcp_verbindung(programm,sitzung,ziel,rechte,zugriff,erneuerung,gueltig,bis)
+    VALUES('app','alt',$1,$2,$3,$4,now()+interval '1 hour',now()+interval '31 days')`,
+    [ziel,['mitte.lesen'],hash(n),hash(n.toUpperCase())])
+  await eintragen('v')
+  await anwenden(dateien.find(n=>n.startsWith('008')))
+  await eintragen('n')
+  await eintragen('x')
+  const erneuern=n=>u.post('/oauth/token',{client_id:'app',grant_type:'refresh_token',refresh_token:schluessel(n)})
+  for (const n of ['v','n','x']) assert.ok(await u.gueltig(schluessel(n)))
+  const neu=[]
+  for (const n of ['V','N']) neu.push(await (await erneuern(n)).json())
+  await u.pool.query('DELETE FROM mitte.sitzung')
+  for (const a of neu) {
+    assert.equal(a.scope,'mitte.lesen')
+    assert.ok(await u.gueltig(a.access_token))
+  }
+  // Ohne Erneuerung gilt weiter die frühere Zusage, dass Abmelden die App trennt.
+  assert.ok(!await u.gueltig(schluessel('x')))
 })
 test('Staging verändert weder die E-Mail-Auswahl noch Freigaben eines anderen Dienstes',async t=>{
   const u=await starten(t,true)
