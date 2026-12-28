@@ -501,6 +501,7 @@ function zeichnen(abgleich=false) {
   editorStart()
   umfragen.anzeigen()
   termine.anzeigen()
+  aufnahmen.anzeigen()
   beitraege.nachher(bleibt)
   if (stelle) weiterlesen(stelle)
   lesenBeobachten()

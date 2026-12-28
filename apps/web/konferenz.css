@@ -51,6 +51,20 @@ svg {display:block;width:20px;height:20px;flex:none;pointer-events:none}
 #anfragenliste .primaer:hover {background:#125d3d}
 #anfragenliste button:focus-visible {outline-color:var(--gruen)}
 @media (max-width:540px) {#anfragenliste p {width:100%;text-align:center}}
+.aufnahmekarte {display:grid;gap:8px;text-align:left}
+.aufnahmekarte h2 {margin:0;font-size:16px;font-weight:550;letter-spacing:-.012em}
+.aufnahmekarte p {color:var(--leise);font-size:13px;line-height:1.5}
+.aufnahmekarte>div {display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-top:4px}
+.aufnahmekarte>div button {min-height:38px;padding:8px 14px;font-size:14px;background:transparent;color:var(--schrift);border:1px solid var(--linie)}
+.aufnahmekarte>div button:hover {background:var(--linie)}
+.aufnahmekarte>div .primaer {background:var(--gruen);border-color:var(--gruen);color:white}
+.aufnahmekarte>div .primaer:hover {background:#125d3d}
+#aufnahmefrage {position:fixed;z-index:9;top:max(64px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);
+  width:min(440px,calc(100vw - 24px));max-height:calc(100dvh - 160px);overflow:auto;padding:16px 18px;border-radius:16px;
+  background:var(--papier);color:var(--schrift);color-scheme:light;border:1px solid var(--linie);box-shadow:0 6px 36px #0004}
+#aufnahmefrage button:focus-visible {outline-color:var(--gruen)}
+#aufnahmehinweis {margin-bottom:16px;padding:14px 16px;border-radius:14px;background:#fffdf8;border:1px solid var(--linie)}
+#aufnahmestopp {min-height:30px;padding:4px 10px;border-radius:9px;font-size:12px;flex:none}
 #status {order:1;color:var(--leise);font-size:13px}
 body:not(.gespraech) #status {flex-basis:100%}
 .primaer {background:var(--schrift);color:white;padding:10px 24px;font-size:15px;box-shadow:0 1px 3px #0001}
@@ -137,6 +151,7 @@ body:not(.gespraech) #status {flex-basis:100%}
 #raumtitel {font-size:18px;letter-spacing:-.012em;min-width:0}
 .gespraech #status {margin-left:auto;color:#cccfc6;max-width:45%}
 .gespraech #status:before {content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#96cbb1;margin-right:8px;vertical-align:2px}
+.gespraech #status:empty {display:none}
 .gespraech button {background:#41423e}
 .gespraech button:hover {background:#545650}
 .gespraech button:focus-visible {outline-color:#a1dbbf}

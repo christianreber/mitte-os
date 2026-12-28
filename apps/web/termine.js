@@ -101,7 +101,7 @@ const termine=(()=>{
   function ansicht() {
     if (!host()) return kopf('Termine')+'<p class="leer">Termine sind hier noch nicht verfügbar.</p>'
     const detail=id && id!=='archiv'
-    if (detail) return '<a class="weiter" href="/os/termine">← Alle Termine</a>'+rahmen('liste')
+    if (detail) return '<a class="weiter" href="/os/termine">← Alle Termine</a>'+rahmen('liste')+`<section data-aufnahmen="${text(id)}" hidden></section>`
     return kopf('Termine',
       `<div class="termin-aktionen">${profil().terminTestpost?'<a class="weiter" href="/api/termine/testpost" target="_blank" rel="noopener">Testpostfach ↗</a>':''}<button type="button" class="sekundaer" data-planen="">${icon('kalender',16)} Termin finden</button>
        <button type="button" class="primaer" data-planen="" data-fest>${icon('plus',16)} Fester Termin</button></div>`)+
@@ -891,5 +891,5 @@ const termine=(()=>{
       if (quelle) return ()=>erstellen('chat',quelle.id,{ausKommentar:true})
     }
   }
-  return {start,seite:ansicht,verlauf,anzeigen,ausKommentar}
+  return {start,seite:ansicht,verlauf,anzeigen,ausKommentar,dialog}
 })()

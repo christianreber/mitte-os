@@ -29,6 +29,22 @@ Vor der Freigabe des Raumchats die [lokale Anleitung](lokaler-test.md#abstimmung
 
 Die einzelne Webinstanz hält Einlassanfragen bis zu 90 Sekunden im Arbeitsspeicher. Eine Zusage gilt 60 Sekunden für den Beitritt. Bei verbundenen Gästen verfällt der Eintrag zwei Minuten nach dem letzten Statusabruf. So übersteht er auch das Prüfintervall und die Wartezeit vor dem ersten Fehler. Ein erneuter Beitritt mit derselben Freigabe bleibt ausgeschlossen. Bei einem Neustart müssen Gäste erneut Einlass anfragen. Vor einer Verteilung auf mehrere Instanzen muss dieser Zustand gemeinsam verfügbar sein. Prüfe mit Testkonten auch das Entfernen einer bereits verbundenen Person. Der Dienst fordert die Trennung bei LiveKit an. Bei einer Absage, einem neuen Zeitpunkt oder einem neuen Ort schließt er den bisherigen Raum für alle. Die Raumseite prüft den Zugang zusätzlich alle 15 Sekunden. Eine Ablehnung beendet den Anruf sofort. Antwortet der Dienst nicht, versucht sie es alle fünf Sekunden erneut und beendet den Anruf erst nach einer Minute ohne Bestätigung.
 
+### Aufnahmen von Terminen
+
+Ohne die folgende Einrichtung bleibt die Funktion ausgeblendet. Sind nur einzelne der fünf Speicherwerte gesetzt, startet der Dienst nicht. Direkte Anrufe lassen sich nicht aufzeichnen.
+
+**Regeln.** Nur wer den Termin organisiert und im Gespräch ist, kann eine Aufnahme anfragen. Sie beginnt, wenn alle Anwesenden zugestimmt haben. Eine Anfrage verfällt nach zwei Minuten. Eine Ablehnung beendet die Anfrage, wird nicht gespeichert und nennt keinen Namen. Wer später beitritt, stimmt vorher zu. Der Dienst prüft alle fünf Sekunden die Anwesenden und trennt Personen ohne Zustimmung. Jede aufgezeichnete Person kann die Aufnahme beenden und später für alle löschen. Ansehen können sie die aktuell Eingeladenen. Eingelassene Gäste sehen sie nicht, können sie aber über den Anruflink löschen. Nach 30 Tagen entfernt der Dienst Video, Mitschrift, Zusammenfassung und die gespeicherten Zustimmungen. Aufnahmen von Staging und mitte.de sind getrennt.
+
+1. Vor dem ersten Einsatz die [Datenschutzhinweise](https://mitte.de/datenschutz/) ergänzen. Sie müssen Zweck, Einwilligung und Widerruf, Ton, Bild, Namen und geteilte Bildschirme, den Kreis der Zuschauenden, die Frist von 30 Tagen sowie LiveKit, Amazon S3 und gegebenenfalls Mistral AI nennen. Verträge zur Auftragsverarbeitung prüfen. LiveKit sichert eine Verarbeitung in der EU [erst im Tarif Scale](https://docs.livekit.io/deploy/admin/regions/data-residency/) zu.
+2. Die [neunte Erweiterung](freigabe.md) anwenden.
+3. Einen privaten S3-Speicher in Frankfurt (`eu-central-1`) mit gesperrtem öffentlichem Zugriff und Verschlüsselung anlegen. **Versionierung ausgeschaltet lassen**, sonst bleiben gelöschte Aufnahmen als alte Fassung erhalten. Eine Lebenszyklusregel mit 31 Tagen löscht zusätzlich, falls der Dienst ausfällt. Eine zweite Regel entfernt unvollständige Uploads nach einem Tag.
+4. Zwei IAM-Zugänge nur für die Objekte dieses Speichers anlegen. Der Dienst erhält `s3:GetObject` und `s3:DeleteObject`. LiveKit erhält ausschließlich `s3:PutObject` und `s3:AbortMultipartUpload`. Der Schreibzugang geht bei jedem Start einer Aufnahme an LiveKit.
+5. Die fünf Werte `MITTE_AUFNAHME_…` beim Dienst hinterlegen. Für Staging einen eigenen Speicher verwenden.
+6. Für Zusammenfassungen `MITTE_KI_SCHLUESSEL` von [Mistral AI](https://docs.mistral.ai/) hinterlegen. Ohne den Schlüssel gibt es Aufnahmen ohne KI. Vorgegeben ist der europäische Endpunkt. Im Mistral-Konto die Nutzung der Daten für das Training ausschalten und [Zero Data Retention](https://docs.mistral.ai/admin/monitor-comply/zero-data-retention) beantragen. Der Dienst sendet den Ton ohne Namen und löscht die Tondatei nach der Auswertung. Bei Fehlern gibt es höchstens drei Versuche.
+7. Auf Staging mit zwei Testkonten eine kurze Aufnahme prüfen: anfragen, ablehnen, erneut anfragen, zustimmen, beenden, abspielen, zusammenfassen und löschen. Danach im Speicher kontrollieren, dass keine Datei übrig ist.
+
+LiveKit berechnet Aufnahmen [nach Minuten](https://livekit.com/pricing). Mit KI läuft parallel eine zweite Aufnahme nur mit Ton. Im kostenlosen Tarif sind höchstens zwei Aufnahmen gleichzeitig möglich. Eine Datei endet nach [drei Stunden](https://docs.livekit.io/deploy/admin/quotas-and-limits/).
+
 ### Kalenderantworten vor der Freigabe prüfen
 
 1. Starte mit dem [lokalen Testpostfach](lokaler-test.md#kalendereinladungen-und-antworten). Für die Kalenderdatei und für die E-Mail gelten dieselbe Kennung, Antwortadresse und Versionsnummer. Die organisierende Person nimmt bereits teil. Bei einer neuen Uhrzeit werden bisherige Zusagen zurückgesetzt. Eine neue Adresse allein ändert den Status nicht.
@@ -82,6 +98,11 @@ Werte direkt im Dienst hinterlegen. Zugangsdaten gehören weder in Git noch in P
 | `MITTE_SES_MODUS` | `automatisch` prüft alle fünf Minuten über `ses:GetAccount` die Freigabe und die Sperrlisten in Frankfurt. Ohne diese Einstellung bleibt die Begrenzung auf Testadressen aktiv. |
 | `MITTE_ANSCHRIFT` | Öffentliche Anschrift im Impressum, in zwei Zeilen wie bei Cloudflare |
 | `MITTE_SICHERUNG_SPEICHER`, `MITTE_SICHERUNG_ID`, `MITTE_SICHERUNG_SCHLUESSEL` | Privater Speicher und eigener Schreibzugang für die [Datensicherung](datensicherung.md) |
+| `MITTE_AUFNAHME_SPEICHER` | Optional. Eigener S3-Speicher in Frankfurt für [Aufnahmen](#aufnahmen-von-terminen) |
+| `MITTE_AUFNAHME_ID`, `MITTE_AUFNAHME_SCHLUESSEL` | Zugang des Dienstes zum Lesen und Löschen von Aufnahmen |
+| `MITTE_AUFNAHME_SCHREIB_ID`, `MITTE_AUFNAHME_SCHREIB_SCHLUESSEL` | Getrennter Zugang für LiveKit, nur zum Schreiben |
+| `MITTE_KI_SCHLUESSEL` | Optional. Schlüssel von Mistral AI für Zusammenfassungen |
+| `MITTE_KI_ADRESSE` | Optional. `https://api.eu.mistral.ai` ist vorgegeben, möglich ist auch `https://api.mistral.ai` |
 
 Unter `/registrieren` führt der Weg zur Bewerbung für das Kernteam. Die vorab freigegebene Verwaltung erstellt ihr Konto unter `/einladung`. Unter **Mitglieder → Einladen** können alle Mitglieder die Willkommensmail vorab ansehen. **Einladung senden** gibt eine neue Adresse zur Registrierung frei und versendet die Mail mit einem öffentlichen Beispielbild. Im Testbetrieb müssen Empfänger in `MITTE_SES_TESTADRESSEN` stehen und von AWS zugelassen sein. Im Produktivbetrieb nur angeforderte Einladungen verschicken.
 

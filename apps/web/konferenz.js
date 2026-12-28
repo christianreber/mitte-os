@@ -1,5 +1,6 @@
 import {raumchat} from './raumchat.js'
 import {raumgeraete} from './raumgeraete.js'
+import {raumaufnahme,gastaufnahmen} from './raumaufnahme.js'
 
 ;(async()=>{
   const holen=id=>document.getElementById(id)
@@ -27,6 +28,7 @@ import {raumgeraete} from './raumgeraete.js'
     melden('')
     holen('zurueck').textContent='← Alle Termine'
     warten.hidden=false
+    void gastaufnahmen(pfad,headers,holen('gastaufnahmen'))
     addEventListener('pagehide',zurueckziehen,{once:true})
     return new Promise(resolve=>{
       let uhr
@@ -245,6 +247,8 @@ import {raumgeraete} from './raumgeraete.js'
   document.addEventListener('fullscreenchange',vollbildAktualisieren)
   const chat=raumchat(raum,profile)
   const geraeteLaden=raumgeraete(raum)
+  const aufzeichnung=raumaufnahme(raum,pfad,headers,{melden,beenden})
+  holen('aufzeichnen').innerHTML=symbol('M3 12a9 9 0 1018 0 9 9 0 10-18 0 M9 12a3 3 0 106 0 3 3 0 10-6 0')
   const schalter=[holen('chat'),holen('einstellungen')]
   const schliessen=symbol('M6 6l12 12M6 18L18 6')
   schalter[0].insertAdjacentHTML('afterbegin',symbol('M7 18l-4 3V6a3 3 0 013-3h12a3 3 0 013 3v9a3 3 0 01-3 3H7z M7 8h10M7 12h6'))
@@ -534,6 +538,7 @@ import {raumgeraete} from './raumgeraete.js'
     zurueckziehen()
     clearTimeout(wechsel)
     chat.beenden()
+    aufzeichnung.beenden()
     for (const g of geraete) probeStoppen(g)
     raum.disconnect()
     for (const spur of spuren.keys()) entfernen(spur)
@@ -554,7 +559,7 @@ import {raumgeraete} from './raumgeraete.js'
     .on(RoomEvent.ParticipantDisconnected,weg)
     .on(RoomEvent.ActiveSpeakersChanged,sprechen)
     .on(RoomEvent.ConnectionQualityChanged,netz)
-    .on(RoomEvent.RecordingStatusChanged,aktiv=>{holen('aufnahme').hidden=ende || !aktiv})
+    .on(RoomEvent.RecordingStatusChanged,aktiv=>{holen('aufnahme').hidden=ende || !aktiv && !aufzeichnung.laeuft()})
     .on(RoomEvent.TrackPublished,beschriften)
     .on(RoomEvent.TrackUnpublished,beschriften)
     .on(RoomEvent.TrackMuted,stumm)
@@ -617,18 +622,26 @@ import {raumgeraete} from './raumgeraete.js'
     aktualisieren()
     holen('einlass').textContent='Verbindung wird aufgebaut …'
     try {
+      // Bei einer Aufnahme zeigt der erste Klick den Hinweis, der zweite stimmt zu.
+      if (!await aufzeichnung.einlass()) {
+        if (ende) return
+        verbindung=false
+        return bereit()
+      }
       const r=gast?null:await fetch(pfad+'/einlass',{method:'POST',headers})
       if (r && !r.ok) throw new Error()
       const {url,token}=gast?await empfang('beitreten'):await r.json()
       if (ende) return
       await raum.connect(url,token)
       if (ende) return raum.disconnect()
+      // Mikrofon und Kamera gehen erst auf Sendung, wenn die Zustimmung zu einer Aufnahme geprüft ist.
+      if (!await aufzeichnung.verbinden()) return
       einstieg.hidden=true
       document.body.classList.add('gespraech')
       anruflink.hidden=gast
       void einlassPruefen()
       holen('raumtitel').hidden=holen('bereich').hidden=false
-      holen('aufnahme').hidden=!raum.isRecording
+      holen('aufnahme').hidden=!raum.isRecording && !aufzeichnung.laeuft()
       person(ich)
       raum.remoteParticipants.forEach(person)
       beitreten.hidden=true

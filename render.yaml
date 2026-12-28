@@ -42,6 +42,18 @@ services:
         value: automatisch
       - key: MITTE_SES_TESTADRESSEN
         sync: false
+      - key: MITTE_AUFNAHME_SPEICHER
+        sync: false
+      - key: MITTE_AUFNAHME_ID
+        sync: false
+      - key: MITTE_AUFNAHME_SCHLUESSEL
+        sync: false
+      - key: MITTE_AUFNAHME_SCHREIB_ID
+        sync: false
+      - key: MITTE_AUFNAHME_SCHREIB_SCHLUESSEL
+        sync: false
+      - key: MITTE_KI_SCHLUESSEL
+        sync: false
   # Die Testversion greift auf dieselben Daten zu. Gemeinsamer Postausgang und Sicherung bleiben bei main. Staging hat einen eigenen Versandzugang.
   - type: web
     name: mitte-os-testbetrieb

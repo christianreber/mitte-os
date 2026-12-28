@@ -19,6 +19,7 @@
       <h1 id="raumtitel" hidden></h1>
       <button id="anruflink" aria-label="Anruflink kopieren" title="Anruflink kopieren" hidden></button>
       <span id="aufnahme" role="alert" hidden>Aufnahme läuft</span>
+      <button id="aufnahmestopp" hidden>Aufnahme beenden</button>
       <button id="ansicht" hidden></button>
       <p id="status" role="status">Zugang wird geprüft …</p>
     </header>
@@ -27,7 +28,9 @@
       <p>Du stehst nicht auf der Gästeliste. Eingeladene im Anruf können dich für dieses Gespräch einlassen. Sie sehen dafür deinen Namen.</p>
       <button id="anfragen" class="primaer">Einlass anfragen</button>
       <p id="wartestatus" role="status"></p>
+      <section id="gastaufnahmen" class="aufnahmekarte" hidden></section>
     </section>
+    <section id="aufnahmefrage" class="aufnahmekarte" role="region" aria-label="Aufnahme" aria-live="polite" hidden></section>
     <section id="anfragenliste" aria-label="Einlassanfragen" aria-live="polite" hidden></section>
     <div id="einstieg" hidden>
       <section aria-label="Deine Vorschau">
@@ -51,6 +54,7 @@
         <h1 id="titel"></h1>
         <time id="zeit"></time>
         <ul id="personen" aria-label="Eingeladene"></ul>
+        <section id="aufnahmehinweis" class="aufnahmekarte" aria-live="polite" hidden></section>
         <button class="primaer" id="beitreten" disabled>Beitreten</button>
         <p id="freigabe" role="status"></p>
         <p id="einlass" role="status"></p>
@@ -105,6 +109,7 @@
       <button id="chat" aria-label="Chat" title="Chat" aria-controls="raumchat" aria-expanded="false">
         <span id="ungelesen" aria-live="polite" hidden></span>
       </button>
+      <button id="aufzeichnen" aria-label="Aufzeichnen" title="Aufzeichnen" hidden></button>
       <button id="einstellungen" aria-label="Geräteeinstellungen" title="Geräteeinstellungen" aria-controls="auswahl" aria-expanded="false"></button>
       <button id="verlassen" aria-label="Auflegen" title="Auflegen"></button>
     </div>

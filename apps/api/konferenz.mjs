@@ -9,9 +9,11 @@ export function konferenzZugang(umgebung=process.env) {
   return {url,key,secret,lokal}
 }
 
-const raumname=(t,zugang)=>(zugang.raumPraefix??'')+'termin-'+t.id+'-'+t.folge
+export const raumname=(t,zugang)=>(zugang.raumPraefix??'')+'termin-'+t.id+'-'+t.folge
 const offen=(t,jetzt,nachlauf=0)=>t?.zeit && !t.abgesagt && t.ort.art==='livekit' &&
   jetzt>=t.zeit-15*60000 && jetzt<t.zeit+(t.dauer+nachlauf)*60000
+// Laufende Gespräche dürfen 15 Minuten auslaufen. So lange lässt sich auch aufzeichnen.
+export const raumOffen=(t,jetzt)=>!!offen(t,jetzt,15)
 
 export async function einlass(t,profil,zugang,jetzt=Date.now()) {
   if (!zugang || !t.kreis.includes(profil.id) || !offen(t,jetzt)) {
@@ -128,7 +130,9 @@ export function wartebereich(zugang,lesen,dienst) {
         if (fehler.code!=='not_found') console.warn('Der sofortige Ausschluss aus dem Videoraum konnte nicht bestätigt werden.')
       })))
   }
-  return {bearbeiten,abgleichen}
+  const zugelassen=(t,konto)=>[...anfragen.values()].some(a=>a.id===t.id && a.konto===konto && a.folge===t.folge &&
+    ['erlaubt','verbunden'].includes(a.status) && a.bis>Date.now())
+  return {bearbeiten,abgleichen,zugelassen}
 }
 
 // Der Raum braucht weder die E-Mail-Adressen noch die übrigen Profildaten.

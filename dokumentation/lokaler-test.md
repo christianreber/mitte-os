@@ -45,6 +45,10 @@ Für einen separaten Test ohne PostgreSQL starte `node tests/roadmap-vorschau.mj
 
 Die Tests `node --test tests/termine.test.mjs` und `node tests/termine-browser.mjs` prüfen die Regeln und das Zusammenspiel dreier Browserfenster ohne Cloud-Zugang. Die Terminverwaltung verwendet die lokale Datenbank. Die gemeinsame Datenbank und der Versanddienst bleiben unverändert.
 
+### Aufnahmen ohne Cloud-Zugang prüfen
+
+`node --test tests/aufnahme.test.mjs tests/aufnahme.staging.mjs` prüft Zustimmung, Zugriff, Fristen und Löschung mit PostgreSQL. `node tests/aufnahme-browser.mjs` spielt Anfrage, Ablehnung, Zustimmung, späteren Beitritt, Wiedergabe und Löschen in drei Browserfenstern durch. Aufzeichnung, S3 und Mistral AI sind simuliert. Mit `LIVEKIT_URL=ws://127.0.0.1:7880` und den Zugangsdaten eines lokalen LiveKit-Servers verwendet der Browsertest echte Verbindungen und prüft auch das Trennen einer Person ohne Zustimmung.
+
 ### Kalendereinladungen und Antworten
 
 1. Öffne in der gemeinsamen Vorschau unter **Termine** das **Testpostfach**. Kim organisiert die beiden festen Beispieltermine. Kim und Max erhalten jeweils eine eigene Mail. Du kannst sie im Browser öffnen oder im Originalformat `.eml` herunterladen. Die Adressen unter `example.org` sind erfunden. Prüfe in der Kalendermail, dass kein Bild anhängt. Der Raumlink steht einmal im Ort, der beschriftete Terminlink einmal in der Notiz. Nur Kims Kalenderdatei enthält beide Personen.
