@@ -150,11 +150,18 @@ try {
   // Die Online-Liste bietet beim Überfahren je Person eine Nachricht und einen Anruf an.
   await kim.hover('#anwesend')
   const online=kim.locator('.onlinefenster')
-  await online.getByRole('link',{name:'Nachricht an Max Beispiel'}).waitFor()
-  await online.getByRole('button',{name:'Max Beispiel anrufen'}).hover()
+  const nachricht=online.getByRole('link',{name:'Nachricht an Max Beispiel'})
+  const telefon=online.getByRole('button',{name:'Max Beispiel anrufen'})
+  for (const taste of [nachricht,telefon]) {
+    await taste.hover()
+    const flaeche=await taste.boundingBox()
+    const bild=await taste.locator('svg').boundingBox()
+    assert.ok(Math.abs(bild.x+bild.width/2-flaeche.x-flaeche.width/2)<=0.5,'Symbol waagerecht zentriert')
+    assert.ok(Math.abs(bild.y+bild.height/2-flaeche.y-flaeche.height/2)<=0.5,'Symbol senkrecht zentriert')
+  }
   assert.equal(await online.getByRole('button',{name:'Kim Beispiel anrufen'}).count(),0)
   if (process.env.MITTE_BILDER) await kim.screenshot({path:process.env.MITTE_BILDER+'/online-anruf.png'})
-  const [ausListe]=await Promise.all([kim.waitForEvent('popup'),online.getByRole('button',{name:'Max Beispiel anrufen'}).click()])
+  const [ausListe]=await Promise.all([kim.waitForEvent('popup'),telefon.click()])
   await max.click(karte+' .ablehnen')
   await ausListe.getByText('Anruf abgelehnt').waitFor()
   await online.waitFor({state:'detached'})

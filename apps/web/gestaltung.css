@@ -246,8 +246,9 @@ header {grid-area:1/2/2/3;padding:0 23px;gap:8px;color:var(--leise);font-size:13
 .onlinefenster h2 {margin:0 0 8px;font-size:14px}
 .onlinefenster ul {margin:0;padding:0;list-style:none}
 .onlinefenster li {display:flex;align-items:center;justify-content:space-between;gap:10px;padding-block:8px;border-top:1px solid var(--linie)}
-.onlinefenster li a:first-child {display:flex;align-items:center;gap:10px;overflow-wrap:anywhere;min-width:0}
-.onlinefenster li a:hover {color:var(--gruen)}
+.onlinefenster li>a {display:flex;align-items:center;gap:10px;overflow-wrap:anywhere;min-width:0}
+.onlinefenster li>a:hover {color:var(--gruen)}
+.onlinefenster a.symbol {display:grid;place-items:center}
 .oben .testbetrieb {white-space:nowrap;line-height:18px;color:#704715;background:#fff0cd;border-color:#e4c990}
 @container kopfzeile (max-width:460px) {
   header:has(.testbetrieb) .pfad a,header:has(.testbetrieb) .pfad>svg {display:none}
