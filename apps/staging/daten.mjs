@@ -296,12 +296,14 @@ async function schreibzugriff(db,profil) {
 // Zwischen dem Eingang einer Anfrage und dem Schreiben können Abmeldung,
 // Sperre oder ein Wechsel der Verwaltungsrechte liegen.
 export async function sitzungPruefen(db,profil) {
-  // KI-Apps haben eine eigene Freigabe und keine Browsersitzung.
+  // Ältere App-Freigaben setzen zusätzlich eine gültige Browsersitzung voraus.
   if (profil.freigabe) {
     const konto=await db.query('SELECT 1 FROM mitte.konto WHERE id=$1 AND aktiv AND generation=$2 AND verwaltung=$3',
       [profil.id,profil.generation,profil.verwaltung])
     pruefe(konto.rowCount,401)
-    const r=await db.query(`SELECT 1 FROM mitte.mcp_verbindung WHERE id=$1 AND konto=$2 AND generation=$3
+    const r=await db.query(`SELECT 1 FROM mitte.mcp_verbindung v WHERE id=$1 AND konto=$2 AND generation=$3
+      AND (v.sitzung IS NULL OR EXISTS (SELECT 1 FROM mitte.sitzung s
+        WHERE s.kennung=v.sitzung AND s.konto=v.konto AND s.bis>clock_timestamp()))
       AND gueltig>clock_timestamp() AND bis>clock_timestamp() AND rechte @> $4::text[] FOR SHARE`,
       [profil.freigabe,profil.id,profil.generation,profil.rechte])
     pruefe(r.rowCount,403)

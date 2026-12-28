@@ -128,6 +128,10 @@ export function mcpZugang({pool,ursprung,konto,testbetrieb}) {
     return ziel.href
   }
 
+  // Alte Freigaben behalten die Zusage, dass Abmelden den Zugriff beendet.
+  const sitzungsbindung=`LEFT JOIN mitte.sitzung s ON s.kennung=v.sitzung AND s.konto=v.konto`
+  const sitzungAktiv=`(v.sitzung IS NULL OR (s.bis>now() AND COALESCE(s.testbetrieb,false)=$3))`
+
   async function tauschen(p,f) {
     pruefe(f.resource===undefined || f.resource===ressource)
     const start=f.grant_type==='authorization_code'
@@ -138,11 +142,12 @@ export function mcpZugang({pool,ursprung,konto,testbetrieb}) {
     return transaktion(pool,async db=>{
       const suchen=async bedingung=>(await db.query(`SELECT v.*,v.gueltig>now()+interval '59 minutes' AS gerade,
           floor(extract(epoch FROM v.gueltig-now()))::int AS rest
-        FROM mitte.mcp_verbindung v JOIN mitte.konto k ON k.id=v.konto
-        WHERE v.programm=$1 AND ${bedingung} AND v.bis>now()
-        AND k.aktiv AND k.generation=v.generation FOR UPDATE OF v`,[p.id,alt])).rows[0]
-      const antwort=(v,umfang,dauer)=>({access_token:ableiten(v,'zugriff',wert),token_type:'Bearer',expires_in:dauer,
-        refresh_token:ableiten(v,'erneuerung',wert),scope:umfang.join(' ')})
+        FROM mitte.mcp_verbindung v JOIN mitte.konto k ON k.id=v.konto ${sitzungsbindung}
+        WHERE v.programm=$1 AND ${bedingung} AND v.bis>now() AND ${sitzungAktiv}
+        AND k.aktiv AND k.generation=v.generation FOR UPDATE OF v`,[p.id,alt,testbetrieb])).rows[0]
+      // Die Erstausgabe ist zufällig und lässt sich mit dem Freigabecode nicht wiederholen.
+      const antwort=(v,umfang,dauer)=>({access_token:start?neu():ableiten(v,'zugriff',wert),token_type:'Bearer',
+        expires_in:dauer,refresh_token:start?neu():ableiten(v,'erneuerung',wert),scope:umfang.join(' ')})
       const v=await suchen(`v.${start?'code':'erneuerung'}=$2`)
       if (!v) {
         // Geht die Antwort verloren oder erneuern zwei Fenster gleichzeitig, gilt eine Minute
@@ -164,11 +169,11 @@ export function mcpZugang({pool,ursprung,konto,testbetrieb}) {
       const aktiv=start?v.rechte:umfang(f.scope,v.rechte)
       const ergebnis=antwort(v,aktiv,3600)
       await db.query('INSERT INTO mitte.mcp_verbraucht(wert,verbindung) VALUES ($1,$2)',[alt,v.id])
-      // Der Zugriff gilt nur eine Stunde. Eine genutzte App erneuert ihn und damit auch die Frist.
-      // 90 Tage und eine Stunde in Stunden, damit die Sommerzeit nichts abzieht.
-      // Frühere Verbindungen lösen sich dabei von der Browsersitzung.
-      await db.query(`UPDATE mitte.mcp_verbindung SET code=NULL,nachweis=NULL,sitzung=NULL,zugriff=$2,erneuerung=$3,
-        rechte=$4,gueltig=now()+interval '1 hour',bis=now()+interval '2161 hours'
+      // Nur neu bestätigte Kontofreigaben erhalten bei jeder Erneuerung wieder 90 × 24 Stunden.
+      await db.query(`UPDATE mitte.mcp_verbindung SET code=NULL,nachweis=NULL,zugriff=$2,erneuerung=$3,
+        rechte=$4,gueltig=now()+interval '1 hour',bis=CASE
+          WHEN sitzung IS NULL THEN now()+interval '2160 hours'
+          WHEN code IS NOT NULL THEN now()+interval '31 days' ELSE bis END
         WHERE id=$1`,[v.id,hash(ergebnis.access_token),hash(ergebnis.refresh_token),aktiv])
       await db.query('UPDATE mitte.mcp_programm SET zuletzt=now() WHERE id=$1',[p.id])
       return ergebnis
@@ -178,10 +183,11 @@ export function mcpZugang({pool,ursprung,konto,testbetrieb}) {
   async function betreten(auth) {
     const token=/^Bearer ([\w-]{43})$/i.exec(auth||'')?.[1]
     if (!token) return
-    const {rows:[v]}=await pool.query(`SELECT v.rechte,v.ziel,v.id AS freigabe,k.id,k.name,k.mail,k.verwaltung,k.generation
+    const {rows:[v]}=await pool.query(`SELECT v.rechte,v.ziel,v.id AS freigabe,k.id,k.name,k.mail,k.verwaltung,k.generation,v.sitzung AS kennung
       FROM mitte.mcp_verbindung v JOIN mitte.mcp_programm p ON p.id=v.programm
-      JOIN mitte.konto k ON k.id=v.konto WHERE v.zugriff=$1 AND p.ursprung=$2
-      AND k.aktiv AND k.generation=v.generation AND v.gueltig>now() AND v.bis>now()`,[hash(token),ursprung])
+      JOIN mitte.konto k ON k.id=v.konto ${sitzungsbindung}
+      WHERE v.zugriff=$1 AND p.ursprung=$2 AND ${sitzungAktiv}
+      AND k.aktiv AND k.generation=v.generation AND v.gueltig>now() AND v.bis>now()`,[hash(token),ursprung,testbetrieb])
     return v
   }
 
@@ -228,7 +234,10 @@ export function mcpZugang({pool,ursprung,konto,testbetrieb}) {
         fehler='invalid_client'
         const p=await programm(f,req.headers.authorization)
         if (pfad==='/oauth/revoke') {
-          if (f.token) await pool.query('DELETE FROM mitte.mcp_verbindung WHERE programm=$1 AND (zugriff=$2 OR erneuerung=$2)',[p.id,hash(f.token)])
+          // Auch nach einer verlorenen Antwort kann die App die Verbindung noch trennen.
+          if (f.token) await pool.query(`DELETE FROM mitte.mcp_verbindung WHERE programm=$1 AND
+            (zugriff=$2 OR erneuerung=$2 OR id IN (SELECT verbindung FROM mitte.mcp_verbraucht WHERE wert=$2))`,
+            [p.id,hash(f.token)])
           return json({})
         }
         fehler='invalid_grant'
@@ -243,10 +252,11 @@ export function mcpZugang({pool,ursprung,konto,testbetrieb}) {
     if (get && !profil) return weiter('/anmelden?weiter='+encodeURIComponent(pfad))
     pruefe(profil,401)
     if (verwaltung && get) {
-      const {rows}=await pool.query(`SELECT v.id,v.ziel,v.rechte,v.bis FROM mitte.mcp_verbindung v
-        JOIN mitte.mcp_programm p ON p.id=v.programm
-        WHERE v.konto=$1 AND v.generation=$3 AND p.ursprung=$2 AND v.bis>now() AND v.code IS NULL
-        ORDER BY v.erstellt DESC`,[profil.id,ursprung,profil.generation])
+      const {rows}=await pool.query(`SELECT v.id,v.ziel,v.rechte,least(v.bis,s.bis) AS bis,
+        v.sitzung IS NOT NULL AS gebunden FROM mitte.mcp_verbindung v
+        JOIN mitte.mcp_programm p ON p.id=v.programm ${sitzungsbindung}
+        WHERE v.konto=$1 AND v.generation=$4 AND p.ursprung=$2 AND v.bis>now() AND v.code IS NULL
+        AND ${sitzungAktiv} ORDER BY v.erstellt DESC`,[profil.id,ursprung,testbetrieb,profil.generation])
       return html(verwalten(rows,ursprung,profil.id))
     }
     if (!get) pruefe(req.method==='POST' && req.headers['content-type']?.split(';')[0]==='application/x-www-form-urlencoded')

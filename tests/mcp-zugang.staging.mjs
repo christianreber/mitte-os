@@ -124,6 +124,22 @@ test('Keine Freigabe mit Browser-Cookie allein, falscher Rückgabe, fremder Sitz
   assert.deepEqual((await u.pool.query('SELECT persoenlich FROM mitte.konto WHERE id=1')).rows[0].persoenlich,{})
 })
 
+test('Der einmalige Freigabecode gilt nie als Erneuerungsschlüssel',async t=>{
+  const u=await starten(t)
+  const code=await u.erlauben()
+  assert.equal((await u.token(code)).status,200)
+  assert.equal((await u.erneuern(code)).status,400)
+})
+
+test('Widerruf nach einer verlorenen Erneuerungsantwort beendet auch den Nachfolger',async t=>{
+  const u=await starten(t)
+  const a=await u.verbinden()
+  const b=await (await u.erneuern(a.refresh_token)).json()
+  await u.post('/oauth/revoke',{client_id:u.client_id,token:a.refresh_token})
+  assert.ok(!await u.gueltig(b.access_token))
+  assert.equal((await u.erneuern(a.refresh_token)).status,400)
+})
+
 test('Werkzeuge, private Nachrichten und Schreibrecht sind je Freigabe getrennt',async t=>{
   const u=await starten(t)
   const mit=await u.verbinden({schreiben:'ja',nachrichten:'ja',morgen:'ja'})
@@ -170,10 +186,10 @@ test('Nutzung verlängert auf 90 Tage, ohne Nutzung endet die Freigabe',async t=
   const u=await starten(t)
   const a=await u.verbinden()
   const tage=async()=>(await u.pool.query('SELECT extract(epoch FROM bis-now())/86400 AS n FROM mitte.mcp_verbindung')).rows[0].n
-  assert.ok(await tage()>90)
+  assert.ok(Math.abs(await tage()-90)<0.001)
   await u.pool.query("UPDATE mitte.mcp_verbindung SET bis=now()+interval '1 day'")
   const b=await (await u.erneuern(a.refresh_token)).json()
-  assert.ok(await tage()>90)
+  assert.ok(Math.abs(await tage()-90)<0.001)
   await u.pool.query("UPDATE mitte.mcp_verbindung SET bis=now()-interval '1 second'")
   assert.ok(!await u.gueltig(b.access_token))
   assert.equal((await u.erneuern(b.refresh_token)).status,400)
@@ -256,7 +272,7 @@ test('Parallele Erneuerungen erhalten denselben Zugang',async t=>{
   assert.ok((await u.erneuern(a.refresh_token)).ok)
 })
 
-test('Bestehende Verbindungen und Freigaben der vorherigen Anwendung wechseln zum Konto',async t=>{
+test('Frühere Freigaben bleiben auch nach Erneuerung an die Sitzung und ihre ursprüngliche Frist gebunden',async t=>{
   const u=await starten(t)
   const ordner=new URL('../apps/staging/',import.meta.url)
   const {rows:[alt]}=await u.pool.query('SELECT (SELECT jsonb_agg(k) FROM mitte.konto k) AS konten')
@@ -283,12 +299,19 @@ test('Bestehende Verbindungen und Freigaben der vorherigen Anwendung wechseln zu
   for (const n of ['v','n','x']) assert.ok(await u.gueltig(schluessel(n)))
   const neu=[]
   for (const n of ['V','N']) neu.push(await (await erneuern(n)).json())
-  await u.pool.query('DELETE FROM mitte.sitzung')
   for (const a of neu) {
     assert.equal(a.scope,'mitte.lesen')
     assert.ok(await u.gueltig(a.access_token))
   }
-  // Ohne Erneuerung gilt weiter die frühere Zusage, dass Abmelden die App trennt.
+  assert.equal((await u.pool.query("SELECT 1 FROM mitte.mcp_verbindung WHERE sitzung='alt' AND bis<=now()+interval '31 days'")).rowCount,3)
+  const b=await u.anmelden(1)
+  assert.match(await (await b('/os/verbindungen')).text(),/An die Browsersitzung gebunden/)
+  await u.pool.query("UPDATE mitte.sitzung SET bis=now()-interval '1 second' WHERE kennung='alt'")
+  assert.ok(!await u.gueltig(neu[0].access_token))
+  assert.equal((await erneuern('X')).status,400)
+  assert.doesNotMatch(await (await b('/os/verbindungen')).text(),/ki\.example\.org/)
+  await u.pool.query("DELETE FROM mitte.sitzung WHERE kennung='alt'")
+  for (const a of neu) assert.ok(!await u.gueltig(a.access_token))
   assert.ok(!await u.gueltig(schluessel('x')))
 })
 test('Staging verändert weder die E-Mail-Auswahl noch Freigaben eines anderen Dienstes',async t=>{

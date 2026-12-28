@@ -61,7 +61,9 @@ export function bewerbungen(pool,einladen,post) {
     const {rows:[entwurf]}=await pool.query(`SELECT e.id,e.art,e.nachricht,e.app,e.bis FROM mitte.bewerbungsentwurf e
       LEFT JOIN mitte.sitzung s ON s.kennung=e.sitzung LEFT JOIN mitte.mcp_verbindung v ON v.id=e.freigabe
       WHERE e.bewerbung=$1 AND e.konto=$2 AND e.stand=$3 AND e.mail=$4 AND e.bis>now()
-      AND ((e.freigabe IS NULL AND s.bis>now()) OR (v.generation=$5 AND v.gueltig>now() AND v.bis>now() AND v.rechte @> ARRAY['mitte.bewerbungen','mitte.schreiben']))`,
+      AND (e.sitzung IS NULL OR (s.konto=e.konto AND s.bis>now()))
+      AND (e.freigabe IS NULL OR (v.konto=e.konto AND v.generation=$5 AND v.gueltig>now() AND v.bis>now()
+        AND v.rechte @> ARRAY['mitte.bewerbungen','mitte.schreiben']))`,
       [bewerbung.id,profil.id,bewerbung.verlauf.length,bewerbung.mail,profil.generation])
     return {...ergebnis,entwurf}
   }
