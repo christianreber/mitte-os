@@ -127,6 +127,7 @@
 .nachricht {--einzug:36px;padding:7px 4px 7px var(--einzug)}
 .nachricht .person {width:26px; height:26px}
 .nachricht>div {min-width:0; overflow-wrap:anywhere; max-width:74ch}
+.anrufvermerk {display:flex;align-items:center;gap:7px;margin:4px 0;color:var(--leise)}
 .nachricht .profilverweis, .nachricht time {vertical-align:middle}
 .nachricht time {display:inline-block; color:var(--leise); font-size:12px; margin-left:6px}
 .empfaenger {display:flex;gap:10px;align-items:flex-start;margin:0 0 16px}

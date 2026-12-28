@@ -85,11 +85,14 @@ function aufgabenliste(liste,plan) {
   return `<div class="liste vorgaenge">${sortiert.map(a=>`<div class="vorgang">
     <button class="symbol" data-aktion="fertig" data-wert="${a.id}" data-fertig="${a.fertig}" ${zuweisungNoetig(a)?'aria-haspopup="dialog"':''} data-hilfe="${beschriftung(a)}" aria-label="${beschriftung(a)} · ${text(a.titel)}">${aufgabenSymbol(a.status)}</button>
     <a href="/os/${ausListe('aufgabe/'+a.id)}">
-      <span class="nummer">${kuerzel(a)}</span><strong>${text(a.titel)}</strong>
-      ${a.release && !plan?releaseMarke(a):''}
-      <span class="zuordnung">${seite==='projekt' || plan?aufgabenStatus[a.status]:a.projekt?projektname(a.projekt):'Ohne Projekt'}</span>
-      <span title="Priorität ${prioritaeten[a.prioritaet]}" class="prioritaet ${a.prioritaet}">${icon(a.prioritaet==='hoch'?'dringend':a.prioritaet,17)}</span>
-      <span title="${text(a.person||'Nicht zugewiesen')}">${a.person?bild(a.person):`<span class="person frei" aria-label="Nicht zugewiesen">${icon('person',14)}</span>`}</span>
+      <span class="nummer">${kuerzel(a)}</span>
+      <span class="vorgangsinhalt">
+        <strong>${text(a.titel)}</strong>
+        ${a.release && !plan?releaseMarke(a):''}
+        <span class="zuordnung">${seite==='projekt' || plan?aufgabenStatus[a.status]:a.projekt?projektname(a.projekt):'Ohne Projekt'}</span>
+        <span title="Priorität ${prioritaeten[a.prioritaet]}" class="prioritaet ${a.prioritaet}">${icon(a.prioritaet==='hoch'?'dringend':a.prioritaet,17)}</span>
+        <span title="${text(a.person||'Nicht zugewiesen')}">${a.person?bild(a.person):`<span class="person frei" aria-label="Nicht zugewiesen">${icon('person',14)}</span>`}</span>
+      </span>
     </a>${plan?.length?releaseWechsel(a,plan):''}</div>`).join('') || '<p class="leer">Keine Aufgaben in dieser Ansicht.</p>'}</div>`
 }
 const aufgabenfilter = {roadmap:'Roadmap',alle:'Alle Aufgaben',meine:'Meine Aufgaben',mithelfen:'Mithelfen',...aufgabenStatus}

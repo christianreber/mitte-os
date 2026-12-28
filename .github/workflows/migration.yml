@@ -1,0 +1,74 @@
+name: Migration nach Freigabe anwenden
+run-name: Migration ${{ inputs.migrationen }}
+on:
+  workflow_dispatch:
+    inputs:
+      stand:
+        description: Vollständiger Commit mit den geprüften Migrationen
+        required: true
+        type: string
+      migrationen:
+        description: Alle ausstehenden Dateinamen in Reihenfolge, mit Komma ohne Leerzeichen getrennt
+        required: true
+        type: string
+
+permissions: {}
+concurrency: mitte-migration
+
+jobs:
+  vorschau:
+    name: SQL ohne Datenbankzugang zeigen
+    if: github.repository == 'christianreber/mitte-os' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      checks: read
+    steps:
+      - &quelltext
+        name: Werkzeug von main und Zweige abrufen
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - &node
+        name: Node.js einrichten
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Commit, Prüfung und SQL kontrollieren
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STAND: ${{ inputs.stand }}
+          MIGRATIONEN: ${{ inputs.migrationen }}
+        run: node .github/migration.mjs --vorschau
+
+  anwenden:
+    name: Nach Freigabe anwenden
+    needs: vorschau
+    runs-on: ubuntu-24.04
+    # Die Umgebung verlangt eine Freigabe und gibt die Geheimnisse nur auf main heraus.
+    environment: datenbank
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - *quelltext
+      - *node
+      - name: Pakete ohne Datenbankzugang installieren
+        run: npm ci --omit=dev --ignore-scripts
+      - name: Freigegebenes SQL übernehmen
+        env:
+          STAND: ${{ inputs.stand }}
+          MIGRATIONEN: ${{ inputs.migrationen }}
+        run: node .github/migration.mjs --uebernehmen
+      - name: Sicherung prüfen und Migrationen anwenden
+        env:
+          MITTE_WARTUNG_DATENBANK: ${{ secrets.MITTE_WARTUNG_DATENBANK }}
+          MITTE_STAGING_PROJEKT: ${{ secrets.MITTE_STAGING_PROJEKT }}
+          MITTE_STAGING_CA: ${{ secrets.MITTE_STAGING_CA }}
+          MITTE_FREIGABE: ${{ inputs.migrationen }}
+        run: |
+          export MITTE_SICHERUNG_TAG="$(TZ=Europe/Berlin date +%F)"
+          node apps/staging/wartung.mjs --anwenden

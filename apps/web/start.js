@@ -28,7 +28,18 @@ function hilfegesuche(liste) {
 const postSchritt=10
 let postGrenze=postSchritt
 
-function postzeile([thema,hinweise]) {
+// Alle ungelesenen Hinweise zu einem Ziel bilden ein Thema, das neueste steht oben.
+function postThemen() {
+  const themen=new Map()
+  for (const h of neuePost().sort((a,b)=>b.zeit-a.zeit)) {
+    const ziel=postThema(h.ziel)
+    if (!themen.has(ziel)) themen.set(ziel,[])
+    themen.get(ziel).push(h)
+  }
+  return themen
+}
+
+function postzeile([thema,hinweise],vorsatz='') {
   const [bereich,kennung]=thema.split('/')
   const diskussion=bereich==='frage' && findeFrage(kennung)
   const titel=zieltitel(thema)||hinweise[0].betreff
@@ -59,7 +70,7 @@ function postzeile([thema,hinweise]) {
     const pfad=bereich==='wissen' && nummer?thema+'/kommentare':thema
     return '/os/'+text(pfad+(nummer?'?kommentar='+nummer+'&':'?')+'aus=start')
   }
-  const nr=text(hinweise[0].id)
+  const nr=vorsatz+text(hinweise[0].id)
   const marke=stellen.length?`<a class="postmarke" href="${link(stellen[0])}" aria-describedby="posttitel-${nr}" title="Zur ersten Erwähnung">
     @ ${stellen.length} ${stellen.length===1?'Erwähnung':'Erwähnungen'}</a>`:''
   return `<div class="postthema">
@@ -75,7 +86,7 @@ function eingang(themen) {
   const mehr=weitere===1?'Ein weiteres Thema anzeigen':weitere+' weitere Themen anzeigen'
   return `<section class="eingang">
     ${abschnitt('Posteingang <span>'+themen.size+'</span>',knopf('post-lesen','Alle als gelesen markieren','','weiter'))}
-    <div class="liste">${[...themen].slice(0,postGrenze).map(postzeile).join('')}</div>
+    <div class="liste">${[...themen].slice(0,postGrenze).map(e=>postzeile(e)).join('')}</div>
     ${weitere>0?knopf('post-mehr',mehr+icon('unten',14),'','weiter'):''}
   </section>`
 }
@@ -83,12 +94,7 @@ function eingang(themen) {
 function startseite() {
   const vorname=text(profil().name.trim().split(/\s+/)[0])
   const begruessung=willkommensbereich()
-  const post=new Map()
-  for (const h of neuePost().sort((a,b)=>b.zeit-a.zeit)) {
-    const ziel=postThema(h.ziel)
-    if (!post.has(ziel)) post.set(ziel,[])
-    post.get(ziel).push(h)
-  }
+  const post=postThemen()
   const gezeigt=new Set([...post.keys()].slice(0,postGrenze))
   const eigene=meineAufgaben().filter(a=>!gezeigt.has('aufgabe/'+a.id))
     .sort((a,b)=>statusRang[a.status]-statusRang[b.status]).slice(0,3)

@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; base-uri 'none'; form-action 'none'">
+  <title>Bildschirm teilen</title>
+  <link rel="stylesheet" href="freigabe.css">
+  <script defer src="freigabe.js"></script>
+</head>
+<body>
+  <form>
+    <h1>Was möchtest du teilen?</h1>
+    <div id="quellen" role="radiogroup" aria-label="Bildschirme und Fenster"></div>
+    <div id="wahl">
+      <button type="button" id="abbrechen">Abbrechen</button>
+      <button type="submit" disabled>Teilen</button>
+    </div>
+  </form>
+</body>
+</html>

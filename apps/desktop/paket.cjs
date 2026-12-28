@@ -57,7 +57,9 @@ function einstellungen(architektur, ausgabe) {
         entitlements: resolve('../macos/rechte.plist'),
         entitlementsInherit: resolve('../macos/rechte.plist'),
         notarize: false,
-        extendInfo: {CFBundleDevelopmentRegion: 'de'}
+        extendInfo: {CFBundleDevelopmentRegion: 'de',
+          NSMicrophoneUsageDescription: 'Mitte braucht das Mikrofon für Anrufe, wenn du es einschaltest.',
+          NSCameraUsageDescription: 'Mitte braucht die Kamera für Videoanrufe, wenn du sie einschaltest.'}
       }
     }
   }

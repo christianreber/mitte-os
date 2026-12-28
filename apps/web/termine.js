@@ -111,7 +111,7 @@ const termine=(()=>{
   function beitritt(t) {
     if (!eintritt(t) || t.ort.art==='adresse') return ''
     const video=t.ort.art==='livekit'
-    if (video && (host()==='fehlt' || inDesktopApp())) return ''
+    if (video && (host()==='fehlt' || !videoMoeglich())) return ''
     const ziel=video?'/os/konferenz/'+t.id:t.ort.wert
     return `<a class="primaer termin-beitritt" target="_blank" rel="noopener noreferrer" href="${text(ziel)}"
       aria-label="Videoanruf beitreten – ${text(t.titel)}"><span>Videoanruf </span>beitreten ↗</a>`
@@ -323,7 +323,10 @@ const termine=(()=>{
     if (t.abgesagt || abgelaufen(t)) return ''
     if (t.ort.art==='adresse') return text(t.ort.wert)
     if (t.ort.art==='link') return direkt?'':`<a class="weiter" target="_blank" rel="noopener noreferrer" href="${text(t.ort.wert)}">Videolink öffnen ↗</a>`
-    if (host()!=='fehlt' && eintritt(t) && inDesktopApp()) return 'Im Browser öffnen · '+text(location.origin+'/os/konferenz/'+t.id)
+    if (host()!=='fehlt' && eintritt(t) && inDesktopApp()) {
+      if (direkt) return `<a class="weiter" href="/os/konferenz/${t.id}#browser" target="_blank" rel="noopener noreferrer">Im Browser öffnen ↗</a>`
+      return '<button class="weiter" data-anruflink>Anruflink für den Browser kopieren</button>'
+    }
     return ''
   }
   function zusagen(t) {
@@ -407,6 +410,21 @@ const termine=(()=>{
     const artikel=feld.querySelector('[data-termin]')
     if (!artikel) return
     const t=liste.find(t=>t.id===artikel.dataset.termin)
+    const kopieren=artikel.querySelector('[data-anruflink]')
+    if (kopieren) kopieren.onclick=async()=>{
+      const link=location.origin+'/os/konferenz/'+t.id
+      try {
+        await navigator.clipboard.writeText(link)
+        kopieren.textContent='Anruflink kopiert'
+      } catch {
+        const feld=document.createElement('input')
+        feld.readOnly=true
+        feld.value=link
+        feld.setAttribute('aria-label','Anruflink zum Kopieren')
+        kopieren.replaceWith(feld)
+        feld.select()
+      }
+    }
     const form=artikel.querySelector('form')
     if (form) antwortenVerbinden(artikel,t,form)
     const zusage=artikel.querySelector('.termin-zusage')

@@ -17,6 +17,7 @@ async function pruefen() {
   const vorab = !!process.env.MITTE_TEST_APP && productName === 'MITTE OS'
   const alt = vorab && version === '0.2.0'
   const aktuell = !vorab || existsSync(join(pfad, 'fenstergroesse.cjs'))
+  const mitSuche = existsSync(join(pfad, 'suche.cjs'))
   const profil = realpathSync(mkdtempSync(join(tmpdir(), 'mitte-desktop-')))
   let programm, fenster, hintergrund
   let ort, pool
@@ -106,6 +107,18 @@ async function pruefen() {
     await pool.query('UPDATE mitte.stand SET version = version + 1')
     return id
   }
+  async function anmelden() {
+    await inhalt('document.querySelector("[name=mail]").value="mila@example.org"; document.querySelector("[name=passwort]").value="Testwert-lokal-2026"; document.querySelector("[name=mail]").form.requestSubmit()')
+    if (datenbank) {
+      await webseite('!!document.querySelector("[name=code]")')
+      await inhalt('const feld = document.querySelector("[name=code]"); feld.value="123456"; feld.form.requestSubmit()')
+    }
+    await webseite('!!document.querySelector("#navigation .zahl.nachrichten")')
+  }
+  const sucheKlick = label => programm.evaluate(({Menu}, eintrag) => {
+    const bearbeiten = Menu.getApplicationMenu().items.find(e => e.label === 'Bearbeiten')
+    bearbeiten.submenu.items.find(e => e.label === eintrag).click()
+  }, label)
   async function anfang() {
     if (alt) return
     await programm.evaluate(({Menu}) => {
@@ -199,12 +212,7 @@ async function pruefen() {
       }, ort)
       assert.equal(konto, 'testkonto', 'Die Sitzung muss die Passkey-Auswahl an Electron zurückgeben')
     }
-    await inhalt('document.querySelector("[name=mail]").value="mila@example.org"; document.querySelector("[name=passwort]").value="Testwert-lokal-2026"; document.querySelector("[name=mail]").form.requestSubmit()')
-    if (datenbank) {
-      await webseite('!!document.querySelector("[name=code]")')
-      await inhalt('const feld = document.querySelector("[name=code]"); feld.value="123456"; feld.form.requestSubmit()')
-    }
-    await webseite('!!document.querySelector("#navigation .zahl.nachrichten")')
+    await anmelden()
     await anfang()
     if (!vorab) {
       assert.equal(await inhalt('document.querySelector("#profilmenue [data-aktion=info]").textContent.trim()'), 'Über Mitte')
@@ -382,6 +390,66 @@ async function pruefen() {
       else app.emit('open-url', {preventDefault() {}}, 'mitte://os/aufgaben')
     })
     await webseite('location.pathname === "/os/aufgaben" && !!document.querySelector("#navigation .zahl.nachrichten")')
+    if (mitSuche) {
+      const sucheSichtbar = () => programm.evaluate(({BrowserWindow}) => {
+        const ansicht = BrowserWindow.getAllWindows()[0].contentView.children
+          .find(k => k.webContents?.getURL().endsWith('/suche.html'))
+        return !!ansicht?.getVisible()
+      })
+      await sucheKlick('Auf Seite suchen')
+      let suchfeld
+      await bis(() => {
+        suchfeld = programm.windows().find(f => f.url().endsWith('/suche.html'))
+        return !!suchfeld
+      }, 'Suchleiste')
+      await bis(sucheSichtbar, 'sichtbare Suchleiste')
+      await suchfeld.locator('#feld').waitFor({state: 'visible', timeout: 5000})
+      await suchfeld.locator('#feld').fill('Aufgaben')
+      await bis(async () => {
+        const text = await suchfeld.locator('#stand').textContent()
+        const treffer = text.match(/^(\d+) \/ (\d+)$/)
+        return !!treffer && Number(treffer[1]) === 1 && Number(treffer[2]) >= 2
+      }, 'erste Suchtreffer')
+      const ersterStand = await suchfeld.locator('#stand').textContent()
+      const gesamt = Number(ersterStand.split('/')[1])
+      await suchfeld.locator('#weiter').click()
+      await bis(async () => await suchfeld.locator('#stand').textContent() === '2 / ' + gesamt, 'nächster Treffer')
+      await suchfeld.locator('#zurueck').click()
+      await bis(async () => await suchfeld.locator('#stand').textContent() === '1 / ' + gesamt, 'vorheriger Treffer')
+      await sucheKlick('Weitersuchen')
+      await bis(async () => await suchfeld.locator('#stand').textContent() === '2 / ' + gesamt, 'Weitersuchen über Menü')
+      await suchfeld.locator('#feld').fill('UnauffindbarerTestbegriff987')
+      await bis(async () => await suchfeld.locator('#stand').textContent() === '0 / 0', 'leere Trefferanzeige')
+      assert.equal(await suchfeld.locator('#weiter').isDisabled(), true)
+      assert.equal(await suchfeld.locator('#zurueck').isDisabled(), true)
+      // Bei schmalem Fenster bleibt die Suchleiste vollständig innerhalb des Fensters.
+      const vorher = await programm.evaluate(({BrowserWindow}) => BrowserWindow.getAllWindows()[0].getContentSize())
+      await programm.evaluate(({BrowserWindow}) => BrowserWindow.getAllWindows()[0].setContentSize(720, 480))
+      const kasten = await programm.evaluate(({BrowserWindow}) => {
+        const f = BrowserWindow.getAllWindows()[0]
+        const [width, height] = f.getContentSize()
+        const ansicht = f.contentView.children.find(k => k.webContents?.getURL().endsWith('/suche.html'))
+        return {width, height, lage: ansicht.getBounds()}
+      })
+      assert.ok(kasten.lage.x >= 0 && kasten.lage.x + kasten.lage.width <= kasten.width)
+      assert.ok(kasten.lage.y >= 54 && kasten.lage.y + kasten.lage.height <= kasten.height)
+      await programm.evaluate(({BrowserWindow}, [w, h]) => BrowserWindow.getAllWindows()[0].setContentSize(w, h), vorher)
+      await bild('Suche', suchfeld)
+      // Schließen mit Escape blendet die Leiste aus.
+      await suchfeld.locator('#feld').focus()
+      await suchfeld.keyboard.press('Escape')
+      await bis(async () => !await sucheSichtbar(), 'geschlossene Suchleiste')
+      // Wiederöffnen behält den letzten Suchbegriff, ein Seitenwechsel schließt die Leiste.
+      await sucheKlick('Auf Seite suchen')
+      await bis(sucheSichtbar, 'erneut geöffnete Suchleiste')
+      assert.equal(await suchfeld.locator('#feld').inputValue(), 'UnauffindbarerTestbegriff987')
+      await inhalt('document.querySelector(\'#navigation a[href="/os/start"]\').click()')
+      await webseite('location.pathname === "/os/start"')
+      await bis(async () => !await sucheSichtbar(), 'Suchleiste nach Seitenwechsel geschlossen')
+      await inhalt('history.back()')
+      await webseite('location.pathname === "/os/aufgaben"')
+      console.log('Suche auf der Seite, Trefferwechsel, Tastatur und Seitenwechsel geprüft.')
+    }
     if (!alt) {
       const masse = await programm.evaluate(({BrowserWindow}) => {
         const f = BrowserWindow.getAllWindows()[0]
@@ -475,6 +543,50 @@ async function pruefen() {
       assert.equal(await umschalten(), true)
       assert.deepEqual(await meldungen(), ['Eine neue Nachricht', 'Eine neue Nachricht'])
       console.log('Gruppengespräch und abgeschaltete Mitteilungen geprüft.')
+
+      const hatPosteingang = await programm.evaluate(({Menu}) =>
+        Menu.getApplicationMenu().items[0].submenu.items.some(e => e.label.startsWith('Bei neuem Posteingang')))
+      if (hatPosteingang) {
+        const postUmschalten = () => programm.evaluate(({Menu}) => {
+          const eintrag = Menu.getApplicationMenu().items[0].submenu.items.find(e => e.label.startsWith('Bei neuem Posteingang'))
+          eintrag.click()
+          return eintrag.checked
+        })
+        const postHinweis = async (art, ziel) => {
+          await pool.query("INSERT INTO mitte.hinweis(konto,art,ziel) VALUES (1,$1,$2)", [art, ziel])
+          await pool.query('UPDATE mitte.stand SET version = version + 1')
+        }
+        const frageId = crypto.randomUUID()
+        await pool.query("INSERT INTO mitte.eintrag(bereich,id,autor,inhalt,fassung) VALUES ('fragen',$1,2,$2,1)", [
+          frageId, {id: frageId, titel: 'Testfrage', grund: 'Erwähnung prüfen', person: 'Leo', zeit: Date.now(), entwurf: '',
+            verlauf: [], beitraege: [{person: 'Leo', inhalt: 'Hallo @Mila', zeit: Date.now(), anzahl: 0, zustimmung: []}]}
+        ])
+        await postHinweis('antwort', 'frage/' + frageId)
+        await inhalt('planen(0)')
+        await webseite('profil().hinweise.some(h => h.ziel === "frage/' + frageId + '")')
+        assert.deepEqual(await meldungen(), ['Eine neue Nachricht', 'Eine neue Nachricht'],
+          'Posteingang bleibt standardmäßig ausgeschaltet')
+        assert.equal(await postUmschalten(), true)
+        assert.equal(JSON.parse(await readFile(join(profil, 'einstellungen.json'), 'utf8')).posteingang, true)
+        await postHinweis('erwaehnung', 'frage/' + frageId + '?kommentar=1')
+        await bis(async () => (await meldungen()).length === 3, 'Posteingangs-Mitteilung')
+        assert.equal((await meldungen())[2], 'Du wurdest erwähnt')
+        const entwurf = webfenster().locator('#direktnachricht textarea')
+        await entwurf.fill('Ungesendeter Entwurf')
+        await programm.evaluate(() => { globalThis.hinweise[2].emit('click') })
+        await webseite('location.pathname === "/os/frage/' + frageId + '" && location.search === "?kommentar=1"')
+        await inhalt('history.back()')
+        await webseite('location.pathname === "/os/nachrichten/gruppe-' + gruppe + '"')
+        assert.equal(await entwurf.inputValue(), 'Ungesendeter Entwurf')
+        await entwurf.fill('')
+        assert.equal(await postUmschalten(), false)
+        console.log('Posteingangs-Mitteilung, getrennter Schalter und Klickziel in der Desktop-App geprüft.')
+      }
+      await inhalt('navigieren("konto/benachrichtigungen")')
+      await webseite('!!document.querySelector("#systemhinweise") && !document.querySelector("#system-nachrichten")')
+      const hinweis = await inhalt('document.querySelector("#systemhinweise").textContent')
+      assert.equal(hinweis.includes('getrennt'), hatPosteingang, 'Nur vorhandene Menüeinträge ankündigen')
+      assert.equal(hinweis.includes('Update'), !hatPosteingang)
     }
     if (aktuell) {
       await fenster.evaluate(() => {
@@ -513,6 +625,27 @@ async function pruefen() {
       assert.equal(await fenster.evaluate(() => window.fehler), false, 'Keine Fehlerseite beim Abmelden')
       assert.equal(await programm.evaluate(({app}) => process.platform === 'win32'
         ? globalThis.anzahl : app.dock.getBadge()), '')
+      if (mitSuche) {
+        await sucheKlick('Auf Seite suchen')
+        const suchfeld = programm.windows().find(f => f.url().endsWith('/suche.html'))
+        await bis(async () => await suchfeld.locator('#feld').inputValue() === '', 'geleerter Suchbegriff nach Abmeldung')
+        await suchfeld.locator('#schliessen').click()
+
+        // Bei abgelaufener Sitzung leitet der Dienst direkt zur Anmeldung weiter.
+        await anmelden()
+        await sucheKlick('Auf Seite suchen')
+        await suchfeld.locator('#feld').fill('Vertraulicher Testbegriff')
+        await bis(async () => await suchfeld.locator('#stand').textContent() === '0 / 0', 'Suchbegriff vor Sitzungsablauf')
+        await suchfeld.locator('#schliessen').click()
+        await programm.evaluate(({session}) => session.fromPartition('persist:mitte-os').clearStorageData({storages: ['cookies']}))
+        await webfenster().reload()
+        await webseite('location.pathname === "/anmelden" && !!document.querySelector("[name=mail]")')
+        await bis(async () => await suchfeld.locator('#feld').inputValue() === '', 'Suchbegriff bei Sitzungsablauf gelöscht')
+        await sucheKlick('Auf Seite suchen')
+        await bis(async () => await suchfeld.locator('#feld').evaluate(el => document.activeElement === el), 'Suchfeld nach Sitzungsablauf')
+        assert.equal(await suchfeld.locator('#feld').inputValue(), '')
+        await suchfeld.locator('#schliessen').click()
+      }
       await anfang()
       console.log('Abmelden und geleerter Verlauf geprüft.')
     }

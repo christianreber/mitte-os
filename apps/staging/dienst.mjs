@@ -3,6 +3,7 @@ import { terminverwaltung } from './termine.mjs'
 import { aufnahmen } from './aufnahme.mjs'
 import { kalenderpost, kalenderweg, terminpost } from './terminpost.mjs'
 import { kalender, terminVorschau } from '../api/termine.mjs'
+import { anrufe, anrufpfad } from '../api/anrufe.mjs'
 import { konferenzKopf, raumseite, einlass, wartebereich } from '../api/konferenz.mjs'
 import { besucher, protokoll } from './anfrageschutz.mjs'
 import { appDownloads } from '../api/app-download.mjs'
@@ -21,7 +22,7 @@ import { createServer } from 'node:http'
 import { ZodError } from 'zod'
 import { dateiLesen, integrieren, stagingseite } from '../api/website.mjs'
 import { umfrageOrt } from '../api/umfragen.mjs'
-import { umfrageErgebnis, abgleichErstellen, bildLesen, laden, persoenlichSpeichern, profilSpeichern, speichern, vorschauSpeichern } from './daten.mjs'
+import { umfrageErgebnis, abgleichErstellen, anrufVermerken, bildLesen, laden, persoenlichSpeichern, profilSpeichern, speichern, vorschauSpeichern } from './daten.mjs'
 import { bewerbungspost } from './bewerbungspost.mjs'
 import { bewerbungsseite } from './bewerbungsseite.mjs'
 import { bewerbungen } from './bewerbungen.mjs'
@@ -70,6 +71,8 @@ export function dienst({pool,weiterleitung,postschluessel,terminschluessel,anbie
     ?{...videozugang,raumPraefix:(videozugang.raumPraefix??'')+'aufnahme-'}:videozugang
   const empfang=termine && wartebereich(konferenz,termine.raum)
   const aufzeichnung=aufnahmen({pool,zugang:konferenz,termine,live,...aufnahme})
+  const direkt=anrufe(konferenz,async nr=>(await pool.query(
+    'SELECT name FROM mitte.konto WHERE id=$1 AND aktiv AND uid IS NOT NULL',[nr])).rows[0],undefined,(von,an,zeit)=>anrufVermerken(pool,von,an,zeit))
   const konto=zugang(pool,anbieter,versand,links,speicher,testbetrieb,passkeys)
   const mcpRoute=mcpZugang({pool,konto,testbetrieb,ursprung:passkeys.ursprung})
   const online=anwesenheit()
@@ -314,6 +317,31 @@ export function dienst({pool,weiterleitung,postschluessel,terminschluessel,anbie
           await terminSenden.warten()
           return await versand.testpost({profil,url,html,antwort,weiter,res,formular:lesenAnfrage?null:new URLSearchParams(await lesen(req,512))})
         }
+        const anruf=anrufpfad.exec(pfad)
+        if (anruf) {
+          pruefe(direkt,404)
+          pruefe(headers['x-mitte-profil']===String(profil.id),401)
+          const [,id,teil]=anruf
+          if (method==='POST') {
+            if (teil==='einlass') return json(await direkt.einlass(id,profil))
+            if (teil==='beenden') return json(direkt.beenden(id,profil.id))
+            pruefe(!id,405)
+            pruefe(headers['content-type']?.split(';')[0]==='application/json',415)
+            let befehl
+            try { befehl=JSON.parse(await lesen(req,128)) } catch { pruefe(false) }
+            konto.begrenzen('anruf:'+profil.id,30)
+            return json(await direkt.starten(profil,befehl?.an))
+          }
+          pruefe(!teil && lesenAnfrage,405)
+          if (id) return json(direkt.stand(id,profil.id))
+          const abbruch=new AbortController()
+          res.once('close',()=>abbruch.abort())
+          const stand=await direkt.eingehend(profil.id,url.searchParams.get('kennt'),abbruch.signal)
+          if (abbruch.signal.aborted) return
+          // Während des Wartens kann die Sitzung beendet oder das Konto gesperrt worden sein.
+          pruefe((await konto.sitzung(keks))?.id===profil.id,401)
+          return json(stand)
+        }
         const termin=/^\/api\/termine(?:\/([a-f0-9-]{36})(?:\/(einlass|wartebereich|vorschau|kalender\.ics))?)?$/.exec(pfad)
         if (termin && termine) {
           const [,id,teil]=termin
@@ -489,15 +517,18 @@ export function dienst({pool,weiterleitung,postschluessel,terminschluessel,anbie
         const raum=/^\/os\/konferenz\/([a-f0-9-]{36})$/.exec(pfad)
         if (raum) {
           pruefe(konferenz,404)
-          const t=await termine.raum(raum[1])
           const datei=await dateiLesen('/os/konferenz.html',stagingseite)
-          konferenzKopf(res,konferenz)
-          if (!t?.kreis.includes(profil.id)) return html(raumseite(datei.inhalt,profil.id,[],!!aufzeichnung))
-          pruefe(t.zeit && !t.abgesagt && t.ort.art==='livekit',404)
-          const {rows}=await pool.query(`SELECT k.id AS konto,k.name,p.inhalt->>'foto' AS foto
+          const profile=async kreis=>(await pool.query(`SELECT k.id AS konto,k.name,p.inhalt->>'foto' AS foto
             FROM mitte.konto k LEFT JOIN mitte.eintrag p ON p.bereich='profil' AND p.autor=k.id
-            WHERE k.id=ANY($1::int[]) AND k.aktiv AND k.uid IS NOT NULL`,[t.kreis])
-          return html(raumseite(datei.inhalt,profil.id,rows,!!aufzeichnung))
+            WHERE k.id=ANY($1::int[]) AND k.aktiv AND k.uid IS NOT NULL`,[kreis])).rows
+          const personen=direkt.personen(raum[1],profil.id)
+          const t=personen?null:await termine.raum(raum[1])
+          konferenzKopf(res,konferenz)
+          const modus=aufzeichnung?'aufnahme':'termin'
+          if (personen) return html(raumseite(datei.inhalt,profil.id,await profile(personen),'anruf'))
+          if (!t?.kreis.includes(profil.id)) return html(raumseite(datei.inhalt,profil.id,[],modus))
+          pruefe(t.zeit && !t.abgesagt && t.ort.art==='livekit',404)
+          return html(raumseite(datei.inhalt,profil.id,await profile(t.kreis),modus))
         }
         videoseite(res)
         return html(oberflaeche)
@@ -544,6 +575,11 @@ export function dienst({pool,weiterleitung,postschluessel,terminschluessel,anbie
     const uhr=setInterval(aufzeichnung.takt,5000).unref()
     server.once('close',()=>clearInterval(uhr))
   })
+  const schliessen=server.close.bind(server)
+  server.close=fertig=>{
+    direkt?.stoppen()
+    return schliessen(fertig)
+  }
   server.on('listening',()=>{
     if (!anbieter || !ausgaenge.length) return
     void zustellen()

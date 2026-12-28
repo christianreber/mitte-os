@@ -7,6 +7,7 @@ import { anpassen, persoenlicherBefehl, sofortmail } from '../api/persoenlich.mj
 import nachrichtenregeln from '../web/lesestand.js'
 import loeschungen from '../web/geloescht.js'
 import { randomUUID } from 'node:crypto'
+import { verpassterAnruf } from '../api/nachrichten.mjs'
 import { profilPasst } from '../api/profil.mjs'
 import { kontaktErgaenzen } from '../api/kontakt.mjs'
 import { formatPasst, medienart } from '../api/medien.mjs'
@@ -30,7 +31,7 @@ const sichtbar='(empfang IS NULL OR autor=$1 OR empfang=$1 OR $1=ANY(weitere))'
 // Beide Dienste teilen die Datenbank. Die ältere Version akzeptiert in „inhalt“
 // nur bekannte Felder. Beiträge können ergänzt, aber nicht umsortiert werden.
 function aufteilen(e) {
-  const {hilfe,vorstellung,umfrage,...inhalt}=e
+  const {hilfe,vorstellung,umfrage,anruf,...inhalt}=e
   const zusatz={}
   const gegenstimmen={}
   if (e.beitraege) {
@@ -42,6 +43,7 @@ function aufteilen(e) {
   }
   if (hilfe) zusatz.hilfe=hilfe
   if (vorstellung) zusatz.vorstellung=true
+  if (anruf) zusatz.anruf=anruf
   const feld=e.beitraege?'beitraege':'kommentare'
   if (e[feld]?.some(k=>k.bearbeitet || k.antwortAuf || k.ablehnung || k.umfrage || k.geloescht)) {
     inhalt[feld]=e[feld].map(({bearbeitet,antwortAuf,ablehnung,umfrage,geloescht,...k},i)=>{
@@ -63,6 +65,7 @@ function ergaenzen(inhalt,zusatz,gegenstimmen,geloescht) {
   const beitraege=inhalt.beitraege??inhalt.kommentare
   if (zusatz?.hilfe) inhalt.hilfe=zusatz.hilfe
   if (zusatz?.vorstellung) inhalt.vorstellung=true
+  if (zusatz?.anruf) inhalt.anruf=zusatz.anruf
   if (zusatz?.startBearbeitet) inhalt.bearbeitet=true
   for (const i of zusatz?.bearbeitet??[]) beitraege[i].bearbeitet=true
   for (const [i,nummer] of zusatz?.antworten??[]) inhalt.beitraege[i].antwortAuf=nummer
@@ -131,10 +134,12 @@ async function posteingangLesen(db,profil,version) {
   const {rows:[{persoenlich}]}=await db.query('SELECT persoenlich FROM mitte.konto WHERE id=$1',[profil.id])
   const {rows}=await db.query(`SELECT inhalt->>'id' AS id, inhalt->>'von' AS von,
     inhalt->'an' AS an, inhalt->'gelesen' AS gelesen,to_jsonb(e)->'bezuege' AS bezuege FROM mitte.eintrag e
-    WHERE bereich='nachrichten' AND ${sichtbar} ORDER BY erstellt`,[profil.id])
+    WHERE bereich='nachrichten' AND $2 AND ${sichtbar} ORDER BY erstellt`,[profil.id,mitNachrichten(profil)])
   const namen=new Map(personen.map(k=>[k.id,k.name]))
   for (const m of rows) namenAufloesen(m,m.bezuege,namen)
-  return nachrichtenregeln.posteingang({...konto,persoenlich},rows,konten.map(k=>k.name),version)
+  const {rows:hinweise}=await db.query(`SELECT id,art,ziel FROM mitte.hinweis WHERE konto=$1
+    AND art NOT IN ('direkt','tagesrueckblick','wochenrueckblick') ORDER BY id DESC LIMIT 100`,[profil.id])
+  return nachrichtenregeln.posteingang({...konto,persoenlich:persoenlich||{}},rows,konten.map(k=>k.name),version,hinweise)
 }
 
 export async function laden(pool,profil,seit,versand,nurPost=false) {
@@ -414,6 +419,23 @@ export async function profilSpeichern(pool,profil,aenderung,speicher) {
   // Erst nach dem Speichern aufräumen. Über die Bildadresse ist nur das aktuelle Foto erreichbar.
   if (foto && ergebnis.alterPfad) await speicher.entfernen(ergebnis.alterPfad).catch(()=>console.warn('Altes Profilbild konnte nicht entfernt werden.'))
   return {ort:ergebnis.ort,beitrag:ergebnis.beitrag,foto:ergebnis.foto,kontakt:ergebnis.kontakt}
+}
+
+// Erscheint wie eine Nachricht der anrufenden Person im Chat. Ohne Eintrag in
+// mitte.hinweis geht dafür bewusst nie eine E-Mail hinaus, egal was eingestellt ist.
+export function anrufVermerken(pool,von,an,zeit) {
+  return transaktion(pool,async db=>{
+    await db.query('SELECT version FROM mitte.stand FOR UPDATE')
+    const {rows}=await db.query('SELECT id,name FROM mitte.konto WHERE aktiv AND uid IS NOT NULL AND id=ANY($1::int[])',[[von,an]])
+    const name=nr=>rows.find(k=>k.id===nr)?.name
+    // Eines der Konten kann während des Klingelns gesperrt worden sein.
+    if (rows.length!==2) return
+    const m=verpassterAnruf(randomUUID(),name(von),name(an),zeit)
+    const {inhalt,zusatz}=aufteilen(m)
+    await db.query(`INSERT INTO mitte.eintrag(bereich,id,autor,empfang,inhalt,fassung,zusatz)
+      VALUES('nachrichten',$1,$2,$3,$4,1,$5)`,[m.id,von,an,inhalt,zusatz])
+    await db.query('UPDATE mitte.stand SET version=version+1')
+  })
 }
 
 export async function speichern(pool,profil,anfrage,speicher,versand) {

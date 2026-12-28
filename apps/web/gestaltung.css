@@ -157,7 +157,7 @@ input[type=checkbox] {width:18px;height:18px}
   border-right:1px solid var(--linie);min-width:0;padding:0 9px;
   color:color-mix(in srgb,var(--schrift) 38%,var(--leise))
 }
-.marke,.marke a,.rubrik,.rubrik a,nav a,.personenwahl,.personenwahl button,.suche,.metadaten>*,.vorgang,.vorgang>a,.spalten>span,.eigenschaften {display:flex;align-items:center}
+.marke,.marke a,.rubrik,.rubrik a,nav a,.personenwahl,.personenwahl button,.suche,.metadaten>*,.spalten>span,.eigenschaften {display:flex;align-items:center}
 .marke {padding:0 3px 0 8px;min-height:58px;gap:4px;color:var(--leise)}
 .marke a {font-family:Geist,sans-serif;font-size:19px;font-weight:680;letter-spacing:-.052em;gap:6px;color:var(--schrift);margin-right:auto}
 .marke img {width:33px}
@@ -224,7 +224,8 @@ header {grid-area:1/2/2/3;padding:0 23px;gap:8px;color:var(--leise);font-size:13
 .pfad>svg {opacity:.7}
 .oben {gap:4px;margin-left:auto;flex:none}
 #anwesend:not([hidden]) {display:flex;align-items:center;padding:4px 6px;gap:0;white-space:nowrap;border-radius:20px}
-#anwesend:hover {background:var(--hover)}
+#anwesend:hover,#anwesend[aria-expanded=true] {background:var(--hover)}
+#anwesend {cursor:default}
 #anwesend .person,#anwesend .weitere {width:27px;height:27px;border:2px solid var(--rechts);border-radius:50%;font-size:10px}
 #anwesend .person+.person,#anwesend .weitere {margin-left:-7px}
 #anwesend .weitere {display:grid;place-items:center;min-width:27px;width:auto;padding-inline:5px;background:var(--feld)}
@@ -241,10 +242,8 @@ header {grid-area:1/2/2/3;padding:0 23px;gap:8px;color:var(--leise);font-size:13
   #anwesend .onlinetext {gap:5px;margin-left:0}
   #anwesend .onlinetext::after {content:attr(data-anzahl);font-size:12px}
 }
-.onlinefenster {width:min(380px,92vw);max-height:76dvh;padding:18px 22px 10px;border:none;border-radius:16px;background:var(--rechts);color:var(--schrift)}
-.onlinefenster::backdrop {background:#17161466}
-.onlinefenster h2 {margin:0;font-size:18px}
-.onlinefenster p {line-height:1.55;margin:5px 0 12px}
+.onlinefenster {position:fixed;app-region:no-drag;inset:auto;margin:0;width:min(320px,calc(100vw - 24px));max-height:min(480px,76dvh);overflow:auto;overscroll-behavior:contain;padding:14px 16px 6px;border:1px solid var(--linie);border-radius:14px;background:var(--rechts);color:var(--schrift);box-shadow:0 10px 36px #19191929}
+.onlinefenster h2 {margin:0 0 8px;font-size:14px}
 .onlinefenster ul {margin:0;padding:0;list-style:none}
 .onlinefenster li {display:flex;align-items:center;justify-content:space-between;gap:10px;padding-block:8px;border-top:1px solid var(--linie)}
 .onlinefenster li a:first-child {display:flex;align-items:center;gap:10px;overflow-wrap:anywhere;min-width:0}
@@ -300,8 +299,13 @@ progress::-moz-progress-bar {background:var(--blau);border-radius:10px}
 .metadaten>* {gap:7px}
 .metadaten a:hover {color:var(--blau)}
 .metadaten .person,.vorgang .person {width:22px;height:22px}
-.vorgang {gap:7px}
-.vorgang>a {flex:1;min-width:0;gap:14px;padding:12px 0}
+.vorgaenge {display:grid;grid-template-columns:max-content max-content minmax(0,1fr) auto}
+.vorgaenge>.leer {grid-column:1/-1}
+.vorgang,.vorgang>a {display:grid;grid-template-columns:subgrid;align-items:center}
+.vorgang {grid-column:1/-1}
+.vorgang>.symbol {margin-right:7px}
+.vorgang>a {grid-column:2/4;gap:14px;padding:12px 0}
+.vorgangsinhalt {display:flex;align-items:center;gap:inherit;min-width:0}
 .vorgang strong {flex:1}
 .vorgang>a:hover strong {color:var(--blau)}
 .vorgang .symbol[data-fertig=true]+a strong {color:var(--leise);text-decoration:line-through}

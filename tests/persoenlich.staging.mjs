@@ -24,4 +24,9 @@ test('Beim Umstieg bleiben alte Hinweise lesbar. Neue Antworten und Direktnachri
   assert.deepEqual(profil.persoenlich,{gelesen:{[id]:1},post:['1']})
   assert.equal(profil.hinweise.filter(h=>h.art==='direkt').length,5)
   assert.deepEqual(profil.hinweise.filter(h=>h.art==='antwort').map(h=>h.id),['108','1'])
+
+  const kurz=await laden(pool,{id:2,name:'Mia',mail:'mia@example.org'},null,versand,true)
+  assert.equal(kurz.konto,2)
+  assert.deepEqual(kurz.post,[])
+  assert.deepEqual(kurz.hinweise,[{id:'108',art:'antwort',ziel:'frage/'+id+'?kommentar=2'}])
 })

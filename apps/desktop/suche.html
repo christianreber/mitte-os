@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Auf Seite suchen</title>
+  <link rel="stylesheet" href="suche.css">
+  <script defer src="suche.js"></script>
+</head>
+<body>
+  <div class="leiste" role="search" aria-label="Auf Seite suchen">
+    <svg class="lupe" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.6"/><path d="m10.5 10.5 3.2 3.2"/></svg>
+    <input id="feld" type="text" maxlength="500" aria-label="Suchbegriff" placeholder="Auf Seite suchen …" autocomplete="off" spellcheck="false">
+    <span id="stand" aria-hidden="true"></span>
+    <span id="ansage" class="nur-vorlesen" role="status" aria-live="polite"></span>
+    <span class="trenner" aria-hidden="true"></span>
+    <button type="button" id="zurueck" aria-label="Vorheriger Treffer" title="Vorheriger Treffer (⇧↵)" disabled>
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.7 10 8 5.7 12.3 10"/></svg>
+    </button>
+    <button type="button" id="weiter" aria-label="Nächster Treffer" title="Nächster Treffer (↵)" disabled>
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.7 6 8 10.3 12.3 6"/></svg>
+    </button>
+    <button type="button" id="schliessen" aria-label="Suche schließen" title="Schließen (Esc)">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4.3 4.3 7.4 7.4m0-7.4-7.4 7.4"/></svg>
+    </button>
+  </div>
+</body>
+</html>

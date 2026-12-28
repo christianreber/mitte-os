@@ -114,7 +114,7 @@ Lass dir zum Beispiel eine Bewerbung anzeigen und beginne die Prüfung in MITTE 
 
 ### Umfragen
 
-Bei einer zentralen Abstimmung erscheint zusätzlich `zentral: true`. Eine KI-App kann mit den bestehenden Rechten weder eine Abstimmung auf die Startseite setzen noch eine Stimme abgeben. Private Terminvorschläge, Verfügbarkeiten und Videozugänge sind über beide MCP-Zugänge ausgeschlossen.
+Bei einer zentralen Abstimmung erscheint zusätzlich `zentral: true`. Eine KI-App kann mit den bestehenden Rechten weder eine Abstimmung auf die Startseite setzen noch eine Stimme abgeben. Private Terminvorschläge, Verfügbarkeiten, Videozugänge und direkte Anrufe sind über beide MCP-Zugänge ausgeschlossen. Ein verpasster Anruf ist eine private Nachricht. KI-Apps mit dem Recht `mitte.nachrichten` lesen ihn als „Verpasster Anruf“.
 
 „Welche Umfragen enden diese Woche?“ Mit `umfragen_auflisten` erhältst du zuerst die nächsten Fristen. Die Übersicht enthält gemeinsame Umfragen aus Diskussionen und Aufgaben einschließlich Antworten und Kommentaren. Mit `status` kannst du `offen`, `beendet` oder `alle` wählen. `frist_bis` erwartet einen Zeitpunkt mit Zeitzone. Private Umfragen musst du mit `bereich: "gespraeche"` getrennt abrufen. Dafür brauchst du Zugriff auf den Chat.
 

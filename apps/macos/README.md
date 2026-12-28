@@ -2,6 +2,16 @@
 
 Die [Desktop-App](../desktop/) öffnet den bestehenden Arbeitsbereich unter [mitte.de/os/](https://mitte.de/os/). Sie verwendet dieselbe Anmeldung mit zweitem Faktor und dieselben Zugriffsrechte. Änderungen in der installierten App sind echte Änderungen an MITTE OS.
 
+## MITTE Video
+
+**Videoanruf beitreten** öffnet einen Termin im [eigenen Fenster](../desktop/anruffenster.cjs). Mit **Anrufen** erreichst du ein Mitglied direkt aus einer Nachricht, dem Profil oder der Online-Liste. Bei einem Direktanruf ist das Mikrofon nach dem Annehmen eingeschaltet. Die Anmeldung bleibt dieselbe und du kannst im Hauptfenster weiterarbeiten. Nur die Raumseite im Anruffenster darf Kamera, Mikrofon und Bildschirm verwenden. Beim Abmelden schließt sich der Anruf.
+
+macOS fragt beim ersten Zugriff nach der Berechtigung. Prüfe bei Bedarf in **Systemeinstellungen → Datenschutz & Sicherheit** die Freigaben für Kamera, Mikrofon und Bildschirmaufnahme. Starte Mitte danach neu, falls macOS dich dazu auffordert. Alternativ öffnet **Im Browser öffnen** in den Termindetails den Raum im Standardbrowser. Dort musst du gegebenenfalls erneut dein Konto anmelden. In älteren Versionen kopierst du den Anruflink in den Browser.
+
+Zum Teilen öffnet sich ab macOS 15 die Auswahl des Systems. Auf älteren Systemen zeigt Mitte Bildschirme und Fenster selbst an.
+
+Ruft dich jemand an, während Mitte im Hintergrund läuft, erscheint die Mitteilung „Eingehender Anruf“ ohne Namen. Das Symbol im Dock hüpft. Sind Mitteilungen im Menü „Mitte“ abgeschaltet, klingelt es nur im Arbeitsbereich. Der Zugriff auf Kamera und Mikrofon braucht die Berechtigungen aus [`rechte.plist`](rechte.plist) und damit ein neu signiertes Paket.
+
 ## Bedienung
 
 Ziehe „Mitte“ aus dem geöffneten Installationspaket in „Programme“. Starte die App von dort. Beim ersten Öffnen siehst du unter der [MITTE-Wortmarke](../desktop/medien/Wortmarke.svg) und dem Leitsatz des Projekts fünf Dock-Symbole. Die Kontur der Wortmarke und der Farbverlauf stammen von [mitte.de](../../quellen/mitte.de/website/punkte.js). Ein Klick zeigt deine Wahl sofort im Dock. „Auswahl übernehmen“ speichert sie und öffnet den Arbeitsbereich. Wenn du das Symbol später änderst, stellt „Abbrechen“ oder die Escape-Taste das gespeicherte Symbol wieder her. „Aussicht“ stellt das Standardsymbol wieder her. Deine Auswahl und die Einstellung für Mitteilungen liegen in deinem macOS-Benutzerkonto.
@@ -14,6 +24,7 @@ Das [Hilfsprogramm](AppSymbol.swift) setzt das Symbol am App-Ordner. Die signier
 | --- | --- |
 | Dock-Symbol ändern | ⌘, |
 | Suchen | ⌘K |
+| Auf Seite suchen | ⌘F (weitersuchen mit ⌘G / ⇧⌘G) |
 | Start, Nachrichten, Aufgaben | ⌘1, ⌘2, ⌘3 |
 | Zurück oder vorwärts | ⌘[ oder ⌘] |
 | Neu laden | ⌘R |
@@ -30,11 +41,11 @@ Wenn du die App erneut aus dem Installationspaket in „Programme“ kopierst, s
 
 Über **Mitte → Mitte vollständig zurücksetzen …** kannst du die lokale Anmeldung, gespeicherte Webdaten, Einstellungen und dein eigenes App-Symbol entfernen. Nach der Bestätigung startet Mitte mit dem Standardsymbol in der Einrichtung. Offene Änderungen müssen zuerst gespeichert sein. Dein Konto, deine Nachrichten und deine Passkeys bleiben erhalten.
 
-Das Dock zeigt die Anzahl ungelesener Nachrichten. Neue Direkt- und Gruppennachrichten lösen eine Mitteilung aus, auch wenn du gerade in einem anderen Bereich der App arbeitest. Beim Lesen des betreffenden Gesprächs bleibt die App still. Beim Start zählen bereits vorhandene Nachrichten nur für das Dock.
+Das Dock zeigt die Anzahl ungelesener Nachrichten. Neue Direkt- und Gruppennachrichten lösen eine Mitteilung aus, auch wenn du gerade in einem anderen Bereich der App arbeitest. Optional kannst du im Menü „Mitte“ getrennt davon auch Mitteilungen für neue Einträge im Posteingang (Erwähnungen, Antworten, Zuweisungen und weitere Hinweise) einschalten. Beim aktiven Lesen des betreffenden Gesprächs oder Themas bleibt die App still. Beim Start zählen bereits vorhandene Einträge nicht als neue Mitteilung.
 
-Die Mitteilung nennt nur die Anzahl neuer Nachrichten. Ein Klick öffnet das zugehörige Gespräch oder bei mehreren Gesprächen die Nachrichtenübersicht. Zum Empfang muss die App laufen. Unter „Systemeinstellungen → Mitteilungen → Mitte“ kannst du die Anzeige erlauben. Im Menü „Mitte“ lassen sich Mitteilungen abschalten.
+Die Mitteilungen nennen keine vertraulichen Textinhalte, sondern nur Anzahl oder Art des Hinweises. Ein Klick öffnet das zugehörige Gespräch, das Thema oder bei mehreren verschiedenen Zielen die Übersicht. Zum Empfang muss die App laufen. Unter „Systemeinstellungen → Mitteilungen → Mitte“ kannst du die Anzeige erlauben. Im Menü „Mitte“ lassen sich beide Mitteilungsarten getrennt umschalten.
 
-Weboberfläche und Server ermitteln ungelesene Nachrichten mit [denselben Regeln](../web/lesestand.js). Im sichtbaren Fenster verwendet die App den vorhandenen Abgleich der Weboberfläche. Im Hintergrund liefert `/api/stand?posteingang=1` nur die Kontokennung, Kennungen und Ziele ungelesener Nachrichten sowie Versionsstände. Die bisherige Anfrage ohne diesen Parameter funktioniert für installierte ältere Versionen weiter. Ein ausgeblendetes Fenster prüft nach drei Sekunden und danach alle zehn Sekunden den Lesestand, ohne die Sitzung zu verlängern. Beim Abmelden werden der Zähler und die für Mitteilungen gemerkten Nachrichtenkennungen gelöscht.
+Weboberfläche und Server ermitteln ungelesene Nachrichten und Posteingangs-Hinweise mit [denselben Regeln](../web/lesestand.js). Im sichtbaren Fenster verwendet die App den vorhandenen Abgleich der Weboberfläche. Im Hintergrund liefert `/api/stand?posteingang=1` nur die Kontokennung, Kennungen, Arten und Ziele ungelesener Einträge sowie Versionsstände. Die bisherige Anfrage ohne diesen Parameter funktioniert für installierte ältere Versionen weiter. Ein ausgeblendetes Fenster prüft nach drei Sekunden und danach alle zehn Sekunden den Lesestand, ohne die Sitzung zu verlängern. Beim Abmelden werden der Zähler und die für Mitteilungen gemerkten Kennungen gelöscht.
 
 Direktlinks wie `mitte://os/aufgaben` öffnen die passende Seite in der installierten App. Bei abgelaufener Sitzung gilt der vorhandene Anmeldeablauf. Gewöhnliche HTTPS-Links von außerhalb öffnen sich weiterhin im Browser.
 

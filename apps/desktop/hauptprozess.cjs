@@ -2,11 +2,13 @@ const {app, BrowserWindow, WebContentsView, screen, ipcMain, Notification, shell
 const {existsSync, readFileSync, writeFileSync, renameSync, rmSync} = require('node:fs')
 const {join} = require('node:path')
 const {readFile} = require('node:fs/promises')
-const {ursprung, intern, arbeitsbereich, direktlink, extern} = require('./adressen.cjs')
+const {ursprung, intern, arbeitsbereich, videoraum, direktlink, extern} = require('./adressen.cjs')
 const {aktualisierung} = require('./aktualisierung.cjs')
-const {hintergrund, neueNachrichten} = require('./nachrichten.cjs')
+const {hinweisBetreff, hintergrund, neueNachrichten, neueHinweise, nachrichtMeldung, hinweisMeldung} = require('./nachrichten.cjs')
+const {anruffenster} = require('./anruffenster.cjs')
 const {zentriert} = require('./fenstergroesse.cjs')
 const {menue} = require('./menue.cjs')
+const {seitensuche, position: suchlage} = require('./suche.cjs')
 const {zuruecksetzen: profilLeeren} = require('./profil.cjs')
 const {mitteVersion, windowsUpdates} = require('./package.json')
 const windows = process.platform === 'win32' ? require('./windows.cjs') : null
@@ -14,6 +16,7 @@ const mac = process.platform === 'darwin' ? require('./profil-mac.cjs') : null
 
 const ort = ursprung(app.isPackaged, process.env.MITTE_TEST_ORT)
 const rahmen = 'mitte-app://lokal/fenster.html'
+const suchrahmen = 'mitte-app://lokal/suche.html'
 protocol.registerSchemesAsPrivileged([{scheme: 'mitte-app', privileges: {standard: true, secure: true}}])
 const gueltig = wert => typeof wert === 'string' && /^[2-6]$/.test(wert)
 let startziel = windows?.startadresse(process.argv, ort) || ort + '/os/', aufrufen
@@ -65,7 +68,7 @@ function start() {
       const bild = await readFile(join(windows.symbole(), motiv[1] + '.ico'))
       return new Response(bild, {headers: {'Content-Type': 'image/x-icon', 'X-Content-Type-Options': 'nosniff'}})
     }
-    if (!/^\/(?:fenster\.(?:html|css|js)|medien\/(?:(?:Tal|macOS-[2-6])\.webp|Wortmarke\.svg))$/.test(pathname)) {
+    if (!/^\/(?:(?:fenster|suche|freigabe)\.(?:html|css|js)|medien\/(?:(?:Tal|macOS-[2-6])\.webp|Wortmarke\.svg))$/.test(pathname)) {
       return new Response(null, {status: 404})
     }
     const formate = {html: 'text/html', js: 'text/javascript', css: 'text/css', webp: 'image/webp', svg: 'image/svg+xml'}
@@ -79,11 +82,12 @@ function start() {
   let auswahlOffen = existsSync(neueAuswahl)
   const stand = mac && app.isPackaged ? mac.installation(process.execPath, app.getVersion()) : null
   const installation = stand && {kennung: stand.kennung, version: stand.version}
-  let symbol, hinweise = true, wechsel = false
+  let symbol, hinweise = true, postHinweise = false, wechsel = false
   try {
     const werte = JSON.parse(readFileSync(datei, 'utf8'))
     if (gueltig(werte.symbol)) symbol = werte.symbol
     hinweise = werte.hinweise !== false
+    postHinweise = werte.posteingang === true
     if (stand && symbol && !auswahlOffen) {
       auswahlOffen = mac.neuInstalliert(stand, werte.installation)
       wechsel = !auswahlOffen && stand.kennung !== werte.installation?.kennung
@@ -118,7 +122,8 @@ function start() {
   const lokal = fenster.webContents
   const macPasskey = !!mac && app.isPackaged && ort === 'https://mitte.de'
   const ansicht = new WebContentsView({
-    webPreferences: {...schutz, partition: 'persist:mitte-os', preload: join(__dirname, 'arbeitsbereich.cjs'),
+    // Der Klingelton muss auch ohne vorherigen Klick in der App zu hören sein.
+    webPreferences: {...schutz, partition: 'persist:mitte-os', autoplayPolicy: 'no-user-gesture-required', preload: join(__dirname, 'arbeitsbereich.cjs'),
       additionalArguments: macPasskey ? ['--mitte-passkey'] : []}
   })
   const web = ansicht.webContents
@@ -139,6 +144,7 @@ function start() {
   })
 
   let vorherigeGroesse, meldung, meldungBereit = false, warImArbeitsbereich
+  let sucheAnsicht, sucheBereit = false, sucheStand, sucheFokus = false, suchePfad = ''
   function fenstergroesse(kompakt) {
     if (fenster.isFullScreen()) {
       vorherigeGroesse = undefined
@@ -168,9 +174,45 @@ function start() {
       const breite = zustand.hinweis ? 456 : 116
       meldung.setBounds({x: width - breite - (windows ? 152 : 12), y: 12, width: breite, height: 28})
     }
+    if (sucheAnsicht) sucheAnsicht.setBounds(suchlage(width, hoehe))
   }
   groesse()
   fenster.on('resize', groesse)
+
+  let menueOeffnen
+  function sucheZeigen(wert) {
+    sucheStand = wert
+    if (wert.fokus) sucheFokus = true
+    const sichtbar = zustand.seite === 'web' && wert.offen
+    if (!sichtbar) {
+      sucheFokus = false
+      if (sucheAnsicht && sucheBereit) {
+        sucheAnsicht.setVisible(false)
+        if (!wert.begriff) sucheAnsicht.webContents.send('suche', wert)
+      }
+      return
+    }
+    if (!sucheAnsicht) {
+      sucheAnsicht = new WebContentsView({
+        webPreferences: {...schutz, transparent: true, preload: join(__dirname, 'suche-bruecke.cjs')}
+      })
+      sucheAnsicht.setBackgroundColor('#00000000')
+      sucheAnsicht.setVisible(false)
+      fenster.contentView.addChildView(sucheAnsicht)
+      sucheAnsicht.webContents.on('will-navigate', e => e.preventDefault())
+      sucheAnsicht.webContents.setWindowOpenHandler(() => ({action: 'deny'}))
+      if (windows && menueOeffnen) windows.altTaste(sucheAnsicht.webContents, menueOeffnen)
+      sucheAnsicht.webContents.loadURL(suchrahmen)
+    }
+    if (!sucheBereit) return
+    groesse()
+    sucheAnsicht.setVisible(true)
+    const mitFokus = sucheFokus
+    sucheFokus = false
+    if (mitFokus) sucheAnsicht.webContents.focus()
+    sucheAnsicht.webContents.send('suche', {...wert, fokus: mitFokus})
+  }
+  const suche = seitensuche(web, sucheZeigen)
 
   // Nur bei Bedarf schwebt eine kleine lokale Fläche über dem Arbeitsbereich.
   // Somit bleibt die Installation unter Kontrolle der App, auch auf der Anmeldeseite.
@@ -207,6 +249,7 @@ function start() {
     const vorher = zustand.seite
     zustand.seite = waehlt ? 'auswahl' : seite
     if (vorher !== zustand.seite) {
+      if (zustand.seite !== 'web') suche.schliessen(false)
       ansicht.setVisible(zustand.seite === 'web')
       if (zustand.seite === 'web') web.focus()
       else lokal.focus()
@@ -228,9 +271,9 @@ function start() {
     if (windows) fenster.focus()
     if (zustand.seite === 'web' && !web.isDestroyed()) web.focus()
   }
-  function sichern(nummer, benachrichtigen, uebernehmen = false) {
+  function sichern(nummer, benachrichtigen, uebernehmen = false, post = postHinweise) {
     try {
-      const werte = {symbol: nummer, hinweise: benachrichtigen}
+      const werte = {symbol: nummer, hinweise: benachrichtigen, posteingang: post}
       if (installation && (uebernehmen || !ersteAuswahl)) werte.installation = installation
       writeFileSync(datei + '.neu', JSON.stringify(werte), {mode: 0o600})
       renameSync(datei + '.neu', datei)
@@ -240,6 +283,7 @@ function start() {
       }
       symbol = nummer
       hinweise = benachrichtigen
+      postHinweise = post
       return true
     } catch {
       melden('Die Auswahl konnte nicht gespeichert werden.')
@@ -283,9 +327,33 @@ function start() {
   }
 
   const abgleichen = neueNachrichten()
+  const postAbgleichen = neueHinweise()
+  let postAnzahl = 0, postMitteilung
   function zurueckziehen() {
     mitteilung?.close()
     mitteilung = undefined
+  }
+  function postZurueckziehen() {
+    postMitteilung?.close()
+    postMitteilung = undefined
+  }
+  function anzeigen(meldung, stand, vorher, setzen, istAktuell) {
+    if (!meldung || !Notification.isSupported()) return
+    vorher?.close()
+    const hinweis = new Notification({title: 'Mitte', body: meldung.text})
+    setzen(hinweis)
+    hinweis.once('click', () => {
+      if (!istAktuell(hinweis) || schliessen || web.isDestroyed()) return
+      if (seite !== 'web' || !arbeitsbereich(web.getURL(), ort)) return aufrufen(ort + '/os/' + meldung.pfad)
+      // Im geladenen Arbeitsbereich bleiben Entwürfe und Verlauf beim Seitenwechsel erhalten.
+      zeigen()
+      auswahlSchliessen()
+      web.send('mitteilung-oeffnen', meldung.pfad, stand?.konto, stand?.version)
+    })
+    hinweis.once('failed', () => {
+      if (istAktuell(hinweis)) melden('Bitte erlaube Mitteilungen für Mitte in den Systemeinstellungen.')
+    })
+    hinweis.show()
   }
   function zaehlen(wert, stand) {
     const vorher = anzahl
@@ -293,42 +361,53 @@ function start() {
     if (vorher !== wert) taskleiste?.zaehlen(wert)
     app.dock?.setBadge(wert ? String(wert) : '')
     if (wert === null) {
+      postAnzahl = 0
       abgleichen(null)
+      postAbgleichen(null)
       zurueckziehen()
+      postZurueckziehen()
       return
     }
     const aktiv = fenster.isFocused() && zustand.seite === 'web'
     const neu = stand ? abgleichen(stand, aktiv) : []
     const zahl = stand ? neu.length : vorher === null ? 0 : wert - vorher
     if (!wert && aktiv) zurueckziehen()
-    if (!hinweise || zahl <= 0 || !Notification.isSupported()) return
-    const gespraech = neu[0]?.ziel
-    const pfad = gespraech && neu.every(m => m.ziel === gespraech) ? gespraech : 'nachrichten'
-    zurueckziehen()
-    const hinweis = new Notification({
-      title: 'Mitte', body: zahl === 1 ? 'Eine neue Nachricht' : zahl + ' neue Nachrichten'
-    })
-    mitteilung = hinweis
-    hinweis.once('click', () => {
-      if (mitteilung !== hinweis) return
-      aufrufen(ort + '/os/' + pfad)
-    })
-    hinweis.once('failed', () => {
-      if (mitteilung === hinweis) melden('Bitte erlaube Mitteilungen für Mitte in den Systemeinstellungen.')
-    })
-    hinweis.show()
+    if (hinweise && zahl > 0) {
+      const meldung = stand
+        ? nachrichtMeldung(neu)
+        : {text: zahl === 1 ? 'Eine neue Nachricht' : zahl + ' neue Nachrichten', pfad: 'nachrichten'}
+      anzeigen(meldung, stand, mitteilung, h => { mitteilung = h }, h => mitteilung === h)
+    }
+    if (stand?.hinweise) {
+      postAnzahl = stand.hinweise.length
+      const neuePost = postAbgleichen(stand, aktiv)
+      if (!postAnzahl && aktiv) postZurueckziehen()
+      if (postHinweise && neuePost.length > 0) {
+        anzeigen(hinweisMeldung(neuePost), stand, postMitteilung, h => { postMitteilung = h }, h => postMitteilung === h)
+      }
+    }
   }
-  fenster.on('focus', () => { if (!anzahl) zurueckziehen() })
+  fenster.on('focus', () => {
+    if (!anzahl) zurueckziehen()
+    if (!postAnzahl) postZurueckziehen()
+  })
   const eintrag = m => typeof m?.id === 'string' && m.id.length <= 128 &&
     typeof m.ziel === 'string' && /^nachrichten\/(?:gruppe-|mitglied-)(?:[\w.!~*'()-]|%[\da-fA-F]{2}){1,1000}$/.test(m.ziel)
-  const zaehler = hintergrund(sitzung, ort, zaehlen, eintrag)
+  const hinweisZiel = /^(?:aufgabe|projekt|frage|entscheidung|feedback)\/[a-zA-Z0-9_-]{1,64}(?:\?kommentar=[1-9]\d{0,5})?$|^wissen\/[a-zA-Z0-9_-]{1,64}(?:\/kommentare(?:\?kommentar=[1-9]\d{0,5})?)?$/
+  const themaPfad = /^(?:aufgabe|projekt|frage|entscheidung|feedback|wissen)\/[a-zA-Z0-9_-]{1,64}$/
+  const hinweisEintrag = h => typeof h?.id === 'string' && /^\d{1,20}$/.test(h.id) &&
+    typeof h.art === 'string' && Object.hasOwn(hinweisBetreff, h.art) &&
+    typeof h.ziel === 'string' && hinweisZiel.test(h.ziel)
+  const zaehler = hintergrund(sitzung, ort, zaehlen, eintrag, hinweisEintrag)
   const ausWeb = e => !web.isDestroyed() && e.sender === web && e.senderFrame === web.mainFrame &&
     intern(e.senderFrame?.url, ort)
   const vertraut = e => ausWeb(e) && arbeitsbereich(e.senderFrame?.url, ort)
   ipcMain.on('nachrichten', (e, wert, stand) => {
     if (!vertraut(e) || !Number.isSafeInteger(wert) || wert < 0) return
     const passt = stand?.konto && Array.isArray(stand.post) && stand.post.every(eintrag) &&
-      (!stand.offen || eintrag({...stand.offen, id: stand.offen.id ?? ''}))
+      (!stand.offen || eintrag({...stand.offen, id: stand.offen.id ?? ''})) &&
+      (stand.hinweise === undefined || (Array.isArray(stand.hinweise) && stand.hinweise.every(hinweisEintrag))) &&
+      (stand.thema === undefined || (typeof stand.thema === 'string' && themaPfad.test(stand.thema)))
     zaehlen(wert, passt ? stand : undefined)
   })
   ipcMain.on('verdeckt', (e, wert) => {
@@ -337,7 +416,34 @@ function start() {
     else zaehler.stoppen()
   })
 
+  // Die Meldung nennt wie bei Nachrichten keinen Namen. Wer anruft, steht in der App.
+  let anrufhinweis, huepfen
+  function anrufBeenden() {
+    anrufhinweis?.close()
+    if (huepfen !== undefined) app.dock?.cancelBounce(huepfen)
+    if (windows && !fenster.isDestroyed()) fenster.flashFrame(false)
+    anrufhinweis = huepfen = undefined
+  }
+  function anrufMelden() {
+    anrufBeenden()
+    if (!hinweise || (fenster.isFocused() && zustand.seite === 'web')) return
+    huepfen = app.dock?.bounce('critical')
+    if (windows) fenster.flashFrame(true)
+    if (!Notification.isSupported()) return
+    anrufhinweis = new Notification({title: 'Mitte', body: 'Eingehender Anruf'})
+    anrufhinweis.once('click', zeigen)
+    anrufhinweis.show()
+  }
+  ipcMain.on('anruf', (e, wert) => {
+    if (!vertraut(e)) return
+    if (wert === true) anrufMelden()
+    else anrufBeenden()
+  })
+
   function zurAnmeldung() {
+    suche.zuruecksetzen()
+    anrufBeenden()
+    anruf.schliessen()
     zaehler.stoppen()
     zaehlen(null)
     ziel = ort + '/os/'
@@ -369,6 +475,8 @@ function start() {
     })
   }
   aufrufen = url => {
+    // Ohne Anmeldung öffnet das Hauptfenster den Raum und fragt zuerst nach den Zugangsdaten.
+    if (url && warImArbeitsbereich && videoraum(url, ort)) return anruf.oeffnen(url)
     zeigen()
     if (!url) return
     ziel = url
@@ -392,7 +500,7 @@ function start() {
     if (ausWeb(e) && (richtung === -1 || richtung === 1)) verlauf(richtung)
   })
   if (windows) {
-    function menueOeffnen() {
+    menueOeffnen = () => {
       if (fenster.isFocused()) require('electron').Menu.getApplicationMenu()?.popup({window: fenster, x: 10, y: 44})
     }
     ipcMain.on('menue', e => {
@@ -400,6 +508,12 @@ function start() {
     })
     for (const inhalt of [lokal, web]) windows.altTaste(inhalt, menueOeffnen)
   }
+  web.on('before-input-event', (ereignis, taste) => {
+    if (taste.type !== 'keyDown' || taste.key !== 'F3' || taste.control || taste.meta || taste.alt ||
+        zustand.seite !== 'web' || schliessen) return
+    ereignis.preventDefault()
+    suche.weiter(!taste.shift)
+  })
   ipcMain.on('anordnung', e => { if (ausWeb(e)) anordnung() })
   if (windows) fenster.on('app-command', (_e, befehl) => {
     if (befehl === 'browser-backward') verlauf(-1)
@@ -416,8 +530,22 @@ function start() {
   lokal.setWindowOpenHandler(() => ({action: 'deny'}))
   const kopieren = (inhalt, recht) => inhalt === web && recht === 'clipboard-sanitized-write' &&
     web.isFocused() && arbeitsbereich(web.getURL(), ort)
-  sitzung.setPermissionRequestHandler((inhalt, recht, antwort) => antwort(kopieren(inhalt, recht)))
-  sitzung.setPermissionCheckHandler(kopieren)
+  const anruf = anruffenster({
+    sitzung, ort, schutz, ausserhalb, imBrowser,
+    symbol: windows && (() => join(windows.symbole(), (symbol || '6') + '.ico')),
+    aufrufen(url) {
+      if (!arbeitsbereich(url, ort)) return false
+      if (web.getURL() === url) zeigen()
+      else aufrufen(url)
+      return true
+    }
+  })
+  sitzung.setPermissionRequestHandler((inhalt, recht, antwort, details) => {
+    if (kopieren(inhalt, recht)) return antwort(true)
+    anruf.anfragen(inhalt, recht, details).then(antwort, () => antwort(false))
+  })
+  sitzung.setPermissionCheckHandler((inhalt, recht, herkunft, details) =>
+    kopieren(inhalt, recht) || (intern(herkunft, ort) && anruf.erlaubt(inhalt, recht, details)))
   // Bei macOS-Passwortmanagern wählt man direkt im Systemdialog. Andere
   // Geräte können die Kontenauswahl an Electron zurückgeben.
   if (process.platform === 'darwin') sitzung.on('select-webauthn-account', async (_e, details, antwort) => {
@@ -439,8 +567,15 @@ function start() {
   function ausserhalb(url) {
     if (extern(url)) shell.openExternal(url).catch(() => melden('Der Link konnte nicht geöffnet werden.'))
   }
+  function imBrowser(url) {
+    // Keine Sitzung oder sonstige Parameter an den externen Browser weitergeben.
+    if (videoraum(url, ort)) shell.openExternal(ort + new URL(url).pathname)
+      .catch(() => melden('Der Browser konnte nicht geöffnet werden.'))
+  }
   web.setWindowOpenHandler(({url}) => {
-    if (arbeitsbereich(url, ort)) aufrufen(url)
+    if (videoraum(url, ort) && new URL(url).hash === '#browser' && arbeitsbereich(web.getURL(), ort)) imBrowser(url)
+    else if (videoraum(url, ort) && new URL(url).hash === '#direkt' && arbeitsbereich(web.getURL(), ort)) anruf.oeffnen(url, true)
+    else if (arbeitsbereich(url, ort)) aufrufen(url)
     else ausserhalb(url)
     return {action: 'deny'}
   })
@@ -452,6 +587,11 @@ function start() {
       zurAnmeldung()
       return
     }
+    if (arbeitsbereich(web.getURL(), ort) && videoraum(e.url, ort)) {
+      e.preventDefault()
+      anruf.oeffnen(e.url)
+      return
+    }
     if (intern(e.url, ort)) return
     e.preventDefault()
     ausserhalb(e.url)
@@ -460,6 +600,11 @@ function start() {
     if (e.isMainFrame && !intern(e.url, ort)) e.preventDefault()
   })
   web.on('did-navigate', (_e, url, status) => {
+    // Nach Sitzungsablauf kann der Dienst direkt zur Anmeldung weiterleiten.
+    const imArbeitsbereich = arbeitsbereich(url, ort)
+    if (warImArbeitsbereich && imArbeitsbereich) suche.schliessen(false)
+    else suche.zuruecksetzen()
+    suchePfad = ''
     if (url === 'about:blank') {
       historie.clear()
       if (seite === 'web') {
@@ -475,16 +620,28 @@ function start() {
     if (url === ort + '/') return zurAnmeldung()
     // Leere Startseite, Anmeldeformulare und der vorige Kontobereich dürfen nie
     // über Zurück oder Vorwärts wieder geöffnet werden.
-    const imArbeitsbereich = arbeitsbereich(url, ort)
+    if (!imArbeitsbereich) anruf.schliessen()
     const anmeldung = ['/anmelden', '/zweiter-faktor', '/abmelden'].includes(new URL(url).pathname)
     if (warImArbeitsbereich !== imArbeitsbereich || anmeldung) historie.clear()
     warImArbeitsbereich = imArbeitsbereich
+    if (videoraum(url, ort)) {
+      // Ein Direktlink kann nach der Anmeldung hier landen. Anrufe laufen im eigenen Fenster.
+      anruf.oeffnen(url)
+      setImmediate(() => laden(ort + '/os/'))
+      return
+    }
     if (imArbeitsbereich) ziel = url
+    suchePfad = URL.parse(url)?.pathname || ''
     seite = 'web'
     darstellen()
   })
   web.on('did-navigate-in-page', (_e, url, hauptseite) => {
     if (!hauptseite) return
+    const pfad = URL.parse(url)?.pathname || ''
+    if (pfad !== suchePfad) {
+      suchePfad = pfad
+      suche.schliessen(false)
+    }
     if (arbeitsbereich(url, ort)) ziel = url
     darstellen()
   })
@@ -534,7 +691,9 @@ function start() {
   })
   web.on('destroyed', async () => {
     zaehler.stoppen()
+    anruf.schliessen()
     if (meldung && !meldung.webContents.isDestroyed()) meldung.webContents.close()
+    if (sucheAnsicht && !sucheAnsicht.webContents.isDestroyed()) sucheAnsicht.webContents.close()
     await Promise.all([gespeichert, sitzung.cookies.flushStore().catch(() => {})])
     if (schliessen === 'zuruecksetzen') {
       zaehlen(null)
@@ -568,6 +727,26 @@ function start() {
   })
   app.on('activate', zeigen)
 
+  ipcMain.on('suche', (e, aktion, wert) => {
+    if (schliessen || web.isDestroyed() || !sucheAnsicht || e.sender !== sucheAnsicht.webContents ||
+        e.senderFrame !== sucheAnsicht.webContents.mainFrame || e.senderFrame?.url !== suchrahmen) return
+    switch (aktion) {
+      case 'bereit':
+        sucheBereit = true
+        if (sucheStand) sucheZeigen(sucheStand)
+        break
+      case 'suchen':
+        if (zustand.seite === 'web') suche.suchen(wert)
+        break
+      case 'weiter':
+        if (zustand.seite === 'web') suche.weiter(wert !== false)
+        break
+      case 'schliessen':
+        suche.schliessen(true)
+        break
+    }
+  })
+
   ipcMain.on('fenster', (e, aktion, wert) => {
     if (schliessen || e.senderFrame !== e.sender.mainFrame) return
     if (e.sender === meldung?.webContents && e.senderFrame?.url === rahmen + '#meldung') {
@@ -591,8 +770,18 @@ function start() {
     }
   })
   menue({
-    zeigen, pruefen: updates.pruefen, hinweise, verlauf,
+    zeigen, pruefen: updates.pruefen, hinweise, postHinweise, verlauf,
     zuruecksetzen,
+    suchen() {
+      if (zustand.seite !== 'web' || schliessen) return
+      zeigen()
+      suche.oeffnen()
+    },
+    weitersuchen(vorwaerts) {
+      if (zustand.seite !== 'web' || schliessen) return
+      zeigen()
+      suche.weiter(vorwaerts)
+    },
     website: () => ausserhalb('https://mitte.de/#anfang'),
     auswahl() {
       // Unter Windows kann schon setBounds(getBounds()) das Fenster vergrößern.
@@ -603,6 +792,7 @@ function start() {
       zeigen()
     },
     umschalten(wert) { sichern(symbol, wert); if (!hinweise) zurueckziehen(); return hinweise },
+    postUmschalten(wert) { sichern(symbol, hinweise, false, wert); if (!postHinweise) postZurueckziehen(); return postHinweise },
     oeffnen: pfad => aufrufen(ort + pfad),
     laden() {
       if (waehlt) return

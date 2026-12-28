@@ -25,7 +25,7 @@
 #release-editor::backdrop {background:rgb(37 32 23 / .20);backdrop-filter:blur(2px)}
 #release-editor form {display:grid;gap:16px;overflow-wrap:anywhere}
 #release-editor label {display:grid;gap:6px;min-width:0;margin:0}
-.planaufgaben select {font-size:12px;min-width:76px;max-width:116px}
+.planaufgaben select {margin-left:7px;font-size:12px;min-width:76px;max-width:116px}
 .planaufgaben select .auswahlmotiv {display:none}
 .planaufgaben .vorgang>a {gap:10px}
 #release-editor :is(input,textarea,select) {width:100%;min-width:0}
@@ -41,9 +41,8 @@
   .planfortschritt,.planinhalt>.plantext {grid-column:2;width:auto;display:flex;align-items:center;gap:10px}
   .planfortschritt progress {width:68px;margin-right:0}
   .planaufgaben {margin-left:0}
-  .planaufgaben .vorgang>a {flex-wrap:wrap;gap:0 6px}
-  .planaufgaben .nummer {width:100%}
-  .planaufgaben .vorgang>a>span:last-child {display:none}
+  .planaufgaben .vorgang>a {display:flex;flex-direction:column;align-items:stretch;gap:0 6px}
+  .planaufgaben .vorgangsinhalt>span:last-child {display:none}
   .planaufgaben select {max-width:100px}
   .planwerkzeuge select {max-width:calc(100% - 150px)}
   .vorgang strong {min-width:0}

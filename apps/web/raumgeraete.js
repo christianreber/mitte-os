@@ -21,7 +21,7 @@ export function raumgeraete(raum) {
     try {
       liste=await navigator.mediaDevices.enumerateDevices()
     } catch {
-      fehler.textContent='Der Browser konnte die Geräteliste nicht laden.'
+      fehler.textContent='Die Geräteliste konnte nicht geladen werden.'
       return
     }
     if (stand!==nr || wechsel) return
@@ -48,7 +48,7 @@ export function raumgeraete(raum) {
       feld.disabled=!geraete.length
     }
     holen('rechte').textContent=[
-      zugriff.some(t=>!t.hidden)?'Zur Erkennung greift der Browser kurz auf das Gerät zu. Die anderen hören und sehen davon nichts.':'',
+      zugriff.some(t=>!t.hidden)?'Zur Erkennung greift MITTE Video kurz auf das Gerät zu. Die anderen hören und sehen davon nichts.':'',
       !ausgang?'Die Tonausgabe wählst du in den Systemeinstellungen.':''
     ].filter(Boolean).join(' ')
     const wert=spur(Track.Source.Microphone)?.mediaStreamTrack.getSettings().noiseSuppression
@@ -66,7 +66,7 @@ export function raumgeraete(raum) {
     try {
       await aktion()
     } catch {
-      fehler.textContent='Wechsel fehlgeschlagen. Prüfe das Gerät und die Berechtigung im Browser.'
+      fehler.textContent='Wechsel fehlgeschlagen. Prüfe das Gerät und die Zugriffsrechte.'
     } finally {
       wechsel=false
       await laden()

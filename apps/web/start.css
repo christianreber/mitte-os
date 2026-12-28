@@ -16,7 +16,7 @@ body:is([data-seite=start],[data-seite=neuigkeiten]) #seite {
 .postthema:before {content:"";grid-area:1/1/3/2;width:7px;height:7px;border-radius:50%;background:var(--mitteilung)}
 .postthema>svg {grid-area:1/1/3/2;justify-self:end;width:16px;height:16px;color:var(--leise)}
 /* Der Titellink umfasst die ganze Zeile. Die Erwähnung bleibt ein eigenes Sprungziel. */
-.eingang .postthema .reihe {
+:is(.eingang,#glockenmenue) .postthema .reihe {
   grid-area:1/2;display:block;position:static;isolation:auto;padding:0;
   overflow-wrap:anywhere;font-size:1rem;line-height:1.38
 }
@@ -28,6 +28,26 @@ body:is([data-seite=start],[data-seite=neuigkeiten]) #seite {
 .postmarke {position:relative;z-index:1;white-space:nowrap;background:#daeae1;color:#15664d;font-weight:550;font-size:11px;line-height:19px;border-radius:10px;padding:0 7px}
 .postmarke:after {content:"";position:absolute;inset:-5px -3px}
 .postmarke:hover {background:#c2dfd0}
+/* Die Glocke steht auf jeder Seite in der Kopfzeile. */
+#glocke {position:relative;margin-right:8px}
+#glocke[aria-expanded=true] {background:var(--aktiv);color:var(--schrift)}
+.glockenzahl {
+  position:absolute;top:-2px;left:14px;min-width:17px;padding:0 4px;border-radius:9px;
+  font-size:11px;line-height:17px;font-weight:600;font-variant-numeric:tabular-nums;text-align:center;
+  color:var(--kontrast);background:var(--mitteilung);box-shadow:0 0 0 2px var(--rechts);pointer-events:none
+}
+#glockenmenue {
+  --bildbreite:27px;position:fixed;inset:calc(var(--oben) - 5px) 14px auto auto;margin:0;padding:14px 18px 8px;
+  width:min(390px,calc(100vw - 28px));max-height:calc(100dvh - var(--oben) - 10px);overflow:auto;overscroll-behavior:contain;
+  border:1px solid var(--linie);border-radius:15px;outline:none;background:var(--eingabe);color:var(--schrift);
+  box-shadow:0 10px 32px -6px #30240e2e,0 2px 6px #30240e0f
+}
+#glockenmenue h2 {font-size:16px}
+#glockenmenue .verteilt {flex-wrap:wrap;gap:4px 12px}
+#glockenmenue .weiter {font-size:12px;min-height:30px}
+#glockenmenue .liste {margin-top:6px}
+#glockenmenue .leer {margin:16px 0}
+.glockenfuss {border-top:1px solid var(--linie);padding-top:6px}
 .eingang>[data-aktion=post-mehr] {color:var(--blau);width:100%;min-height:46px;border-top:1px solid var(--linie);font-size:13px;font-weight:500}
 .eingang>.weiter:hover {text-decoration:underline;text-underline-offset:3px}
 .startinhalt .reihe,.postthema {padding:11px 0}
@@ -110,7 +130,7 @@ body:is([data-seite=start],[data-seite=neuigkeiten]) #seite {
 .mailwahl h2 {margin:28px 0 12px}
 .mailwahl label {display:flex;gap:9px;align-items:flex-start;margin:11px 0}
 .mailwahl input {margin-top:2px}
-#mailstatus:not(:empty) {color:var(--blau)}
+#mailstatus:not(:empty),#systemstatus:not(:empty) {color:var(--blau)}
 @container(max-width:730px) {
   :is([data-seite=fragen],[data-seite=abgeschlossen],[data-seite=gespeichert]) .reiter {
     display:grid;grid-template-columns:repeat(4,max-content);gap:0 16px;overflow:visible

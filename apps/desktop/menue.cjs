@@ -1,6 +1,6 @@
 const {app, Menu} = require('electron')
 
-function menue({website, zeigen, auswahl, pruefen, hinweise, umschalten, laden, verlauf, oeffnen, zoom, zuruecksetzen}) {
+function menue({website, zeigen, auswahl, pruefen, hinweise, postHinweise, umschalten, postUmschalten, laden, verlauf, oeffnen, zoom, zuruecksetzen, suchen, weitersuchen}) {
   const windows = process.platform === 'win32'
   const seite = (label, pfad, accelerator) => ({label, accelerator, click: () => oeffnen('/os/' + pfad)})
   Menu.setApplicationMenu(Menu.buildFromTemplate([
@@ -11,6 +11,8 @@ function menue({website, zeigen, auswahl, pruefen, hinweise, umschalten, laden, 
       {label: 'App-Symbol ändern …', accelerator: 'CmdOrCtrl+,', click: auswahl},
       {label: 'Bei neuen Nachrichten benachrichtigen', type: 'checkbox', checked: hinweise,
         click: eintrag => { eintrag.checked = umschalten(eintrag.checked) }},
+      {label: 'Bei neuem Posteingang benachrichtigen', type: 'checkbox', checked: postHinweise,
+        click: eintrag => { eintrag.checked = postUmschalten(eintrag.checked) }},
       {label: 'Mitte vollständig zurücksetzen …', click: zuruecksetzen},
       {type: 'separator'},
       ...(windows ? [] : [
@@ -27,7 +29,11 @@ function menue({website, zeigen, auswahl, pruefen, hinweise, umschalten, laden, 
       {role: 'undo', label: 'Widerrufen'}, {role: 'redo', label: 'Wiederholen'},
       {type: 'separator'}, {role: 'cut', label: 'Ausschneiden'}, {role: 'copy', label: 'Kopieren'},
       {role: 'paste', label: 'Einsetzen'}, {role: 'pasteAndMatchStyle', label: 'Einsetzen und Stil anpassen'},
-      {role: 'selectAll', label: 'Alles auswählen'}
+      {role: 'selectAll', label: 'Alles auswählen'},
+      {type: 'separator'},
+      {label: 'Auf Seite suchen', accelerator: 'CmdOrCtrl+F', click: () => suchen?.()},
+      {label: 'Weitersuchen', accelerator: 'CmdOrCtrl+G', click: () => weitersuchen?.(true)},
+      {label: 'Rückwärts suchen', accelerator: 'Shift+CmdOrCtrl+G', click: () => weitersuchen?.(false)}
     ]},
     {label: 'Darstellung', submenu: [
       {label: 'Neu laden', accelerator: 'CmdOrCtrl+R', click: laden},

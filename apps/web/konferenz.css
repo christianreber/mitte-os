@@ -192,6 +192,13 @@ body:not(.gespraech) #status {flex-basis:100%}
 }
 .kachel {border-radius:18px;min-width:0;min-height:0;background:#30332e}
 .kachel:nth-child(even) {background:#333231}
+.kachel.klingelt .stumm {display:none}
+.kachel.klingelt>.portrait {animation:klingeln 1.8s ease-out infinite}
+@keyframes klingeln {
+  from {box-shadow:0 0 0 0 #a7dcbc80}
+  to {box-shadow:0 0 0 24px #a7dcbc00}
+}
+@media (prefers-reduced-motion:reduce) {.kachel.klingelt>.portrait {animation:none}}
 .kachel.spricht:after {content:"";position:absolute;inset:0;border:3px solid #86c89f;border-radius:inherit;pointer-events:none}
 .kachel .aktionen {position:absolute;right:10px;top:10px;gap:6px}
 .kachel button {background:#171817ad;min-height:36px;width:36px;border-radius:11px}

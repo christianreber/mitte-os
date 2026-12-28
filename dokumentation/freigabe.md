@@ -24,6 +24,29 @@ Für MIT-62 nur mit [lokalen Testdaten](../tests/umstellung.staging.mjs) prüfen
 
 Vor dem Livebetrieb die [Termindienste](staging.md#termine-und-video-im-testbetrieb) getrennt prüfen. Der Website-Worker muss die Freigabe von Kamera, Mikrofon und Bildschirm ausschließlich auf der ausgelieferten Raumseite übernehmen. Für das Ausblenden und die Trennung der Termine genügt der bestehende private Datensatz.
 
+## Migration über GitHub freigeben
+
+Der [Ablauf „Migration nach Freigabe anwenden“](../.github/workflows/migration.yml) ersetzt den lokalen Aufruf von `wartung.mjs`. Er startet nur von Hand und nur auf `main`. Die Schritte 2 bis 4 oben gelten weiter.
+
+**Einmalig einrichten.** In GitHub unter „Settings → Environments“ die Umgebung `datenbank` anlegen. Bei „Deployment branches and tags“ nur `main` zulassen, bei „Required reviewers“ die verantwortliche Person eintragen und „Allow administrators to bypass configured protection rules“ ausschalten. Ohne Reviewer wendet der Ablauf Migrationen sofort an. In der Umgebung hinterlegen:
+
+| Geheimnis | Inhalt |
+| --- | --- |
+| `MITTE_WARTUNG_DATENBANK` | Verbindung des Datenbankbesitzers über den Session Pooler von Supabase (Port 5432, ohne Zusätze hinter `/postgres`). Die direkte Adresse ist in der Regel nur über IPv6 erreichbar, das den Prüfmaschinen fehlt. |
+| `MITTE_STAGING_PROJEKT` | Projektkennung |
+| `MITTE_STAGING_CA` | Stammzertifikat wie beim Dienst, falls dort gesetzt |
+
+Die Tabellen gehören der Rolle `postgres`. Der Zugang hat deshalb volle Rechte an der gemeinsamen Datenbank. Er gehört ausschließlich in diese Umgebung, nicht in die allgemeinen Geheimnisse des Repositorys.
+
+**Anwenden.**
+
+1. In [GitHub Actions](https://github.com/christianreber/mitte-os/actions/workflows/migration.yml) den vollständigen Commit und alle ausstehenden Dateinamen in Reihenfolge angeben, zum Beispiel `009_beispiel.sql,010_beispiel.sql`. Der Commit muss auf einem Zweig dieses Repositorys liegen und die Datenbankprüfung bestanden haben. Er darf noch auf dem Arbeitszweig liegen, wenn die Migration vor der Übernahme auf Staging nötig ist.
+2. Der erste Auftrag zeigt das SQL in der Zusammenfassung. Er hat keinen Datenbankzugang. Aus dem Commit stammt nur das SQL der genannten Dateien, das Werkzeug kommt von `main`.
+3. SQL, Commit und Rückweg prüfen, dann über „Review deployments“ freigeben.
+4. Der zweite Auftrag verlangt die abgeschlossene Sicherung des aktuellen Berliner Kalendertags und bricht ab, wenn die Liste vom Datenbankstand abweicht. Alle Schritte laufen in einer Transaktion. Steht am Ende „Verbleibende Migrationen []“, ist die Datenbank aktuell. Kurz nach Mitternacht kann die Sicherung noch fehlen. Dann den Auftrag später erneut starten.
+
+**Grenze der Freigabe.** GitHub unterscheidet Konten, nicht Menschen und Programme. Ein Programm, das mit dem Konto der freigebenden Person arbeitet, könnte die Freigabe technisch selbst erteilen oder mit Verwaltungsrechten die Umgebung ändern. Für eine echte Trennung braucht es ein zweites GitHub-Konto als Reviewer und „Prevent self-review“. KI-Apps erteilen diese Freigabe nie selbst.
+
 ## Dateien und Anwesenheit vor v0.4 prüfen
 
 Die lokale Vorschau benötigt keine neue Datenbanktabelle. Vor der Freigabe den privaten Speicher für `application/pdf` prüfen. Bei deaktivierter automatischer Einrichtung muss das Format vor dem Start freigeschaltet sein. Die [Virenprüfung](virenpruefung.md) für beide Dienste getrennt einrichten und mit erfundenen Daten nachweisen. Den Datenschutzhinweis zu AWS ohne Opt-out und zur standardmäßig sichtbaren Anwesenheit prüfen. Die Online-Liste gilt pro Serverprozess.

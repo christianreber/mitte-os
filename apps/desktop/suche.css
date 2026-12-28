@@ -1,0 +1,103 @@
+* { box-sizing: border-box }
+:root {
+  color-scheme: light;
+  color: #191919;
+  font: 400 13px/20px -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  font-synthesis-weight: none;
+  -webkit-font-smoothing: antialiased;
+}
+body {
+  margin: 0;
+  padding: 6px 12px 12px;
+  background: transparent;
+  overflow: hidden;
+  user-select: none;
+}
+.leiste {
+  height: 42px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 6px 0 11px;
+  background: #fffefa;
+  border: 1px solid #0000001f;
+  border-radius: 12px;
+  box-shadow: 0 6px 20px #221e1e1a, 0 1px 3px #221e1e12;
+}
+.leiste:has(#feld:focus) { border-color: #2874cd }
+.lupe {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin-right: 6px;
+  color: #606060;
+}
+#feld {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  outline: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  user-select: text;
+}
+#feld::placeholder { color: #75726b }
+#stand {
+  flex: none;
+  font-size: 12px;
+  color: #606060;
+  font-variant-numeric: tabular-nums;
+  padding: 0 6px;
+  white-space: nowrap;
+}
+#stand:empty { display: none }
+.leiste.leer #stand { color: #db2b26 }
+.trenner {
+  flex: none;
+  width: 1px;
+  height: 18px;
+  margin: 0 2px;
+  background: #00000018;
+}
+button {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: #494640;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+button:hover:enabled { background: #211f1e0e; color: #191919 }
+button:active:enabled { background: #211f1e18 }
+button:disabled { opacity: .35; cursor: default }
+button:focus-visible { outline: 2px solid #2874cd; outline-offset: -2px }
+svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.65;
+  width: 15px;
+  height: 15px;
+}
+.nur-vorlesen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.windows { font-family: "Segoe UI Variable", "Segoe UI", sans-serif }
+.windows .leiste { border-radius: 8px }
+@media (forced-colors: active) {
+  .leiste { border: 1px solid CanvasText; box-shadow: none }
+  button:focus-visible { outline: 2px solid Highlight }
+}

@@ -2,6 +2,14 @@
 
 Die App verwendet den [gemeinsamen Electron-Code](../desktop/) und lädt [mitte.de/os/](https://mitte.de/os/). Die installierte Version arbeitet mit echten Daten. Anmeldung, geschützte Entwürfe, Verlauf, Benachrichtigungen und Lesestand verwenden dieselben Abläufe wie auf dem Mac.
 
+## MITTE Video
+
+**Videoanruf beitreten** öffnet einen Termin im [eigenen Fenster](../desktop/anruffenster.cjs). Mit **Anrufen** erreichst du ein Mitglied direkt aus einer Nachricht, dem Profil oder der Online-Liste. Bei einem Direktanruf ist das Mikrofon nach dem Annehmen eingeschaltet. Die Anmeldung bleibt dieselbe und du kannst im Hauptfenster weiterarbeiten. Nur die Raumseite im Anruffenster darf Kamera, Mikrofon und Bildschirm verwenden. Beim Abmelden schließt sich der Anruf.
+
+Prüfe bei gesperrten Geräten unter **Einstellungen → Datenschutz und Sicherheit** die Kamera- und Mikrofonberechtigungen für Desktop-Apps. Alternativ öffnet **Im Browser öffnen** in den Termindetails den Raum im Standardbrowser. Dort musst du gegebenenfalls erneut dein Konto anmelden. In älteren Versionen kopierst du den Anruflink in den Browser.
+
+Wähle zum Teilen ein Fenster oder einen Bildschirm aus und bestätige mit **Teilen**. Bei einem Anruf im Hintergrund erscheint „Eingehender Anruf“ ohne Namen und das Symbol in der Taskleiste blinkt, wenn Mitteilungen für Nachrichten aktiviert sind.
+
 ## Installation und Updates
 
 Im Browser führt „Mitte App laden“ im Kontomenü zur aktuellen Fassung. Ab der signierten Version 0.2.0.4 wählt [Mitte installieren](https://mitte.de/os/download/windows) automatisch das passende Paket. Die Direktlinks für [Intel und AMD](https://mitte.de/os/download/windows-x64) und [ARM64](https://mitte.de/os/download/windows-arm64) bleiben verfügbar.
@@ -35,7 +43,7 @@ Beim ersten Start zeigt Mitte die Symbolauswahl. Nach dem Abmelden und bei einer
 
 Das Menü links oben und die Alt-Taste öffnen die Windows-Menüs. Strg + Komma öffnet die Symbolauswahl. Schon beim ersten Start zeigt Mitte das gewählte Motiv direkt am Fenster, in der Taskleiste und im Infobereich. Beim späteren Wechsel stellt Escape das bisherige Motiv wieder her. Erst beim Bestätigen aktualisiert Mitte die eigenen Verknüpfungen im Startmenü und auf dem Desktop. Bereits angeheftete oder vom System zwischengespeicherte Symbole können ihr vorheriges Aussehen behalten. Entfernte Verknüpfungen werden nicht erneut angelegt.
 
-Das X blendet das Fenster in den Infobereich aus. Dort lässt es sich öffnen und beenden. Ist der Infobereich nicht verfügbar, beendet das X die App. Strg + Q beendet sie ebenfalls. Die Aufgabenleiste zeigt die Zahl der ungelesenen Nachrichten bis 9, danach „9+“. Im Infobereich steht die genaue Zahl. Die [Windows-Mitteilungen](https://www.electronjs.org/docs/latest/tutorial/notifications) nennen keine vertraulichen Inhalte. Ein Klick öffnet das zugehörige Gespräch.
+Das X blendet das Fenster in den Infobereich aus. Dort lässt es sich öffnen und beenden. Ist der Infobereich nicht verfügbar, beendet das X die App. Strg + Q beendet sie ebenfalls. Die Aufgabenleiste zeigt die Zahl der ungelesenen Nachrichten bis 9, danach „9+“. Im Infobereich steht die genaue Zahl. Die [Windows-Mitteilungen](https://www.electronjs.org/docs/latest/tutorial/notifications) nennen keine vertraulichen Inhalte und lassen sich im Menü „Mitte“ getrennt für Nachrichten und den Posteingang umschalten. Ein Klick öffnet das zugehörige Gespräch oder Ziel.
 
 Die fünf [Motive](motive/) verwenden die bestehende MITTE-Gestaltung. „Aussicht“ ist als freistehendes M ausgeführt. Unter 48 Pixeln wird die Wortmarke auf das Monogramm reduziert. Der [Generator](symbole.cjs) erzeugt je Motiv die 15 Größen für Titelleiste, Taskleiste, Infobereich, Startmenü und Explorer nach [Microsofts Gestaltungsrichtlinien](https://learn.microsoft.com/en-us/windows/apps/design/iconography/app-icon-design) und [Größentabelle](https://learn.microsoft.com/en-us/windows/apps/design/iconography/app-icon-construction).
 

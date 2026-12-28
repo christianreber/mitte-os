@@ -16,6 +16,13 @@ function arbeitsbereich(url, ort) {
   return intern(url, ort) && new URL(url).pathname.startsWith('/os/')
 }
 
+// Nur diese Seite darf in der App Kamera, Mikrofon und Bildschirm verwenden.
+function videoraum(url, ort) {
+  if (!intern(url, ort)) return false
+  const {pathname, search} = new URL(url)
+  return !search && /^\/os\/konferenz\/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(pathname)
+}
+
 // Protokollaufrufe übernehmen nur den Pfad. Das Ziel bleibt immer die eigene Domain.
 function direktlink(url, ort) {
   const ziel = URL.parse(url)
@@ -30,4 +37,4 @@ function extern(url) {
   return !!ziel && !ziel.username && !ziel.password && ['https:', 'mailto:'].includes(ziel.protocol)
 }
 
-module.exports = {ursprung, intern, arbeitsbereich, direktlink, extern}
+module.exports = {ursprung, intern, videoraum, arbeitsbereich, direktlink, extern}

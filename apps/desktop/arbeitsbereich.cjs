@@ -79,9 +79,25 @@ function lesestand() {
 }
 
 if (process.isMainFrame && location.pathname.startsWith('/os/')) {
+  // Nur der Hauptprozess kann ein geprüftes Mitteilungsziel übergeben.
+  ipcRenderer.on('mitteilung-oeffnen', (_e, pfad, konto, version) => {
+    contextBridge.executeInMainWorld({
+      func: (ziel, empfaenger, stand) => {
+        if (typeof systemhinweise !== 'undefined' && systemhinweise.oeffnen) {
+          void systemhinweise.oeffnen(ziel, empfaenger, stand)
+        } else if (typeof navigieren === 'function') {
+          // Auch mit einer älteren Oberfläche keine Entwürfe durch Neuladen verlieren.
+          navigieren(ziel)
+        }
+      },
+      args: [pfad, konto, version]
+    })
+  })
   window.addEventListener('DOMContentLoaded', () => {
     const navigation = document.getElementById('navigation')
     if (!navigation) return
+    // Frühere Apps können einen Videoraum nur im Browser verwenden.
+    document.documentElement.dataset.video = ''
     // Nur feste Beschriftungen der Desktop-Ansicht ändern. Eigene Inhalte bleiben unberührt.
     function appName() {
       const felder = ['#navigation a[href="/os/neuigkeiten"]', '#profilmenue [data-aktion="info"]']
@@ -97,6 +113,12 @@ if (process.isMainFrame && location.pathname.startsWith('/os/')) {
         document.title = document.body.dataset.seite === 'info' ? 'Über Mitte' : document.title.replace(/ · MITTE OS$/, ' · Mitte')
       }
     }
+    // Nur melden, ob es klingelt. Namen verlassen die Weboberfläche nicht.
+    let klingelt = false
+    new MutationObserver(() => {
+      const jetzt = !!document.body.dataset.anruf
+      if (jetzt !== klingelt) ipcRenderer.send('anruf', klingelt = jetzt)
+    }).observe(document.body, {attributes: true, attributeFilter: ['data-anruf']})
     let zuletzt
     function abgleichen() {
       appName()
@@ -178,7 +200,10 @@ if (process.isMainFrame && ['http:', 'https:'].includes(location.protocol)) {
     stil.setProperty('--mac-rechts', ((windows ? 154 : 16) + (update ? 120 : 0)) / zoom + 'px')
   })
   window.addEventListener('DOMContentLoaded', () => {
+    // Die Desktop-App stellt ihre eigene native Suche auf der Seite bereit.
+    document.documentElement.dataset.desktopSuche = '1'
     document.body.append(verlauf)
+    document.documentElement.dataset.desktopPosteingang = '1'
     ipcRenderer.send('anordnung')
   })
 }
