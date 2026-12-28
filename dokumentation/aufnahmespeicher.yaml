@@ -1,0 +1,86 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: 'MITTE OS - privater Speicher fuer Aufnahmen von Terminen'
+Rules:
+  Standort:
+    Assertions:
+      - Assert: !Equals [!Ref 'AWS::Region', eu-central-1]
+        AssertDescription: 'Nur in Frankfurt einrichten.'
+
+Resources:
+  Aufnahmen:
+    Type: AWS::S3::Bucket
+    # Beim Entfernen des Stacks bleiben die Videos erhalten.
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      # Keine Versionierung, sonst bleiben gelöschte Aufnahmen erhalten. Fertige Videos laufen nicht ab.
+      LifecycleConfiguration:
+        Rules:
+          - Id: UnvollstaendigeUploadsAbbrechen
+            Status: Enabled
+            AbortIncompleteMultipartUpload:
+              DaysAfterInitiation: 1
+
+  Schutz:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref Aufnahmen
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Deny
+            Principal: '*'
+            Action: 's3:*'
+            Resource: [!GetAtt Aufnahmen.Arn, !Sub '${Aufnahmen.Arn}/*']
+            Condition:
+              Bool:
+                aws:SecureTransport: 'false'
+
+  # Spielt ab, prüft und löscht. Ohne s3:ListBucket meldet S3 eine fehlende Datei als gesperrt.
+  Webdienst:
+    Type: AWS::IAM::User
+    Properties:
+      Policies:
+        - PolicyName: Aufnahmen
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [s3:GetObject, s3:DeleteObject]
+                Resource: !Sub '${Aufnahmen.Arn}/aufnahmen/*'
+              - Effect: Allow
+                Action: s3:ListBucket
+                Resource: !GetAtt Aufnahmen.Arn
+
+  # Dieser Zugang geht bei jedem Start an LiveKit und darf nur schreiben.
+  LiveKit:
+    Type: AWS::IAM::User
+    Properties:
+      Policies:
+        - PolicyName: Aufnahmen
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [s3:PutObject, s3:AbortMultipartUpload]
+                Resource: !Sub '${Aufnahmen.Arn}/aufnahmen/*'
+
+Outputs:
+  Speicher:
+    Value: !Ref Aufnahmen
+  Dienstzugang:
+    Value: !Ref Webdienst
+  Schreibzugang:
+    Value: !Ref LiveKit
