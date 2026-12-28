@@ -16,6 +16,7 @@ test('Aufnahmen brauchen vollständige und getrennte Zugänge',()=>{
 
 test('LiveKit erhält nur das Schreibrecht und den genauen Dateinamen',async t=>{
   const anfragen=[]
+  let bekannt=true
   const server=createServer(async(req,res)=>{
     const teile=[]
     for await (const teil of req) teile.push(teil)
@@ -24,6 +25,8 @@ test('LiveKit erhält nur das Schreibrecht und den genauen Dateinamen',async t=>
       fileResults:[{duration:61000000000n,size:1234n}]}).toJson()
     res.setHeader('Content-Type','application/json')
     const start=new EgressInfo({egressId:'EG_1',status:EgressStatus.EGRESS_STARTING}).toJson()
+    // So antwortet LiveKit, sobald ein beendeter Vorgang aus dem Speicher gefallen ist.
+    if (!bekannt) return res.writeHead(404).end('{"code":"not_found","msg":"egress does not exist"}')
     res.end(JSON.stringify(req.url.endsWith('ListEgress')?{items:[fertig]}:req.url.endsWith('ListParticipants')
       ?{participants:[{identity:'mitglied-7'},{identity:'EG_1'}]}:start))
   }).listen(0,'127.0.0.1')
@@ -33,6 +36,8 @@ test('LiveKit erhält nur das Schreibrecht und den genauen Dateinamen',async t=>
   assert.deepEqual(await dienst.anwesende('raum'),[7])
   assert.deepEqual(await dienst.starten('raum','aufnahmen/a.mp4'),{id:'EG_1',laeuft:false})
   assert.deepEqual(await dienst.stand('EG_1'),{beendet:true,datei:{dauer:61,groesse:1234}})
+  bekannt=false
+  assert.deepEqual(await dienst.stand('EG_1'),{unbekannt:true})
   const [bild]=anfragen.filter(a=>a.weg.endsWith('/StartEgress')).map(a=>StartEgressRequest.fromJson(a.inhalt))
   assert.equal(bild.outputs[0].config.value.filepath,'aufnahmen/a.mp4')
   assert.equal(bild.outputs[0].config.value.disableManifest,true)
@@ -74,10 +79,14 @@ test('Der Speicher reicht Ausschnitte weiter und meldet fehlende Dateien',async(
   const speicher=aufnahmespeicher({bucket:'b'},{async send(b){
     befehle.push([b.constructor.name,b.input])
     if (b.input.Key==='fehlt') throw Object.assign(Error(),{$metadata:{httpStatusCode:404}})
+    if (b.input.Key==='gesperrt') throw Object.assign(Error(),{$metadata:{httpStatusCode:403}})
     return {Body:'strom',ContentLength:4,ContentRange:'bytes 0-3/9'}
   }})
   assert.deepEqual(await speicher.strom('a','bytes=0-3'),{inhalt:'strom',laenge:4,bereich:'bytes 0-3/9'})
   assert.deepEqual(await speicher.strom('fehlt'),{status:404})
+  assert.equal(await speicher.groesse('a'),9)
+  assert.equal(await speicher.groesse('fehlt'),0)
+  await assert.rejects(speicher.groesse('gesperrt'))
   await speicher.loeschen('a')
   assert.deepEqual(befehle.at(-1),['DeleteObjectCommand',{Bucket:'b',Key:'a'}])
 })

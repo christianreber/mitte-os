@@ -13,7 +13,7 @@ const aufnahmen=(()=>{
   }
   const tag=t=>new Date(t).toLocaleString('de-DE',{day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit'})
   const kopfzeile=a=>`<strong>Aufnahme vom ${tag(a.beginn)}</strong><small>${[
-    a.status==='fertig' && laenge(a.dauer),
+    a.dauer!==null && laenge(a.dauer),
     a.groesse>0 && groesse(a.groesse),
     a.status==='fehlgeschlagen' && 'Fehlgeschlagen',
     a.status==='geloescht' && 'Gelöscht'

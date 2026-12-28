@@ -26,9 +26,9 @@ export function testaufnahme() {
     },
     async stand(id){
       const v=vorgaenge.get(id)
-      if (v?.angehalten && !v.fertig) return {beendet:false,stoppt:true}
-      if (v && !v.fertig) return {beendet:false,laeuft:!u.wartet}
-      return {beendet:!v || v.fertig,...v?.gut && {datei:{dauer:125,groesse:u.inhalt.length}}}
+      if (!v) return {unbekannt:true}
+      if (!v.fertig) return v.angehalten?{beendet:false,stoppt:true}:{beendet:false,laeuft:!u.wartet}
+      return {beendet:v.fertig,...v.gut && {datei:{dauer:125,groesse:u.inhalt.length}}}
     },
     async beenden(id){vorgaenge.get(id).angehalten=true},
     async offene(raum){return [...vorgaenge].filter(([,v])=>v.raum===raum && !v.fertig).map(([id])=>id)}
@@ -43,6 +43,7 @@ export function testaufnahme() {
       const teil=alles.subarray(start,schluss+1)
       return {inhalt:Readable.from([teil]),laenge:teil.length,...bereich && {bereich:`bytes ${start}-${schluss}/${alles.length}`}}
     },
+    async groesse(datei){return dateien.get(datei)?.length??0},
     async loeschen(datei){dateien.delete(datei)}
   }
   return u

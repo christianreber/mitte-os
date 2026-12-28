@@ -38,6 +38,14 @@ export function aufnahmen({pool,zugang,termine,live,dienst,speicher}) {
       return
     }
     const s=await dienst.stand(a.bildspur)
+    if (s.unbekannt) {
+      // LiveKit vergisst beendete Vorgänge nach einiger Zeit, etwa wenn der Dienst länger aussetzt.
+      // Eine Aufnahme dauert höchstens drei Stunden. Danach entscheidet die Datei im Speicher.
+      if (!(a.laufzeit>=4*3600)) throw new Error('Das Aufnahmeende ist nicht bestätigt.')
+      const groesse=await speicher.groesse(bildDatei(a))
+      s.beendet=true
+      if (groesse) s.datei={groesse}
+    }
     if (!s.beendet) {
       if (a.status==='stoppt' && !s.stoppt) await dienst.beenden(a.bildspur)
       if (a.status==='startet' && s.laeuft) {

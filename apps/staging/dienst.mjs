@@ -342,12 +342,12 @@ export function dienst({pool,weiterleitung,postschluessel,terminschluessel,anbie
             let befehl
             try { befehl=JSON.parse(await lesen(req,512)) } catch { pruefe(false) }
             if (befehl?.aktion==='anfragen') konto.begrenzen('einlass:'+profil.id,12)
-            if (befehl?.aktion==='beitreten') await aufzeichnung?.einlassPruefen(id,headers['x-mitte-aufnahme']==='zugestimmt')
+            if (befehl?.aktion==='beitreten') await aufzeichnung?.einlassPruefen(id,url.searchParams.get('aufnahme')==='zugestimmt')
             return json(await empfang.bearbeiten(id,profil,befehl))
           }
           if (teil==='einlass' && method==='POST') {
             const t=await termine.holen(id,profil.id)
-            await aufzeichnung?.einlassPruefen(id,headers['x-mitte-aufnahme']==='zugestimmt')
+            await aufzeichnung?.einlassPruefen(id,url.searchParams.get('aufnahme')==='zugestimmt')
             return json(await einlass(t,profil,konferenz))
           }
           pruefe(!teil && method===(id?'PUT':'POST'),405)

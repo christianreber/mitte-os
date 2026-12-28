@@ -31,6 +31,18 @@ export function aufnahmespeicher({bucket:Bucket,...credentials},client=new S3Cli
         throw fehler
       }
     },
+    // Ein einzelnes Byte genügt, um die Größe ohne ein weiteres Zugriffsrecht zu erfahren.
+    async groesse(datei) {
+      try {
+        const r=await holen(datei,'bytes=0-0')
+        r.Body?.destroy?.()
+        return Number(r.ContentRange?.split('/')[1]) || 0
+      } catch (fehler) {
+        // Ein gesperrter Zugriff (403) belegt nicht, dass die Datei fehlt.
+        if ([404,416].includes(fehler.$metadata?.httpStatusCode)) return 0
+        throw fehler
+      }
+    },
     async loeschen(datei) { await client.send(new DeleteObjectCommand({Bucket,Key:datei})) }
   }
 }
@@ -64,9 +76,12 @@ export function aufnahmedienst(zugang,ziel) {
       return {id:info.egressId,laeuft:info.status===EgressStatus.EGRESS_ACTIVE}
     },
     async stand(id) {
-      const [e]=await egress.listEgress({egressId:id})
+      const [e]=await egress.listEgress({egressId:id}).catch(fehler=>{
+        if (fehler.code==='not_found') return []
+        throw fehler
+      })
       // LiveKit hält abgeschlossene Vorgänge nur eine Zeit lang vor.
-      if (!e) throw new Error('Das Aufnahmeende ist nicht bestätigt.')
+      if (!e) return {unbekannt:true}
       if (e.status===EgressStatus.EGRESS_ACTIVE) return {beendet:false,laeuft:true}
       if (e.status===EgressStatus.EGRESS_ENDING) return {beendet:false,stoppt:true}
       // Bei einem einzelnen MP4-Ziel liefert LiveKit Cloud teils nur das Einzelergebnis.
