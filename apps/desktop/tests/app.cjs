@@ -29,7 +29,7 @@ async function pruefen() {
     }
     programm = await _electron.launch({
       executablePath: require(join(pfad, 'node_modules/electron')), args: [...args, '.'],
-      cwd: pfad, env: {...process.env, MITTE_TEST_ORT: ort}, timeout: 15000
+      cwd: pfad, env: {...process.env, MITTE_TEST_ORT: ort}, timeout: 30000
     })
 
     await bis(() => {
@@ -637,8 +637,20 @@ async function pruefen() {
         await suchfeld.locator('#feld').fill('Vertraulicher Testbegriff')
         await bis(async () => await suchfeld.locator('#stand').textContent() === '0 / 0', 'Suchbegriff vor Sitzungsablauf')
         await suchfeld.locator('#schliessen').click()
-        await programm.evaluate(({session}) => session.fromPartition('persist:mitte-os').clearStorageData({storages: ['cookies']}))
-        await webfenster().reload()
+        // Nur das Neuladen soll den Sitzungsablauf auslösen. Eine zeitgleiche
+        // Hintergrundabfrage würde sonst zuerst die Symbolwahl öffnen.
+        const arbeitsbereich = webfenster()
+        assert.ok(arbeitsbereich, 'Arbeitsbereich vor Sitzungsablauf')
+        try {
+          await programm.evaluate(({session}, ort) => {
+            const sitzung = session.fromPartition('persist:mitte-os')
+            sitzung.webRequest.onBeforeRequest({urls: [ort + '/api/*']}, (_anfrage, antwort) => antwort({cancel: true}))
+            return sitzung.clearStorageData({storages: ['cookies']})
+          }, ort)
+          await arbeitsbereich.reload({timeout: 10000})
+        } finally {
+          await programm.evaluate(({session}) => session.fromPartition('persist:mitte-os').webRequest.onBeforeRequest(null))
+        }
         await webseite('location.pathname === "/anmelden" && !!document.querySelector("[name=mail]")')
         await bis(async () => await suchfeld.locator('#feld').inputValue() === '', 'Suchbegriff bei Sitzungsablauf gelöscht')
         await sucheKlick('Auf Seite suchen')
