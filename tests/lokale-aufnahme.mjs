@@ -66,6 +66,11 @@ async function aufzeichnen({url,token}) {
   const {Room,RoomEvent,Track}=window.LivekitClient
   const raum=new Room()
   const ton=new AudioContext(),mischung=ton.createMediaStreamDestination()
+  // Auch ohne Mikrofon muss die Tonspur ab dem ersten Bild laufen.
+  const stille=ton.createConstantSource()
+  stille.offset.value=0
+  stille.connect(mischung)
+  stille.start()
   const flaeche=document.createElement('canvas'),pinsel=flaeche.getContext('2d')
   flaeche.width=1280
   flaeche.height=720

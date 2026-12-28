@@ -125,30 +125,46 @@ try {
   if (echt) {
     // Ein erfundener Bildschirm statt einer Freigabe des echten Schreibtisches.
     await kim.evaluate(aufnehmen=>{
-      const testbild=farbe=>{
+      let impuls=()=>false
+      const testbild=(farbe,hell)=>{
         const bild=document.createElement('canvas'),pinsel=bild.getContext('2d')
         bild.width=960
         bild.height=540
-        const strom=bild.captureStream(10)
+        const strom=bild.captureStream(30)
         const uhr=setInterval(()=>{
-          pinsel.fillStyle=farbe
+          pinsel.fillStyle=impuls()?hell:farbe
           pinsel.fillRect(0,0,bild.width,bild.height)
           pinsel.fillStyle='#ffffff'
           pinsel.fillText('Testfreigabe '+Date.now(),24,36)
           if (!strom.active) clearInterval(uhr)
-        },100)
+        },33)
         return strom
       }
-      navigator.mediaDevices.getDisplayMedia=async()=>testbild('#16754c')
+      navigator.mediaDevices.getDisplayMedia=async()=>testbild('#16754c','#18ec56')
       if (!aufnehmen) return
       const ton=new AudioContext(),quelle=ton.createOscillator(),ziel=ton.createMediaStreamDestination()
       quelle.frequency.value=523
-      quelle.connect(ziel)
+      const pegel=ton.createGain()
+      pegel.gain.value=0.005
+      quelle.connect(pegel).connect(ziel)
       quelle.start()
-      navigator.mediaDevices.getUserMedia=async({video})=>video?testbild('#ed2031'):ziel.stream
+      // Licht- und Tonimpulse folgen derselben Uhr. Die Aufnahme muss die Stille davor erhalten.
+      window.impulse=async()=>{
+        await ton.resume()
+        const start=ton.currentTime+0.4
+        const zeitpunkte=[start,start+1.1,start+2.2]
+        impuls=()=>zeitpunkte.some(t=>ton.currentTime>=t && ton.currentTime<t+0.45)
+        for (const t of zeitpunkte) {
+          pegel.gain.setValueAtTime(0.65,t)
+          pegel.gain.setValueAtTime(0.005,t+0.45)
+        }
+      }
+      navigator.mediaDevices.getUserMedia=async({video})=>video?testbild('#ed2031','#ffee10'):ziel.stream
     },aufnehmen)
     if (aufnehmen) {
       await kim.click('#kamera')
+      // Das Mikrofon absichtlich erst nach dem Aufnahmestart einschalten.
+      await kim.waitForTimeout(1200)
       await kim.click('#mikrofon')
       await kim.waitForSelector('#mikrofon[aria-pressed=true]')
       await kim.waitForSelector('#kamera[aria-pressed=true]')
@@ -160,8 +176,10 @@ try {
     await voll.click()
     await max.waitForFunction(()=>getComputedStyle(document.querySelector('.freigabe'),'::before').width==='10px')
     await voll.click()
-    // Die Freigabe über mehrere Bilder der Aufnahme hinweg übertragen.
-    if (aufnehmen) await kim.waitForTimeout(1400)
+    if (aufnehmen) {
+      await kim.evaluate(()=>window.impulse())
+      await kim.waitForTimeout(3400)
+    }
     await kim.click('#teilen')
     await max.locator('.freigabe video').waitFor({state:'detached'})
   }
@@ -196,7 +214,13 @@ try {
   assert.equal(await status.textContent(),'')
   if (aufnehmen) {
     const signale=await detail.locator('[data-aufnahmen] video').evaluate(messen)
-    assert.deepEqual(signale,{kamera:true,ton:true,freigabe:true})
+    assert.equal(signale.ton.length,3,'Drei Tonimpulse in der MP4 erwartet')
+    for (const name of ['kamera','freigabe']) {
+      assert.equal(signale[name].length,3,'Drei Bildimpulse für '+name+' erwartet')
+      const abstand=signale[name].map((t,i)=>Math.round((t-signale.ton[i])*1000))
+      console.log(name,'Bild minus Ton in Millisekunden',abstand)
+      assert.ok(abstand.every(ms=>Math.abs(ms)<200),'Bild und Ton deutlich versetzt')
+    }
   }
   await detail.close()
   for (const p of [kim,max]) await p.goto(u.ort+'/os/termine/'+termin.id)
@@ -228,26 +252,31 @@ try {
 // Auf der Empfängerseite die MP4-Datei abspielen, ohne den Ton auszugeben.
 async function messen(video) {
   const ton=new AudioContext(),analyse=ton.createAnalyser()
+  analyse.smoothingTimeConstant=0
+  analyse.fftSize=1024
   ton.createMediaElementSource(video).connect(analyse)
   const frequenzen=new Float32Array(analyse.frequencyBinCount)
   const bild=document.createElement('canvas'),pinsel=bild.getContext('2d',{willReadFrequently:true})
-  const signal={kamera:false,ton:false,freigabe:false}
+  const signal={kamera:[],ton:[],freigabe:[]}
+  const hell={}
+  function messenBeginn(name,aktiv) {
+    if (aktiv && !hell[name]) signal[name].push(video.currentTime)
+    hell[name]=aktiv
+  }
   await ton.resume()
   await video.play()
-  const ende=Date.now()+10000
+  const ende=Date.now()+15000
   while (!video.ended && Date.now()<ende) {
     pinsel.drawImage(video,0,0,2,1)
-    for (const x of [0,1]) {
-      const [r,g,b]=pinsel.getImageData(x,0,1,1).data
-      signal.kamera ||= r>180 && g<80 && b<90
-      signal.freigabe ||= r<70 && g>90 && g>b
-    }
+    const [r1,g1,,,r2,g2]=pinsel.getImageData(0,0,2,1).data
+    messenBeginn('kamera',r1>180 && g1>155 || r2>180 && g2>155)
+    messenBeginn('freigabe',r1<70 && g1>175 || r2<70 && g2>175)
     analyse.getFloatFrequencyData(frequenzen)
     const laut=Math.max(...frequenzen)
     const hz=frequenzen.indexOf(laut)*ton.sampleRate/analyse.fftSize
-    signal.ton ||= laut>-45 && Math.abs(hz-523)<35
-    if (Object.values(signal).every(Boolean)) break
-    await new Promise(fertig=>setTimeout(fertig,60))
+    messenBeginn('ton',laut>-32 && Math.abs(hz-523)<35)
+    if (Object.values(signal).every(zeiten=>zeiten.length>=3)) break
+    await new Promise(fertig=>setTimeout(fertig,15))
   }
   await ton.close()
   return signal

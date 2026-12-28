@@ -37,6 +37,8 @@ Bei aktivierter Aufnahmefunktion steht der Hinweis auf mögliche oder laufende A
 
 Alle im Gespräch sehen einen ausblendbaren Hinweis und können die Aufnahme starten. Der erste Start gilt für alle. Ein roter Punkt zeigt die laufende Aufnahme. Nur wer gestartet hat, kann sie stoppen. Bis zur Bestätigung des Stopps bleiben neue Starts und der Beitritt gesperrt. LiveKit zeichnet die [Galerie und geteilte Bildschirme](https://github.com/livekit/egress/blob/main/template-default/src/Room.tsx) als ein Video mit Ton auf. Der Chat bleibt außen vor.
 
+In Räumen mit Aufnahmefunktion kann MITTE die Bildschirmfreigabe mit bis zu 30 Bildern pro Sekunde und einer Zielobergrenze von 2,5 Mbit/s senden. Das gilt auch vor dem Aufnahmestart. Prüfe bei begrenzter Bandbreite die Lesbarkeit und den zeitlichen Bezug zum gesprochenen Wort. Der lokale Test mit Chrome prüft die Aufnahme auf dem eigenen Rechner. Den Cloud-Dienst separat prüfen.
+
 Fertige Aufnahmen haben kein automatisches Ablaufdatum. Die aktuell Eingeladenen können sie ansehen und als MP4 herunterladen. Der Dienst prüft die Einladung bei jedem Abruf. Auch ein weitergegebener Downloadlink erfordert die Anmeldung und eine aktuelle Einladung.
 
 Wer bei der Aufnahme dabei war, kann sie für alle aus MITTE löschen. Eingelassene Gäste können dazu den Anruflink öffnen, erhalten aber keinen Zugriff auf die Videodatei. Bereits gespeicherte Kopien auf Geräten bleiben erhalten. Die Löschung sperrt neue Abrufe sofort. Falls das Entfernen der Datei fehlschlägt, wiederholt der Dienst es. Erst 30 Tage nach erfolgreicher Bereinigung entfernt er den Eintrag eines gelöschten oder fehlgeschlagenen Mitschnitts. Aufnahmen von Staging und mitte.de sind getrennt.
