@@ -1,6 +1,6 @@
 const {BrowserWindow, desktopCapturer, dialog, ipcMain, shell, systemPreferences} = require('electron')
 const {join} = require('node:path')
-const {videoraum} = require('./adressen.cjs')
+const {intern, videoraum} = require('./adressen.cjs')
 
 const mac = process.platform === 'darwin'
 // Alle übrigen Rechte lehnt die App ab, auch wenn die Raumseite danach fragt.
@@ -9,7 +9,7 @@ const freigabeseite = 'mitte-app://lokal/freigabe.html'
 
 // Videoanrufe laufen in einem eigenen Fenster. Kamera, Mikrofon und Bildschirm sind nur dort
 // und nur auf der Raumseite von MITTE erreichbar. Der Arbeitsbereich bleibt daneben benutzbar.
-function anruffenster({sitzung, ort, schutz, symbol, aufrufen, ausserhalb, imBrowser}) {
+function anruffenster({sitzung, ort, schutz, symbol, aufrufen, anmelden, ausserhalb, imBrowser}) {
   let fenster, auswahl, raum
   const offen = () => !!fenster && !fenster.isDestroyed()
   const passt = url => videoraum(url, ort) && ort + new URL(url).pathname === raum
@@ -52,17 +52,21 @@ function anruffenster({sitzung, ort, schutz, symbol, aufrufen, ausserhalb, imBro
       if (aufrufen(e.url)) f.close()
       else ausserhalb(e.url)
     })
+    let ladefehlerBehandelt = false
     web.on('will-redirect', e => {
       e.preventDefault()
-      if (!e.isMainFrame) return
-      // Die Anmeldung gehört ins Hauptfenster.
-      aufrufen(ort + '/os/')
+      if (!e.isMainFrame || f !== fenster) return
+      // Der absichtliche Abbruch kann vor dem Schließen noch einen Ladefehler auslösen.
+      ladefehlerBehandelt = true
+      // Bei abgelaufener Sitzung den geprüften Raum im Hauptfenster erneut aufrufen.
+      // Das Ziel der Weiterleitung selbst wird nie übernommen.
+      if (intern(e.url, ort) && new URL(e.url).pathname === '/anmelden') anmelden(raum)
+      else aufrufen(ort + '/os/')
       f.close()
     })
-    let hinweis = false
     function nichtErreichbar() {
-      if (hinweis || f.isDestroyed()) return
-      hinweis = true
+      if (ladefehlerBehandelt || f.isDestroyed()) return
+      ladefehlerBehandelt = true
       dialog.showMessageBox(f, {type: 'info', message: 'Der Anruf ist nicht erreichbar.',
         detail: 'Du kannst es im Browser versuchen.', buttons: ['Im Browser öffnen', 'Schließen'], cancelId: 1})
         .then(({response}) => {

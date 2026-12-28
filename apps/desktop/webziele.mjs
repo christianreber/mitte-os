@@ -5,6 +5,9 @@ const listen = ['termine', 'fragen', 'aufgaben', 'aufgaben/roadmap', 'wissen', '
 const inhalte = ['termine', 'konferenz', 'frage', 'aufgabe', 'wissen', 'projekt', 'teams',
   'mitglieder', 'entscheidung', 'feedback', 'aufgaben/roadmap']
 export const pfade = [...listen, ...inhalte.map(art => art + '/*')].map(teil => '/os/' + teil)
+// Bewerbungsentwürfe aus beiden MCP-Zugängen werden persönlich im Browser bestätigt.
+const bewerbungen = '/os/mitglieder/bewerbungen'
+export const browserpfade = [bewerbungen, bewerbungen + '/*']
 
 const id = '[a-zA-Z0-9_-]+'
 const einzelnerInhalt = new RegExp('^/os/(?:' + inhalte.join('|') + ')/' + id + '$')
@@ -24,9 +27,10 @@ export function webziel(adresse, ort) {
   const url = URL.parse(adresse)
   if (!url || url.href !== adresse) return
   const pfad = url.pathname
+  if (pfad === bewerbungen || pfad.startsWith(bewerbungen + '/')) return
   if (pfad.startsWith('/os/konferenz/')) return raum.test(pfad) ? ort + pfad : undefined
   if (!listen.includes(pfad.slice(4)) && !einzelnerInhalt.test(pfad) &&
-      !/^\/os\/wissen\/[\w-]+\/kommentare$/.test(pfad)) return
+      !/^\/os\/wissen\/[\w-]+\/(?:kommentare|historie|v[1-9]\d*)$/.test(pfad)) return
   // Nur bekannte Sprungziele mitnehmen. Keine fremden Parameter oder Anmeldedaten.
   const ziel = new URL(pfad, ort)
   for (const [name, wert] of url.searchParams) {

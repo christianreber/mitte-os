@@ -1,4 +1,4 @@
-const {app, BrowserWindow, WebContentsView, screen, ipcMain, Notification, shell: system, autoUpdater, powerMonitor, protocol, dialog} = require('electron')
+const {app, BrowserWindow, WebContentsView, screen, ipcMain, Notification, shell, autoUpdater, powerMonitor, protocol, dialog} = require('electron')
 const {existsSync, readFileSync, writeFileSync, renameSync, rmSync} = require('node:fs')
 const {join} = require('node:path')
 const {readFile} = require('node:fs/promises')
@@ -16,8 +16,6 @@ const windows = process.platform === 'win32' ? require('./windows.cjs') : null
 const mac = process.platform === 'darwin' ? require('./profil-mac.cjs') : null
 
 const ort = ursprung(app.isPackaged, process.env.MITTE_TEST_ORT)
-// Alle Browseraufrufe dieses Fensters benutzen denselben Ausweg aus der App.
-const shell = {openExternal: url => system.openExternal(browserziel(url))}
 const rahmen = 'mitte-app://lokal/fenster.html'
 const suchrahmen = 'mitte-app://lokal/suche.html'
 protocol.registerSchemesAsPrivileged([{scheme: 'mitte-app', privileges: {standard: true, secure: true}}])
@@ -44,15 +42,6 @@ app.enableSandbox()
 if (process.platform === 'darwin') app.configureWebAuthn({platformPasskeys: true})
 function uebernehmen(ziel) {
   if (!ziel) return
-  // Solange das Paket noch kein Anruffenster enthält, den Raum im Browser öffnen.
-  if (ziel.startsWith(ort + '/os/konferenz/') && !existsSync(join(__dirname, 'anruffenster.cjs'))) {
-    const url = new URL(ziel)
-    if (/^\/os\/konferenz\/[a-f0-9-]{36}$/.test(url.pathname)) {
-      app.whenReady().then(() => shell.openExternal(ort + url.pathname))
-        .catch(() => dialog.showErrorBox('Mitte', 'Der Browser konnte nicht geöffnet werden.'))
-    }
-    return
-  }
   if (aufrufen) aufrufen(ziel)
   else startziel = ziel
 }
@@ -503,6 +492,9 @@ function start() {
   aufrufen = url => {
     // Ohne Anmeldung öffnet das Hauptfenster den Raum und fragt zuerst nach den Zugangsdaten.
     if (url && warImArbeitsbereich && videoraum(url, ort)) return anruf.oeffnen(url)
+    imHauptfenster(url)
+  }
+  function imHauptfenster(url) {
     zeigen()
     if (!url) return
     ziel = url
@@ -557,7 +549,7 @@ function start() {
   const kopieren = (inhalt, recht) => inhalt === web && recht === 'clipboard-sanitized-write' &&
     web.isFocused() && arbeitsbereich(web.getURL(), ort)
   const anruf = anruffenster({
-    sitzung, ort, schutz, ausserhalb, imBrowser,
+    sitzung, ort, schutz, ausserhalb, imBrowser, anmelden: imHauptfenster,
     symbol: windows && (() => join(windows.symbole(), (symbol || '6') + '.ico')),
     aufrufen(url) {
       if (!arbeitsbereich(url, ort)) return false
@@ -591,11 +583,11 @@ function start() {
     finally { antwort(kennung) }
   })
   function ausserhalb(url) {
-    if (extern(url)) shell.openExternal(url).catch(() => melden('Der Link konnte nicht geöffnet werden.'))
+    if (extern(url)) shell.openExternal(browserziel(url)).catch(() => melden('Der Link konnte nicht geöffnet werden.'))
   }
   function imBrowser(url) {
     // Keine Sitzung oder sonstige Parameter an den externen Browser weitergeben.
-    if (videoraum(url, ort)) shell.openExternal(ort + new URL(url).pathname)
+    if (videoraum(url, ort)) shell.openExternal(browserziel(ort + new URL(url).pathname))
       .catch(() => melden('Der Browser konnte nicht geöffnet werden.'))
   }
   web.setWindowOpenHandler(({url}) => {

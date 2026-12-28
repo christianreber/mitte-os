@@ -51,9 +51,12 @@ async function pruefen() {
     const seite = prefix => programm.windows().find(f => !f.isClosed() && f.url().startsWith(prefix))
     const web = await bis(() => seite(ort + '/'), 'Arbeitsbereich')
     web.setDefaultTimeout(9000)
-    await web.fill('[name=mail]', 'kim@example.org')
-    await web.fill('[name=passwort]', 'Mitte-Roadmap-2026!')
-    await web.locator('[name=passwort]').evaluate(feld => feld.form.requestSubmit())
+    const anmelden = async () => {
+      await web.fill('[name=mail]', 'kim@example.org')
+      await web.fill('[name=passwort]', 'Mitte-Roadmap-2026!')
+      await web.locator('[name=passwort]').evaluate(feld => feld.form.requestSubmit())
+    }
+    await anmelden()
     const beitritt = web.getByRole('link', {name: /Videoanruf beitreten.*Videoraum ausprobieren/})
     await beitritt.waitFor()
     const ziel = ort + await beitritt.getAttribute('href')
@@ -140,11 +143,31 @@ async function pruefen() {
     assert.deepEqual(await programm.evaluate(() => globalThis.extern), [ziel])
     assert.equal(seite(ziel), undefined)
     await beitritt.click()
-    const offen = await bis(() => seite(ziel), 'erneutem Öffnen')
+    const ausTermin = await bis(() => seite(ziel), 'erneutem Öffnen aus dem Termin')
+    await ausTermin.waitForSelector('#beitreten')
+    await ausTermin.close()
+
+    // Die App zeigt noch den Arbeitsbereich, doch die Sitzung ist beim Klick im Kalender abgelaufen.
+    const pfadZumRaum = new URL(ziel).pathname
+    await programm.evaluate(async ({app, session}, pfad) => {
+      await session.fromPartition('persist:mitte-os').clearStorageData({storages: ['cookies']})
+      if (process.platform === 'win32') {
+        app.emit('second-instance', {}, [process.execPath, '--', 'mitte://web' + pfad])
+      } else {
+        app.emit('continue-activity', {preventDefault() {}}, 'NSUserActivityTypeBrowsingWeb', {}, {webpageURL: 'https://mitte.de' + pfad})
+      }
+    }, pfadZumRaum)
+    await web.waitForURL(ort + '/anmelden**')
+    assert.equal(new URL(web.url()).searchParams.get('weiter'), pfadZumRaum)
+    await anmelden()
+    const offen = await bis(() => programm.windows().find(f => f !== web && !f.isClosed() && f.url() === ziel), 'erneutem Öffnen')
     await offen.waitForSelector('#beitreten')
+    await web.waitForURL(ort + '/os/')
+    assert.deepEqual(await programm.evaluate(() => globalThis.extern), [ziel])
+    await web.waitForSelector('[data-aktion=konto-abmelden]', {state: 'attached'})
     await web.evaluate(() => document.querySelector('[data-aktion=konto-abmelden]').click())
     await bis(() => offen.isClosed(), 'Abmelden')
-    console.log('Videotermin, Gerätezugriff, Freigabeauswahl, Browser und Abmelden geprüft.', mitVideo ? 'Mit lokalem LiveKit.' : 'Ohne Beitritt.')
+    console.log('Videotermin, Gerätezugriff, Freigabeauswahl, Browser, erneute Anmeldung und Abmelden geprüft.', mitVideo ? 'Mit lokalem LiveKit.' : 'Ohne Beitritt.')
   } finally {
     vorschau.kill()
     const prozess = programm?.process()

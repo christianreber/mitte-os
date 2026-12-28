@@ -1,4 +1,9 @@
-import {pfade} from '../desktop/webziele.mjs'
+import {pfade, browserpfade} from '../desktop/webziele.mjs'
+
+const components = [
+  ...browserpfade.map(pfad => ({'/': pfad, exclude: true})),
+  ...pfade.map(pfad => ({'/': pfad}))
+]
 
 // Beide Zuordnungsdateien bleiben öffentlich und unabhängig von Konten und Sitzungen.
 export default {
@@ -12,9 +17,9 @@ export default {
     }
     if (windows ? !/^Mitte\.Weblinks_[a-z0-9]{13}$/.test(MITTE_WINDOWS_PAKETFAMILIE)
       : !/^[A-Z0-9]{10}\.de\.mitte\.os$/.test(MITTE_MAC_KENNUNG)) return new Response(null, {status: 503})
-    const daten = windows ? [{packageFamilyName: MITTE_WINDOWS_PAKETFAMILIE, paths: pfade}] : {
+    const daten = windows ? [{packageFamilyName: MITTE_WINDOWS_PAKETFAMILIE, paths: pfade, excludePaths: browserpfade}] : {
       webcredentials: {apps: [MITTE_MAC_KENNUNG]},
-      applinks: {details: [{appIDs: [MITTE_MAC_KENNUNG], components: pfade.map(pfad => ({'/': pfad}))}]}
+      applinks: {details: [{appIDs: [MITTE_MAC_KENNUNG], components}]}
     }
     return new Response(anfrage.method === 'HEAD' ? null : JSON.stringify(daten), {
       headers: {'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=300'}

@@ -61,12 +61,14 @@ test('Externe Weblinks führen nur zu Inhalten und behalten den Sprung zum Komme
   assert.equal(browserziel('https://example.org/'), 'https://example.org/')
   for (const basis of ['https://mitte.de', 'mitte://web']) {
     for (const pfad of ['/os/termine/' + id, '/os/konferenz/' + id, '/os/frage/' + id + '?kommentar=2',
-      '/os/aufgabe/' + id, '/os/wissen/' + id + '/kommentare?kommentar=8', '/os/nachrichten?nachricht=' + id]) {
+      '/os/aufgabe/' + id, '/os/wissen/' + id + '/kommentare?kommentar=8', '/os/nachrichten?nachricht=' + id,
+      '/os/mitglieder/12', '/os/wissen/' + id + '/historie', '/os/wissen/' + id + '/v2']) {
       assert.equal(direktlink(basis + pfad, lokal), lokal + pfad)
     }
     assert.equal(direktlink(basis + '/os/frage/a?token=beispiel&kommentar=4#privat', ort), ort + '/os/frage/a?kommentar=4')
     assert.equal(direktlink(basis + '/os/konferenz/' + id + '?token=test#browser', ort), ort + '/os/konferenz/' + id)
     for (const weg of ['/', '/anmelden', '/os/download/mac', '/os/verbinden/test', '/os/im-browser/konferenz/' + id,
+      '/os/mitglieder/bewerbungen', '/os/mitglieder/bewerbungen/12', '/os/wissen/a/v0', '/os/wissen/a/bearbeiten',
       '/os/konferenz/neu', '/os/frage/a%2fb', '/os/frage/a%5cb', '/os/frage/%2e%2e/aufgaben', '/os/frage/a/../b',
       '/os/frage/x\\y', '/os/frage/a\n', '/os/konto', '/os/mcp', '/os/aufgabe/' + 'a'.repeat(4096)]) {
       assert.equal(direktlink(basis + weg, ort), undefined, weg)

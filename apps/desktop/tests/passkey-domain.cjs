@@ -1,6 +1,6 @@
 const {resolve} = require('node:path')
 const {pruefen} = require('../apple-profil.cjs')
-const {pfade} = require('../webziele.mjs')
+const {pfade, browserpfade} = require('../webziele.mjs')
 
 // Getrennt von den lokalen Anmeldetests. Nur die beiden öffentlichen Dateien abrufen.
 async function abgleichen() {
@@ -15,6 +15,7 @@ async function abgleichen() {
     const apps = daten?.webcredentials?.apps
     const links = daten?.applinks?.details?.find(d => d.appIDs?.includes(kennung))
     if (!Array.isArray(apps) || !apps.includes(kennung) ||
+        !browserpfade.every((pfad, i) => links?.components?.[i]?.['/'] === pfad && links.components[i].exclude === true) ||
         !pfade.every(pfad => links?.components?.some(e => e['/'] === pfad && !e.exclude))) {
       throw new Error('Die Zuordnung für Passkeys oder Weblinks fehlt auf ' + adresse + ' (HTTP ' + antwort.status + ').')
     }

@@ -52,7 +52,15 @@ Die lokale Vorschau benötigt keine neue Datenbanktabelle. Vor der Freigabe den 
 
 ## Weblinks für die Desktop-Apps
 
-Für MIT-133 in v0.5 brauchen die [Mac-App](../apps/macos/README.md) und die [Windows-App](../apps/windows/README.md) neue signierte Pakete und die Zuordnung der Domain. Die lokale Prüfung in `apps/desktop` mit `npm test` und `npm run test:app` simuliert die Betriebssystemereignisse. Sie verändert die öffentliche Zuordnung nicht.
+Für MIT-133 in v0.5 brauchen die [Mac-App](../apps/macos/README.md) und die [Windows-App](../apps/windows/README.md) neue signierte Pakete und die Zuordnung der Domain. Die lokale Prüfung in `apps/desktop` mit `npm test`, `npm run test:app` und `node tests/videotermine.cjs` simuliert die Betriebssystemereignisse. Sie verändert die öffentliche Zuordnung nicht.
+
+Prüfe dabei drei Fälle mit erfundenen Daten.
+
+- Nach Ablauf der Sitzung führt der Kalenderlink über die Anmeldung zum ursprünglichen Videoraum. Nur bei ausdrücklicher Browserwahl oder bestätigtem Ladefehler öffnet sich ein Browser.
+- Links zur Versionshistorie und zu einzelnen Fassungen öffnen den zugehörigen Wissensartikel in der App.
+- Die Bewerbungsübersicht und einzelne Bewerbungen bleiben im Browser. Das gilt auch für Bestätigungslinks aus beiden MCP-Zugängen. Prüfe, dass Apple die Ausnahmen vor den Mitgliedsprofilen auswertet und Windows sie unter `excludePaths` erhält.
+
+Für die Freigabe gelten folgende Schritte.
 
 1. Zuerst den Webdienst mit dem festen Browserweg für Video prüfen. `/os/im-browser/konferenz/<id>` führt ausschließlich zum gleichnamigen Raum. Der Dienst prüft dort wie bisher Anmeldung und Einlass. Das eigene Anruffenster braucht zusätzlich MIT-132.
 2. Beide Pakete separat prüfen. Beim Freigeben den [Cloudflare Worker](../apps/macos/zuordnung.mjs) mit der [Liste der Inhaltsseiten](../apps/desktop/webziele.mjs) bündeln. Nur die genauen Routen `mitte.de/.well-known/apple-app-site-association` und `mitte.de/.well-known/windows-app-web-link` zuordnen. Die öffentliche Apple-Kennung und die Passkeys erhalten. Für Windows die geprüfte Paketfamilie aus dem Testkonto als `MITTE_WINDOWS_PAKETFAMILIE` eintragen. Beide Antworten müssen ohne Weiterleitung und ohne Sitzung als JSON erreichbar sein.

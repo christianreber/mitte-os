@@ -37,14 +37,18 @@ test('Weblinks sind auf dieselben Inhaltsseiten begrenzt, Passkeys bleiben erhal
   assert.deepEqual(daten.webcredentials, {apps: [kennung]})
   const [regel] = daten.applinks.details
   assert.deepEqual(regel.appIDs, [kennung])
-  const pfade = regel.components.map(k => k['/'])
+  const ausnahmen = ['/os/mitglieder/bewerbungen', '/os/mitglieder/bewerbungen/*']
+  // Apple wertet die erste passende Regel aus. Bewerbungen müssen vor dem Profilmuster stehen.
+  assert.deepEqual(regel.components.slice(0, ausnahmen.length), ausnahmen.map(pfad => ({'/': pfad, exclude: true})))
+  const pfade = regel.components.filter(k => !k.exclude).map(k => k['/'])
+  assert.ok(pfade.includes('/os/mitglieder/*'))
   for (const pfad of ['/os/termine/*','/os/konferenz/*','/os/frage/*','/os/aufgabe/*','/os/wissen/*']) assert.ok(pfade.includes(pfad))
   assert.ok(!pfade.some(p => /download|anmelden|verbinden|konto|im-browser/.test(p) || p === '/os/*'))
   const windows = 'https://mitte.de/.well-known/windows-app-web-link'
   assert.equal(anfrage(windows).status, 503)
   const familie = 'Mitte.Weblinks_0123456789abc'
   const win = url => dienst.fetch(new Request(url), {MITTE_WINDOWS_PAKETFAMILIE: familie})
-  assert.deepEqual(await win(windows).json(), [{packageFamilyName: familie, paths: pfade}])
+  assert.deepEqual(await win(windows).json(), [{packageFamilyName: familie, paths: pfade, excludePaths: ausnahmen}])
   assert.equal(win(windows + '?extra').status, 404)
   assert.equal(win(windows.replace('mitte.de', 'staging.mitte.de')).status, 404)
   assert.equal(await anfrage(adresse, 'HEAD').text(), '')
