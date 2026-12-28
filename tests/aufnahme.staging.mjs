@@ -125,6 +125,17 @@ test('Die Bestätigung erreicht den Dienst auch hinter Cloudflare',async t=>{
   assert.equal((await beitritt(ja)).status,200)
 })
 
+test('Endet das Konto während der Raumprüfung, startet keine Aufnahme mehr',async t=>{
+  const {pool,lk,starten,zeile}=await umgebung(t)
+  lk.dienst.anwesende=async()=>{
+    await pool.query('UPDATE mitte.konto SET aktiv=false WHERE id=1')
+    return [1,2]
+  }
+  assert.equal((await starten()).status,401)
+  assert.equal(await zeile(),undefined)
+  assert.equal(lk.vorgaenge.size,0)
+})
+
 test('Zwei gleichzeitige Klicks und eine verspätete Wiederholung starten nur eine Aufnahme',async t=>{
   const {kim,max,raum,lk,starten,stoppen,frei,stand,aufnahmen}=await umgebung(t)
   lk.anwesend(raum,1,2)

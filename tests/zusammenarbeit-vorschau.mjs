@@ -64,7 +64,8 @@ const anlegen=async(pfad,konto,befehl)=>{
   assert.ok(r.ok,'Termin '+r.status)
   return r.json()
 }
-const ort=video?{art:'livekit'}:{art:'link',wert:'https://example.org/treffen'}
+if (!video) console.log('Kein Videodienst eingerichtet. Die Beispiele sind Treffen vor Ort. Für Cloud-Aufnahmen mit --aufnahme und Testzugängen starten.')
+const ort=video?{art:'livekit'}:{art:'adresse',wert:'Bürgerhaus · Raum 1'}
 for (const termin of await beispieltermine(anlegen,frageId,ort,{art:'frage',id})) console.log(u.ort+'/os/termine/'+termin)
 for (const [name,art,nachricht] of [
   ['Nora','frage','Bei welchem Thema möchtest du als Erstes mitarbeiten?'],

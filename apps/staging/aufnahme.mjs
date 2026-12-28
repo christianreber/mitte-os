@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { pipeline } from 'node:stream/promises'
 import { z } from 'zod'
 import { raumname, raumOffen } from '../api/konferenz.mjs'
+import { transaktion } from './daten.mjs'
 import { pruefe } from './regeln.mjs'
 
 const nr=z.uuid()
@@ -86,11 +87,20 @@ export function aufnahmen({pool,zugang,termine,live,dienst,speicher}) {
     const raum=raumname(t,zugang)
     const da=await dienst.anwesende(raum)
     pruefe(da.includes(konto) && raumOffen(t,Date.now()),409)
-    // Ein veralteter Klick darf auch nach einem schnellen Stopp keine neue Aufnahme erzeugen.
-    const {rows:[a]}=await pool.query(`INSERT INTO mitte.aufnahme(id,termin,raum,von,beteiligte)
-      SELECT $1,$2,$3,$4,$5 WHERE $6::uuid IS NOT DISTINCT FROM
-        (SELECT id FROM mitte.aufnahme WHERE termin=$2 ORDER BY beginn DESC LIMIT 1)
-      ON CONFLICT DO NOTHING RETURNING *`,[randomUUID(),t.id,raum,konto,da,vorher])
+    const a=await transaktion(pool,async db=>{
+      // Nach der externen Raumprüfung den Start mit einer Kontolöschung serialisieren.
+      // Die Löschung sperrt dieselbe Zeile, bevor sie nach laufenden Aufnahmen sieht.
+      const aktiv=await db.query('SELECT id FROM mitte.konto WHERE id=$1 AND aktiv AND uid IS NOT NULL FOR SHARE',[konto])
+      pruefe(aktiv.rowCount,401)
+      const {rows:[jetzt]}=await db.query('SELECT inhalt FROM mitte.termin WHERE id=$1 FOR SHARE',[t.id])
+      pruefe(raumOffen(jetzt?.inhalt,Date.now()) && jetzt.inhalt.version===t.version,409)
+      // Ein veralteter Klick darf auch nach einem schnellen Stopp keine neue Aufnahme erzeugen.
+      const {rows}=await db.query(`INSERT INTO mitte.aufnahme(id,termin,raum,von,beteiligte)
+        SELECT $1,$2,$3,$4,$5 WHERE $6::uuid IS NOT DISTINCT FROM
+          (SELECT id FROM mitte.aufnahme WHERE termin=$2 ORDER BY beginn DESC LIMIT 1)
+        ON CONFLICT DO NOTHING RETURNING *`,[randomUUID(),t.id,raum,konto,da,vorher])
+      return rows[0]
+    })
     if (!a) return
     wach=true
     void anstossen(a)

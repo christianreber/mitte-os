@@ -56,9 +56,10 @@ export async function beispieltermine(anlegen,frageId,ort,diskussion) {
     dauer:45,gaeste:[2,3],ort,quelle:{art:'frage',id:frageId}}
   const t=await anlegen('',1,plan)
   await anlegen('/'+t.id,2,{aktion:'antwort',version:0,werte:['ja','vielleicht']})
-  const sofort=await anlegen('',1,{titel:'Videoraum ausprobieren',quelle:diskussion,dauer:240,zeiten:[basis+300000],gaeste:[2],ort:plan.ort})
+  const video=ort.art==='livekit'
+  const sofort=await anlegen('',1,{titel:video?'Videoraum ausprobieren':'Treffen vor Ort',quelle:diskussion,dauer:240,zeiten:[basis+300000],gaeste:[2],ort:plan.ort})
   await anlegen('/'+sofort.id,1,{aktion:'festlegen',version:0,zeit:sofort.zeiten[0],ort:plan.ort})
-  const spaeter=await anlegen('',1,{...plan,quelle:undefined,titel:'Videoanruf heute Abend',
+  const spaeter=await anlegen('',1,{...plan,quelle:undefined,titel:video?'Videoanruf heute Abend':'Projektrunde',
     fest:true,zeiten:[basis+60*60000],gaeste:[2]})
   return [sofort.id,spaeter.id]
 }
