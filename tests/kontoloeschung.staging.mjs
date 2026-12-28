@@ -109,6 +109,68 @@ test('Nach dem Löschen bleiben Beiträge ohne Namen. Persönliche Angaben und Z
   assert.equal(await sichern(pool,u.speicher,async()=>{}),true)
 })
 
+test('In Zitaten verschwinden nur die Namen an eindeutig zugeordneten Quellen',async t=>{
+  const u=await umgebung(t),{kim,lea}=u
+  const id=randomUUID(),zeit=Date.now()
+  await u.setzen(kim,'fragen',{id,titel:'Was hilft?',grund:'Ein Treffen',projekt:'',person:'Kim',zeit,entwurf:'',verlauf:[],beitraege:[]})
+  async function antwort(p,inhalt) {
+    const f=(await u.stand(p)).fragen[0]
+    f.zeit++
+    f.beitraege.push({person:p.name,zeit:f.zeit,inhalt,anzahl:0,zustimmung:[]})
+    await u.setzen(p,'fragen',f,f.beitraege.length)
+  }
+  await antwort(lea,'Wann?')
+  await antwort(kim,'Am Freitag')
+  const link='/os/frage/'+id
+  const zitate=name=>`> [${name}](${link})\n> Ein Treffen\n\n> [${name}](${link}?kommentar=2)\n> Am Freitag\n\n`
+  const unveraendert=[
+    `> [Lea](${link}?kommentar=1)\n> Wann?`,
+    `> [Kim](${link}?kommentar=1)\n> Andere Person`,
+    `> [Kim](/os/frage/${randomUUID()})\n> Andere Diskussion`,
+    `> [Hinweis](${link})\n> Eigener Linktext`,
+    `Danke Kim! [Kim](${link})`,
+    '```\n'+zitate('Kim')+'```'
+  ].join('\n\n')
+  await antwort(lea,zitate('Kim')+unveraendert)
+  assert.equal((await kim.b(pfad,bestaetigt,kim.id)).status,200)
+  const f=(await u.stand(lea)).fragen[0]
+  assert.equal(f.beitraege[2].inhalt,zitate('Ehemaliges Mitglied '+kim.id)+unveraendert)
+})
+
+test('Eigene laufende Aufnahmen verhindern die Löschung. Die letzte Löschberechtigung braucht eine Bestätigung',async t=>{
+  const {pool,kim,lea,adam,zeile}=await umgebung(t)
+  // Auch ohne die eigenständige Erweiterung 009 beide Fassungen zusammen prüfen.
+  if (!(await zeile("SELECT to_regclass('mitte.aufnahme') AS t")).t) {
+    await pool.query('CREATE TABLE mitte.aufnahme(id uuid PRIMARY KEY,termin uuid,raum text,von integer,beteiligte integer[],status text)')
+  }
+  const termin=randomUUID()
+  const plan={vorgang:termin,titel:'Runde',zeiten:[Math.ceil(Date.now()/60000)*60000+3600000],dauer:45,gaeste:[kim.id],ort:{art:'livekit'},fest:true}
+  assert.equal((await lea.b('/api/termine',plan,lea.id)).status,200)
+  async function aufnahme(beteiligte) {
+    const id=randomUUID()
+    await pool.query("INSERT INTO mitte.aufnahme(id,termin,raum,von,beteiligte,status) VALUES ($1,$2,'test',$3,$4,'fertig')",[id,termin,kim.id,beteiligte])
+    return id
+  }
+  const allein=await aufnahme([kim.id]),zusammen=await aufnahme([kim.id,lea.id]),fremd=await aufnahme([adam.id])
+  const status=async id=>(await zeile('SELECT status FROM mitte.aufnahme WHERE id=$1',id)).status
+  const mitAufnahmen={...bestaetigt,aufnahmenLoeschen:true}
+  for (const wert of ['startet','laeuft','stoppt']) {
+    await pool.query('UPDATE mitte.aufnahme SET status=$2 WHERE id=$1',[allein,wert])
+    assert.equal((await kim.b(pfad,mitAufnahmen,kim.id)).status,423)
+    assert.equal(await status(allein),wert)
+  }
+  await pool.query("UPDATE mitte.aufnahme SET status='fertig' WHERE id=$1",[allein])
+  assert.equal((await kim.b(pfad,bestaetigt,kim.id)).status,428)
+  assert.equal(await status(allein),'fertig')
+  assert.equal((await kim.b(pfad,mitAufnahmen,kim.id)).status,200)
+  assert.equal(await status(allein),'geloescht')
+  assert.equal(await status(zusammen),'fertig')
+  assert.equal(await status(fremd),'fertig')
+  assert.equal((await lea.b(pfad,bestaetigt,lea.id)).status,428)
+  assert.equal((await lea.b(pfad,mitAufnahmen,lea.id)).status,200)
+  assert.equal(await status(zusammen),'geloescht')
+})
+
 test('Eigene kommende Termine werden abgesagt, aus anderen scheidet das Mitglied aus',async t=>{
   const u=await umgebung(t),{pool,kim,lea,adam,zeile}=u
   const zeit=Math.ceil(Date.now()/60000)*60000+3600000

@@ -51,6 +51,8 @@ const meldungen={
   405:'Diese Anfrage wird hier nicht unterstützt.',
   409:'Der Name oder die Adresse ist schon vergeben. Bitte prüfe deine Angaben.',
   413:'Der Inhalt ist zu groß.',415:'Dieses Bildformat wird nicht unterstützt.',422:'Diese Adresse ist für den Versandtest nicht freigegeben.',
+  423:'Bitte beende zuerst deine laufende Aufnahme und warte, bis sie verarbeitet ist.',
+  428:'Bitte bestätige das Löschen der Aufnahmen, die nur du löschen kannst.',
   429:'Zu viele Versuche. Bitte warte zehn Minuten.'
 }
 
@@ -264,8 +266,10 @@ export function dienst({pool,weiterleitung,postschluessel,terminschluessel,anbie
             pruefe(!profil.verwaltung && f.geprueft===true,403)
             konto.begrenzen('sicherheit'+profil.id,12)
             await konto.passkeys.bestaetigen(profil,f,false)
-            await loeschen(profil)
+            const geaendert=await loeschen(profil,f.aufnahmenLoeschen)
             online.entfernen(profil.id)
+            if (empfang) await Promise.all(geaendert.filter(([t])=>!!t.live===live)
+              .map(([alt,neu])=>empfang.abgleichen(alt,neu).catch(()=>console.warn('Videoraum nach Kontolöschung noch nicht abgeglichen.'))))
             void terminSenden?.()
             await konto.hilfsdienst.melden(profil.mail,'Dein MITTE-Konto wurde gelöscht',
               'Dein Profil und deine Zugänge sind entfernt. Deine Beiträge bleiben ohne deinen Namen erhalten. In Sicherungen können deine Angaben noch rund 31 Tage stehen.',false,true)

@@ -76,6 +76,7 @@ async function sicherheitVerbinden() {
       const info=meldung()
       info.textContent='Wird geprüft …'
       const daten={aktion,antrag,geprueft:form.elements.geprueft?.checked}
+      if (loeschen && form.elements.aufnahmenLoeschen?.checked) daten.aufnahmenLoeschen=true
       for (const t of form.querySelectorAll('button')) t.disabled=true
       try {
         if (!passkey || wechseln) daten.passwort=form.elements.password.value
@@ -99,12 +100,19 @@ async function sicherheitVerbinden() {
           $('#sicherheitsinfo').textContent='Prüfung gespeichert.'
         }
       } catch (e) {
+        if (loeschen && e.status===428 && !form.elements.aufnahmenLoeschen) {
+          form.elements.geprueft.closest('label').insertAdjacentHTML('beforebegin',
+            '<label><input type="checkbox" required name="aufnahmenLoeschen"> Ich möchte auch alle Aufnahmen, die nur ich noch löschen kann, für alle endgültig löschen. Heruntergeladene Kopien bleiben erhalten.</label>')
+        }
         info.textContent=e.status===429?'Zu viele Versuche. Bitte warte zehn Minuten.':
+          loeschen && e.status===423?'Dein Konto bleibt erhalten. Beende zuerst deine Aufnahme und warte, bis sie verarbeitet ist.':
+          loeschen && e.status===428?'Dein Konto bleibt erhalten. Nur du kannst noch bestimmte Aufnahmen löschen. Prüfe die zusätzliche Bestätigung oben.':
           e.status===409?'Die Anfrage ist abgelaufen oder bereits erledigt. Lade die Seite neu.':
           e.status===403||e.status===401?'Prüfe deine Anmeldung und den aktuellen Code.':
           'Die Bestätigung konnte nicht abgeschlossen werden. Bitte prüfe deinen Kontozugang.'
       } finally {
         form.reset()
+        if (loeschen && form.elements.aufnahmenLoeschen) form.elements.aufnahmenLoeschen.focus()
         laeuft=false
         for (const t of form.querySelectorAll('button')) t.disabled=false
       }

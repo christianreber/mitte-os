@@ -60,7 +60,7 @@ Die Anmeldung gilt 31 Tage. Beim Öffnen und bei der Rückkehr in den sichtbaren
 
 Unter [Sicherheit](https://mitte.de/os/konto/sicherheit) siehst du die Sitzungen deiner Browser. Du kannst einen anderen Browser abmelden, ohne die aktuelle Sitzung zu beenden. Die angezeigte Uhrzeit entspricht der letzten Verlängerung. Ältere Sitzungen erhalten ihre Geräteangabe beim nächsten Besuch. Die Testversion verwaltet nur ihre eigenen Sitzungen.
 
-Unten auf derselben Seite kannst du dein Konto löschen. Du bestätigst das mit Passwort und App-Code oder mit einem Passkey. Profil und Zugänge entfallen, deine Beiträge bleiben ohne deinen Namen stehen. [Was gelöscht wird und was bleibt](dokumentation/rechte.md#eigenes-konto-löschen)
+Unten auf derselben Seite kannst du dein Konto löschen. Du bestätigst das mit Passwort und App-Code oder mit einem Passkey. Profil und Zugänge entfallen. Deine Beiträge bleiben unter „Ehemaliges Mitglied“ erhalten. Beende vorher alle Aufnahmen, die du selbst gestartet hast. Für Aufnahmen, die nur noch du löschen kannst, ist eine gesonderte Bestätigung nötig. [Was gelöscht wird und was bleibt](dokumentation/rechte.md#eigenes-konto-löschen)
 
 ## Architektur der geschlossenen Beta
 
