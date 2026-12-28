@@ -63,8 +63,11 @@ export function dienst({pool,weiterleitung,postschluessel,terminschluessel,anbie
   const live=liveTermine && !testbetrieb && !vorschau && passkeys.ursprung==='https://mitte.de'
   const termine=testbetrieb || vorschau || live?terminverwaltung(pool,live):null
   const terminSenden=testpost || live?terminpost(pool,versand,passkeys.ursprung,terminschluessel):null
-  const konferenz=vorschau && video?.lokal?video:(testbetrieb || live) && video && !video.lokal
+  const videozugang=vorschau && video?.lokal?video:(testbetrieb || live) && video && !video.lokal
     ?{...video,raumPraefix:live?'':'staging-'}:null
+  // Alte Eintrittskarten ohne Bestätigung gelten nur in Räumen ohne Aufnahmefunktion.
+  const konferenz=videozugang && aufnahme?.dienst && aufnahme.speicher
+    ?{...videozugang,raumPraefix:(videozugang.raumPraefix??'')+'aufnahme-'}:videozugang
   const empfang=termine && wartebereich(konferenz,termine.raum)
   const aufzeichnung=aufnahmen({pool,zugang:konferenz,termine,live,...aufnahme})
   const konto=zugang(pool,anbieter,versand,links,speicher,testbetrieb,passkeys)
@@ -302,7 +305,7 @@ export function dienst({pool,weiterleitung,postschluessel,terminschluessel,anbie
           pruefe(headers['content-type']?.split(';')[0]==='application/json',415)
           let befehl
           try { befehl=JSON.parse(await lesen(req,512)) } catch { pruefe(false) }
-          if (befehl?.aktion==='anfragen') konto.begrenzen('aufnahme:'+profil.id,12)
+          if (befehl?.aktion==='starten') konto.begrenzen('aufnahme:'+profil.id,12)
           return json(await aufzeichnung.bearbeiten(t,profil,befehl,gast))
         }
         if (lokalpost && pfad==='/api/termine/testpost') {
@@ -339,13 +342,12 @@ export function dienst({pool,weiterleitung,postschluessel,terminschluessel,anbie
             let befehl
             try { befehl=JSON.parse(await lesen(req,512)) } catch { pruefe(false) }
             if (befehl?.aktion==='anfragen') konto.begrenzen('einlass:'+profil.id,12)
-            if (befehl?.aktion==='beitreten') await aufzeichnung?.einlassPruefen(id,profil.id)
+            if (befehl?.aktion==='beitreten') await aufzeichnung?.einlassPruefen(id,headers['x-mitte-aufnahme']==='zugestimmt')
             return json(await empfang.bearbeiten(id,profil,befehl))
           }
           if (teil==='einlass' && method==='POST') {
             const t=await termine.holen(id,profil.id)
-            // Während einer Anfrage oder Aufnahme kommt niemand ohne Zustimmung in den Raum.
-            await aufzeichnung?.einlassPruefen(id,profil.id)
+            await aufzeichnung?.einlassPruefen(id,headers['x-mitte-aufnahme']==='zugestimmt')
             return json(await einlass(t,profil,konferenz))
           }
           pruefe(!teil && method===(id?'PUT':'POST'),405)
@@ -490,12 +492,12 @@ export function dienst({pool,weiterleitung,postschluessel,terminschluessel,anbie
           const t=await termine.raum(raum[1])
           const datei=await dateiLesen('/os/konferenz.html',stagingseite)
           konferenzKopf(res,konferenz)
-          if (!t?.kreis.includes(profil.id)) return html(raumseite(datei.inhalt,profil.id,[]))
+          if (!t?.kreis.includes(profil.id)) return html(raumseite(datei.inhalt,profil.id,[],!!aufzeichnung))
           pruefe(t.zeit && !t.abgesagt && t.ort.art==='livekit',404)
           const {rows}=await pool.query(`SELECT k.id AS konto,k.name,p.inhalt->>'foto' AS foto
             FROM mitte.konto k LEFT JOIN mitte.eintrag p ON p.bereich='profil' AND p.autor=k.id
             WHERE k.id=ANY($1::int[]) AND k.aktiv AND k.uid IS NOT NULL`,[t.kreis])
-          return html(raumseite(datei.inhalt,profil.id,rows))
+          return html(raumseite(datei.inhalt,profil.id,rows,!!aufzeichnung))
         }
         videoseite(res)
         return html(oberflaeche)

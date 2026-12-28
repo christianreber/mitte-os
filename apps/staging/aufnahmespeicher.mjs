@@ -31,7 +31,6 @@ export function aufnahmespeicher({bucket:Bucket,...credentials},client=new S3Cli
         throw fehler
       }
     },
-    async lesen(datei) { return Buffer.from(await (await holen(datei)).Body.transformToByteArray()) },
     async loeschen(datei) { await client.send(new DeleteObjectCommand({Bucket,Key:datei})) }
   }
 }
@@ -51,17 +50,14 @@ export function aufnahmedienst(zugang,ziel) {
     },
     // Der Inhalt ist nur ein Anstoß. Den Stand holt jeder Browser selbst vom Dienst.
     melden:raum=>raeume.sendData(raum,new Uint8Array([1]),0,{topic:'mitte.aufnahme'}),
-    ausschliessen:(raum,konto)=>raeume.removeParticipant(raum,'mitglied-'+konto),
-    async starten(raum,datei,nurTon) {
-      const encoding=nurTon
-        ?{audioCodec:AudioCodec.OPUS,audioBitrate:32,audioFrequency:48000}
-        :{width:1280,height:720,framerate:15,videoCodec:VideoCodec.H264_MAIN,videoBitrate:1200,audioCodec:AudioCodec.AAC,audioBitrate:96}
+    async starten(raum,datei) {
+      const encoding={width:1280,height:720,framerate:15,videoCodec:VideoCodec.H264_MAIN,videoBitrate:1200,audioCodec:AudioCodec.AAC,audioBitrate:96}
       const info=await egress.startEgress(new StartEgressRequest({
         roomName:raum,
-        source:{case:'template',value:new TemplateSource(nurTon?{audioOnly:true}:{layout:'speaker'})},
+        source:{case:'template',value:new TemplateSource({layout:'grid'})},
         encoding:{case:'advanced',value:new EncodingOptions(encoding)},
         outputs:[new Output({config:{case:'file',value:new FileOutput({filepath:datei,disableManifest:true,
-          fileType:nurTon?EncodedFileType.OGG:EncodedFileType.MP4})}})],
+          fileType:EncodedFileType.MP4})}})],
         storage:new StorageConfig({provider:{case:'s3',value:new S3Upload(ziel)}})
       }))
       return info.egressId
@@ -69,7 +65,7 @@ export function aufnahmedienst(zugang,ziel) {
     async stand(id) {
       const [e]=await egress.listEgress({egressId:id})
       // LiveKit hält abgeschlossene Vorgänge nur eine Zeit lang vor.
-      if (!e) return {beendet:true}
+      if (!e) throw new Error('Das Aufnahmeende ist nicht bestätigt.')
       const datei=e.fileResults[0]
       const gut=[EgressStatus.EGRESS_COMPLETE,EgressStatus.EGRESS_LIMIT_REACHED].includes(e.status)
       return {beendet:beendet(e),...gut && datei?.size>0n && {

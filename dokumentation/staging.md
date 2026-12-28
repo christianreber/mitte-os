@@ -33,17 +33,20 @@ Die einzelne Webinstanz hält Einlassanfragen bis zu 90 Sekunden im Arbeitsspeic
 
 Ohne die folgende Einrichtung bleibt die Funktion ausgeblendet. Sind nur einzelne der fünf Speicherwerte gesetzt, startet der Dienst nicht. Direkte Anrufe lassen sich nicht aufzeichnen.
 
-**Regeln.** Nur wer den Termin organisiert und im Gespräch ist, kann eine Aufnahme anfragen. Sie beginnt, wenn alle Anwesenden zugestimmt haben. Eine Anfrage verfällt nach zwei Minuten. Eine Ablehnung beendet die Anfrage, wird nicht gespeichert und nennt keinen Namen. Wer später beitritt, stimmt vorher zu. Der Dienst prüft alle fünf Sekunden die Anwesenden und trennt Personen ohne Zustimmung. Jede aufgezeichnete Person kann die Aufnahme beenden und später für alle löschen. Ansehen können sie die aktuell Eingeladenen. Eingelassene Gäste sehen sie nicht, können sie aber über den Anruflink löschen. Nach 30 Tagen entfernt der Dienst Video, Mitschrift, Zusammenfassung und die gespeicherten Zustimmungen. Aufnahmen von Staging und mitte.de sind getrennt.
+Vor dem Beitritt bestätigen alle die mögliche Aufzeichnung. Alte Eintrittskarten gelten nur in Räumen ohne Aufnahmefunktion. Aktiviere oder deaktiviere die Funktion daher außerhalb laufender Termine.
 
-1. Vor dem ersten Einsatz die [Datenschutzhinweise](https://mitte.de/datenschutz/) ergänzen. Sie müssen Zweck, Einwilligung und Widerruf, Ton, Bild, Namen und geteilte Bildschirme, den Kreis der Zuschauenden, die Frist von 30 Tagen sowie LiveKit, Amazon S3 und gegebenenfalls Mistral AI nennen. Verträge zur Auftragsverarbeitung prüfen. LiveKit sichert eine Verarbeitung in der EU [erst im Tarif Scale](https://docs.livekit.io/deploy/admin/regions/data-residency/) zu.
+Alle im Gespräch sehen einen ausblendbaren Hinweis und können die Aufnahme starten. Der erste Start gilt für alle. Ein roter Punkt zeigt die laufende Aufnahme. Nur wer gestartet hat, kann sie stoppen. Bis zur Bestätigung des Stopps bleiben neue Starts und der Beitritt gesperrt. LiveKit zeichnet die [Galerie und geteilte Bildschirme](https://github.com/livekit/egress/blob/main/template-default/src/Room.tsx) als ein Video mit Ton auf. Der Chat bleibt außen vor.
+
+Ansehen können das Video die aktuell Eingeladenen. Wer dabei war, kann es für alle löschen. Eingelassene Gäste können dazu den Anruflink öffnen, das Video aber nicht ansehen. Nach 30 Tagen entfernt der Dienst die Aufnahme samt Eintrag. Aufnahmen von Staging und mitte.de sind getrennt.
+
+1. Vor dem ersten Einsatz die [Datenschutzhinweise](https://mitte.de/datenschutz/) ergänzen. Sie müssen Zweck, Einwilligung und Widerruf, Ton, Bild, Namen und geteilte Bildschirme, den Kreis der Zuschauenden, die Frist von 30 Tagen sowie LiveKit und Amazon S3 nennen. Verträge zur Auftragsverarbeitung prüfen. LiveKit sichert eine Verarbeitung in der EU [erst im Tarif Scale](https://docs.livekit.io/deploy/admin/regions/data-residency/) zu.
 2. Die [neunte Erweiterung](freigabe.md) anwenden.
 3. Einen privaten S3-Speicher in Frankfurt (`eu-central-1`) mit gesperrtem öffentlichem Zugriff und Verschlüsselung anlegen. **Versionierung ausgeschaltet lassen**, sonst bleiben gelöschte Aufnahmen als alte Fassung erhalten. Eine Lebenszyklusregel mit 31 Tagen löscht zusätzlich, falls der Dienst ausfällt. Eine zweite Regel entfernt unvollständige Uploads nach einem Tag.
 4. Zwei IAM-Zugänge nur für die Objekte dieses Speichers anlegen. Der Dienst erhält `s3:GetObject` und `s3:DeleteObject`. LiveKit erhält ausschließlich `s3:PutObject` und `s3:AbortMultipartUpload`. Der Schreibzugang geht bei jedem Start einer Aufnahme an LiveKit.
 5. Die fünf Werte `MITTE_AUFNAHME_…` beim Dienst hinterlegen. Für Staging einen eigenen Speicher verwenden.
-6. Für Zusammenfassungen `MITTE_KI_SCHLUESSEL` von [Mistral AI](https://docs.mistral.ai/) hinterlegen. Ohne den Schlüssel gibt es Aufnahmen ohne KI. Vorgegeben ist der europäische Endpunkt. Im Mistral-Konto die Nutzung der Daten für das Training ausschalten und [Zero Data Retention](https://docs.mistral.ai/admin/monitor-comply/zero-data-retention) beantragen. Der Dienst sendet den Ton ohne Namen und löscht die Tondatei nach der Auswertung. Bei Fehlern gibt es höchstens drei Versuche.
-7. Auf Staging mit zwei Testkonten eine kurze Aufnahme prüfen: anfragen, ablehnen, erneut anfragen, zustimmen, beenden, abspielen, zusammenfassen und löschen. Danach im Speicher kontrollieren, dass keine Datei übrig ist.
+6. Nach Freigabe auf Staging mit zwei Testkonten den Hinweis schließen und auf der anderen Seite starten. Den roten Punkt auf beiden Seiten prüfen. Den Bildschirm teilen und die Aufnahme auf der Seite stoppen, die sie gestartet hat. Ton und Bild einschließlich der geteilten Inhalte im Termin prüfen. Danach löschen und im Speicher kontrollieren, dass keine Datei übrig ist.
 
-LiveKit berechnet Aufnahmen [nach Minuten](https://livekit.com/pricing). Mit KI läuft parallel eine zweite Aufnahme nur mit Ton. Im kostenlosen Tarif sind höchstens zwei Aufnahmen gleichzeitig möglich. Eine Datei endet nach [drei Stunden](https://docs.livekit.io/deploy/admin/quotas-and-limits/).
+LiveKit berechnet Aufnahmen [nach Minuten](https://livekit.com/pricing). Im kostenlosen Tarif sind höchstens zwei Aufnahmen gleichzeitig möglich. Eine Datei endet nach [drei Stunden](https://docs.livekit.io/deploy/admin/quotas-and-limits/).
 
 ### Kalenderantworten vor der Freigabe prüfen
 
@@ -101,8 +104,6 @@ Werte direkt im Dienst hinterlegen. Zugangsdaten gehören weder in Git noch in P
 | `MITTE_AUFNAHME_SPEICHER` | Optional. Eigener S3-Speicher in Frankfurt für [Aufnahmen](#aufnahmen-von-terminen) |
 | `MITTE_AUFNAHME_ID`, `MITTE_AUFNAHME_SCHLUESSEL` | Zugang des Dienstes zum Lesen und Löschen von Aufnahmen |
 | `MITTE_AUFNAHME_SCHREIB_ID`, `MITTE_AUFNAHME_SCHREIB_SCHLUESSEL` | Getrennter Zugang für LiveKit, nur zum Schreiben |
-| `MITTE_KI_SCHLUESSEL` | Optional. Schlüssel von Mistral AI für Zusammenfassungen |
-| `MITTE_KI_ADRESSE` | Optional. `https://api.eu.mistral.ai` ist vorgegeben, möglich ist auch `https://api.mistral.ai` |
 
 Unter `/registrieren` führt der Weg zur Bewerbung für das Kernteam. Die vorab freigegebene Verwaltung erstellt ihr Konto unter `/einladung`. Unter **Mitglieder → Einladen** können alle Mitglieder die Willkommensmail vorab ansehen. **Einladung senden** gibt eine neue Adresse zur Registrierung frei und versendet die Mail mit einem öffentlichen Beispielbild. Im Testbetrieb müssen Empfänger in `MITTE_SES_TESTADRESSEN` stehen und von AWS zugelassen sein. Im Produktivbetrieb nur angeforderte Einladungen verschicken.
 

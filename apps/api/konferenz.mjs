@@ -136,10 +136,10 @@ export function wartebereich(zugang,lesen,dienst) {
 }
 
 // Der Raum braucht weder die E-Mail-Adressen noch die übrigen Profildaten.
-export function raumseite(vorlage,konto,personen) {
+export function raumseite(vorlage,konto,personen,aufnahmen=false) {
   const profile=personen.map(({konto,name,foto})=>({konto,name,foto}))
   return vorlage.toString().replace('data-konto=""',()=>
-    'data-konto="'+konto+'" data-profile="'+encodeURIComponent(JSON.stringify(profile))+'"')
+    'data-konto="'+konto+'"'+(aufnahmen?' data-aufnahmen="aktiv"':'')+' data-profile="'+encodeURIComponent(JSON.stringify(profile))+'"')
 }
 
 export function konferenzKopf(antwort,zugang) {

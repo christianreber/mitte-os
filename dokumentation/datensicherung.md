@@ -20,7 +20,7 @@
 
 - **Anmeldung und Freigaben.** Passwörter, zweite Faktoren, Passkeys, Einmalcodes, Sitzungen, Einladungslinks und MCP-Verbindungen fehlen im Export. Die Kontodaten enthalten die Zuordnung zum bisherigen Anmeldedienst. Geht auch dieser verloren, müssen Mitglieder nach Identitätsprüfung einen neuen Zugang und einen neuen zweiten Faktor erhalten. [Passkeys](passkeys.md) und Verbindungen zu KI-Apps neu einrichten.
 - **Vorübergehende Daten.** Online-Anzeige, Einlassanfragen, Ton, Bild und Chat aus Videoanrufen, befristete Bewerbungsentwürfe aus KI-Apps, eingegangene Originalmails mit Kalenderantworten und [Prüfkopien von Uploads](virenpruefung.md) sind vom Export ausgenommen. Bereits verarbeitete Kalenderantworten bleiben im Termin erhalten.
-- **Aufnahmen von Terminen.** Videos, Mitschriften, Zusammenfassungen und Zustimmungen aus `mitte.aufnahme` sind bewusst ausgenommen. So bleibt nach dem Löschen oder nach 30 Tagen keine Kopie in einem Tagesstand. Nach einer Wiederherstellung fehlen sie. Verwaiste Dateien entfernt die [Lebenszyklusregel](staging.md#aufnahmen-von-terminen).
+- **Aufnahmen von Terminen.** Videos und Angaben zur Aufnahme aus `mitte.aufnahme` sind bewusst ausgenommen. So bleibt nach dem Löschen oder nach 30 Tagen keine Kopie in einem Tagesstand. Nach einer Wiederherstellung fehlen sie. Verwaiste Dateien entfernt die [Lebenszyklusregel](staging.md#aufnahmen-von-terminen).
 - **Betrieb.** Betriebsprotokolle, E-Mail-Postfächer und die öffentliche Aufrufstatistik sind nicht enthalten. Konfiguration und Zugangsdaten gesondert im freigegebenen Passwortmanager verwalten. Der Quellcode liegt in den beiden Git-Repositories.
 
 ## Ablauf und Kontrolle

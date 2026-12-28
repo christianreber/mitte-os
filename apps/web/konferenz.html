@@ -18,8 +18,8 @@
       <div id="marke"><img src="/os/medien/zeichen.webp" alt="">Mitte <span>Video</span></div>
       <h1 id="raumtitel" hidden></h1>
       <button id="anruflink" aria-label="Anruflink kopieren" title="Anruflink kopieren" hidden></button>
-      <span id="aufnahme" role="alert" hidden>Aufnahme läuft</span>
-      <button id="aufnahmestopp" hidden>Aufnahme beenden</button>
+      <span id="aufnahme" role="status" aria-live="polite" title="Aufnahme läuft" hidden><span>Aufnahme läuft</span></span>
+      <button id="aufnahmestopp" hidden>Aufnahme stoppen</button>
       <button id="ansicht" hidden></button>
       <p id="status" role="status">Zugang wird geprüft …</p>
     </header>
@@ -30,7 +30,14 @@
       <p id="wartestatus" role="status"></p>
       <section id="gastaufnahmen" class="aufnahmekarte" hidden></section>
     </section>
-    <section id="aufnahmefrage" class="aufnahmekarte" role="region" aria-label="Aufnahme" aria-live="polite" hidden></section>
+    <section id="aufnahmefrage" class="aufnahmekarte" role="region" aria-label="Aufnahme" aria-live="polite" hidden>
+      <h2>Möchtest du ein Recording starten?</h2>
+      <button id="aufnahmeausblenden" aria-label="Hinweis ausblenden" title="Ausblenden">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M6 18L18 6"/></svg>
+      </button>
+      <p>Alle Eingeladenen können die Aufnahme 30 Tage lang im Termin ansehen.</p>
+      <div><button id="aufnahmespaeter">Jetzt nicht</button><button id="aufnahmestart" class="primaer">Aufnahme starten</button></div>
+    </section>
     <section id="anfragenliste" aria-label="Einlassanfragen" aria-live="polite" hidden></section>
     <div id="einstieg" hidden>
       <section aria-label="Deine Vorschau">

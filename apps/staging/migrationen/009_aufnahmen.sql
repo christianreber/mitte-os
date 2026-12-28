@@ -1,32 +1,23 @@
--- Aufnahmen geplanter Videotermine. Ton und Bild liegen im eigenen S3-Speicher.
--- Zustimmungen halten je Kontonummer den Zeitpunkt fest. Nach der Frist entfernt der Dienst die ganze Zeile.
+-- Ein Mitschnitt pro Start, auch wenn mehrere Personen gleichzeitig starten.
 CREATE TABLE mitte.aufnahme (
   id uuid PRIMARY KEY,
   termin uuid NOT NULL REFERENCES mitte.termin(id),
   raum text NOT NULL,
   von integer NOT NULL REFERENCES mitte.konto(id),
-  status text NOT NULL DEFAULT 'angefragt' CHECK (status IN
-    ('angefragt','abgelehnt','abgelaufen','startet','laeuft','verarbeitung','fertig','fehlgeschlagen','geloescht')),
-  zustimmungen jsonb NOT NULL DEFAULT '{}' CHECK (jsonb_typeof(zustimmungen)='object'),
-  angelegt timestamptz NOT NULL DEFAULT now(),
-  beginn timestamptz,
+  status text NOT NULL DEFAULT 'startet' CHECK (status IN
+    ('startet','laeuft','stoppt','fertig','fehlgeschlagen','geloescht')),
+  beteiligte integer[] NOT NULL,
+  beginn timestamptz NOT NULL DEFAULT now(),
   dauer integer,
   groesse bigint,
   bildspur text,
-  tonspur text,
-  ki boolean NOT NULL DEFAULT false,
-  ki_status text CHECK (ki_status IN ('offen','fertig','fehler')),
-  ki_versuche integer NOT NULL DEFAULT 0,
-  ki_ab timestamptz NOT NULL DEFAULT now(),
-  inhalt jsonb,
-  bis timestamptz NOT NULL,
+  bis timestamptz NOT NULL DEFAULT now()+interval '30 days',
   bereinigt boolean NOT NULL DEFAULT false
 );
-CREATE INDEX aufnahme_termin ON mitte.aufnahme(termin);
--- Je Termin gibt es höchstens eine offene Anfrage oder laufende Aufnahme.
-CREATE UNIQUE INDEX aufnahme_aktiv ON mitte.aufnahme(termin) WHERE status IN ('angefragt','startet','laeuft');
+CREATE INDEX aufnahme_termin ON mitte.aufnahme(termin,beginn);
+-- Erst die Bestätigung des Aufnahmedienstes gibt den nächsten Start frei.
+CREATE UNIQUE INDEX aufnahme_aktiv ON mitte.aufnahme(termin) WHERE status IN ('startet','laeuft','stoppt');
 ALTER TABLE mitte.aufnahme ENABLE ROW LEVEL SECURITY;
--- Bei einer Neuinstallation wird die Dienstrolle erst nach den Migrationen angelegt.
 DO $$
 BEGIN
   IF EXISTS (SELECT FROM pg_roles WHERE rolname='mitte_staging') THEN

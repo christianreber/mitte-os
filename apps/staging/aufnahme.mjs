@@ -4,143 +4,136 @@ import { z } from 'zod'
 import { raumname, raumOffen } from '../api/konferenz.mjs'
 import { pruefe } from './regeln.mjs'
 
-const tage=30
 const nr=z.uuid()
 const befehl=z.discriminatedUnion('aktion',[
-  z.strictObject({aktion:z.literal('anfragen'),ki:z.boolean()}),
-  ...['zustimmen','ablehnen','beenden','loeschen'].map(aktion=>z.strictObject({aktion:z.literal(aktion),aufnahme:nr}))
+  z.strictObject({aktion:z.literal('verbunden')}),
+  z.strictObject({aktion:z.literal('starten'),vorher:nr.nullable()}),
+  z.strictObject({aktion:z.literal('beenden'),aufnahme:nr}),
+  z.strictObject({aktion:z.literal('loeschen'),aufnahme:nr})
 ])
-const aktiv="status IN ('angefragt','startet','laeuft')"
-const bildDatei=a=>'aufnahmen/'+a.id+'.mp4',tonDatei=a=>'aufnahmen/'+a.id+'.ogg'
-const zugestimmt=(a,konto)=>Object.hasOwn(a.zustimmungen,konto)
+const aktiv="status IN ('startet','laeuft','stoppt')"
+const bildDatei=a=>'aufnahmen/'+a.id+'.mp4'
 const melden=(text,fehler)=>console.error(text,/^[a-zA-Z0-9_]{2,48}$/.test(fehler?.name)?fehler.name:'',
-  Number(fehler?.ki ?? fehler?.status ?? fehler?.$metadata?.httpStatusCode)||'')
+  Number(fehler?.status ?? fehler?.$metadata?.httpStatusCode)||'')
 
-// Eine Aufnahme beginnt erst, wenn alle Anwesenden zugestimmt haben. Wer später kommt, stimmt
-// vor dem Beitritt zu. Alle Aufgezeichneten können sie beenden und für alle löschen.
-export function aufnahmen({pool,zugang,termine,live,dienst,speicher,ki}) {
+export function aufnahmen({pool,zugang,termine,live,dienst,speicher}) {
   if (!zugang || !termine || !dienst || !speicher) return
   const lesen=async(id,termin)=>(await pool.query('SELECT * FROM mitte.aufnahme WHERE id=$1 AND termin=$2 AND bis>now()',[id,termin])).rows[0]
-  const aktive=async termin=>(await pool.query(`SELECT * FROM mitte.aufnahme WHERE termin=$1 AND ${aktiv}`,[termin])).rows[0]
-  // Schlägt der Hinweis fehl, fragt jeder Browser den Stand nach spätestens 15 Sekunden selbst ab.
   const anstossen=a=>dienst.melden(a.raum).catch(()=>{})
-  const setzen=async(a,von,status,mehr='')=>(await pool.query(
-    `UPDATE mitte.aufnahme SET status=$3${mehr} WHERE id=$1 AND status=ANY($2) RETURNING *`,[a.id,von,status])).rows[0]
-  const vergessen=",bis=least(bis,now()+interval '1 hour'),bereinigt=true"
+  const starts=new Set()
   let wach=true
 
-  async function starten(a) {
-    const eigene=await setzen(a,['angefragt'],'startet',',beginn=now()')
-    if (!eigene) return
-    let bild,ton
-    try {
-      bild=await dienst.starten(a.raum,bildDatei(a),false)
-      // Für die Mitschrift entsteht eine kleine Tondatei. Ohne sie bleibt die Aufnahme trotzdem nutzbar.
-      if (a.ki) ton=await dienst.starten(a.raum,tonDatei(a),true).catch(fehler=>melden('Tonspur nicht gestartet',fehler))
-      await pool.query(`UPDATE mitte.aufnahme SET status='laeuft',bildspur=$2,tonspur=$3,ki_status=$4 WHERE id=$1`,
-        [a.id,bild,ton??null,a.ki?(ton?'offen':'fehler'):null])
-    } catch (fehler) {
-      melden('Aufnahme nicht gestartet',fehler)
-      // Ohne gespeicherte Kennung dürfen keine Vorgänge weiterlaufen. Der Takt räumt sonst nach.
-      if (await abbrechen(a.raum)) await setzen(a,['startet'],'fehlgeschlagen')
+  // Erst wenn LiveKit das Ende bestätigt, werden die Anzeige und die Startsperre aufgehoben.
+  async function abgleichen(a) {
+    if (!a.bildspur) {
+      // Bei einem unterbrochenen Start kann die Antwort samt Kennung verloren gehen.
+      // Einen laufenden Start nicht mit einem vermeintlich leeren Raum überholen.
+      if (a.status==='startet' && a.laufzeit<60) return
+      const offen=await dienst.offene(a.raum)
+      for (const id of offen) await dienst.beenden(id)
+      if (offen.length || a.laufzeit<60) return
+      const {rowCount}=await pool.query(`UPDATE mitte.aufnahme SET status='fehlgeschlagen'
+        WHERE id=$1 AND bildspur IS NULL AND ${aktiv}`,[a.id])
+      if (rowCount) await anstossen(a)
+      return
     }
-    await anstossen(a)
+    const s=await dienst.stand(a.bildspur)
+    if (!s.beendet) {
+      if (a.status==='stoppt') await dienst.beenden(a.bildspur)
+      return
+    }
+    const {rowCount}=await pool.query(`UPDATE mitte.aufnahme SET status=$2,dauer=$3,groesse=$4 WHERE id=$1 AND ${aktiv}`,
+      [a.id,s.datei?'fertig':'fehlgeschlagen',s.datei?.dauer??null,s.datei?.groesse??null])
+    if (rowCount) await anstossen(a)
   }
-  async function abbrechen(raum) {
-    try {
-      for (const id of await dienst.offene(raum)) await dienst.beenden(id)
-      return true
-    } catch { return false }
-  }
-  async function versuchen(a) {
-    const da=await dienst.anwesende(a.raum)
-    const aktuell=await lesen(a.id,a.termin)
-    if (aktuell?.status==='angefragt' && da.length && da.every(k=>zugestimmt(aktuell,k))) await starten(aktuell)
-  }
-  const gleichVersuchen=a=>versuchen(a).catch(fehler=>melden('Aufnahme wartet auf LiveKit',fehler))
-  const spuren=a=>[a.bildspur,a.tonspur].filter(Boolean)
-  async function anhalten(a) {
-    for (const id of spuren(a)) if (!(await dienst.stand(id)).beendet) await dienst.beenden(id)
-  }
-  // Erst löschen, wenn LiveKit nichts mehr nachliefern kann.
+
   async function bereinigen(a) {
-    const staende=await Promise.all(spuren(a).map(async id=>({id,...await dienst.stand(id)})))
-    const offen=staende.filter(s=>!s.beendet)
-    for (const s of offen) await dienst.beenden(s.id).catch(()=>{})
-    if (offen.length) return false
-    // Nach einem abgebrochenen Start fehlt die Kennung. Dann auf alle Vorgänge im Raum warten.
-    if (!a.bildspur && a.beginn && (await dienst.offene(a.raum)).length) return false
     await speicher.loeschen(bildDatei(a))
-    await speicher.loeschen(tonDatei(a))
     await pool.query('UPDATE mitte.aufnahme SET bereinigt=true WHERE id=$1',[a.id])
-    return true
   }
 
   async function zeigen(t,konto,gast) {
-    const {rows}=await pool.query('SELECT * FROM mitte.aufnahme WHERE termin=$1 AND bis>now() ORDER BY angelegt',[t.id])
+    const {rows}=await pool.query(`SELECT *,${aktiv} AS aktiv FROM mitte.aufnahme WHERE termin=$1 AND bis>now() ORDER BY beginn`,[t.id])
     const kreis=t.kreis.includes(konto)
-    pruefe(kreis || gast || rows.some(a=>zugestimmt(a,konto)),404)
-    const a=rows.find(a=>['angefragt','startet','laeuft'].includes(a.status))
+    pruefe(kreis || gast || rows.some(a=>a.beteiligte.includes(konto)),404)
+    const a=rows.find(a=>a.aktiv)
     const letzte=rows.at(-1)
     return {
-      moeglich:t.von===konto && raumOffen(t,Date.now()),ki:!!ki,tage,
-      aktiv:a && (kreis || gast || zugestimmt(a,konto))?{id:a.id,status:a.status,ki:a.ki,zugestimmt:zugestimmt(a,konto)}:null,
-      letzte:letzte?{id:letzte.id,status:letzte.status}:null,
-      aufnahmen:rows.filter(a=>['verarbeitung','fertig','fehlgeschlagen','geloescht'].includes(a.status) && (kreis || zugestimmt(a,konto)))
-        .map(a=>({id:a.id,status:a.status,beginn:a.beginn?.getTime(),dauer:a.dauer,bis:a.bis.getTime(),
-          loeschbar:['verarbeitung','fertig'].includes(a.status) && (a.von===konto || zugestimmt(a,konto)),
-          // Eingelassene Gäste können die Löschung verlangen, sehen aber wie beim Termin keine Inhalte.
-          ...kreis && a.status==='fertig' && {abspielbar:true,ki:a.ki_status,inhalt:a.inhalt}}))
+      moeglich:(kreis || gast) && raumOffen(t,Date.now()),
+      aktiv:a && (kreis || gast || a.beteiligte.includes(konto))?{id:a.id,status:a.status,eigene:a.von===konto}:null,
+      letzte:letzte && (kreis || gast)?{id:letzte.id,status:letzte.status}:null,
+      aufnahmen:rows.filter(a=>!a.aktiv && (kreis || a.beteiligte.includes(konto)))
+        .map(a=>({id:a.id,status:a.status,beginn:a.beginn.getTime(),dauer:a.dauer,bis:a.bis.getTime(),
+          loeschbar:a.status==='fertig' && a.beteiligte.includes(konto),
+          ...kreis && a.status==='fertig' && {abspielbar:true}}))
+    }
+  }
+
+  // Die Startberechtigung folgt aus dem laufenden Gespräch, nicht aus der Einladung allein.
+  async function starten(t,konto,vorher) {
+    const raum=raumname(t,zugang)
+    const da=await dienst.anwesende(raum)
+    pruefe(da.includes(konto) && raumOffen(t,Date.now()),409)
+    // Ein veralteter Klick darf auch nach einem schnellen Stopp keine neue Aufnahme erzeugen.
+    const {rows:[a]}=await pool.query(`INSERT INTO mitte.aufnahme(id,termin,raum,von,beteiligte)
+      SELECT $1,$2,$3,$4,$5 WHERE $6::uuid IS NOT DISTINCT FROM
+        (SELECT id FROM mitte.aufnahme WHERE termin=$2 AND bis>now() ORDER BY beginn DESC LIMIT 1)
+      ON CONFLICT DO NOTHING RETURNING *`,[randomUUID(),t.id,raum,konto,da,vorher])
+    if (!a) return
+    wach=true
+    void anstossen(a)
+    // Die Stopptaste muss schon vor der Antwort des Aufnahmedienstes erreichbar sein.
+    const start=aufzeichnen(a).catch(f=>melden('Start nicht gespeichert',f)).finally(()=>starts.delete(start))
+    starts.add(start)
+  }
+
+  async function aufzeichnen(a) {
+    let bild
+    try {
+      bild=await dienst.starten(a.raum,bildDatei(a))
+      // Ein Stopp während des Starts hat Vorrang, auch bei einer verspäteten Antwort.
+      const {rows:[neu]}=await pool.query(`UPDATE mitte.aufnahme SET bildspur=$2,
+        status=CASE WHEN status='stoppt' THEN 'stoppt' ELSE 'laeuft' END
+        WHERE id=$1 AND status IN ('startet','stoppt') RETURNING *`,[a.id,bild])
+      if (!neu || neu.status==='stoppt') await dienst.beenden(bild)
+    } catch (fehler) {
+      melden('Aufnahmestart nicht bestätigt',fehler)
+      if (bild) await dienst.beenden(bild).catch(()=>{})
+      await pool.query("UPDATE mitte.aufnahme SET status='stoppt' WHERE id=$1 AND status='startet'",[a.id])
+    } finally {
+      void anstossen(a)
     }
   }
 
   async function bearbeiten(t,profil,eingabe,gast) {
     const p=befehl.safeParse(eingabe)
     pruefe(p.success && !profil.freigabe)
-    const b=p.data,konto=profil.id,kreis=t.kreis.includes(konto)
-    if (b.aktion==='anfragen') {
-      pruefe(t.von===konto,403)
-      pruefe(raumOffen(t,Date.now()) && (!b.ki || ki),409)
-      const raum=raumname(t,zugang)
-      pruefe((await dienst.anwesende(raum)).includes(konto),409)
-      const {rows:[a]}=await pool.query(`INSERT INTO mitte.aufnahme(id,termin,raum,von,ki,zustimmungen,bis)
-        VALUES ($1,$2,$3,$4,$5,$6,now()+make_interval(days=>$7))
-        ON CONFLICT DO NOTHING RETURNING *`,[randomUUID(),t.id,raum,konto,b.ki,{[konto]:Date.now()},tage])
-      pruefe(a,409)
-      wach=true
-      await anstossen(a)
-      await gleichVersuchen(a)
+    const b=p.data,konto=profil.id,zugelassen=t.kreis.includes(konto) || gast
+    if (b.aktion==='verbunden') {
+      pruefe(zugelassen,404)
+      const {rows:[a]}=await pool.query(`SELECT * FROM mitte.aufnahme WHERE termin=$1 AND ${aktiv}`,[t.id])
+      if (a && !a.beteiligte.includes(konto)) await beteiligen(a,await dienst.anwesende(a.raum))
+      return zeigen(t,konto,gast)
+    }
+    if (b.aktion==='starten') {
+      pruefe(zugelassen,404)
+      await starten(t,konto,b.vorher)
       return zeigen(t,konto,gast)
     }
     const a=await lesen(b.aufnahme,t.id)
-    pruefe(a && (kreis || gast || zugestimmt(a,konto)),404)
-    if (b.aktion==='zustimmen') {
-      pruefe(kreis || gast,403)
-      const {rowCount}=await pool.query(`UPDATE mitte.aufnahme SET zustimmungen=$2::jsonb||zustimmungen
-        WHERE id=$1 AND ${aktiv}`,[a.id,{[konto]:Date.now()}])
-      pruefe(rowCount,409)
-      if (a.status==='angefragt') await gleichVersuchen(a)
-    }
-    if (b.aktion==='ablehnen') {
-      // Nur Anwesende entscheiden. Wer abgelehnt hat, wird nirgends gespeichert oder angezeigt.
-      pruefe((await dienst.anwesende(a.raum)).includes(konto),403)
-      pruefe(await setzen(a,['angefragt'],'abgelehnt',vergessen),409)
-      await anstossen(a)
-    }
+    pruefe(a && (zugelassen || a.beteiligte.includes(konto)),404)
     if (b.aktion==='beenden') {
-      pruefe(a.von===konto || zugestimmt(a,konto),403)
-      if (a.status==='angefragt') pruefe(a.von===konto && await setzen(a,['angefragt'],'abgelaufen',vergessen),409)
-      else {
-        pruefe(await setzen(a,['laeuft'],'verarbeitung'),409)
-        wach=true
-        // Misslingt der Abruf, beendet der Takt den Vorgang beim nächsten Durchgang.
-        await anhalten(a).catch(fehler=>melden('Aufnahme noch nicht beendet',fehler))
-      }
-      await anstossen(a)
+      pruefe(a.von===konto,403)
+      const {rows:[stopp]}=await pool.query(`UPDATE mitte.aufnahme SET status='stoppt'
+        WHERE id=$1 AND ${aktiv} RETURNING *`,[a.id])
+      pruefe(stopp,409)
+      wach=true
+      void anstossen(a)
+      if (stopp.bildspur) await abgleichen(stopp).catch(fehler=>melden('Aufnahme noch nicht beendet',fehler))
     }
     if (b.aktion==='loeschen') {
-      pruefe(a.von===konto || zugestimmt(a,konto),403)
-      const weg=await setzen(a,['verarbeitung','fertig'],'geloescht',',inhalt=NULL,ki_status=NULL')
+      pruefe(a.beteiligte.includes(konto),403)
+      const {rows:[weg]}=await pool.query("UPDATE mitte.aufnahme SET status='geloescht' WHERE id=$1 AND status='fertig' RETURNING *",[a.id])
       pruefe(weg || a.status==='geloescht',409)
       wach=true
       if (weg) await bereinigen(weg).catch(fehler=>melden('Aufnahme noch nicht gelöscht',fehler))
@@ -174,84 +167,45 @@ export function aufnahmen({pool,zugang,termine,live,dienst,speicher,ki}) {
     await pipeline(r.inhalt,res).catch(()=>res.destroy())
   }
 
-  let schreiblauf
-  async function mitschreiben(a) {
-    if (!ki) {
-      await speicher.loeschen(tonDatei(a))
-      return pool.query("UPDATE mitte.aufnahme SET ki_status='fehler' WHERE id=$1 AND ki_status='offen'",[a.id])
-    }
-    // Vor dem Aufruf zählen, damit auch ein Neustart mitten im Versuch nicht endlos wiederholt.
-    const {rowCount}=await pool.query(`UPDATE mitte.aufnahme SET ki_versuche=ki_versuche+1,ki_ab=now()+interval '5 minutes'*(ki_versuche+1)
-      WHERE id=$1 AND status='fertig' AND ki_status='offen' AND ki_versuche<3`,[a.id])
-    let inhalt
-    if (rowCount) {
-      try { inhalt=await ki(await speicher.lesen(tonDatei(a))) }
-      catch (fehler) {
-        melden('Zusammenfassung fehlgeschlagen',fehler)
-        if (a.ki_versuche<2) return
-      }
-    }
-    // Eine inzwischen gelöschte Aufnahme erhält keinen Text mehr.
-    await pool.query("UPDATE mitte.aufnahme SET ki_status=$2,inhalt=$3 WHERE id=$1 AND status='fertig' AND ki_status='offen'",
-      [a.id,inhalt?'fertig':'fehler',inhalt??null])
-    await speicher.loeschen(tonDatei(a))
+  // Nach dem Verbinden und während der Aufnahme auch später Hinzugekommene berücksichtigen.
+  async function beteiligen(a,konten) {
+    if (!konten.some(k=>!a.beteiligte.includes(k))) return
+    await pool.query(`UPDATE mitte.aufnahme SET beteiligte=ARRAY(
+      SELECT DISTINCT unnest(beteiligte || $2::integer[])) WHERE id=$1 AND ${aktiv}`,[a.id,konten])
   }
 
   async function pflegen(a) {
-    if (a.faellig) {
-      if (a.bereinigt || await bereinigen(a)) await pool.query('DELETE FROM mitte.aufnahme WHERE id=$1',[a.id])
-      return
-    }
-    if (a.status==='geloescht' || a.status==='fehlgeschlagen') return void await bereinigen(a)
-    if (a.status==='angefragt') {
-      if (a.alter<120) return versuchen(a)
-      if (await setzen(a,['angefragt'],'abgelaufen',vergessen)) await anstossen(a)
-      return
-    }
-    if (a.status==='startet') {
-      if (a.laufzeit>60 && await abbrechen(a.raum) && await setzen(a,['startet'],'fehlgeschlagen')) await anstossen(a)
-      return
-    }
-    if (a.status==='laeuft') {
-      const da=await dienst.anwesende(a.raum)
-      const aktuell=await lesen(a.id,a.termin)
-      for (const k of da) if (aktuell?.status==='laeuft' && !zugestimmt(aktuell,k)) await dienst.ausschliessen(a.raum,k)
-    }
-    if (a.status==='laeuft' || a.status==='verarbeitung') {
-      const s=await dienst.stand(a.bildspur)
-      if (!s.beendet) {
-        if (a.status==='verarbeitung') await anhalten(a)
-        return
+    if (a.aktiv) {
+      if (a.faellig) {
+        await pool.query("UPDATE mitte.aufnahme SET status='stoppt' WHERE id=$1 AND status IN ('laeuft','startet')",[a.id])
+        a.status='stoppt'
       }
-      if (a.tonspur && !(await dienst.stand(a.tonspur)).beendet) return dienst.beenden(a.tonspur)
-      const {rowCount}=await pool.query(`UPDATE mitte.aufnahme SET status=$2,dauer=$3,groesse=$4 WHERE id=$1 AND status IN ('laeuft','verarbeitung')`,
-        [a.id,s.datei?'fertig':'fehlgeschlagen',s.datei?.dauer??null,s.datei?.groesse??null])
-      if (rowCount) await anstossen(a)
-      return
+      // Ein Fehler beim Abruf der Teilnehmenden darf den Stopp nicht verzögern.
+      if (a.status!=='stoppt') await dienst.anwesende(a.raum).then(da=>beteiligen(a,da)).catch(f=>melden('Teilnahme nicht abgeglichen',f))
+      return abgleichen(a)
     }
-    // Immer nur eine Tondatei im Arbeitsspeicher. Das hält die übrigen Aufnahmen nicht auf.
-    if (a.status==='fertig') schreiblauf??=mitschreiben(a).catch(fehler=>melden('Mitschrift nicht verarbeitet',fehler)).finally(()=>{schreiblauf=null})
+    if (!a.bereinigt) await bereinigen(a)
+    if (a.faellig) await pool.query('DELETE FROM mitte.aufnahme WHERE id=$1',[a.id])
   }
 
   let lauf,runde=0
-  // Während einer Anfrage oder Aufnahme alle fünf Sekunden, sonst einmal in der Minute.
   function takt(sofort=false) {
     if (!sofort && !wach && runde++%12) return lauf
     lauf??=(async()=>{
-      const {rows}=await pool.query(`SELECT a.*,a.bis<=now() AS faellig,extract(epoch FROM now()-a.angelegt)::int AS alter,
+      const {rows}=await pool.query(`SELECT a.*,a.bis<=now() AS faellig,a.${aktiv} AS aktiv,
         extract(epoch FROM now()-a.beginn)::int AS laufzeit FROM mitte.aufnahme a JOIN mitte.termin t ON t.id=a.termin
-        WHERE COALESCE((t.inhalt->>'live')::boolean,false)=$1 AND (a.bis<=now() OR a.${aktiv} OR a.status='verarbeitung' OR
-          (a.status IN ('geloescht','fehlgeschlagen') AND NOT a.bereinigt) OR
-          (a.status='fertig' AND a.ki_status='offen' AND a.ki_ab<=now())) ORDER BY a.angelegt`,[!!live])
-      wach=rows.some(a=>!a.faellig)
+        WHERE COALESCE((t.inhalt->>'live')::boolean,false)=$1 AND (a.bis<=now() OR a.${aktiv} OR
+          (a.status IN ('geloescht','fehlgeschlagen') AND NOT a.bereinigt)) ORDER BY a.beginn`,[!!live])
+      wach=rows.some(a=>a.aktiv)
       for (const a of rows) await pflegen(a).catch(fehler=>melden('Aufnahme nicht abgeglichen',fehler))
     })().catch(fehler=>melden('Aufnahmen nicht abgeglichen',fehler)).finally(()=>{lauf=null})
     return lauf
   }
   return {zeigen,bearbeiten,senden,takt,
-    async einlassPruefen(termin,konto) {
-      const a=await aktive(termin)
-      pruefe(!a || zugestimmt(a,konto),409)
+    async einlassPruefen(termin,bestaetigt) {
+      pruefe(bestaetigt,409)
+      const {rowCount}=await pool.query("SELECT 1 FROM mitte.aufnahme WHERE termin=$1 AND status='stoppt'",[termin])
+      pruefe(!rowCount,409)
     },
-    warten:async()=>{ await lauf; await schreiblauf }}
+    warten:async()=>{await lauf;await Promise.all(starts)}}
 }

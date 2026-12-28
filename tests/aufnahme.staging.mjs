@@ -2,14 +2,14 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
 import {pruefumgebung} from './pruefumgebung.mjs'
-import {testaufnahme,beispieltext} from './testaufnahme.mjs'
+import {testaufnahme} from './testaufnahme.mjs'
 import {aufnahmen} from '../apps/staging/aufnahme.mjs'
 import {terminverwaltung} from '../apps/staging/termine.mjs'
 
 const video={url:'wss://mitte-test.livekit.cloud',key:'test',secret:randomUUID()}
 
-async function umgebung(t,ki,mitAufnahme=true) {
-  const lk=testaufnahme(ki)
+async function umgebung(t,mitAufnahme=true) {
+  const lk=testaufnahme()
   const u=await pruefumgebung(t,0,false,true,'127.0.0.1',undefined,video,false,false,false,mitAufnahme?lk:undefined)
   async function anmelden(name) {
     const mail=name.toLowerCase()+'@example.org',uid=randomUUID(),passwort=randomUUID()
@@ -23,107 +23,139 @@ async function umgebung(t,ki,mitAufnahme=true) {
     },body:JSON.stringify(befehl)})
   }
   const kim=await anmelden('Kim'),max=await anmelden('Max'),lea=await anmelden('Lea')
-  const id=randomUUID(),weg='/api/termine/'+id,pfad=weg+'/aufnahme',raum='staging-termin-'+id+'-0'
+  const id=randomUUID(),weg='/api/termine/'+id,pfad=weg+'/aufnahme',raum='staging-aufnahme-termin-'+id+'-0'
   const plan={vorgang:id,titel:'Offene Runde',zeiten:[Math.ceil(Date.now()/60000)*60000+300000],dauer:45,gaeste:[2],ort:{art:'livekit'},fest:true}
   assert.equal((await kim('/api/termine','POST',plan)).status,200)
   const stand=async wer=>(await wer(pfad)).json()
-  const zeile=async()=>(await u.pool.query('SELECT * FROM mitte.aufnahme ORDER BY angelegt DESC LIMIT 1')).rows[0]
+  const zeile=async()=>(await u.pool.query('SELECT * FROM mitte.aufnahme ORDER BY beginn DESC LIMIT 1')).rows[0]
   const frei=async()=>{ await u.aufnahmen.takt(true); await u.aufnahmen.takt(true); await u.aufnahmen.warten() }
-  async function aufzeichnen(mitKi=false) {
+  const starten=async(wer=kim,vorher=null)=>wer(pfad,'POST',{aktion:'starten',vorher})
+  const stoppen=(aufnahme,wer=kim)=>wer(pfad,'POST',{aktion:'beenden',aufnahme})
+  async function aufzeichnen() {
     lk.anwesend(raum,1,2)
-    const a=(await (await kim(pfad,'POST',{aktion:'anfragen',ki:mitKi})).json()).aktiv
-    assert.equal((await max(pfad,'POST',{aktion:'zustimmen',aufnahme:a.id})).status,200)
-    return a.id
+    const r=await starten()
+    assert.equal(r.status,200)
+    await u.aufnahmen.warten()
+    const {aktiv}=await stand(kim)
+    assert.equal(aktiv.status,'laeuft')
+    return aktiv.id
   }
-  async function fertig(mitKi) {
-    const a=await aufzeichnen(mitKi)
-    assert.equal((await kim(pfad,'POST',{aktion:'beenden',aufnahme:a})).status,200)
+  async function fertig() {
+    const a=await aufzeichnen()
+    assert.equal((await stoppen(a)).status,200)
     lk.abschliessen()
     await frei()
     return a
   }
-  return {...u,lk,kim,max,lea,id,weg,pfad,raum,stand,zeile,frei,aufzeichnen,fertig}
+  return {...u,lk,kim,max,lea,id,weg,pfad,raum,stand,zeile,frei,starten,stoppen,aufzeichnen,fertig}
 }
 
-test('Ohne Zugänge bleibt die Aufnahme ausgeschaltet',async t=>{
-  const {kim,pfad}=await umgebung(t,undefined,false)
+const ja={'X-Mitte-Aufnahme':'zugestimmt'}
+test('Ohne Einrichtung ist kein Hinweis und keine Bestätigung nötig',async t=>{
+  const {kim,pfad,weg}=await umgebung(t,false)
   assert.equal((await kim(pfad)).status,404)
   assert.equal((await (await kim('/api/stand')).json()).profil.aufnahmen,undefined)
-})
-
-test('Aufgezeichnet wird erst mit der Zustimmung aller Anwesenden',async t=>{
-  const {lk,kim,max,lea,pfad,weg,raum,stand,zeile}=await umgebung(t)
-  assert.equal((await (await kim('/api/stand')).json()).profil.aufnahmen,true)
-  const anfrage={aktion:'anfragen',ki:false}
-  assert.equal((await kim(pfad,'POST',anfrage)).status,409,'Die Organisation muss im Gespräch sein')
-  lk.anwesend(raum,1,2)
-  assert.equal((await max(pfad,'POST',anfrage)).status,403)
-  assert.equal((await lea(pfad)).status,404)
-  assert.equal((await lea(pfad,'POST',anfrage)).status,403)
-  assert.equal((await kim(pfad,'POST',{...anfrage,ki:true})).status,409,'Ohne KI-Zugang keine Zusammenfassung')
-  assert.equal((await kim(pfad,'POST',anfrage,{'x-mitte-profil':'2'})).status,401)
-  const {aktiv}=await (await kim(pfad,'POST',anfrage)).json()
-  assert.equal(aktiv.status,'angefragt')
-  assert.equal(lk.vorgaenge.size,0)
-  assert.equal((await kim(pfad,'POST',anfrage)).status,409)
-  // Auch vor dem Start kommt niemand mehr ohne Zustimmung in den Raum.
-  assert.equal((await max(weg+'/einlass','POST')).status,409)
   assert.equal((await kim(weg+'/einlass','POST')).status,200)
-  assert.deepEqual((await stand(max)).aktiv,{id:aktiv.id,status:'angefragt',ki:false,zugestimmt:false})
-  const ja={aktion:'zustimmen',aufnahme:aktiv.id}
-  assert.equal((await lea(pfad,'POST',ja)).status,404)
-  const beide=await Promise.all([max(pfad,'POST',ja),max(pfad,'POST',ja)])
-  assert.deepEqual(beide.map(r=>r.status),[200,200])
-  assert.equal(lk.vorgaenge.size,1,'Doppelte Zustimmung startet nur eine Aufnahme')
-  assert.equal((await stand(max)).aktiv.status,'laeuft')
-  assert.equal((await max(weg+'/einlass','POST')).status,200)
-  assert.deepEqual(Object.keys((await zeile()).zustimmungen).sort(),['1','2'])
 })
 
-test('Eine Ablehnung verhindert die Aufnahme und bleibt ohne Namen',async t=>{
-  const {lk,kim,max,pfad,weg,raum,stand,zeile}=await umgebung(t)
+test('Vor dem Beitritt gilt die Bestätigung auch ohne laufende Aufnahme',async t=>{
+  const {kim,max,lea,pfad,weg,lk,raum,starten,stand,aufnahmen}=await umgebung(t)
+  assert.equal((await (await kim('/api/stand')).json()).profil.aufnahmen,true)
+  assert.equal((await kim(weg+'/einlass','POST')).status,409)
+  assert.equal((await kim(weg+'/einlass','POST',undefined,ja)).status,200)
+  assert.equal((await starten()).status,409)
   lk.anwesend(raum,1,2)
-  const {aktiv}=await (await kim(pfad,'POST',{aktion:'anfragen',ki:false})).json()
-  assert.equal((await max(pfad,'POST',{aktion:'ablehnen',aufnahme:aktiv.id})).status,200)
-  assert.equal(lk.vorgaenge.size,0)
-  const s=await stand(kim)
-  assert.equal(s.aktiv,null)
-  assert.deepEqual(s.letzte,{id:aktiv.id,status:'abgelehnt'})
-  assert.deepEqual(s.aufnahmen,[])
-  const z=await zeile()
-  assert.deepEqual(Object.keys(z.zustimmungen),['1'])
-  assert.ok(z.bis-Date.now()<=3600000)
-  assert.equal((await max(weg+'/einlass','POST')).status,200)
+  assert.equal((await starten(lea)).status,404)
+  assert.equal((await lea(pfad)).status,404)
+  assert.equal((await kim(pfad,'POST',{aktion:'starten',vorher:null},{'x-mitte-profil':'2'})).status,401)
+  assert.equal((await kim(pfad,'POST',{aktion:'anfragen',ki:true})).status,400)
+  const r=await starten(max)
+  await aufnahmen.warten()
+  assert.equal(r.status,200)
+  assert.equal((await stand(kim)).aktiv.status,'laeuft')
+  assert.equal((await kim(pfad,'POST',{aktion:'beenden',aufnahme:(await stand(kim)).aktiv.id})).status,403,'Auch die Organisation kann eine fremde Aufnahme nicht stoppen')
+  assert.equal(lk.vorgaenge.size,1)
+  assert.equal((await max(weg+'/einlass','POST')).status,409)
+  assert.equal((await max(weg+'/einlass','POST',undefined,ja)).status,200)
 })
 
-test('Unbeantwortete Anfragen verfallen, Nachzügler ohne Zustimmung verlassen den Raum',async t=>{
-  const {lk,kim,pool,pfad,raum,stand,frei,aufzeichnen,aufnahmen:dienst}=await umgebung(t)
+test('Zwei gleichzeitige Klicks und eine verspätete Wiederholung starten nur eine Aufnahme',async t=>{
+  const {kim,max,raum,lk,starten,stoppen,frei,stand,aufnahmen}=await umgebung(t)
   lk.anwesend(raum,1,2)
-  await kim(pfad,'POST',{aktion:'anfragen',ki:false})
-  await pool.query("UPDATE mitte.aufnahme SET angelegt=now()-interval '3 minutes'")
-  await frei()
-  assert.equal((await stand(kim)).letzte.status,'abgelaufen')
-  await aufzeichnen()
-  lk.raeume.get(raum).add(3)
-  await dienst.takt(true)
-  assert.deepEqual(lk.entfernt,[3])
-  // Geht die fehlende Person, startet eine offene Anfrage mit den übrigen Zustimmungen.
+  const beides=await Promise.all([starten(kim),starten(max)])
+  await aufnahmen.warten()
+  const ids=await Promise.all(beides.map(async r=>(await r.json()).aktiv.id))
+  assert.equal(ids[0],ids[1])
+  assert.equal(lk.vorgaenge.size,1)
+  const eigene=(await stand(max)).aktiv.eigene
+  assert.notEqual(eigene,(await stand(kim)).aktiv.eigene)
+  assert.equal((await stoppen(ids[0],eigene?kim:max)).status,403)
+  assert.equal((await stoppen(ids[0],eigene?max:kim)).status,200)
   lk.abschliessen()
   await frei()
-  lk.anwesend(raum,1,2)
-  await kim(pfad,'POST',{aktion:'anfragen',ki:false})
+  await starten()
+  assert.equal((await stand(kim)).aktiv,null)
+  await starten(kim,ids[0])
+  assert.equal(lk.vorgaenge.size,2)
+})
+
+test('Fehler beim Stoppen hält Einlass und weitere Aufnahmen bis zur Bestätigung gesperrt',async t=>{
+  const {lk,kim,max,weg,aufzeichnen,stoppen,starten,stand,aufnahmen}=await umgebung(t)
+  const a=await aufzeichnen(),alt=lk.dienst.beenden
+  lk.dienst.beenden=async()=>{throw Error('Ausfall')}
+  const r=await stoppen(a,kim)
+  assert.equal((await r.json()).aktiv.status,'stoppt')
+  assert.equal((await max(weg+'/einlass','POST',undefined,ja)).status,409)
+  await starten(kim,a)
+  assert.equal(lk.vorgaenge.size,1)
+  lk.dienst.beenden=alt
+  await aufnahmen.takt(true)
+  assert.ok([...lk.vorgaenge.values()][0].angehalten)
+  assert.equal((await stand(kim)).aktiv.status,'stoppt')
+  lk.abschliessen()
+  await aufnahmen.takt(true)
+  assert.equal((await stand(kim)).aktiv,null)
+  assert.equal((await max(weg+'/einlass','POST',undefined,ja)).status,200)
+})
+
+test('Bei einem Beitritt während des Starts bleibt der Stopp der startenden Person vorbehalten',async t=>{
+  const {lk,kim,max,weg,raum,stand,starten,stoppen,zeile,pfad,aufnahmen}=await umgebung(t)
   lk.anwesend(raum,1)
-  await frei()
-  assert.equal((await stand(kim)).aktiv.status,'laeuft')
+  const original=lk.dienst.starten
+  const signal=Promise.withResolvers(),weiter=Promise.withResolvers()
+  lk.dienst.starten=async(...args)=>{
+    const id=await original(...args)
+    signal.resolve()
+    await weiter.promise
+    return id
+  }
+  const lauf=await starten()
+  assert.equal((await lauf.json()).aktiv.status,'startet')
+  await signal.promise
+  try {
+    assert.equal((await max(weg+'/einlass','POST')).status,409)
+    assert.equal((await max(weg+'/einlass','POST',undefined,ja)).status,200)
+    lk.anwesend(raum,1,2)
+    assert.equal((await max(pfad,'POST',{aktion:'verbunden'})).status,200)
+    const {aktiv}=await stand(kim)
+    assert.equal(aktiv.status,'startet')
+    assert.equal((await stoppen(aktiv.id,max)).status,403)
+    assert.equal((await stoppen(aktiv.id,kim)).status,200)
+  } finally { weiter.resolve() }
+  await aufnahmen.warten()
+  assert.ok((await zeile()).beteiligte.includes(2))
+  assert.equal((await stand(kim)).aktiv.status,'stoppt')
+  assert.ok([...lk.vorgaenge.values()][0].angehalten)
 })
 
 test('Eingeladene spielen die Aufnahme ab, andere nicht',async t=>{
   const {lk,kim,max,lea,pfad,stand,aufzeichnen,frei,pool}=await umgebung(t)
   const a=await aufzeichnen(),datei=pfad+'/'+a+'.mp4'
   assert.equal((await max(datei)).status,404)
-  assert.equal((await max(pfad,'POST',{aktion:'beenden',aufnahme:a})).status,200,'Alle Aufgezeichneten dürfen beenden')
+  assert.equal((await max(pfad,'POST',{aktion:'beenden',aufnahme:a})).status,403)
+  assert.equal((await kim(pfad,'POST',{aktion:'beenden',aufnahme:a})).status,200)
   assert.ok([...lk.vorgaenge.values()][0].angehalten)
-  assert.equal((await stand(kim)).aufnahmen[0].status,'verarbeitung')
+  assert.equal((await stand(kim)).aktiv.status,'stoppt')
   lk.abschliessen()
   await frei()
   const [e]=(await stand(max)).aufnahmen
@@ -151,36 +183,11 @@ test('Eingeladene spielen die Aufnahme ab, andere nicht',async t=>{
   assert.equal(lk.dateien.size,1)
 })
 
-test('Der Widerruf einer aufgezeichneten Person löscht Video und Text für alle',async t=>{
-  const {lk,kim,max,pfad,stand,zeile,fertig,frei,aufzeichnen}=await umgebung(t,async()=>beispieltext)
-  const a=await fertig(true)
-  assert.equal((await stand(max)).aufnahmen[0].inhalt.kurz,beispieltext.kurz)
-  assert.equal(lk.dateien.size,1,'Die Tondatei ist nach der Mitschrift gelöscht')
-  assert.equal((await max(pfad,'POST',{aktion:'loeschen',aufnahme:a})).status,200)
-  assert.equal(lk.dateien.size,0)
-  assert.equal((await zeile()).inhalt,null)
-  const [e]=(await stand(kim)).aufnahmen
-  assert.equal(e.status,'geloescht')
-  assert.ok(!e.inhalt && !e.abspielbar)
-  assert.equal((await kim(pfad+'/'+a+'.mp4')).status,404)
-  // Eine Löschung während der Verarbeitung wartet, bis LiveKit fertig ist.
-  const b=await aufzeichnen(true)
-  assert.equal((await kim(pfad,'POST',{aktion:'loeschen',aufnahme:b})).status,409)
-  await kim(pfad,'POST',{aktion:'beenden',aufnahme:b})
-  assert.equal((await max(pfad,'POST',{aktion:'loeschen',aufnahme:b})).status,200)
-  assert.equal((await zeile()).bereinigt,false)
-  lk.abschliessen()
-  assert.equal(lk.dateien.size,2)
-  await frei()
-  assert.equal(lk.dateien.size,0)
-  assert.equal((await zeile()).bereinigt,true)
-})
-
 test('Nach 30 Tagen verschwinden Datei und Eintrag, auch wenn der Speicher zunächst ausfällt',async t=>{
   const {lk,pool,zeile,fertig,frei}=await umgebung(t)
   await fertig()
   const z=await zeile()
-  assert.equal(Math.round((z.bis-z.angelegt)/86400000),30)
+  assert.equal(Math.round((z.bis-z.beginn)/86400000),30)
   await pool.query('UPDATE mitte.aufnahme SET bis=now()')
   const loeschen=lk.speicher.loeschen
   lk.speicher.loeschen=async()=>{throw Error('Speicher nicht erreichbar')}
@@ -192,54 +199,54 @@ test('Nach 30 Tagen verschwinden Datei und Eintrag, auch wenn der Speicher zunä
   assert.equal(lk.dateien.size,0)
 })
 
-test('Fehler beim Start und bei der KI bleiben begrenzt',async t=>{
-  let versuche=0
-  const {lk,kim,pool,pfad,raum,stand,zeile,fertig,frei}=await umgebung(t,async()=>{versuche++;throw Error('KI nicht erreichbar')})
-  await fertig(true)
-  for (let i=0;i<4;i++) {
-    await pool.query('UPDATE mitte.aufnahme SET ki_ab=now()')
-    await frei()
-  }
-  assert.equal(versuche,3)
-  assert.equal((await stand(kim)).aufnahmen[0].ki,'fehler')
-  assert.ok((await stand(kim)).aufnahmen[0].abspielbar)
-  assert.equal(lk.dateien.size,1)
-  lk.stoerung=true
-  lk.anwesend(raum,1)
-  const s=await (await kim(pfad,'POST',{aktion:'anfragen',ki:false})).json()
-  assert.equal(s.aktiv,null)
-  assert.equal(s.letzte.status,'fehlgeschlagen')
-  // Ein Neustart zwischen Start und Speichern lässt keine Aufnahme unbemerkt weiterlaufen.
-  lk.stoerung=false
-  await kim(pfad,'POST',{aktion:'anfragen',ki:false})
-  await pool.query("UPDATE mitte.aufnahme SET status='startet',bildspur=NULL,beginn=now()-interval '2 minutes' WHERE status='laeuft'")
-  await frei()
-  assert.ok([...lk.vorgaenge.values()].at(-1).angehalten)
-  assert.equal((await zeile()).status,'fehlgeschlagen')
-  assert.equal((await zeile()).bereinigt,false)
-  lk.abschliessen()
-  await frei()
-  assert.equal((await zeile()).bereinigt,true)
-  assert.equal(lk.dateien.size,1)
+test('Wer dabei war, kann die einzige Videodatei für alle löschen',async t=>{
+  const {lk,kim,max,pfad,stand,zeile,fertig}=await umgebung(t)
+  const a=await fertig()
+  assert.deepEqual([...lk.dateien.keys()],['aufnahmen/'+a+'.mp4'])
+  assert.equal((await max(pfad,'POST',{aktion:'loeschen',aufnahme:a})).status,200)
+  assert.equal(lk.dateien.size,0)
+  assert.ok((await zeile()).bereinigt)
+  const [e]=(await stand(kim)).aufnahmen
+  assert.equal(e.status,'geloescht')
+  assert.ok(!e.abspielbar)
+  assert.equal((await kim(pfad+'/'+a+'.mp4')).status,404)
 })
 
-test('Eingelassene Gäste stimmen zu, sehen keine Inhalte und können löschen',async t=>{
-  const {lk,pool,kim,id,pfad,raum,frei}=await umgebung(t,async()=>beispieltext)
-  const verwaltung=terminverwaltung(pool),termin=await verwaltung.raum(id)
-  const direkt=aufnahmen({pool,zugang:{...video,raumPraefix:'staging-'},termine:verwaltung,...lk})
-  const lea={id:3,name:'Lea'}
+test('Eine unterbrochene Startantwort gibt den Raum erst nach dem tatsächlichen Ende frei',async t=>{
+  const {lk,kim,raum,pool,stand,zeile,frei,starten,aufnahmen}=await umgebung(t)
+  lk.anwesend(raum,1)
+  const original=lk.dienst.starten
+  lk.dienst.starten=async(...args)=>{await original(...args);throw Error('Antwort verloren')}
+  await starten()
+  await aufnahmen.warten()
+  assert.equal((await stand(kim)).aktiv.status,'stoppt')
+  await pool.query("UPDATE mitte.aufnahme SET beginn=now()-interval '2 minutes'")
+  await frei()
+  assert.ok([...lk.vorgaenge.values()][0].angehalten)
+  assert.equal((await zeile()).status,'stoppt')
+  lk.abschliessen()
+  await frei()
+  assert.equal((await zeile()).status,'fehlgeschlagen')
+  assert.equal((await zeile()).bereinigt,true)
+  assert.equal(lk.dateien.size,0)
+})
+
+test('Eingelassene Gäste können starten und löschen, erhalten aber keine Wiedergabe',async t=>{
+  const {lk,pool,id,raum,frei,aufnahmen:direkt}=await umgebung(t)
+  const termin=await terminverwaltung(pool).raum(id)
+  const lea={id:3,name:'Lea'},befehl={aktion:'starten',vorher:null}
   lk.anwesend(raum,1,3)
-  const {aktiv}=await (await kim(pfad,'POST',{aktion:'anfragen',ki:true})).json()
-  await assert.rejects(direkt.einlassPruefen(id,3),{status:409})
-  await assert.rejects(direkt.bearbeiten(termin,lea,{aktion:'zustimmen',aufnahme:aktiv.id},false),{status:404})
-  await assert.rejects(direkt.bearbeiten(termin,{...lea,freigabe:1},{aktion:'zustimmen',aufnahme:aktiv.id},true),{status:400})
-  assert.equal((await direkt.bearbeiten(termin,lea,{aktion:'zustimmen',aufnahme:aktiv.id},true)).aktiv.status,'laeuft')
-  await direkt.einlassPruefen(id,3)
-  await kim(pfad,'POST',{aktion:'beenden',aufnahme:aktiv.id})
+  await assert.rejects(direkt.bearbeiten(termin,lea,befehl,false),{status:404})
+  await assert.rejects(direkt.bearbeiten(termin,{...lea,freigabe:1},befehl,true),{status:400})
+  const {aktiv}=await direkt.bearbeiten(termin,lea,befehl,true)
+  await direkt.warten()
+  assert.equal((await direkt.zeigen(termin,3,true)).aktiv.status,'laeuft')
+  await direkt.bearbeiten(termin,lea,{aktion:'beenden',aufnahme:aktiv.id},true)
   lk.abschliessen()
   await frei()
   const [a]=(await direkt.zeigen(termin,3,false)).aufnahmen
-  assert.deepEqual(Object.keys(a).sort(),['beginn','bis','dauer','id','loeschbar','status'])
+  assert.equal(a.loeschbar,true)
+  assert.equal(a.abspielbar,undefined)
   await assert.rejects(direkt.senden(termin,lea,aktiv.id,{headers:{}},{}),{status:404})
   await direkt.bearbeiten(termin,lea,{aktion:'loeschen',aufnahme:aktiv.id},false)
   assert.equal(lk.dateien.size,0)

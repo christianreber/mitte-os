@@ -28,7 +28,7 @@ import {raumaufnahme,gastaufnahmen} from './raumaufnahme.js'
     melden('')
     holen('zurueck').textContent='← Alle Termine'
     warten.hidden=false
-    void gastaufnahmen(pfad,headers,holen('gastaufnahmen'))
+    if (document.body.dataset.aufnahmen) void gastaufnahmen(pfad,headers,holen('gastaufnahmen'))
     addEventListener('pagehide',zurueckziehen,{once:true})
     return new Promise(resolve=>{
       let uhr
@@ -622,19 +622,14 @@ import {raumaufnahme,gastaufnahmen} from './raumaufnahme.js'
     aktualisieren()
     holen('einlass').textContent='Verbindung wird aufgebaut …'
     try {
-      // Bei einer Aufnahme zeigt der erste Klick den Hinweis, der zweite stimmt zu.
-      if (!await aufzeichnung.einlass()) {
-        if (ende) return
-        verbindung=false
-        return bereit()
-      }
+      if (document.body.dataset.aufnahmen) headers['X-Mitte-Aufnahme']='zugestimmt'
       const r=gast?null:await fetch(pfad+'/einlass',{method:'POST',headers})
       if (r && !r.ok) throw new Error()
       const {url,token}=gast?await empfang('beitreten'):await r.json()
       if (ende) return
       await raum.connect(url,token)
       if (ende) return raum.disconnect()
-      // Mikrofon und Kamera gehen erst auf Sendung, wenn die Zustimmung zu einer Aufnahme geprüft ist.
+      // Erst nach dem Abgleich dürfen die vorbereiteten Geräte senden.
       if (!await aufzeichnung.verbinden()) return
       einstieg.hidden=true
       document.body.classList.add('gespraech')
@@ -688,5 +683,6 @@ import {raumaufnahme,gastaufnahmen} from './raumaufnahme.js'
   }
   melden('')
   einstieg.hidden=false
+  await aufzeichnung.vorbereiten()
   bereit()
 })()

@@ -1,7 +1,3 @@
-const umfang=ki=>'Aufgezeichnet werden Ton, Kamerabilder, Namen und geteilte Bildschirme. Der Chat gehört nicht dazu.'+
-  (ki?' Mistral AI schreibt den Ton danach mit und fasst das Gespräch zusammen.':'')
-const rechte=tage=>'Alle Eingeladenen des Termins können die Aufnahme ansehen. Nach '+tage+' Tagen wird sie gelöscht. Wer zugestimmt hat, kann sie jederzeit beenden und für alle löschen.'
-
 async function abrufen(pfad,headers,befehl) {
   const r=await fetch(pfad+'/aufnahme',{headers:{...headers,...befehl && {'Content-Type':'application/json'}},
     ...befehl && {method:'POST',body:JSON.stringify(befehl)},signal:AbortSignal.timeout(15000)})
@@ -33,132 +29,147 @@ function fuellen(feld,titel,absaetze,tasten) {
   feld.hidden=false
 }
 
-// Der Dienst entscheidet über Zustimmung und Einlass. Diese Seite zeigt den Stand und fragt nach.
 export function raumaufnahme(raum,pfad,headers,{melden,beenden}) {
   const holen=id=>document.getElementById(id)
   const frage=holen('aufnahmefrage'),start=holen('aufzeichnen'),stopp=holen('aufnahmestopp')
-  const beitreten=holen('beitreten'),hinweis=holen('aufnahmehinweis')
-  let stand=null,verbunden=false,ende=false,aus=false,uhr,gezeigt,vorbereitet,verfolgt,abfrage=0
-  function schliessen() {
+  const beitreten=holen('beitreten'),hinweis=holen('aufnahmehinweis'),anzeige=holen('aufnahme')
+  const jetzt=holen('aufnahmestart'),aktiviert=!!document.body.dataset.aufnahmen
+  let stand,verbunden=false,ende=false,uhr,gezeigt=false,abfrage=0,sendet=false
+  const sichtbar=()=>!!stand?.aktiv || !!raum.isRecording
+
+  function ausblenden() {
+    const fokus=frage.contains(document.activeElement)
     frage.hidden=true
-    frage.replaceChildren()
-    gezeigt=vorbereitet=undefined
+    start.setAttribute('aria-expanded','false')
+    if (fokus && !start.hidden) start.focus({preventScroll:true})
   }
-  async function senden(befehl,fehler='Das hat nicht geklappt. Bitte versuche es erneut.') {
-    try {
-      const nr=++abfrage,neu=await abrufen(pfad,headers,befehl)
-      if (nr===abfrage) anwenden(neu)
-      return true
-    } catch {
-      if (!ende) melden(fehler)
-      await aktualisieren()
-      return false
-    }
-  }
-  function anfragen() {
-    const mit=ki=>()=>{
-      schliessen()
-      return senden({aktion:'anfragen',ki},'Die Aufnahme konnte nicht angefragt werden.')
-    }
-    vorbereitet=true
-    fuellen(frage,'Gespräch aufzeichnen?',['Die Aufnahme beginnt, sobald alle Anwesenden zugestimmt haben. Wer später kommt, stimmt vor dem Beitritt zu.',rechte(stand.tage)],[
-      ['Abbrechen',schliessen],
-      ...stand.ki?[['Mit KI-Zusammenfassung',mit(true)]]:[],
-      ['Zustimmung einholen',mit(false),true]
-    ])
-    frage.querySelector('.primaer').focus()
+  function fragen() {
+    gezeigt=true
+    frage.hidden=false
+    start.setAttribute('aria-expanded','true')
   }
   function anwenden(neu) {
-    if (ende) return
+    const bisher=stand?.aktiv
     stand=neu
-    const a=neu.aktiv,laeuft=a && a.status!=='angefragt'
-    if (!verbunden) return
-    // Ohne Zustimmung nimmt niemand an einem aufgezeichneten Gespräch teil.
-    if (laeuft && !a.zugestimmt) return beenden('Dieses Gespräch wird aufgezeichnet. Du kannst erneut beitreten, wenn du zustimmst.')
-    start.hidden=!neu.moeglich || !!a
-    stopp.hidden=!laeuft
-    holen('aufnahme').hidden=!laeuft && !raum.isRecording
-    if (a && verfolgt!==a.id) {
-      verfolgt=a.id
-      melden('')
-    }
-    if (!a && verfolgt) {
-      const ergebnis=neu.letzte?.id===verfolgt?neu.letzte.status:null
-      verfolgt=undefined
-      melden({abgelehnt:'Keine Aufnahme, Zustimmung fehlt',abgelaufen:'Keine Aufnahme, Zustimmung fehlt',
-        fehlgeschlagen:'Die Aufnahme ist fehlgeschlagen'}[ergebnis]??'Aufnahme beendet, bald im Termin zu sehen')
-    }
-    if (a?.status!=='angefragt') {
-      if (!vorbereitet || a) schliessen()
+    const a=neu.aktiv
+    if (!verbunden) {
+      hinweis.hidden=false
+      hinweis.querySelector('h2').textContent=a?'Dieses Gespräch wird aufgezeichnet':'Aufnahmen in diesem Gespräch'
       return
     }
-    const schluessel=a.id+a.zugestimmt
-    if (gezeigt===schluessel) return
-    schliessen()
-    gezeigt=schluessel
-    if (a.zugestimmt) return fuellen(frage,'Warten auf Zustimmung',['Die Aufnahme beginnt, sobald alle Anwesenden zugestimmt haben.'],
-      neu.moeglich?[['Anfrage zurückziehen',()=>senden({aktion:'beenden',aufnahme:a.id})]]:[])
-    fuellen(frage,'Darf dieses Gespräch aufgezeichnet werden?',[umfang(a.ki),rechte(neu.tage),
-      'Die Zustimmung ist freiwillig. Lehnst du ab, geht das Gespräch ohne Aufnahme weiter. Dein Name wird dabei nicht genannt.'],[
-      ['Ablehnen',()=>senden({aktion:'ablehnen',aufnahme:a.id})],
-      ['Zustimmen',()=>senden({aktion:'zustimmen',aufnahme:a.id}),true]
-    ])
+    anzeige.hidden=!sichtbar()
+    const beschriftung=a?.status==='stoppt'?'Aufnahme wird beendet …':a?.status==='startet'?'Aufnahme startet …':'Aufnahme läuft'
+    if (anzeige.title!==beschriftung) anzeige.title=anzeige.firstElementChild.textContent=beschriftung
+    anzeige.classList.toggle('wartet',!!a && a.status!=='laeuft')
+    stopp.hidden=!a?.eigene
+    if (a?.eigene) stopp.textContent=a.status==='stoppt'?'Wird gestoppt …':'Aufnahme stoppen'
+    stopp.disabled=sendet || a?.status==='stoppt'
+    start.hidden=!neu.moeglich || sichtbar()
+    if (start.hidden) {
+      gezeigt=true
+      ausblenden()
+    } else if (!gezeigt) fragen()
+    if (bisher && !a) melden(neu.letzte?.status==='fehlgeschlagen'?'Die Aufnahme ist fehlgeschlagen.':'Aufnahme beendet.')
+  }
+  function planen() {
+    clearTimeout(uhr)
+    if (!ende && aktiviert) uhr=setTimeout(aktualisieren,['startet','stoppt'].includes(stand?.aktiv?.status)?1000:10000)
   }
   async function aktualisieren() {
-    clearTimeout(uhr)
-    if (ende || aus) return
+    if (ende || !aktiviert || sendet) return
     const nr=++abfrage
     try {
       const neu=await abrufen(pfad,headers)
-      if (nr===abfrage) anwenden(neu)
-    } catch (fehler) {
-      // Direkte Anrufe und Dienste ohne Aufnahmespeicher kennen den Weg nicht.
-      if (fehler.status===404) aus=true
-      if (verbunden && raum.isRecording && !stand?.aktiv?.zugestimmt) return beenden('Dieses Gespräch wird aufgezeichnet. Deine Zustimmung ließ sich nicht prüfen.')
+      if (!ende && nr===abfrage) anwenden(neu)
+    } catch {
+      if (ende || nr!==abfrage) return
+      if (raum.isRecording) {
+        anzeige.hidden=false
+        start.hidden=true
+        ausblenden()
+      }
+      if (verbunden) melden('Aufnahmestatus wird erneut geprüft.')
     }
-    clearTimeout(uhr)
-    if (!ende && !aus && verbunden) uhr=setTimeout(aktualisieren,15000)
+    planen()
   }
-  start.onclick=()=>frage.hidden?anfragen():schliessen()
-  stopp.onclick=async()=>{
-    stopp.disabled=true
-    if (stand?.aktiv) await senden({aktion:'beenden',aufnahme:stand.aktiv.id},'Die Aufnahme konnte nicht beendet werden.')
-    stopp.disabled=false
+  async function senden(befehl) {
+    if (sendet || ende) return
+    sendet=true
+    ++abfrage
+    jetzt.disabled=stopp.disabled=true
+    try {
+      const neu=await abrufen(pfad,headers,befehl)
+      if (ende) return
+      sendet=false
+      anwenden(neu)
+    } catch {
+      if (ende) return
+      sendet=false
+      melden('Der Aufnahmestatus ist unklar. Bitte prüfe die Anzeige.')
+      await aktualisieren()
+    } finally {
+      sendet=false
+      jetzt.disabled=false
+      stopp.disabled=stand?.aktiv?.status==='stoppt'
+      planen()
+    }
+  }
+
+  holen('aufnahmeausblenden').onclick=holen('aufnahmespaeter').onclick=ausblenden
+  start.setAttribute('aria-controls',frage.id)
+  start.setAttribute('aria-expanded','false')
+  start.onclick=()=>{
+    if (!frage.hidden) return ausblenden()
+    fragen()
+    jetzt.focus({preventScroll:true})
+  }
+  frage.onkeydown=e=>{
+    if (e.key==='Escape') {
+      e.stopPropagation()
+      ausblenden()
+    }
+  }
+  jetzt.onclick=()=>senden({aktion:'starten',vorher:stand?.letzte?.id??null})
+  stopp.onclick=()=>{
+    if (stand?.aktiv?.eigene) void senden({aktion:'beenden',aufnahme:stand.aktiv.id})
   }
   const {RoomEvent}=window.LivekitClient
   raum.on(RoomEvent.DataReceived,(_daten,person,_art,thema)=>{
-    // Nur der Dienst sendet ohne Absender.
     if (!person && thema==='mitte.aufnahme') void aktualisieren()
   }).on(RoomEvent.RecordingStatusChanged,()=>{ if (verbunden) void aktualisieren() })
     .on(RoomEvent.Reconnected,()=>void aktualisieren())
   return {
-    laeuft:()=>!!stand?.aktiv && stand.aktiv.status!=='angefragt',
-    // Zeigt vor dem Beitritt, worauf man sich einlässt. Erst der zweite Klick stimmt genau dieser Aufnahme zu.
-    async einlass() {
+    laeuft:()=>!!stand?.aktiv,
+    async vorbereiten() {
+      if (!aktiviert) return
+      fuellen(hinweis,'Aufnahmen in diesem Gespräch',[
+        'Alle im Gespräch können eine Aufnahme starten. Mit dem Beitritt stimmst du der Aufnahme von Ton, Bild, Namen und Bildschirmfreigaben zu. Der Chat bleibt außen vor.',
+        'Die Eingeladenen können das Video 30 Tage ansehen. Nur wer startet, kann stoppen. Wer dabei war, kann das Video für alle löschen.'
+      ],[])
+      beitreten.textContent='Zustimmen und beitreten'
+      beitreten.setAttribute('aria-describedby',hinweis.id)
       await aktualisieren()
-      const a=stand?.aktiv
-      if (aus || !a || a.zugestimmt) return true
-      if (gezeigt!==a.id) {
-        gezeigt=a.id
-        fuellen(hinweis,a.status==='angefragt'?'Dieses Gespräch soll aufgezeichnet werden':'Dieses Gespräch wird aufgezeichnet',
-          [umfang(a.ki),rechte(stand.tage),'Ohne Zustimmung kannst du gerade nicht beitreten.'],[])
-        beitreten.textContent='Zustimmen und beitreten'
-        return false
-      }
-      return await senden({aktion:'zustimmen',aufnahme:a.id}) && (!stand.aktiv || stand.aktiv.zugestimmt)
     },
     async verbinden() {
-      verbunden=true
-      gezeigt=undefined
-      hinweis.hidden=true
-      await aktualisieren()
-      return !ende
+      if (!aktiviert) return true
+      clearTimeout(uhr)
+      ++abfrage
+      try {
+        const neu=await abrufen(pfad,headers,{aktion:'verbunden'})
+        if (ende) return false
+        verbunden=true
+        anwenden(neu)
+        planen()
+        return true
+      } catch {
+        beenden('Der Aufnahmestatus ließ sich nicht prüfen. Bitte tritt erneut bei.')
+        return false
+      }
     },
     beenden() {
       ende=true
       clearTimeout(uhr)
-      schliessen()
-      hinweis.hidden=start.hidden=stopp.hidden=true
+      hinweis.hidden=frage.hidden=start.hidden=stopp.hidden=anzeige.hidden=true
     }
   }
 }
@@ -169,7 +180,7 @@ export async function gastaufnahmen(pfad,headers,feld) {
     const eigene=stand.aufnahmen.filter(a=>a.loeschbar)
     feld.hidden=!eigene.length
     if (!eigene.length) return feld.replaceChildren()
-    fuellen(feld,'Du bist in einer Aufnahme zu hören',['Du kannst deine Zustimmung widerrufen. Die Aufnahme und ihre Zusammenfassung werden dann für alle gelöscht.'],
+    fuellen(feld,'Du bist in einer Aufnahme zu hören',['Du kannst deine Zustimmung widerrufen. Das Video wird dann für alle gelöscht.'],
       eigene.map(a=>['Aufnahme vom '+new Date(a.beginn).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'})+' löschen',async()=>{
         try { await zeichnen(await abrufen(pfad,headers,{aktion:'loeschen',aufnahme:a.id})) }
         catch { feld.querySelector('p').textContent='Das Löschen hat nicht geklappt. Bitte versuche es erneut.' }
