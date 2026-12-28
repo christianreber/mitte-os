@@ -1,5 +1,6 @@
 const {resolve} = require('node:path')
 const {pruefen} = require('../apple-profil.cjs')
+const {pfade} = require('../webziele.mjs')
 
 // Getrennt von den lokalen Anmeldetests. Nur die beiden öffentlichen Dateien abrufen.
 async function abgleichen() {
@@ -10,9 +11,12 @@ async function abgleichen() {
     'https://app-site-association.cdn-apple.com/a/v1/mitte.de']) {
     const antwort = await fetch(adresse, {redirect: 'error', signal: AbortSignal.timeout(15000)})
     const json = antwort.status === 200 && /^application\/json(?:;|$)/i.test(antwort.headers.get('content-type'))
-    const apps = json && (await antwort.json()).webcredentials?.apps
-    if (!Array.isArray(apps) || !apps.includes(kennung)) {
-      throw new Error('Die Passkey-Zuordnung für die signierte App fehlt auf ' + adresse + ' (HTTP ' + antwort.status + ').')
+    const daten = json && await antwort.json()
+    const apps = daten?.webcredentials?.apps
+    const links = daten?.applinks?.details?.find(d => d.appIDs?.includes(kennung))
+    if (!Array.isArray(apps) || !apps.includes(kennung) ||
+        !pfade.every(pfad => links?.components?.some(e => e['/'] === pfad && !e.exclude))) {
+      throw new Error('Die Zuordnung für Passkeys oder Weblinks fehlt auf ' + adresse + ' (HTTP ' + antwort.status + ').')
     }
     console.log(new URL(adresse).host + ' bestätigt die Zuordnung der signierten App.')
   }

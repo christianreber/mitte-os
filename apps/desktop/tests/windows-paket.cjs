@@ -106,6 +106,8 @@ async function pruefen(chip) {
       lesen(join(test, 'resources/app-update.yml')).toString(), chip, process.env.MITTE_WINDOWS_HERAUSGEBER?.trim())
     const dateien = listPackage(inhalt).map(p => p.replaceAll('\\', '/').slice(1))
     assert.equal(dateien.includes('windows-beta.cjs'), beta)
+    assert.equal(existsSync(join(test, 'resources/Weblinks.appx')), signiert)
+    assert.ok(dateien.includes('webziele.mjs'))
     for (const datei of ['hauptprozess.cjs', 'windows.cjs', 'profil.cjs', 'arbeitsbereich.cjs', 'fenster.js', 'node_modules/electron-updater/package.json']) {
       assert.ok(dateien.includes(datei), datei)
     }

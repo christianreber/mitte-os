@@ -41,6 +41,33 @@ test('Direktlinks bleiben im eigenen Arbeitsbereich', () => {
   }
 })
 
+test('Externe Weblinks führen nur zu Inhalten und behalten den Sprung zum Kommentar', () => {
+  const {browserziel} = require('../webziele.mjs')
+  const lokal = 'http://127.0.0.1:4343'
+  const id = '04abcde0-1234-41bc-beef-001122334456'
+  const raum = ort + '/os/konferenz/' + id
+  assert.equal(browserziel(raum + '?token=privat#browser'), ort + '/os/im-browser/konferenz/' + id)
+  assert.equal(direktlink(browserziel(raum), ort), undefined)
+  assert.equal(browserziel('https://example.org/'), 'https://example.org/')
+  for (const basis of ['https://mitte.de', 'mitte://web']) {
+    for (const pfad of ['/os/termine/' + id, '/os/konferenz/' + id, '/os/frage/' + id + '?kommentar=2',
+      '/os/aufgabe/' + id, '/os/wissen/' + id + '/kommentare?kommentar=8', '/os/nachrichten?nachricht=' + id]) {
+      assert.equal(direktlink(basis + pfad, lokal), lokal + pfad)
+    }
+    assert.equal(direktlink(basis + '/os/frage/a?token=beispiel&kommentar=4#privat', ort), ort + '/os/frage/a?kommentar=4')
+    assert.equal(direktlink(basis + '/os/konferenz/' + id + '?token=test#browser', ort), ort + '/os/konferenz/' + id)
+    for (const weg of ['/', '/anmelden', '/os/download/mac', '/os/verbinden/test', '/os/im-browser/konferenz/' + id,
+      '/os/konferenz/neu', '/os/frage/a%2fb', '/os/frage/a%5cb', '/os/frage/%2e%2e/aufgaben', '/os/frage/a/../b',
+      '/os/frage/x\\y', '/os/frage/a\n', '/os/konto', '/os/mcp', '/os/aufgabe/' + 'a'.repeat(4096)]) {
+      assert.equal(direktlink(basis + weg, ort), undefined, weg)
+    }
+  }
+  for (const adresse of ['http://mitte.de','https://staging.mitte.de','https://x@mitte.de','https://mitte.de.example.org',
+    'https://mitte.de:1234','https://mitte.de@fremd.de','file://mitte.de','https://MITTE.de.evil']) {
+    assert.equal(direktlink(adresse + '/os/frage/a', ort), undefined)
+  }
+})
+
 test('Erst nach dem vollständigen Download ist ein einziger Neustart möglich', () => {
   const dienst = new EventEmitter()
   let pruefungen = 0, neustarts = 0, zustand

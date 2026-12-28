@@ -135,6 +135,8 @@ Die [Betriebsanleitung](dokumentation/staging.md) beschreibt Einrichtung, Mailve
 
 ## Vorschau lokal ausprobieren
 
+Für v0.5 bereiten wir [Weblinks für die Desktop-Apps](dokumentation/freigabe.md#weblinks-für-die-desktop-apps) vor. Ein Klick in Mail oder Kalender soll nach der Anmeldung den verlinkten Inhalt öffnen. Die lokale Prüfung simuliert die Übergabe durch das Betriebssystem. Die öffentliche Zuordnung und die signierten Pakete werden getrennt freigegeben.
+
 Für die Roadmap mit erfundenen Aufgaben und Releases nutze `MITTE_WEBSITE="$PWD/quellen/mitte.de/website" node tests/roadmap-vorschau.mjs`. Melde dich auf der [lokalen Roadmap](http://127.0.0.1:4314/os/aufgaben/roadmap) als Verwaltung mit `kim@example.org` oder als Mitglied mit `max@example.org` an. Beide verwenden das lokale Testpasswort `Mitte-Roadmap-2026!`. Die Daten bleiben im Arbeitsspeicher.
 
 1. Öffne den Projektordner in einem Terminal mit Node.js ab Version 24 und installiere die Pakete mit `npm ci`.

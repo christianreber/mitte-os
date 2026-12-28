@@ -231,6 +231,9 @@ export function lokalerDienst(datei,website=nachbarseite) {
     try {
       const url=new URL(anfrage.url,'http://'+host)
       const pfad=url.pathname
+      if (['GET','HEAD'].includes(anfrage.method) && /^\/os\/im-browser\/konferenz\/[a-f0-9-]{36}$/.test(pfad)) {
+        return weiter('/os/konferenz/'+pfad.split('/').at(-1))
+      }
       if (pfad.startsWith('/os/download/')) return download(pfad,anfrage.method,antwort)
       if (pfad==='/updates/stand.json') {
         return ['GET','HEAD'].includes(anfrage.method)?json(oeffentlicheUpdates()):senden(405)

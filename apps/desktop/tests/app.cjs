@@ -77,6 +77,17 @@ async function pruefen() {
   }
   const webseite = code => bis(() => inhalt(code), code)
   const webfenster = () => programm.windows().find(f => f.url().startsWith(ort))
+  const mitWeblinks = existsSync(join(pfad, 'webziele.mjs'))
+  const weblink = weg => programm.evaluate(({app}, weg) => {
+    if (process.platform === 'win32') {
+      app.emit('second-instance', {}, [process.execPath, '--', 'mitte://web' + weg])
+    } else {
+      const typ = 'NSUserActivityTypeBrowsingWeb'
+      const ereignis = {preventDefault() {}}
+      app.emit('will-continue-activity', ereignis, typ)
+      app.emit('continue-activity', ereignis, typ, {}, {webpageURL: 'https://mitte.de' + weg})
+    }
+  }, weg)
   const symbolBild = nummer => bis(() => programm.evaluate((_e, name) =>
     globalThis.symbolDatei === name, nummer + (windows ? '.ico' : '.png')), 'Vorschau des Symbols')
   const bild = async (name, seite = fenster) => {
@@ -179,6 +190,7 @@ async function pruefen() {
     }
     await fenster.locator('.motive label').nth(3).click()
     if (!alt) await symbolBild(5)
+    if (mitWeblinks) await weblink('/os/fragen')
     await fenster.locator('[type=submit]').click()
     await webseite('document.querySelector("[name=mail]") !== null')
     await anfang()
@@ -206,6 +218,10 @@ async function pruefen() {
     }
     await webseite('!!document.querySelector("#navigation .zahl.nachrichten")')
     await anfang()
+    if (mitWeblinks) {
+      assert.equal(await inhalt('location.pathname'), '/os/fragen')
+      console.log('Weblink über die Symbolwahl und Anmeldung hinweg erhalten.')
+    }
     if (!vorab) {
       assert.equal(await inhalt('document.querySelector("#profilmenue [data-aktion=info]").textContent.trim()'), 'Über Mitte')
       assert.equal(await inhalt('document.querySelector(\'#navigation a[href="/os/neuigkeiten"]\').textContent.trim()'), 'Neu in Mitte')
@@ -377,6 +393,12 @@ async function pruefen() {
       await programm.evaluate(({BrowserWindow}, lage) => BrowserWindow.getAllWindows()[0].setBounds(lage), anfangslage)
     }
     await anfang()
+    if (mitWeblinks) {
+      await weblink('/os/termine')
+      await webseite('location.pathname === "/os/termine" && !!document.querySelector("#navigation")')
+      await weblink('/os/verbindungen')
+      assert.equal(await inhalt('location.pathname'), '/os/termine')
+    }
     await programm.evaluate(({app}) => {
       if (process.platform === 'win32') app.emit('second-instance', {}, [process.execPath, '--', 'mitte://os/aufgaben'])
       else app.emit('open-url', {preventDefault() {}}, 'mitte://os/aufgaben')

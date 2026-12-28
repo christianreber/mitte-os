@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3"
+  xmlns:desktop2="http://schemas.microsoft.com/appx/manifest/desktop/windows10/2"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  IgnorableNamespaces="uap uap3 desktop2 rescap">
+  <Identity Name="Mitte.Weblinks" Publisher="{HERAUSGEBER}" Version="{VERSION}" ProcessorArchitecture="neutral"/>
+  <Properties>
+    <DisplayName>Mitte – Weblinks</DisplayName>
+    <PublisherDisplayName>Mitte</PublisherDisplayName>
+    <Logo>Symbol50.png</Logo>
+  </Properties>
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0"/>
+  </Dependencies>
+  <Resources><Resource Language="de-de"/></Resources>
+  <Applications>
+    <Application Id="Mitte" Executable="Weblink.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements DisplayName="Mitte" Description="Links zu MITTE OS öffnen"
+        AppListEntry="none" BackgroundColor="#FAF7EF" Square150x150Logo="Symbol150.png" Square44x44Logo="Symbol44.png"/>
+      <Extensions>
+        <uap3:Extension Category="windows.appUriHandler">
+          <uap3:AppUriHandler desktop2:Parameters="&quot;%1&quot;">
+            <uap3:Host Name="mitte.de"/>
+          </uap3:AppUriHandler>
+        </uap3:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+  <Capabilities><rescap:Capability Name="runFullTrust"/></Capabilities>
+</Package>

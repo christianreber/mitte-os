@@ -8,7 +8,7 @@ const appId = 'de.mitte.os'
 const app = 'com.apple.application-identifier'
 const team = 'com.apple.developer.team-identifier'
 const domains = 'com.apple.developer.associated-domains'
-const zuordnung = 'webcredentials:mitte.de'
+const zuordnungen = ['webcredentials:mitte.de', 'applinks:mitte.de']
 
 function geeignet(profil) {
   const rechte = profil.Entitlements
@@ -16,7 +16,7 @@ function geeignet(profil) {
   return Array.isArray(profil.Platform) && profil.Platform.includes('OSX') && profil.ProvisionsAllDevices === true &&
     profil.ExpirationDate > new Date() && /^[A-Z0-9]{10}$/.test(rechte?.[team]) &&
     rechte[app] === rechte[team] + '.' + appId &&
-    (erlaubt === '*' || (Array.isArray(erlaubt) && (erlaubt.includes('*') || erlaubt.includes(zuordnung))))
+    (erlaubt === '*' || (Array.isArray(erlaubt) && (erlaubt.includes('*') || zuordnungen.every(w => erlaubt.includes(w)))))
 }
 
 function lesen(datei) {
@@ -49,10 +49,11 @@ function auswaehlen() {
 function einbinden(auftrag, ausgabe) {
   const {datei, profil} = auswaehlen()
   const mac = auftrag.config.mac
+  mac.extendInfo.NSUserActivityTypes = ['NSUserActivityTypeBrowsingWeb']
   const rechte = plist.parse(readFileSync(mac.entitlements, 'utf8'))
   rechte[app] = profil.Entitlements[app]
   rechte[team] = profil.Entitlements[team]
-  rechte[domains] = [zuordnung]
+  rechte[domains] = zuordnungen
   mkdirSync(join(ausgabe, 'Werkzeug'), {recursive: true})
   mac.entitlements = join(ausgabe, 'Werkzeug', 'Mitte.plist')
   writeFileSync(mac.entitlements, plist.build(rechte))
@@ -64,8 +65,9 @@ function pruefen(programm) {
   const signatur = execFileSync('/usr/bin/codesign', ['-d', '--entitlements', ':-', programm], {stdio: 'pipe'})
   const rechte = plist.parse(signatur.toString())
   if (!geeignet(profil) || rechte[app] !== profil.Entitlements[app] || rechte[team] !== profil.Entitlements[team] ||
-      !Array.isArray(rechte[domains]) || rechte[domains].length !== 1 || rechte[domains][0] !== zuordnung) {
-    throw new Error('Apple-Profil, Signatur und Passkey-Domain stimmen nicht überein.')
+      !Array.isArray(rechte[domains]) || rechte[domains].length !== zuordnungen.length ||
+      !zuordnungen.every(w => rechte[domains].includes(w))) {
+    throw new Error('Apple-Profil, Signatur und Domains für Passkeys und Links stimmen nicht überein.')
   }
   return rechte[app]
 }

@@ -49,6 +49,7 @@ async function pruefen(architektur) {
     assert.equal(feld('CFBundleExecutable'), 'Mitte')
     assert.equal(feld('CFBundleIdentifier'), 'de.mitte.os')
     assert.equal(feld('CFBundleURLTypes.0.CFBundleURLSchemes.0'), 'mitte')
+    assert.equal(feld('NSUserActivityTypes.0'), 'NSUserActivityTypeBrowsingWeb')
     assert.equal(befehl('lipo', '-archs', join(app, 'Contents/MacOS/Mitte')), architektur === 'arm64' ? 'arm64' : 'x86_64')
     const helfer = join(app, 'Contents/MacOS/Mitte-Symbol')
     assert.equal(befehl('lipo', '-archs', helfer), architektur === 'arm64' ? 'arm64' : 'x86_64')

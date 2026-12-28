@@ -40,6 +40,10 @@ test('Staging trennt Termine und Video vom allgemeinen Stand und von nicht einge
   const antworten=await Promise.all([kim(pfad,'POST',neu),kim(pfad,'POST',neu)])
   for (const r of antworten) assert.equal(r.status,200)
   const weg=pfad+'/'+neu.vorgang,raum='/os/konferenz/'+neu.vorgang
+  const imBrowser=await browser()('/os/im-browser/konferenz/'+neu.vorgang+'?weiter=https://example.org')
+  assert.equal(imBrowser.status,303)
+  assert.equal(imBrowser.headers.get('location'),raum)
+  assert.equal((await browser()(raum)).headers.get('location'),'/anmelden?weiter='+encodeURIComponent(raum))
   const liste=await (await max(pfad)).json()
   assert.equal(liste.length,1)
   assert.equal(liste[0].teilnehmerMails,undefined)

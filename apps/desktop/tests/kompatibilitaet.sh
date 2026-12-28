@@ -27,6 +27,7 @@ if [[ "$(node -p 'process.platform')" == win32 ]]; then
     node --test tests/speicher.test.mjs tests/mcp.test.mjs tests/mcp.staging.mjs tests/mcp-zugang.staging.mjs
   )
   npm run symbole:windows
+  node windows-weblinks.cjs
 else
   initdb -A trust --encoding=UTF8 --locale=C >"$ordner/einrichtung"
   pg_ctl -l "$ordner/datenbank.log" -o "-h '' -k $MITTE_TEST_SOCKET -p $MITTE_TEST_PORT" start

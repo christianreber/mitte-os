@@ -123,6 +123,10 @@ export function dienst({pool,weiterleitung,postschluessel,terminschluessel,anbie
         return antwort(200,process.env.RENDER_GIT_COMMIT || 'lokal')
       }
       if (sicher) pruefe(headers.host===new URL(ursprung).host,403)
+      // Dieser Einstieg bleibt auch mit installierter App im Browser. Der Raum prüft den Zugang.
+      if (lesenAnfrage && /^\/os\/im-browser\/konferenz\/[a-f0-9-]{36}$/.test(pfad)) {
+        return weiter('/os/konferenz/'+pfad.split('/').at(-1))
+      }
       if (pfad.startsWith('/os/download/')) return download(pfad,method,res)
       if (pfad==='/updates/stand.json') {
         pruefe(lesenAnfrage,405)

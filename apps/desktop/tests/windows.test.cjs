@@ -137,6 +137,17 @@ test('Windows akzeptiert beim Kaltstart und bei zweiter Instanz nur interne Dire
     assert.equal(startadresse([exe, '--', url], basis), undefined)
   }
   assert.equal(startadresse([ziel], basis), undefined)
+  assert.equal(startadresse([exe, '--', 'mitte://web/os/frage/abc?kommentar=3'], basis), basis + '/os/frage/abc?kommentar=3')
+  assert.equal(startadresse([exe, '--', 'mitte://web/os/verbindungen'], basis), undefined)
+})
+
+test('Nur mitte.de ist im Windows-Linkpaket registriert', () => {
+  const {manifest} = require('../windows-weblinks.cjs')
+  const xml = manifest('CN=A & B, O="Test"')
+  assert.ok(xml.includes('Publisher="CN=A &amp; B, O=&quot;Test&quot;"'))
+  assert.ok(xml.includes('Category="windows.appUriHandler"'))
+  assert.deepEqual(xml.match(/<uap3:Host [^>]+>/g), ['<uap3:Host Name="mitte.de"/>'])
+  assert.throws(() => manifest(''))
 })
 
 test('Nur eigene vorhandene Windows-Verknüpfungen übernehmen die Auswahl, auch bei erneutem Start', () => {

@@ -6,4 +6,4 @@ const electronFuses = {
   enableNodeCliInspectArguments: false, onlyLoadAppFromAsar: true,
   enableEmbeddedAsarIntegrityValidation: true, grantFileProtocolExtraPrivileges: false
 }
-module.exports = {dateien, electronFuses}
+module.exports = {dateien: [...dateien, 'webziele.mjs'], electronFuses}

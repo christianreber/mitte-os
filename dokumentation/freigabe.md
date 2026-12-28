@@ -50,6 +50,15 @@ Die Tabellen gehören der Rolle `postgres`. Der Zugang hat deshalb volle Rechte 
 
 Die lokale Vorschau benötigt keine neue Datenbanktabelle. Vor der Freigabe den privaten Speicher für `application/pdf` prüfen. Bei deaktivierter automatischer Einrichtung muss das Format vor dem Start freigeschaltet sein. Die [Virenprüfung](virenpruefung.md) für beide Dienste getrennt einrichten und mit erfundenen Daten nachweisen. Den Datenschutzhinweis zu AWS ohne Opt-out und zur standardmäßig sichtbaren Anwesenheit prüfen. Die Online-Liste gilt pro Serverprozess.
 
+## Weblinks für die Desktop-Apps
+
+Für MIT-133 in v0.5 brauchen die [Mac-App](../apps/macos/README.md) und die [Windows-App](../apps/windows/README.md) neue signierte Pakete und die Zuordnung der Domain. Die lokale Prüfung in `apps/desktop` mit `npm test` und `npm run test:app` simuliert die Betriebssystemereignisse. Sie verändert die öffentliche Zuordnung nicht.
+
+1. Zuerst den Webdienst mit dem festen Browserweg für Video prüfen. `/os/im-browser/konferenz/<id>` führt ausschließlich zum gleichnamigen Raum. Der Dienst prüft dort wie bisher Anmeldung und Einlass. Das eigene Anruffenster braucht zusätzlich MIT-132.
+2. Beide Pakete separat prüfen. Beim Freigeben den [Cloudflare Worker](../apps/macos/zuordnung.mjs) mit der [Liste der Inhaltsseiten](../apps/desktop/webziele.mjs) bündeln. Nur die genauen Routen `mitte.de/.well-known/apple-app-site-association` und `mitte.de/.well-known/windows-app-web-link` zuordnen. Die öffentliche Apple-Kennung und die Passkeys erhalten. Für Windows die geprüfte Paketfamilie aus dem Testkonto als `MITTE_WINDOWS_PAKETFAMILIE` eintragen. Beide Antworten müssen ohne Weiterleitung und ohne Sitzung als JSON erreichbar sein.
+3. Nach Aktualisierung der Systemzwischenspeicher auf beiden Plattformen bei geschlossener und laufender App testen. Aus Mail einen Diskussionskommentar und aus dem Kalender einen Termin und einen Videoraum öffnen. Anmeldung mit zweitem Faktor, fehlende Rechte, Browserwahl und Deinstallation prüfen. Je nach Quellprogramm und Systemeinstellung kann der Link im Browser bleiben. Ein Test durch Eingabe in die Adresszeile reicht nicht aus.
+4. Bei Problemen die bisherigen Zuordnungen wiederherstellen und die App-Auslieferung anhalten. Die Apple-Zuordnung für Passkeys und den Browserweg für bereits installierte Apps erhalten. Erst nach Prüfung der ausgelieferten Pakete den Artikel „Infrastruktur von MITTE“ und die öffentliche Anleitung aktualisieren.
+
 ## Veröffentlichung
 
 Vor jedem offiziellen Release in [GitHub Actions](https://github.com/christianreber/mitte-os/actions/workflows/pruefen.yml) „Run workflow“ für `main` starten. Erst nach dem vollständigen Erfolg im aktuellen, sauberen Arbeitsverzeichnis mit allen Versionsmarkierungen `node .github/pruefumfang.mjs --freigabe` ausführen. Dafür muss die GitHub-Kommandozeile angemeldet sein. Den ausgegebenen Link zum Prüflauf festhalten. Nur diesen Stand innerhalb von 24 Stunden freigeben. Bei Fehlern oder einem neuen Stand die Freigabe zurückstellen und erneut prüfen.

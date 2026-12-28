@@ -1,4 +1,4 @@
-const {app, BrowserWindow, WebContentsView, screen, ipcMain, Notification, shell, autoUpdater, powerMonitor, protocol, dialog} = require('electron')
+const {app, BrowserWindow, WebContentsView, screen, ipcMain, Notification, shell: system, autoUpdater, powerMonitor, protocol, dialog} = require('electron')
 const {existsSync, readFileSync, writeFileSync, renameSync, rmSync} = require('node:fs')
 const {join} = require('node:path')
 const {readFile} = require('node:fs/promises')
@@ -9,14 +9,17 @@ const {zentriert} = require('./fenstergroesse.cjs')
 const {menue} = require('./menue.cjs')
 const {zuruecksetzen: profilLeeren} = require('./profil.cjs')
 const {mitteVersion, windowsUpdates} = require('./package.json')
+const {browserziel} = require('./webziele.mjs')
 const windows = process.platform === 'win32' ? require('./windows.cjs') : null
 const mac = process.platform === 'darwin' ? require('./profil-mac.cjs') : null
 
 const ort = ursprung(app.isPackaged, process.env.MITTE_TEST_ORT)
+// Alle Browseraufrufe dieses Fensters benutzen denselben Ausweg aus der App.
+const shell = {openExternal: url => system.openExternal(browserziel(url))}
 const rahmen = 'mitte-app://lokal/fenster.html'
 protocol.registerSchemesAsPrivileged([{scheme: 'mitte-app', privileges: {standard: true, secure: true}}])
 const gueltig = wert => typeof wert === 'string' && /^[2-6]$/.test(wert)
-let startziel = windows?.startadresse(process.argv, ort) || ort + '/os/', aufrufen
+let startziel = ort + '/os/', aufrufen
 
 windows?.registrieren(app)
 
@@ -36,19 +39,42 @@ if (process.platform === 'darwin' && app.isPackaged) {
 app.enableSandbox()
 // macOS zeigt die Auswahl der aktivierten Passwortmanager für mitte.de.
 if (process.platform === 'darwin') app.configureWebAuthn({platformPasskeys: true})
-app.on('open-url', (ereignis, adresse) => {
-  ereignis.preventDefault()
-  const ziel = direktlink(adresse, ort)
+function uebernehmen(ziel) {
   if (!ziel) return
+  // Solange das Paket noch kein Anruffenster enthält, den Raum im Browser öffnen.
+  if (ziel.startsWith(ort + '/os/konferenz/') && !existsSync(join(__dirname, 'anruffenster.cjs'))) {
+    const url = new URL(ziel)
+    if (/^\/os\/konferenz\/[a-f0-9-]{36}$/.test(url.pathname)) {
+      app.whenReady().then(() => shell.openExternal(ort + url.pathname))
+        .catch(() => dialog.showErrorBox('Mitte', 'Der Browser konnte nicht geöffnet werden.'))
+    }
+    return
+  }
   if (aufrufen) aufrufen(ziel)
   else startziel = ziel
+}
+app.on('open-url', (ereignis, adresse) => {
+  ereignis.preventDefault()
+  uebernehmen(direktlink(adresse, ort))
+})
+// macOS übergibt normale Weblinks auch schon während des Programmstarts.
+app.on('will-continue-activity', (ereignis, typ) => {
+  if (typ === 'NSUserActivityTypeBrowsingWeb') ereignis.preventDefault()
+})
+app.on('continue-activity', (ereignis, typ, _daten, details) => {
+  if (typ !== 'NSUserActivityTypeBrowsingWeb' || !details?.webpageURL?.startsWith('https:')) return
+  const ziel = direktlink(details.webpageURL, ort)
+  if (!ziel) return
+  ereignis.preventDefault()
+  uebernehmen(ziel)
 })
 if (!app.requestSingleInstanceLock()) app.quit()
 else {
+  if (windows) uebernehmen(windows.startadresse(process.argv, ort))
   app.on('second-instance', (_e, argumente) => {
     const ziel = windows?.startadresse(argumente, ort)
-    if (aufrufen) aufrufen(ziel)
-    else if (ziel) startziel = ziel
+    if (ziel) uebernehmen(ziel)
+    else if (aufrufen) aufrufen()
   })
   app.whenReady().then(start)
 }

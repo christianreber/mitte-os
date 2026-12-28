@@ -36,7 +36,7 @@ Die Mitteilung nennt nur die Anzahl neuer Nachrichten. Ein Klick öffnet das zug
 
 Weboberfläche und Server ermitteln ungelesene Nachrichten mit [denselben Regeln](../web/lesestand.js). Im sichtbaren Fenster verwendet die App den vorhandenen Abgleich der Weboberfläche. Im Hintergrund liefert `/api/stand?posteingang=1` nur die Kontokennung, Kennungen und Ziele ungelesener Nachrichten sowie Versionsstände. Die bisherige Anfrage ohne diesen Parameter funktioniert für installierte ältere Versionen weiter. Ein ausgeblendetes Fenster prüft nach drei Sekunden und danach alle zehn Sekunden den Lesestand, ohne die Sitzung zu verlängern. Beim Abmelden werden der Zähler und die für Mitteilungen gemerkten Nachrichtenkennungen gelöscht.
 
-Direktlinks wie `mitte://os/aufgaben` öffnen die passende Seite in der installierten App. Bei abgelaufener Sitzung gilt der vorhandene Anmeldeablauf. Gewöhnliche HTTPS-Links von außerhalb öffnen sich weiterhin im Browser.
+Direktlinks wie `mitte://os/aufgaben` öffnen die passende Seite in der installierten App. Für v0.5 sind zusätzlich [Weblinks](../../dokumentation/freigabe.md#weblinks-für-die-desktop-apps) von `https://mitte.de` vorgesehen. Nach der Zuordnung öffnet ein Link aus Mail zum Beispiel die Diskussion mit der verlinkten Antwort. Bei abgelaufener Sitzung fragt die App davor nach der Anmeldung. Die Browserwahl des Systems bleibt erhalten.
 
 ## Mit Passkey anmelden
 
@@ -50,9 +50,9 @@ Die [bestehende Passkey-Anmeldung](../../dokumentation/passkeys.md) prüft den N
 
 Die Apple-Kennung `de.mitte.os` braucht die [Berechtigung für zugeordnete Domains](https://developer.apple.com/documentation/xcode/supporting-associated-domains). Für ein Installationspaket außerhalb des App Store ist ein [Developer-ID-Profil](https://developer.apple.com/help/account/certificates/create-developer-id-certificates/) mit dieser Berechtigung erforderlich. Xcode legt es beim Export mit automatischer Signierung ab. Der Paketbau sucht es im Profilordner von Xcode. Mit `MITTE_MAC_PROFIL` kannst du stattdessen den absoluten Pfad zu einer passenden Datei mit der Endung `.provisionprofile` setzen. Profile bleiben außerhalb des Repositorys.
 
-Nur das Hauptprogramm erhält die Kennungen aus dem Profil und die Berechtigung `webcredentials:mitte.de`. Die Hilfsprogramme behalten ihre bisherigen Rechte. Der Paketbau prüft die Signatur und das eingebettete Profil. Das Profil für die Beglaubigung mit `notarytool` ist davon unabhängig.
+Nur das Hauptprogramm erhält die Kennungen aus dem Profil und die Berechtigungen `webcredentials:mitte.de` für Passkeys und `applinks:mitte.de` für Weblinks. Die Hilfsprogramme behalten ihre bisherigen Rechte. Der Paketbau prüft die Signatur und das eingebettete Profil. Das Profil für die Beglaubigung mit `notarytool` ist davon unabhängig.
 
-Die [öffentliche Zuordnungsdatei](https://mitte.de/.well-known/apple-app-site-association) wird vom Cloudflare Worker `mitte-mac-zuordnung` aus [zuordnung.mjs](zuordnung.mjs) ausgeliefert. Die Route gilt nur für die genaue HTTPS-Adresse dieser Datei. Die Textvariable `MITTE_MAC_KENNUNG` enthält den öffentlichen Wert von `com.apple.application-identifier` aus der signierten App. Bei einer Änderung der Kennung auch die Zuordnung anpassen und die bisherige App weiter berücksichtigen.
+Die [öffentliche Apple-Zuordnung](https://mitte.de/.well-known/apple-app-site-association) wird vom Cloudflare Worker `mitte-mac-zuordnung` aus [zuordnung.mjs](zuordnung.mjs) ausgeliefert. Die Textvariable `MITTE_MAC_KENNUNG` enthält den öffentlichen Wert von `com.apple.application-identifier` aus der signierten App. Bei einer Änderung der Kennung auch die Zuordnung anpassen und die bisherige App weiter berücksichtigen. Vor der Veröffentlichung die Zuordnung auf mitte.de und im Apple-Zwischenspeicher mit `node tests/passkey-domain.cjs` im Ordner `apps/desktop` prüfen.
 
 ### Prüfen
 

@@ -8,6 +8,7 @@ const {readFileSync} = require('node:fs')
 const {kennung} = require('./windows.cjs')
 const {starter, werkzeugEinrichten, nsisVersion} = require('./windows-starter.cjs')
 const {basis, signatur} = require('./windows-freigabe.cjs')
+const {weblinks} = require('./windows-weblinks.cjs')
 
 const ausgabe = resolve(__dirname, 'ausgabe/windows')
 const symbole = join(ausgabe, 'symbole')
@@ -74,8 +75,9 @@ async function paket(argumente) {
   let signieren
   for (const chip of chips) {
     const auftrag = einstellungen(chip, herausgeber, process.env, beta)
-    if (herausgeber) auftrag.config.afterSign = async ({packager}) => {
+    if (herausgeber) auftrag.config.afterSign = async ({packager, appOutDir}) => {
       signieren = datei => packager.signIf(datei)
+      await weblinks(join(appOutDir, 'resources', 'Weblinks.appx'), signieren)
     }
     await build(auftrag)
   }

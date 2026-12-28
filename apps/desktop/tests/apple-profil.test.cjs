@@ -6,14 +6,15 @@ const kennung = '0123456789.de.mitte.os'
 const domains = 'com.apple.developer.associated-domains'
 const app = 'com.apple.application-identifier'
 
-test('Nur ein gültiges Developer-ID-Profil für die eigene Mac-App darf Passkeys freischalten', () => {
+test('Das Mac-Profil muss Passkeys und Weblinks gemeinsam zulassen', () => {
   const profil = {
     Platform: ['OSX'], ProvisionsAllDevices: true, ExpirationDate: new Date(Date.now() + 60000),
     Entitlements: {[domains]: '*', [app]: kennung, 'com.apple.developer.team-identifier': '0123456789'}
   }
   const mitRechten = werte => geeignet({...profil, Entitlements: {...profil.Entitlements, ...werte}})
   assert.ok(geeignet(profil))
-  assert.ok(mitRechten({[domains]: ['webcredentials:mitte.de']}))
+  assert.ok(mitRechten({[domains]: ['webcredentials:mitte.de', 'applinks:mitte.de']}))
+  assert.ok(!mitRechten({[domains]: ['webcredentials:mitte.de']}))
   assert.ok(!mitRechten({[domains]: ['applinks:mitte.de']}))
   assert.ok(!mitRechten({[domains]: ['webcredentials:staging.mitte.de']}))
   assert.ok(!mitRechten({[app]: '0123456789.*'}))
@@ -23,7 +24,7 @@ test('Nur ein gültiges Developer-ID-Profil für die eigene Mac-App darf Passkey
   assert.ok(!geeignet({...profil, ExpirationDate: new Date(0)}))
 })
 
-test('Nur der öffentliche Apple-Pfad liefert die App-Kennung, ohne Cookies oder Weiterleitung', async () => {
+test('Weblinks sind auf dieselben Inhaltsseiten begrenzt, Passkeys bleiben erhalten', async () => {
   const {default: dienst} = await import('../../macos/zuordnung.mjs')
   const adresse = 'https://mitte.de/.well-known/apple-app-site-association'
   const anfrage = (url = adresse, method = 'GET', id = kennung) =>
@@ -32,7 +33,20 @@ test('Nur der öffentliche Apple-Pfad liefert die App-Kennung, ohne Cookies oder
   assert.equal(antwort.status, 200)
   assert.equal(antwort.headers.get('Content-Type'), 'application/json')
   assert.equal(antwort.headers.get('Set-Cookie'), null)
-  assert.deepEqual(await antwort.json(), {webcredentials: {apps: [kennung]}})
+  const daten = await antwort.json()
+  assert.deepEqual(daten.webcredentials, {apps: [kennung]})
+  const [regel] = daten.applinks.details
+  assert.deepEqual(regel.appIDs, [kennung])
+  const pfade = regel.components.map(k => k['/'])
+  for (const pfad of ['/os/termine/*','/os/konferenz/*','/os/frage/*','/os/aufgabe/*','/os/wissen/*']) assert.ok(pfade.includes(pfad))
+  assert.ok(!pfade.some(p => /download|anmelden|verbinden|konto|im-browser/.test(p) || p === '/os/*'))
+  const windows = 'https://mitte.de/.well-known/windows-app-web-link'
+  assert.equal(anfrage(windows).status, 503)
+  const familie = 'Mitte.Weblinks_0123456789abc'
+  const win = url => dienst.fetch(new Request(url), {MITTE_WINDOWS_PAKETFAMILIE: familie})
+  assert.deepEqual(await win(windows).json(), [{packageFamilyName: familie, paths: pfade}])
+  assert.equal(win(windows + '?extra').status, 404)
+  assert.equal(win(windows.replace('mitte.de', 'staging.mitte.de')).status, 404)
   assert.equal(await anfrage(adresse, 'HEAD').text(), '')
   assert.equal(anfrage(adresse, 'PUT').status, 405)
   assert.equal(anfrage(adresse, 'GET', 'andere.app').status, 503)
