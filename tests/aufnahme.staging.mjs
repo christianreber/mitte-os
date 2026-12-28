@@ -5,6 +5,7 @@ import {pruefumgebung} from './pruefumgebung.mjs'
 import {testaufnahme} from './testaufnahme.mjs'
 import {aufnahmen} from '../apps/staging/aufnahme.mjs'
 import {terminverwaltung} from '../apps/staging/termine.mjs'
+import weiterleitung from '../apps/staging/weiterleitung.mjs'
 
 const video={url:'wss://mitte-test.livekit.cloud',key:'test',secret:randomUUID()}
 
@@ -50,7 +51,7 @@ async function umgebung(t,mitAufnahme=true) {
   return {...u,lk,kim,max,lea,id,weg,pfad,raum,stand,zeile,frei,starten,stoppen,aufzeichnen,fertig}
 }
 
-const ja={'X-Mitte-Aufnahme':'zugestimmt'}
+const ja='?aufnahme=zugestimmt'
 test('Ohne Einrichtung ist kein Hinweis und keine Bestätigung nötig',async t=>{
   const {kim,pfad,weg}=await umgebung(t,false)
   assert.equal((await kim(pfad)).status,404)
@@ -62,7 +63,7 @@ test('Vor dem Beitritt gilt die Bestätigung auch ohne laufende Aufnahme',async 
   const {kim,max,lea,pfad,weg,lk,raum,starten,stand,aufnahmen}=await umgebung(t)
   assert.equal((await (await kim('/api/stand')).json()).profil.aufnahmen,true)
   assert.equal((await kim(weg+'/einlass','POST')).status,409)
-  assert.equal((await kim(weg+'/einlass','POST',undefined,ja)).status,200)
+  assert.equal((await kim(weg+'/einlass'+ja,'POST')).status,200)
   assert.equal((await starten()).status,409)
   lk.anwesend(raum,1,2)
   assert.equal((await starten(lea)).status,404)
@@ -76,7 +77,24 @@ test('Vor dem Beitritt gilt die Bestätigung auch ohne laufende Aufnahme',async 
   assert.equal((await kim(pfad,'POST',{aktion:'beenden',aufnahme:(await stand(kim)).aktiv.id})).status,403,'Auch die Organisation kann eine fremde Aufnahme nicht stoppen')
   assert.equal(lk.vorgaenge.size,1)
   assert.equal((await max(weg+'/einlass','POST')).status,409)
-  assert.equal((await max(weg+'/einlass','POST',undefined,ja)).status,200)
+  assert.equal((await max(weg+'/einlass'+ja,'POST')).status,200)
+})
+
+test('Die Bestätigung erreicht den Dienst auch hinter Cloudflare',async t=>{
+  // Die Weiterleitungen vor Staging und mitte.de reichen nur wenige Kopfzeilen durch.
+  const {kim,weg}=await umgebung(t)
+  const netz=globalThis.fetch
+  t.mock.method(globalThis,'fetch',(url,anfrage)=>{
+    const ziel=new URL(url)
+    if (ziel.host!=='mitte-os-test-4ghk.onrender.com') return netz(url,anfrage)
+    const {origin,...kopf}=Object.fromEntries(anfrage.headers)
+    assert.equal(origin,ziel.origin)
+    return kim(ziel.pathname+ziel.search,anfrage.method,undefined,kopf)
+  })
+  const beitritt=zusatz=>weiterleitung.fetch(new Request('https://staging.mitte.de'+weg+'/einlass'+zusatz,
+    {method:'POST',headers:{origin:'https://staging.mitte.de','X-Mitte-Profil':'1'}}))
+  assert.equal((await beitritt('')).status,409)
+  assert.equal((await beitritt(ja)).status,200)
 })
 
 test('Zwei gleichzeitige Klicks und eine verspätete Wiederholung starten nur eine Aufnahme',async t=>{
@@ -105,7 +123,7 @@ test('Fehler beim Stoppen hält Einlass und weitere Aufnahmen bis zur Bestätigu
   lk.dienst.beenden=async()=>{throw Error('Ausfall')}
   const r=await stoppen(a,kim)
   assert.equal((await r.json()).aktiv.status,'stoppt')
-  assert.equal((await max(weg+'/einlass','POST',undefined,ja)).status,409)
+  assert.equal((await max(weg+'/einlass'+ja,'POST')).status,409)
   await starten(kim,a)
   assert.equal(lk.vorgaenge.size,1)
   lk.dienst.beenden=alt
@@ -115,7 +133,7 @@ test('Fehler beim Stoppen hält Einlass und weitere Aufnahmen bis zur Bestätigu
   lk.abschliessen()
   await aufnahmen.takt(true)
   assert.equal((await stand(kim)).aktiv,null)
-  assert.equal((await max(weg+'/einlass','POST',undefined,ja)).status,200)
+  assert.equal((await max(weg+'/einlass'+ja,'POST')).status,200)
 })
 
 test('Bei einem Beitritt während des Starts bleibt der Stopp der startenden Person vorbehalten',async t=>{
@@ -134,7 +152,7 @@ test('Bei einem Beitritt während des Starts bleibt der Stopp der startenden Per
   await signal.promise
   try {
     assert.equal((await max(weg+'/einlass','POST')).status,409)
-    assert.equal((await max(weg+'/einlass','POST',undefined,ja)).status,200)
+    assert.equal((await max(weg+'/einlass'+ja,'POST')).status,200)
     lk.anwesend(raum,1,2)
     assert.equal((await max(pfad,'POST',{aktion:'verbunden'})).status,200)
     const {aktiv}=await stand(kim)
@@ -258,6 +276,37 @@ test('Eine unterbrochene Startantwort gibt den Raum erst nach dem tatsächlichen
   assert.equal((await zeile()).status,'fehlgeschlagen')
   assert.ok((await zeile()).bereinigt_am)
   assert.equal(lk.dateien.size,0)
+})
+
+test('Kennt LiveKit den Vorgang nicht mehr, entscheidet die Datei im Speicher',async t=>{
+  const {lk,kim,max,pfad,pool,stand,zeile,frei,aufzeichnen,stoppen}=await umgebung(t)
+  const a=await aufzeichnen()
+  lk.abschliessen()
+  lk.vorgaenge.clear()
+  await frei()
+  assert.equal((await zeile()).status,'laeuft','Eine junge Aufnahme gilt ohne Bestätigung nicht als beendet')
+  assert.equal((await stoppen(a)).status,200)
+  assert.equal((await zeile()).status,'stoppt')
+  await pool.query("UPDATE mitte.aufnahme SET beginn=now()-interval '5 hours'")
+  await frei()
+  const [e]=(await stand(kim)).aufnahmen
+  assert.deepEqual([e.status,e.dauer,e.groesse,e.loeschbar],['fertig',null,lk.inhalt.length,true])
+  assert.equal((await max(pfad,'POST',{aktion:'loeschen',aufnahme:a})).status,200)
+  assert.equal(lk.dateien.size,0)
+})
+
+test('Ohne Vorgang und ohne Datei ist die Aufnahme fehlgeschlagen, bei gesperrtem Speicher bleibt sie offen',async t=>{
+  const {lk,pool,zeile,frei,aufzeichnen}=await umgebung(t)
+  await aufzeichnen()
+  lk.vorgaenge.clear()
+  await pool.query("UPDATE mitte.aufnahme SET beginn=now()-interval '5 hours'")
+  const groesse=lk.speicher.groesse
+  lk.speicher.groesse=async()=>{throw Error('Zugriff gesperrt')}
+  await frei()
+  assert.equal((await zeile()).status,'laeuft')
+  lk.speicher.groesse=groesse
+  await frei()
+  assert.equal((await zeile()).status,'fehlgeschlagen')
 })
 
 test('Eingelassene Gäste können starten und löschen, erhalten aber keine Wiedergabe',async t=>{

@@ -13,8 +13,8 @@ import {raumaufnahme,gastaufnahmen} from './raumaufnahme.js'
   const profile=new Map(JSON.parse(decodeURIComponent(document.body.dataset.profile||'[]')).map(p=>[p.konto,p]))
   const gast=!profile.has(konto)
   let eigeneAnfrage
-  async function empfang(aktion,anfrage=eigeneAnfrage,signal) {
-    const r=await fetch(pfad+'/wartebereich',{method:'POST',headers:{...headers,'Content-Type':'application/json'},
+  async function empfang(aktion,anfrage=eigeneAnfrage,signal,zusatz='') {
+    const r=await fetch(pfad+'/wartebereich'+zusatz,{method:'POST',headers:{...headers,'Content-Type':'application/json'},
       body:JSON.stringify({aktion,anfrage}),keepalive:aktion==='zurueckziehen',signal})
     if (!r.ok) throw Object.assign(new Error(),{status:r.status})
     return r.json()
@@ -622,10 +622,11 @@ import {raumaufnahme,gastaufnahmen} from './raumaufnahme.js'
     aktualisieren()
     holen('einlass').textContent='Verbindung wird aufgebaut …'
     try {
-      if (document.body.dataset.aufnahmen) headers['X-Mitte-Aufnahme']='zugestimmt'
-      const r=gast?null:await fetch(pfad+'/einlass',{method:'POST',headers})
+      // Eigene Kopfzeilen reichen die Weiterleitungen vor dem Dienst nicht durch.
+      const zustimmung=document.body.dataset.aufnahmen?'?aufnahme=zugestimmt':''
+      const r=gast?null:await fetch(pfad+'/einlass'+zustimmung,{method:'POST',headers})
       if (r && !r.ok) throw new Error()
-      const {url,token}=gast?await empfang('beitreten'):await r.json()
+      const {url,token}=gast?await empfang('beitreten',undefined,undefined,zustimmung):await r.json()
       if (ende) return
       await raum.connect(url,token)
       if (ende) return raum.disconnect()
