@@ -1,5 +1,7 @@
 // Ohne Browserautomatisierung laufen lassen, damit das System die Sichtbarkeit selbst meldet.
-const {app, BrowserWindow, webContents, Notification} = require('electron')
+const {app, BrowserWindow, webContents, Notification, ipcMain} = require('electron')
+const {join} = require('node:path')
+const {pfad} = require('./testversion.cjs')
 const {setTimeout: warten} = require('node:timers/promises')
 const assert = require('node:assert/strict')
 const hinweise = []
@@ -13,7 +15,12 @@ if (process.platform === 'win32') {
 }
 Notification.prototype.show = function () { hinweise.push(this.body) }
 assert.match(process.env.MITTE_TEST_ORT, /^http:\/\/127\.0\.0\.1:\d+$/)
-require('../hauptprozess.cjs')
+// Erst nach dem ersten Lesestand kann die App neue Nachrichten vom bisherigen Bestand unterscheiden.
+let eingangLeer
+ipcMain.on('nachrichten', (e, zahl, stand) => {
+  if (zahl === 0 && stand?.konto && stand.post?.length === 0) eingangLeer = e.sender
+})
+require(join(pfad, 'hauptprozess.cjs'))
 
 async function bis(test, schritt) {
   for (let i = 0; i < 100; i++) {
@@ -30,6 +37,8 @@ async function pruefen() {
     return web && await web.executeJavaScript('!!document.querySelector("#navigation .zahl.nachrichten")')
   }, 'Anmeldung')
   const fenster = BrowserWindow.getAllWindows()[0]
+  fenster.show()
+  await bis(() => eingangLeer === web, 'erstem leeren Posteingang')
   fenster.hide()
   await bis(() => web.executeJavaScript('document.hidden'), 'ausgeblendetem Fenster')
   process.send('verdeckt')

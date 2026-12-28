@@ -308,8 +308,9 @@ async function pruefen() {
     }
     if (pool) {
       const {spawn} = require('node:child_process')
+      // Auch die früheren Apps laufen mit ihrer eigenen Electron-Version und dem heutigen Testablauf.
       hintergrund = spawn(require(join(pfad, 'node_modules/electron')),
-        ['--user-data-dir=' + profil, join(pfad, 'tests/hintergrund.cjs')], {
+        ['--user-data-dir=' + profil, join(__dirname, 'hintergrund.cjs')], {
           cwd: pfad, env: {...process.env, MITTE_TEST_ORT: ort}, stdio: ['ignore', 'inherit', 'inherit', 'ipc']
         })
       const ende = once(hintergrund, 'exit')
