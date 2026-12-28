@@ -5,18 +5,11 @@ import {lokalePruefung} from './pruefkopien.mjs'
 import assert from 'node:assert/strict'
 
 import {beispiele,beispieltermine} from './vorschaudaten.mjs'
-import {konferenzZugang} from '../apps/api/konferenz.mjs'
+import {videoVorschau} from './video-vorschau.mjs'
 
-const video=konferenzZugang()
-if (video && !video.lokal) throw new Error('Die gemeinsame Vorschau erlaubt nur lokales LiveKit.')
+const {video,aufnahme}=videoVorschau(process.env,process.argv.includes('--aufnahme'))
+if (aufnahme) console.log('LiveKit Cloud aktiv. Bild und Ton verlassen den Rechner. Aufnahmen bleiben im privaten Testspeicher bis zur Löschung.')
 const ende=[]
-let aufnahme
-if (process.argv.includes('--aufnahme')) {
-  const {lokaleAufnahme}=await import('./lokale-aufnahme.mjs')
-  aufnahme=await lokaleAufnahme(video)
-  ende.push(aufnahme.schliessen)
-  console.log('Lokale Aufnahme aktiv. Mitschnitte bleiben bis zum Löschen oder zum Ende der Vorschau im Arbeitsspeicher.')
-}
 const u=await pruefumgebung({after:fn=>ende.push(fn)},Number(process.argv[2]||4328),false,false,'127.0.0.1',undefined,video,true,true,false,aufnahme)
 u.speicher.pruefen=lokalePruefung()
 const passwort='Mitte-Roadmap-2026!'

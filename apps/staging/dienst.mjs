@@ -64,7 +64,8 @@ export function dienst({pool,weiterleitung,postschluessel,terminschluessel,anbie
   const live=liveTermine && !testbetrieb && !vorschau && passkeys.ursprung==='https://mitte.de'
   const termine=testbetrieb || vorschau || live?terminverwaltung(pool,live):null
   const terminSenden=testpost || live?terminpost(pool,versand,passkeys.ursprung,terminschluessel):null
-  const videozugang=vorschau && video?.lokal?video:(testbetrieb || live) && video && !video.lokal
+  const testaufnahme=video?.testprojekt && aufnahme?.dienst && aufnahme.speicher
+  const videozugang=vorschau && (video?.lokal || testaufnahme)?video:(testbetrieb || live) && video && !video.lokal
     ?{...video,raumPraefix:live?'':'staging-'}:null
   // Alte Eintrittskarten ohne Bestätigung gelten nur in Räumen ohne Aufnahmefunktion.
   const konferenz=videozugang && aufnahme?.dienst && aufnahme.speicher
@@ -485,7 +486,7 @@ export function dienst({pool,weiterleitung,postschluessel,terminschluessel,anbie
             if (stand && url.searchParams.get('abgleich')==='1') abgleichen(stand,seit)
             if (stand?.profil && speicher?.pruefen) stand.profil.virenpruefung=vorschau?'lokal':'aktiv'
             if (stand && vorschau) {
-              stand.profil.konferenz=konferenz?'lokal':'fehlt'
+              stand.profil.konferenz=konferenz?(konferenz.lokal?'lokal':'cloud'):'fehlt'
               if (lokalpost) Object.assign(stand.profil,{terminversand:true,terminTestpost:true})
             }
             if (stand && testbetrieb) stand.profil.testbetrieb=true

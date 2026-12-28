@@ -4,6 +4,8 @@ import {createServer} from 'node:http'
 import {once} from 'node:events'
 import {EgressInfo,EgressStatus,StartEgressRequest} from 'livekit-server-sdk'
 import {aufnahmeZugang,aufnahmespeicher,aufnahmedienst} from '../apps/staging/aufnahmespeicher.mjs'
+import {videoVorschau} from './video-vorschau.mjs'
+
 const env={MITTE_AUFNAHME_SPEICHER:'mitte-aufnahmen',MITTE_AUFNAHME_ID:'lesen',MITTE_AUFNAHME_SCHLUESSEL:'geheim-lesen',
   MITTE_AUFNAHME_SCHREIB_ID:'schreiben',MITTE_AUFNAHME_SCHREIB_SCHLUESSEL:'geheim-schreiben'}
 
@@ -12,6 +14,26 @@ test('Aufnahmen brauchen vollständige und getrennte Zugänge',()=>{
   for (const name of Object.keys(env)) assert.throws(()=>aufnahmeZugang({...env,[name]:''}),/Aufnahmen prüfen/)
   assert.throws(()=>aufnahmeZugang({...env,MITTE_AUFNAHME_SCHREIB_ID:'lesen'}),/Aufnahmen prüfen/)
   assert.deepEqual(aufnahmeZugang(env).ziel,{bucket:'mitte-aufnahmen',accessKey:'schreiben',secret:'geheim-schreiben',region:'eu-central-1'})
+})
+
+test('Nur die ausdrücklich gestartete Aufnahmevorschau nutzt eigene Cloud-Zugänge und getrennte Räume',()=>{
+  const cloud={LIVEKIT_URL:'wss://test.livekit.cloud',LIVEKIT_API_KEY:'test',LIVEKIT_API_SECRET:'x'.repeat(32)}
+  const lokal='ws://127.0.0.1:7880'
+  const test={MITTE_TEST_LIVEKIT_URL:cloud.LIVEKIT_URL,MITTE_TEST_LIVEKIT_API_KEY:cloud.LIVEKIT_API_KEY,
+    MITTE_TEST_LIVEKIT_API_SECRET:cloud.LIVEKIT_API_SECRET}
+  const alles={...test}
+  for (const [k,v] of Object.entries(env)) alles[k.replace('MITTE_','MITTE_TEST_')]=v
+  assert.equal(videoVorschau(alles,false).video,undefined)
+  assert.equal(videoVorschau({...cloud,LIVEKIT_URL:lokal},false).video.lokal,true)
+  assert.throws(()=>videoVorschau(cloud,false),/lokales LiveKit/)
+  assert.throws(()=>videoVorschau({...env,...cloud},true),/Testprojekt/)
+  assert.throws(()=>videoVorschau({...alles,MITTE_TEST_LIVEKIT_URL:lokal},true),/Testprojekt/)
+  assert.throws(()=>videoVorschau({...env,...test},true),/Testspeicher/)
+  const a=videoVorschau(alles,true),b=videoVorschau(alles,true)
+  assert.equal(a.video.url,cloud.LIVEKIT_URL)
+  assert.match(a.video.raumPraefix,/^vorschau-/)
+  assert.notEqual(a.video.raumPraefix,b.video.raumPraefix)
+  assert.ok(a.aufnahme.dienst && a.aufnahme.speicher)
 })
 
 test('LiveKit erhält nur das Schreibrecht und den genauen Dateinamen',async t=>{

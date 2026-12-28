@@ -9,9 +9,9 @@ import weiterleitung from '../apps/staging/weiterleitung.mjs'
 
 const video={url:'wss://mitte-test.livekit.cloud',key:'test',secret:randomUUID()}
 
-async function umgebung(t,mitAufnahme=true) {
+async function umgebung(t,mitAufnahme=true,vorschau) {
   const lk=testaufnahme()
-  const u=await pruefumgebung(t,0,false,true,'127.0.0.1',undefined,video,false,false,false,mitAufnahme?lk:undefined)
+  const u=await pruefumgebung(t,0,false,!vorschau,'127.0.0.1',undefined,vorschau??video,false,!!vorschau,false,mitAufnahme?lk:undefined)
   async function anmelden(name) {
     const mail=name.toLowerCase()+'@example.org',uid=randomUUID(),passwort=randomUUID()
     u.konten.set(uid,passwort)
@@ -57,6 +57,19 @@ test('Ohne Einrichtung ist kein Hinweis und keine Bestätigung nötig',async t=>
   assert.equal((await kim(pfad)).status,404)
   assert.equal((await (await kim('/api/stand')).json()).profil.aufnahmen,undefined)
   assert.equal((await kim(weg+'/einlass','POST')).status,200)
+})
+
+test('Die lokale Cloud-Vorschau verwendet einen eigenen Aufnahmeraum und verlangt die Bestätigung',async t=>{
+  const raumPraefix='vorschau-'+randomUUID()+'-'
+  const {kim,id,weg}=await umgebung(t,true,{...video,testprojekt:true,raumPraefix})
+  const {profil}=await (await kim('/api/stand')).json()
+  assert.equal(profil.konferenz,'cloud')
+  assert.equal(profil.aufnahmen,true)
+  assert.ok(!profil.testbetrieb)
+  assert.equal((await kim(weg+'/einlass','POST')).status,409)
+  const {token}=await (await kim(weg+'/einlass'+ja,'POST')).json()
+  const karte=JSON.parse(Buffer.from(token.split('.')[1],'base64url'))
+  assert.equal(karte.video.room,raumPraefix+'aufnahme-termin-'+id+'-0')
 })
 
 test('Nur Terminanrufe verwenden die Aufnahmefunktion und deren Beitrittsbestätigung',async t=>{

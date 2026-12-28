@@ -1,4 +1,3 @@
-import {bildschirmTeilen} from './bildschirmfreigabe.js'
 import {raumchat} from './raumchat.js'
 import {raumgeraete} from './raumgeraete.js'
 import {raumaufnahme,gastaufnahmen} from './raumaufnahme.js'
@@ -639,7 +638,7 @@ import {raumaufnahme,gastaufnahmen} from './raumaufnahme.js'
   for (const [id,umschalten] of [
     ['mikrofon',()=>ich.setMicrophoneEnabled(!ich.isMicrophoneEnabled)],
     ['kamera',()=>ich.setCameraEnabled(!ich.isCameraEnabled)],
-    ['teilen',()=>bildschirmTeilen(ich,!!document.body.dataset.aufnahmen)]
+    ['teilen',()=>ich.setScreenShareEnabled(!ich.isScreenShareEnabled)]
   ]) {
     const taste=holen(id)
     taste.onclick=async()=>{
