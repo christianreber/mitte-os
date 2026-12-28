@@ -194,7 +194,7 @@ function projektseite() {
     `<div class="liste">${beispiele[g].map(([name,symbol],t)=>`<a href="/os/entwurf/${g}/${t}" class="reihe">${g===1?miniatur(t):icon(symbol,26)}<span class="beschreibung"><strong>${name}</strong>${g===2?`<small>${alternativen[t].join(' oder ')}</small>`:''}</span>${icon('rechts',18)}</a>`).join('')}</div>`).join('')
   else inhalt = aufgabenliste(aufgaben.filter(a=>filter(a) && a.status!=='abgelehnt'))+knopf('aufgabe',icon('plus',16)+' Neue Aufgabe')
   return kopf(`<span class="projektname">${zeichen(projekt,27)}${text(projekt.titel)}</span>`,darfProjektAendern(projekt)?taste('projekt','stift','Projekt bearbeiten',projekt.id):'')+
-    `<p class="projektbeschreibung">${beitraege.mitLinks(projekt.ziel)}</p><div class="metadaten">
+    `${projekt.ziel.trim()?`<div class="projektbeschreibung">${beitraege.lesen(projekt.ziel)}</div>`:''}<div class="metadaten">
       <span>${standSymbol(projekt.phase)}${phasentitel[projekt.phase]}</span>
       ${team?`<a href="/os/teams/${team.id}">${teambild(team,16)} ${text(team.name)}</a>`:`<span>${icon('team',16)} Team noch offen</span>`}
       ${projekt.person?profilverweis(projekt.person):`<span>${icon('person',16)} Verantwortung noch offen</span>`}
@@ -224,7 +224,7 @@ function umsetzung(f) {
 function entscheidungsseite() {
   const b=beschluss(frage)
   return kopf(beitraege.mitLinks(b.ergebnis))+`<div class="autor">${profilverweis(b.person)} ${punkt} ${datum(b.zeit)}</div>
-    ${abschnitt('Begründung')}<p>${beitraege.mitLinks(b.grund)}</p>
+    ${abschnitt('Begründung')}${beitraege.lesen(b.grund)}
     <a class="weiter ursprung" href="/os/${ausListe('frage/'+frage.id)}">${icon('diskussion',16)}${text(frage.titel)} ${icon('rechts',15)}</a>
     ${umsetzung(frage)}
     <div class="optionen">
@@ -235,7 +235,7 @@ function entscheidungsseite() {
 function frageVerlauf(e) {
   const angabe=`${text(e.person)} ${punkt} ${datum(e.zeit)}`
   if (e.ergebnis) return `<section class="beschluss"><h3>${icon('entscheidung')} Entscheidung</h3>
-    <p><strong>${beitraege.mitLinks(e.ergebnis)}</strong></p><p>${beitraege.mitLinks(e.grund)}</p><small>${angabe}</small></section>`
+    <p><strong>${beitraege.mitLinks(e.ergebnis)}</strong></p>${beitraege.lesen(e.grund)}<small>${angabe}</small></section>`
   return `<small>${e.abgeschlossen?'Abgeschlossen':'Wieder geöffnet'} von ${angabe}</small>`
 }
 function darfFrageSchliessen(f) {
@@ -362,14 +362,15 @@ function diskussionsverlauf(eintraege,diskussion=false,geschlossen=false) {
       </div>
     </article>`
   }).join('')
-  const feld=`<textarea name="inhalt" aria-label="${diskussion?'Dein Beitrag':ticket?'Antwort':'Kommentar'}" placeholder="${diskussion?'Beitrag':ticket?'Antwort':'Kommentar'} schreiben …" rows="1" required>${text(wert)}</textarea>`
+  const art=diskussion?'Beitrag':ticket?'Antwort':'Kommentar'
+  const feld={bezeichnung:diskussion?'Dein Beitrag':art,platzhalter:art+' schreiben …',wert,pflicht:true}
   const anzahl=loeschungen.vorhandene(eintraege).length
   const senden=`<button type="submit" class="primaer" aria-label="${diskussion?'Beitrag senden':ticket?'Antwort senden':'Kommentar senden'}" title="Senden (⌘ oder Strg + Eingabe)" ${wert.trim()?'':'disabled'}>${icon('hoch',17)}</button>`
   return `${erwaehnungWeiter(0)}<section class="austausch">
     <h2>${diskussion?'Diskussion':ticket?'Antworten':'Kommentare'}${anzahl?`<span>${anzahl}</span>`:''}</h2>
     ${zeilen}
     ${ticket?'':termine.verlauf(seite,id)}
-    ${geschlossen?'':`<form id="${typ}">${diskussion?`<div class="antwortziel" aria-live="polite">${antwortVorschau(antwortAuf)}</div>`:''}${beitraege.feld(feld,senden)}</form>`}
+    ${geschlossen?'':`<form id="${typ}">${diskussion?`<div class="antwortziel" aria-live="polite">${antwortVorschau(antwortAuf)}</div>`:''}${beitraege.editor({...feld,senden})}</form>`}
   </section>`
 }
 function frageUmschalten() {

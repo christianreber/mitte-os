@@ -115,7 +115,7 @@ const dokumentation = (() => {
       ${kopf(artikel ? 'Artikel bearbeiten' : 'Neuer Artikel',knoepfe)}
       ${konflikt ? `<p class="doku-konflikt" role="alert">${text(basis.person)} hat inzwischen eine neue Version gespeichert. Du kannst deinen Entwurf als eigenen Artikel sichern oder die <a href="/os/wissen/${id}">aktuelle Version ansehen</a>.</p>` : ''}
       <input type="text" name="titel" required data-grenze="160" aria-label="Titel" placeholder="Titel" value="${text(entwurf.titel)}">
-      ${beitraege.feld(`<textarea name="inhalt" rows="12" required aria-label="Artikeltext" placeholder="Schreib deinen Artikel …">${text(entwurf.inhalt)}</textarea>`)}
+      ${beitraege.editor({bezeichnung:'Artikeltext',platzhalter:'Schreib deinen Artikel …',wert:entwurf.inhalt,pflicht:true,lang:true})}
     </form>`
   }
   function nachher() {

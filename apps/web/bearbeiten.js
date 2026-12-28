@@ -8,8 +8,6 @@ const editorAktionen = titel => `<div class="aktionen">
   ${knopf('verwerfen','Abbrechen','','weiter')}
   <button type="submit" class="primaer">${titel} ${icon('pfeil',15)}</button>
 </div>`
-const editorText = (name,bezeichnung,inhalt='',pflicht=false,beschreibung='') =>
-  beitraege.feld(`<textarea name="${name}" aria-label="${bezeichnung}" placeholder="${bezeichnung}" ${beschreibung?'aria-describedby="'+beschreibung+'"':''} rows="5" ${pflicht?'required':''}>${text(inhalt)}</textarea>`)
 let groessenbeobachter
 function editorStart() {
   groessenbeobachter?.disconnect()
@@ -40,7 +38,7 @@ function editorStart() {
     return daten
   }
   const entwurf=objektEntwuerfe.get(key) || {stand}
-  if (seite==='frage' || seite==='feedback') form.entwurfsbilder=entwurf.bilder??=new Set()
+  form.entwurfsbilder=entwurf.bilder??=new Set()
   form.oninput=e=>{
     if (e?.target.type==='file') return
     const beginn=!entwurf.inhalt
@@ -70,7 +68,7 @@ function editorStart() {
     if (stand!==JSON.stringify(quelle())) return hinweis('Der Inhalt hat sich inzwischen geändert. Prüfe die aktuelle Fassung, bevor du speicherst.')
     for (const feld of form.querySelectorAll('[required]')) {
       if (!feld.value.trim()) {
-        feld.focus()
+        schreibansicht.fokussieren(feld)
         return hinweis('Bitte fülle das Feld aus.')
       }
     }
@@ -87,7 +85,8 @@ function editorStart() {
     if (!ziel) return
     sichern()
     umfrageanhaenge.entfernen(form)
-    if (seite==='feedback') beitraege.bestaetigen([...entwurf.bilder].filter(b=>!inhalt.inhalt.includes(':'+b.id+')')))
+    // Eingefügte und wieder entfernte Dateien verwerfen.
+    beitraege.bestaetigen([...entwurf.bilder].filter(b=>!Object.values(inhalt).some(w=>typeof w==='string' && w.includes(':'+b.id+')'))))
     objektEntwuerfe.delete(key)
     ersetzeSeite(ziel)
   }
@@ -100,7 +99,7 @@ function verwerfen() {
   if (!zurueck) return
   const form=$('form[data-editor]')
   umfrageanhaenge.entfernen(form)
-  if (form.entwurfsbilder) beitraege.bestaetigen(form.entwurfsbilder)
+  beitraege.bestaetigen(form.entwurfsbilder)
   objektEntwuerfe.delete(entwurfSchluessel())
   ersetzeSeite(zurueck)
 }
@@ -144,26 +143,23 @@ function projektstatusVerbinden(form) {
 function projektEingabe(form) {
   projektstatusVerbinden(form)
 
-  // Ältere Browser brauchen eine Höhenberechnung beim Schreiben und beim Wechsel der Breite.
+  // Ältere Browser brauchen für den Namen eine Höhenberechnung beim Schreiben und beim Wechsel der Breite.
   if (CSS.supports('field-sizing','content')) return
-  const breiten=new Map()
-  function anpassen(feld) {
+  const feld=form.elements.titel
+  let breite
+  function anpassen() {
     feld.style.height='auto'
     feld.style.height=feld.scrollHeight+(feld.offsetHeight-feld.clientHeight)+'px'
   }
-  groessenbeobachter=new ResizeObserver(eintraege=>{
-    for (const {target:feld,contentRect} of eintraege) {
-      if (breiten.get(feld)===contentRect.width) continue
-      breiten.set(feld,contentRect.width)
-      // Die neue Höhe erst nach der laufenden Größenmessung setzen.
-      requestAnimationFrame(()=>{if (feld.isConnected) anpassen(feld)})
-    }
+  groessenbeobachter=new ResizeObserver(([{contentRect}])=>{
+    if (breite===contentRect.width) return
+    breite=contentRect.width
+    // Die neue Höhe erst nach der laufenden Größenmessung setzen.
+    requestAnimationFrame(()=>{if (feld.isConnected) anpassen()})
   })
-  for (const feld of [form.elements.titel,form.elements.ziel]) {
-    feld.addEventListener('input',()=>anpassen(feld))
-    groessenbeobachter.observe(feld)
-    anpassen(feld)
-  }
+  feld.addEventListener('input',anpassen)
+  groessenbeobachter.observe(feld)
+  anpassen()
 }
 
 function projektEditor() {
@@ -188,8 +184,7 @@ function projektEditor() {
       <label>Status<select name="phase">${[geplant,0,1,2,3].map(i=>option(i,phasentitel[i],Number(p.phase))).join('')}</select></label>
     </div>
     <p id="status-hinweis" role="status" hidden></p>
-    <textarea name="ziel" aria-label="Projektbeschreibung" placeholder="Beschreibe dein Projekt und seine Ziele …" rows="8">
-${text(p.ziel||'')}</textarea>
+    ${beitraege.editor({name:'ziel',bezeichnung:'Projektbeschreibung',platzhalter:'Beschreibe dein Projekt und seine Ziele …',wert:p.ziel})}
     ${herkunft?`<a class="weiter" href="/os/entscheidung/${herkunft.id}">${icon('entscheidung',16)}${text(herkunft.titel)}</a>`:''}
     ${editorAktionen(alt?'Speichern':'Projekt erstellen')}
   </form>`
@@ -328,7 +323,7 @@ function aufgabenEditor() {
   return `<form class="objekt-editor" data-editor id="aufgaben-editor" data-zurueck="${ziel}">
     ${titelFeld('Aufgabentitel',a.titel)}
     <div class="metadaten eigenschaften">${aufgabenFelder(a)}</div>
-    ${editorText('inhalt','Was möchtest du erreichen?',a.inhalt)}
+    ${beitraege.editor({bezeichnung:'Was möchtest du erreichen?',wert:a.inhalt})}
     ${alt?.umfrage?`<p class="leise">Die Umfrage „${text(alt.umfrage.titel)}“ bleibt unverändert.</p>`:''}
     ${hilfeFelder(a)}
     ${quelle?`<a class="weiter ursprung" href="/os/${beschluss(quelle)?'entscheidung':'frage'}/${quelle.id}">${icon('diskussion',16)}${text(quelle.titel)}</a>`:''}
@@ -394,7 +389,9 @@ function fragenEditor() {
         <li>Was möchtest du einbringen, damit wir als Gemeinschaft wachsen und MITTE langfristig etwas bewegt?</li>
       </ul>
     </section>`:''}
-    ${vorstellung?editorText('grund','Deine Vorstellung …',f.grund,true,'vorstellungsfragen'):editorText('grund','Hintergrund der Frage (optional)',f.grund)}
+    ${beitraege.editor({name:'grund',wert:f.grund,...vorstellung
+      ?{bezeichnung:'Deine Vorstellung …',pflicht:true,beschreibung:'vorstellungsfragen'}
+      :{bezeichnung:'Hintergrund der Frage (optional)'}})}
     ${vorstellung || frage?'':umfragen.editor(f,false,zentral)}
     ${vorstellung || frage?'':'<small class="leise" data-diskussionspost role="status"></small>'}
     <div class="entwurfsfehler" role="alert" hidden></div>
@@ -529,7 +526,8 @@ function entscheidungsEditor() {
     <p>${text(frage.titel)}</p>
     ${b?'<p>Die bisherige Entscheidung bleibt im Verlauf sichtbar.</p>':
     `<label>Was wurde entschieden?<textarea name="ergebnis" rows="2" required data-grenze="500">${text(f.ergebnis||'')}</textarea></label>
-    <label>Warum? Welche Einwände bleiben?<textarea name="grund" rows="5" data-grenze="100000" required>${text(f.grund||'')}</textarea></label>
+    <div class="editorfeld"><span aria-hidden="true">Warum? Welche Einwände bleiben?</span>
+      ${beitraege.editor({name:'grund',bezeichnung:'Warum? Welche Einwände bleiben?',platzhalter:'',wert:f.grund,pflicht:true})}</div>
     <label>Entschieden von<input name="person" required data-grenze="100" value="${text(f.person)}"></label>`}
     ${editorAktionen(b?'Wieder öffnen':'Festhalten')}
   </form>`

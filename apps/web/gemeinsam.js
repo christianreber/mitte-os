@@ -429,14 +429,13 @@ const gemeinsam = (() => {
         <span class="empfangshinweis">Wähle einen Namen aus oder leere das Suchfeld.</span>
       </div>
     </div><div class="gruppenhinweis" hidden>Im Gruppenchat sehen alle ausgewählten Personen die Antworten.</div>`
-    const feld = `<textarea name="inhalt" aria-label="${g ? 'Nachricht an '+text(g.name) : 'Nachricht'}" placeholder="Nachricht schreiben …" rows="1" required>${text(eingabe.inhalt || '')}</textarea>`
     const senden = `<button type="submit" class="primaer" aria-label="Senden" title="Senden (⌘ oder Strg + Eingabe)" ${eingabe.inhalt?.trim() && (g || eingabe.an?.length && !eingabe.suche?.trim())?'':'disabled'}>${icon('hoch',17)}</button>`
     return kopf(g ? text(g.name) : 'Neue Nachricht', g ? (g.start ? '' : anrufe.taste(mitgliedskonto(g.name)?.konto,g.name)) : knopf('nachricht-abbrechen','Abbrechen','','weiter')) +
       `<div class="unterhaltung">
         ${g?.start ? gruppeZeigen(g) : ''}
         ${g ? `<div id="nachrichtenverlauf" role="log" aria-label="Verlauf" tabindex="0">${g.verlauf.map(nachricht).join('') || '<p class="leer">Schreibe die erste Nachricht.</p>'}${termine.verlauf('chat',g.verlauf.find(m=>m.id)?.id)}</div>` : ''}
         <form id="direktnachricht" data-ziel="${ziel}">
-          ${an}${beitraege.feld(feld,senden)}
+          ${an}${beitraege.editor({bezeichnung:g ? 'Nachricht an '+g.name : 'Nachricht',platzhalter:'Nachricht schreiben …',wert:eingabe.inhalt,pflicht:true,senden})}
         </form>
         <small>${profil().testbetrieb && !profil().terminversand?'Die Beteiligten sehen die Nachricht auch auf mitte.de. Es wird keine E-Mail verschickt.':profil().staging?'Die Beteiligten können eine E-Mail mit Textvorschau erhalten.':'Lokaler Test'} Bitte keine vertraulichen Inhalte senden.</small>
       </div>`

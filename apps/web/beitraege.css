@@ -82,8 +82,17 @@
 .schreibansicht .schreibzitat {color:var(--leise)}
 .schreibansicht .zitatbeginn {border-left:3px solid var(--kontur);padding-left:.95em}
 [data-diskussionspost] {display:block;font-size:12px;line-height:1.5;margin:10px 0 0}
-.objekt-editor>.schreibfeld .schreibansicht {min-height:145px;max-height:52dvh}
-#artikel-editor .schreibansicht {min-height:44vh;max-height:65dvh;padding:15px}
+/* Der große Editor sieht auf allen Seiten gleich aus. Artikel bekommen nur mehr Höhe. */
+.schreibfeld.gross {--mindesthoehe:145px;--hoechsthoehe:52dvh}
+.schreibfeld.lang {--mindesthoehe:44vh;--hoechsthoehe:65dvh}
+.schreibfeld.gross :is(textarea,.schreibansicht) {min-height:var(--mindesthoehe);max-height:var(--hoechsthoehe)}
+.schreibfeld.gross .schreibvorschau {max-height:none;min-height:var(--mindesthoehe)}
+.schreibfeld.gross textarea {field-sizing:content;resize:vertical;scrollbar-width:thin}
+@supports (field-sizing:content) {
+  .schreibfeld.gross textarea {resize:none}
+}
+.editorfeld {margin:16px 0}
+.editorfeld>span {display:block;margin-bottom:6px}
 .linkeingabe {margin:auto;padding:22px;border-radius:16px;width:min(400px,92vw);border:1px solid var(--linie);background:#faf7ef;color:var(--schrift)}
 .linkeingabe::backdrop {background:#19171445}
 .linkeingabe form,.linkeingabe label {display:grid;gap:8px;min-width:0}
@@ -93,8 +102,6 @@
 .schreibleiste {display:flex;align-items:center;gap:1px;padding:3px 7px 7px;flex-wrap:wrap}
 .schreibleiste button[data-format] {color:var(--leise);width:29px;height:29px}
 .schreibleiste button[data-format]:hover {background:var(--aktiv);color:var(--schrift)}
-.schreibleiste button[data-format=bild] {margin-right:5px}
-.schreibleiste button[data-format=bild] svg {width:18px;height:18px}
 .schreibleiste button:is([data-format=vorschau],[data-format=markdown]) span {display:none}
 .schreibleiste button[data-format][aria-pressed=true] {background:var(--aktiv);color:var(--blau)}
 .schreibleiste button[type=submit] {margin-left:auto}
@@ -116,32 +123,32 @@
 }
 .schreibmedium [data-entfernen]:hover {color:var(--orange)}
 @media (hover:hover) and (pointer:fine) {
-  .schreibmedium:not(:hover,:focus-within,:has(.pdfblock)) [data-entfernen] {opacity:0;pointer-events:none}
+  .schreibmedium:not(:hover,:focus-within,:has(.dokumentblock)) [data-entfernen] {opacity:0;pointer-events:none}
 }
 .schreibmedium :is(img,video) {display:inline-block;width:auto;height:auto;max-width:100%;max-height:42dvh;object-fit:contain;border-radius:9px}
 .kurzbeitrag .schreibmedium :is(img,video) {max-height:22dvh}
-.schreibmedium:has(.pdfblock) {
+.schreibmedium:has(.dokumentblock) {
   display:inline-flex;align-items:center;width:min(360px,100%);line-height:0;gap:4px;
   padding-right:8px;border:1px solid var(--linie);border-radius:11px;background:var(--rechts)
 }
-.schreibmedium .pdfblock,.lesefassung .pdfblock {
+.schreibmedium .dokumentblock,.lesefassung .dokumentblock {
   display:inline-grid;vertical-align:middle;align-items:center;gap:12px;
   grid-template-columns:auto minmax(0,1fr) auto;width:min(360px,100%);max-width:100%;
   border:1px solid var(--linie);border-radius:11px;padding:12px 14px;
   background:var(--rechts);color:var(--schrift);text-align:left;
   font:460 13px/18px -apple-system,BlinkMacSystemFont,system-ui,sans-serif;white-space:normal
 }
-.pdfblock>.motiv-seite {color:var(--orange)}
-.pdfblock>.motiv-vorschau {color:var(--leise)}
-.pdfblock:hover {border-color:var(--kontur);background:var(--links)}
-.pdfblock::before,.pdfblock span::after {display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pdfblock::before {content:attr(data-name);grid-area:1/2;align-self:start}
-.pdfblock span {grid-area:1/2;min-width:0;padding-top:18px}
-.pdfblock span::after {content:attr(data-groesse);color:var(--leise);font-weight:400;font-size:12px}
-.schreibmedium .pdfblock {flex:1;min-width:0;border:0;grid-template-columns:auto minmax(0,1fr)}
-.schreibmedium .pdfblock>.motiv-vorschau {display:none}
-.schreibmedium .pdfblock + [data-entfernen] {position:static;flex:none;opacity:1;pointer-events:auto;background:transparent;box-shadow:none}
-.schreibmedium .pdfblock + [data-entfernen]:hover {background:var(--hover)}
+.dokumentblock>.motiv-seite {color:var(--orange)}
+.dokumentblock>.motiv-vorschau {color:var(--leise)}
+.dokumentblock:hover {border-color:var(--kontur);background:var(--links)}
+.dokumentblock::before,.dokumentblock span::after {display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dokumentblock::before {content:attr(data-name);grid-area:1/2;align-self:start}
+.dokumentblock span {grid-area:1/2;min-width:0;padding-top:18px}
+.dokumentblock span::after {content:attr(data-groesse);color:var(--leise);font-weight:400;font-size:12px}
+.schreibmedium .dokumentblock {flex:1;min-width:0;border:0;grid-template-columns:auto minmax(0,1fr)}
+.schreibmedium .dokumentblock>.motiv-vorschau {display:none}
+.schreibmedium .dokumentblock + [data-entfernen] {position:static;flex:none;opacity:1;pointer-events:auto;background:transparent;box-shadow:none}
+.schreibmedium .dokumentblock + [data-entfernen]:hover {background:var(--hover)}
 .schreibmedium .fehlt {font-size:13px;line-height:20px}
 .medienvorschau {
   margin:auto;max-width:94vw;max-height:94dvh;padding:0;border:0;border-radius:16px;
@@ -149,21 +156,22 @@
 }
 .medienvorschau::backdrop {background:#171614a6}
 .medienvorschau>div {display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 6px 4px 16px}
-.medienvorschau span {font-weight:550;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:70vw}
+.medienvorschau>div>span {font-weight:550;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:70vw}
 .medienvorschau button {display:grid;place-items:center;width:40px;height:40px;border-radius:50%}
 .medienvorschau button:hover {background:var(--hover)}
 .medienvorschau :is(img,video) {display:block;margin:auto;max-width:94vw;max-height:calc(94dvh - 48px);object-fit:contain}
-.pdfvorschau {width:min(780px,94vw)}
-.pdfvorschau>div {gap:4px}
-.pdfvorschau>div span {flex:1;min-width:0}
-.pdfvorschau a:not([hidden]) {display:grid;place-items:center;width:40px;height:40px;color:var(--blau);border-radius:50%}
-.pdfvorschau a:hover {background:var(--hover)}
-.pdfvorschau section {max-height:calc(94dvh - 100px);overflow:auto;background:var(--feld);padding:10px}
-.pdfvorschau canvas:not([hidden]) {display:block;width:100%;height:auto;background:white;box-shadow:0 1px 5px #18181526}
-.pdfvorschau p {text-align:center;padding:24px;color:var(--leise)}
-.pdfvorschau footer:not([hidden]) {display:flex;align-items:center;justify-content:center;gap:16px;padding:4px}
-.pdfvorschau footer button:first-child {transform:rotate(180deg)}
-.pdfvorschau button:disabled {opacity:.4}
+.dokumentvorschau {width:min(780px,94vw)}
+.dokumentvorschau>div {gap:4px}
+.dokumentvorschau>div span {flex:1;min-width:0}
+.dokumentvorschau>div a:not([hidden]) {display:grid;place-items:center;width:40px;height:40px;color:var(--blau);border-radius:50%}
+.dokumentvorschau>div a:hover {background:var(--hover)}
+.dokumentvorschau section {max-height:calc(94dvh - 100px);overflow:auto;background:var(--feld);padding:10px}
+.dokumentvorschau[data-art=md] section {padding:18px 22px;background:var(--rechts);outline-offset:-2px}
+.dokumentvorschau canvas:not([hidden]) {display:block;width:100%;height:auto;background:white;box-shadow:0 1px 5px #18181526}
+.dokumentvorschau p[role=status] {text-align:center;padding:24px;color:var(--leise)}
+.dokumentvorschau footer:not([hidden]) {display:flex;align-items:center;justify-content:center;gap:16px;padding:4px}
+.dokumentvorschau footer button:first-child {transform:rotate(180deg)}
+.dokumentvorschau button:disabled {opacity:.4}
 @container (max-width:300px) {
   .schreibleiste button[data-format] {width:25px}
   .schreibleiste {gap:0}
@@ -201,8 +209,6 @@
   border-radius:999px;
   padding:0;
 }
-.eingabezeile [data-format=bild] {background:#f0eee7;color:#58564f}
-.eingabezeile [data-format=bild]:hover {background:#e8e5db;color:var(--schrift)}
 .eingabezeile .formatwahl {
   gap:3px;
   padding:0 5px;
@@ -224,9 +230,6 @@
 }
 
 .schreibmedium video {vertical-align:middle;border-radius:9px;background:var(--schrift)}
-#feedback-editor>.schreibfeld+small {margin-top:9px}
-#feedback-editor .schreibleiste [data-format=bild] {width:auto;gap:6px;padding:0 6px}
-#feedback-editor .schreibleiste [data-format=bild]::after {content:"Datei";font-size:12px}
 
 .loeschfrage h2,.loeschfrage p {margin:0}
 .beitragszeile .geloescht {margin:0;color:var(--leise);font-style:italic}

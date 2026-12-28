@@ -1,6 +1,7 @@
 // Das Textfeld behält den Originaltext für Speichern, Entwürfe und ältere Clients.
 // Die sichtbaren Abschnitte merken sich ihre Grenzen darin, auch bei umbenannten @-Zielen.
 const schreibansicht = (() => {
+  const anhang=new RegExp('(?<!\\\\)!\\[([^\\]\\n]*)\\]\\(('+dateiarten.namen+'):([a-f0-9]{16})\\)')
   function abschnitte(quelle,markdown) {
     const teile=[]
     let von=0,position=0,zaun=''
@@ -11,7 +12,7 @@ const schreibansicht = (() => {
       position+=inhalt.length
       von=bis
     }
-    const muster=/(?<!\\)!\[([^\]\n]*)\]\((bild|video|pdf):([a-f0-9]{16})\)|(?<![\\!])\[((?:\\.|[^\]\\\n])+)\]\(((?:\\.|[^\s()\\]|\([^\s()]*\))+)\)|(?<!\\)(?<zeichen>\*\*|__|\*|_)(?!\s)([^*_\n]+?)(?<!\s)\k<zeichen>|`+[^`\n]*`+|https?:\/\/[^\s<>]+/g
+    const muster=new RegExp(anhang.source+/|(?<![\\!])\[((?:\\.|[^\]\\\n])+)\]\(((?:\\.|[^\s()\\]|\([^\s()]*\))+)\)|(?<!\\)(?<zeichen>\*\*|__|\*|_)(?!\s)([^*_\n]+?)(?<!\s)\k<zeichen>|`+[^`\n]*`+|https?:\/\/[^\s<>]+/.source,'g')
     let offset=0
     for (const zeile of quelle.split('\n')) {
       const anfang=offset
@@ -48,7 +49,7 @@ const schreibansicht = (() => {
           // Cursorpositionen. Im Markdown bleibt das Medium eine Einheit.
           teil(start)
           teil(ende,medium,0,'\u2060\ufffc\u2060',kennung)
-          teile.at(-1).beschreibung=beschreibung || {bild:'Bild',pdf:'PDF',video:'Video'}[medium]
+          teile.at(-1).beschreibung=beschreibung || dateiarten.arten[medium].titel
         } else if (zeichen) {
           if (zeichen.startsWith('_') && /\w/.test(zeile[fund.index-1]||'')) continue
           teil(start)
@@ -178,7 +179,7 @@ const schreibansicht = (() => {
         const medien=[...ansicht.querySelectorAll('.schreibmedium')]
         for (const t of teile) {
           if (t.beschreibung) {
-            const art={bild:'Bild',video:'Video',pdf:'PDF'}[t.stil]
+            const {titel:art,dokument}=dateiarten.arten[t.stil]
             let el=medien.find(e=>e.dataset.medium===t.stil+':'+t.adresse && e.dataset.name===t.beschreibung)
             if (!el) {
               el=document.createElement('span')
@@ -187,8 +188,8 @@ const schreibansicht = (() => {
               el.dataset.name=t.beschreibung
               el.contentEditable='false'
               el.append(t.inhalt[1])
-              if (t.stil==='pdf') {
-                el.insertAdjacentHTML('beforeend',pdfvorschau.block(t.adresse,t.beschreibung))
+              if (dokument) {
+                el.insertAdjacentHTML('beforeend',dokumentvorschau.block(t.stil,t.adresse,t.beschreibung))
                 bildAnzeigen(el.firstElementChild)
               } else {
                 const video=t.stil==='video'

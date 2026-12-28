@@ -38,7 +38,7 @@
 }
 .doku-historie a:hover,.doku-historie a[aria-current] {background:var(--hover);color:var(--schrift)}
 .doku-historie a[aria-current]>span:first-child {color:var(--blau)}
-.doku-inhalt .lesefassung,#artikel-editor textarea,#artikel-editor .lesefassung {font-size:1rem;font-weight:400;line-height:20px;max-width:none}
+.doku-inhalt .lesefassung {font-size:1rem;font-weight:400;line-height:20px;max-width:none}
 .doku-inhalt {margin:28px 0 20px}
 #artikel-editor input[type=text] {
   background:transparent;
@@ -48,12 +48,7 @@
   color:var(--schrift);
 }
 #artikel-editor input[type=text] {margin-top:24px;font-size:23px;font-weight:550}
-#artikel-editor .schreibfeld {display:flex;flex-direction:column}
-#artikel-editor .schreibleiste {order:-2;padding:6px 10px;gap:4px;border-bottom:1px solid var(--linie)}
-#artikel-editor .schreibvorschau {padding:15px;max-height:none;min-height:44vh}
-#artikel-editor textarea {min-height:44vh;padding:15px;resize:vertical}
-@media (max-width:760px) {#artikel-editor textarea {font-size:16px;line-height:1.5}}
-#artikel-editor :is(input,textarea):focus {outline:none}
+#artikel-editor input:focus {outline:none}
 .doku-konflikt {padding:12px 16px;background:var(--karte);border-radius:12px}
 .doku-konflikt a {text-decoration:underline;text-underline-offset:3px}
 

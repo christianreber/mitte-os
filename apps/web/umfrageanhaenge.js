@@ -51,7 +51,8 @@ const umfrageanhaenge=(()=>{
     fenster.showModal()
   }
 
-  function verbinden(rahmen,feld) {
+  // Ergänzt das gemeinsame Plus-Menü des Editors um Umfrage und Termin.
+  function verbinden(rahmen,feld,menue) {
     const form=feld.form
     if (!form) return
     const frage=form.querySelector('#umfrage-schalter')
@@ -65,21 +66,8 @@ const umfrageanhaenge=(()=>{
     if (aufgabe && aufgaben.find(a=>a.id===id)?.umfrage) return
     const ort=aufgabe?entwurfSchluessel():nachricht?form.dataset.ziel:id
     form.dataset.umfrageEntwurf=JSON.stringify([profil().id,form.id,ort])
-    const plus=rahmen.querySelector('[data-format=bild]')
-    const menue=document.createElement('div')
-    menue.id='hinzufuegen-'+neuId()
-    menue.className='anhangmenue'
-    menue.setAttribute('popover','auto')
-    menue.innerHTML=`<button type="button" data-format="bild">${icon('bild',16)} Bild, PDF oder Video</button>
-      ${mitUmfrage?`<button type="button" data-umfrage-wahl>${icon('vergleich',16)} Umfrage hinzufügen</button>`:''}
-      ${termin?`<button type="button" data-termin-wahl>${icon('kalender',16)} Termin planen</button>`:''}`
-    delete plus.dataset.format
-    plus.classList.add('anhangwahl')
-    plus.setAttribute('aria-label','Hinzufügen')
-    plus.title='Hinzufügen'
-    plus.innerHTML=icon('plus',16)
-    plus.setAttribute('popovertarget',menue.id)
-    rahmen.append(menue)
+    menue.insertAdjacentHTML('beforeend',`${mitUmfrage?`<button type="button" data-umfrage-wahl>${icon('vergleich',16)} Umfrage hinzufügen</button>`:''}
+      ${termin?`<button type="button" data-termin-wahl>${icon('kalender',16)} Termin planen</button>`:''}`)
     const zeile=document.createElement('div')
     zeile.className='umfrageanhang'
     if (!frage) rahmen.prepend(zeile)
@@ -99,19 +87,12 @@ const umfrageanhaenge=(()=>{
         aktualisieren()
       }
     }
-    menue.addEventListener('beforetoggle',e=>{
-      if (e.newState!=='open') return
-      const r=plus.getBoundingClientRect()
-      menue.style.left=Math.max(8,Math.min(r.left,innerWidth-222))+'px'
-      const oben=r.bottom+menue.children.length*44+18>innerHeight
-      menue.style.top=oben?'auto':r.bottom+5+'px'
-      menue.style.bottom=oben?innerHeight-r.top+5+'px':'auto'
-      if (mitUmfrage) menue.querySelector('[data-umfrage-wahl]').lastChild.textContent=holen(form) || frage?.getAttribute('aria-expanded')==='true'?' Umfrage bearbeiten':' Umfrage hinzufügen'
+    if (mitUmfrage) menue.addEventListener('beforetoggle',e=>{
+      if (e.newState==='open') menue.querySelector('[data-umfrage-wahl]').lastChild.textContent=holen(form) || frage?.getAttribute('aria-expanded')==='true'?' Umfrage bearbeiten':' Umfrage hinzufügen'
     })
     menue.onclick=e=>{
       const taste=e.target.closest('button')
       if (!taste) return
-      menue.hidePopover()
       if (taste.hasAttribute('data-termin-wahl')) return termin()
       if (!taste.hasAttribute('data-umfrage-wahl')) return
       if (!frage) return dialogOeffnen(form,aktualisieren)

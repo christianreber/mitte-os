@@ -152,7 +152,7 @@ async function zusammenarbeitPruefen(a,b) {
     {name:'Treffen.png',mimeType:'image/png',buffer:bild},
     {name:'Plan.pdf',mimeType:'application/pdf',buffer:beispielPdf()}
   ])
-  const block=eingabe.locator('.schreibmedium:has(.pdfblock)')
+  const block=eingabe.locator('.schreibmedium:has(.dokumentblock)')
   await block.waitFor()
   await eingabe.locator('img').evaluate(el=>el.decode())
   const original=await feld.inputValue(),anfang=original.indexOf('![Plan.pdf]')
@@ -253,15 +253,80 @@ async function loeschenPruefen(a,b) {
   await oeffnen(a,'')
 }
 
+async function markdownPruefen(a,b) {
+  await oeffnen(a,'frage/neu')
+  const form=a.locator('#fragen-editor'),datei=form.locator('.schreibfeld input[type=file]')
+  await form.locator('[name=titel]').fill('Notizen zum Treffen')
+  await form.locator('[name=grund]').fill('Unsere Notizen')
+  await form.locator('.anhangwahl').click()
+  const auswahl=a.waitForEvent('filechooser')
+  await form.getByRole('button',{name:/Datei anhängen/}).click()
+  const inhalt='# Ablauf\n\n- **Ankommen**\n\n<b onclick="alert(1)">HTML</b>\n\n![Fremdes Bild](https://example.org/bild.png)\n\n[Zum Ablauf](#ablauf)'
+  await (await auswahl).setFiles({name:'Notizen.md',mimeType:'',buffer:Buffer.from(inhalt)})
+  const block=form.locator('.dokumentblock')
+  await block.waitFor()
+  const grund=await form.locator('[name=grund]').inputValue()
+  assert.match(grund,/!\[Notizen\.md\]\(md:[a-f0-9]{16}\)/)
+  for (const [name,buffer] of [['Leer.md',Buffer.from(' ')],['Kein Text.md',Buffer.from([255,254,65,0])],['Zu groß.md',Buffer.alloc(1024*1024+1,'a')],['Seite.html',Buffer.from('<p>Text</p>')]]) {
+    await datei.setInputFiles({name,mimeType:'',buffer})
+    await a.waitForFunction(()=>document.querySelector('#fragen-editor .schreibfeld').ariaBusy==='false')
+  }
+  assert.equal(await form.locator('[name=grund]').inputValue(),grund)
+  const sichern=a.waitForEvent('download')
+  await form.getByText('Entwurf sichern').click()
+  const entwurf=await sichern
+  await form.getByText('Abbrechen').click()
+  await oeffnen(a,'frage/neu')
+  await form.locator('[data-entwurf]').setInputFiles(await entwurf.path())
+  await block.waitFor()
+  await speichern(a,()=>form.locator('[type=submit]').click())
+  await a.waitForURL(/\/os\/frage\/(?!neu)/)
+  await oeffnen(b,'frage/'+await a.evaluate(()=>id))
+  await b.locator('.lesefassung .dokumentblock [data-groesse*="KB"]').waitFor()
+  await b.locator('.lesefassung .dokumentblock').click()
+  const vorschau=b.locator('dialog.dokumentvorschau')
+  await vorschau.locator('li strong').getByText('Ankommen').waitFor()
+  assert.equal(await vorschau.locator('section :is(b,img)').count(),0)
+  const adresse=b.url()
+  await vorschau.getByRole('link',{name:'Zum Ablauf'}).click()
+  assert.equal(b.url(),adresse)
+  const herunterladen=b.waitForEvent('download')
+  await b.getByRole('link',{name:'Markdown herunterladen'}).click()
+  const geladen=await herunterladen
+  assert.equal(geladen.suggestedFilename(),'Notizen.md')
+  assert.equal(await readFile(await geladen.path(),'utf8'),inhalt)
+  await b.keyboard.press('Escape')
+  await b.setInputFiles('#beitrag input[type=file]',{name:'Antwort.md',mimeType:'text/markdown',buffer:Buffer.from('Einverstanden')})
+  await b.locator('#beitrag .schreibmedium .dokumentblock').waitFor()
+  await speichern(b,()=>b.click('#beitrag [type=submit]'))
+  await b.locator('.beitragszeile .dokumentblock').waitFor()
+}
+
+// Alle Seiten verwenden denselben Editor mit denselben Werkzeugen.
+async function editorenPruefen(a) {
+  const aufgabe=await a.evaluate(()=>aufgaben[0].id)
+  const leisten=[]
+  for (const pfad of ['frage/neu','aufgabe/neu','projekt/neu','wissen/neu','feedback/neu','nachrichten/neu','aufgabe/'+aufgabe]) {
+    await oeffnen(a,pfad)
+    const feld=a.locator('#seite .schreibfeld').last()
+    leisten.push(await feld.locator('.schreibleiste [data-format]').evaluateAll(t=>t.map(e=>e.dataset.format).join()))
+    assert.equal(await feld.locator('.anhangwahl').count(),1,pfad)
+    assert.equal(await feld.locator('.anhangmenue [data-format=datei]').count(),1,pfad)
+    if (await feld.locator('.kurzbeitrag').count()) continue
+    const [text,leiste]=await feld.evaluate(f=>[f.querySelector('textarea'),f.querySelector('.schreibleiste')].map(e=>e.getBoundingClientRect().top))
+    if (leiste) assert.ok(text<leiste,pfad)
+  }
+  assert.deepEqual([...new Set(leisten)],['fett,kursiv,link,liste,vorschau,markdown'])
+}
 async function pdfPruefen(a,b) {
   await oeffnen(a,'frage/neu')
   const form=a.locator('#fragen-editor')
   await form.locator('[name=titel]').fill('Plan für das Treffen')
   await form.locator('[name=grund]').fill('Unser Plan')
   await form.locator('.schreibfeld input[type=file]').setInputFiles({name:'Übersicht.pdf',mimeType:'application/pdf',buffer:beispielPdf()})
-  const pdf=form.locator('.pdfblock')
+  const pdf=form.locator('.dokumentblock')
   await pdf.click()
-  const vorschau=a.locator('dialog.pdfvorschau')
+  const vorschau=a.locator('dialog.dokumentvorschau')
   await vorschau.locator('canvas').waitFor()
   await a.keyboard.press('ArrowRight')
   await vorschau.locator('canvas[aria-label$="Seite 2"]').waitFor()
@@ -280,10 +345,10 @@ async function pdfPruefen(a,b) {
   await speichern(a,()=>form.locator('[type=submit]').click())
   await a.waitForURL(/\/os\/frage\/(?!neu)/)
   await oeffnen(b,'frage/'+await a.evaluate(()=>id))
-  const block=b.locator('.lesefassung .pdfblock')
+  const block=b.locator('.lesefassung .dokumentblock')
   await block.locator('[data-groesse*="KB"]').waitFor()
   await block.click()
-  await b.locator('dialog.pdfvorschau canvas').waitFor()
+  await b.locator('dialog.dokumentvorschau canvas').waitFor()
   const herunterladen=b.waitForEvent('download')
   await b.getByRole('link',{name:'PDF herunterladen'}).click()
   assert.equal((await herunterladen).suggestedFilename().normalize('NFC'),'Übersicht.pdf')
@@ -1400,6 +1465,8 @@ try {
   await antwortenPruefen(a,b)
   await zusammenarbeitPruefen(a,b)
   await loeschenPruefen(a,b)
+  await editorenPruefen(a)
+  await markdownPruefen(a,b)
   await pdfPruefen(a,b)
   await formatgrenzenPruefen(a)
   await umfrageEntwurfPruefen(a)

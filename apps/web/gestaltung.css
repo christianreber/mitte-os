@@ -407,7 +407,6 @@ body:is([data-seite=aufgabe],[data-seite=frage],[data-seite=beschluss],[data-sei
 #fragen-editor :is([data-oeffnen],[data-sichern]) {margin-right:auto;font-size:12px}
 .entwurfsfehler {margin-top:14px;line-height:1.55}
 .fragenkopf .bearbeitet {font-size:12px}
-.objekt-editor>.schreibfeld textarea {min-height:145px;field-sizing:content;max-height:52dvh}
 .eigenschaften {gap:8px;margin:14px 0 23px;font-size:13px;color:var(--schrift)}
 .eigenschaften label {max-width:100%;margin:0;position:relative;font-size:13px;font-weight:445;gap:8px}
 #projekt-editor .eigenschaften {gap:12px 24px;color:var(--leise)}
@@ -419,11 +418,7 @@ body:is([data-seite=aufgabe],[data-seite=frage],[data-seite=beschluss],[data-sei
 #projekt-editor .objekttitel {
   padding:0;field-sizing:content;resize:none;min-height:1lh;overflow-wrap:anywhere
 }
-#projekt-editor textarea[name=ziel] {
-  field-sizing:content;min-height:clamp(180px,26dvh,280px);resize:none;
-  line-height:1.6;overflow-wrap:anywhere;padding:14px 16px
-}
-.projektbeschreibung {white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6}
+.projektbeschreibung {margin:14px 0 18px}
 .laengenhinweis {display:block;margin:7px 0;color:#9e291c;font-size:13px;font-weight:450;line-height:1.4}
 .objekt-editor>.ursprung {margin-top:12px}
 #seite>.lesefassung {margin:14px 0 18px;font-size:1rem}

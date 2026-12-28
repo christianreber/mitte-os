@@ -62,10 +62,11 @@
 .schreibleiste .anhangwahl {margin-right:5px;width:28px;height:28px}
 .anhangmenue {
   position:fixed;inset:auto;margin:0;padding:5px;border:1px solid var(--linie);
-  width:214px;max-width:calc(100vw - 16px);border-radius:13px;
+  width:230px;max-width:calc(100vw - 16px);border-radius:13px;
   background:var(--eingabe);color:var(--schrift);box-shadow:0 6px 24px #22160017
 }
-.anhangmenue button {width:100%;justify-content:flex-start;gap:10px;padding:8px 10px;border-radius:8px;font-size:13px}
+.anhangmenue button {width:100%;justify-content:flex-start;gap:10px;padding:8px 10px;border-radius:8px;font-size:13px;text-align:left}
+.anhangmenue small {display:block;font-size:12px;color:var(--leise);white-space:nowrap}
 .anhangmenue button:is(:hover,:focus-visible) {background:var(--hover)}
 .umfragedialog {margin:auto;box-sizing:border-box;width:min(540px,94vw);max-height:90dvh;padding:22px;border-radius:18px;border:1px solid var(--linie);background:#faf7ef;color:var(--schrift)}
 .umfragedialog::backdrop {background:#16141148}

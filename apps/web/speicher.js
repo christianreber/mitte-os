@@ -133,8 +133,8 @@ async function schreiben(paket) {
 
 function dateifehler(antwort) {
   switch (antwort.headers?.get('X-Mitte-Dateipruefung')) {
-    case 'fund': return 'Ein PDF oder Video wurde als möglicherweise schädlich erkannt. Entferne die Datei.'
-    case 'format': return 'Ein PDF oder Video ließ sich nicht vollständig prüfen. Entferne die Datei oder ersetze sie.'
+    case 'fund': return 'Eine Datei wurde als möglicherweise schädlich erkannt. Entferne sie.'
+    case 'format': return 'Eine Datei ließ sich nicht vollständig prüfen. Entferne oder ersetze sie.'
     case 'fehlt': return 'Die Virenprüfung ist noch nicht eingerichtet. Du kannst vorerst nur Bilder hochladen.'
     case 'unterbrochen': return 'Die Virenprüfung konnte nicht abgeschlossen werden. Bitte versuche es erneut.'
   }

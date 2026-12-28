@@ -19,19 +19,22 @@ const beitraege = (() => {
     if (!treffer.schema) treffer.url='https://'+treffer.url
     else normalisieren(treffer)
   }
-  const bildadresse = /^(?:bild|video|pdf):([a-f0-9]{16})$/
-  const verweis = /!\[([^\]\n]*)\]\((bild|video|pdf):([a-f0-9]{16})\)/g
+  const bildadresse = new RegExp('^('+dateiarten.namen+'):([a-f0-9]{16})$')
+  const verweis = new RegExp('!\\[([^\\]\\n]*)\\]\\(('+dateiarten.namen+'):([a-f0-9]{16})\\)','g')
   const erlaubt = /^(https?:\/\/|mailto:|\/os\/|#)/i
   markdown.validateLink = url => erlaubt.test(url) || bildadresse.test(url)
-  markdown.renderer.rules.image = (teile, i) => {
+  markdown.renderer.rules.image = (teile, i, optionen, umgebung) => {
     const url = teile[i].attrGet('src')
     const titel = text(teile[i].content || 'Bild')
     const lokal = bildadresse.exec(url)
+    // Eine angehängte Datei darf keine weiteren Anhänge einbinden.
+    if (lokal && umgebung?.ausDatei) return titel
     // Externe Bilder erst laden, wenn jemand den Link ausdrücklich öffnet.
     if (!lokal) return `<a href="${text(url)}" rel="noreferrer">${titel}</a>`
-    if (url.startsWith('pdf:')) return pdfvorschau.block(lokal[1],teile[i].content||'Dokument.pdf')
-    if (url.startsWith('video:')) return `<video controls playsinline preload="metadata" data-bild="${lokal[1]}" aria-label="${titel}"></video>`
-    return `<img data-bild="${lokal[1]}" alt="${titel}" decoding="async" loading="lazy">`
+    const [,art,id] = lokal
+    if (dateiarten.arten[art].dokument) return dokumentvorschau.block(art,id,teile[i].content)
+    if (art==='video') return `<video controls playsinline preload="metadata" data-bild="${id}" aria-label="${titel}"></video>`
+    return `<img data-bild="${id}" alt="${titel}" decoding="async" loading="lazy">`
   }
   // Verweise mit @ zeigen den aktuellen Namen oder Titel. Andere Links behalten ihren Text.
   markdown.core.ruler.push('verweise', ({tokens}) => {
@@ -52,6 +55,11 @@ const beitraege = (() => {
   function lesen(inhalt='') {
     return `<div class="lesefassung">${markdown.render(inhalt)}</div>`
   }
+  // Angaben am Dateianfang als Block zeigen. Sonst entstünde daraus eine Überschrift.
+  function dateiLesen(inhalt) {
+    const lesbar=inhalt.replace(/^\uFEFF/,'').replace(/^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?=\r?\n|$)/,(_t,angaben)=>'~~~~yaml\n'+angaben+'\n~~~~')
+    return `<div class="lesefassung">${markdown.render(lesbar,{ausDatei:true})}</div>`
+  }
   // In reinen Textfeldern nur die Webadressen verlinken und den übrigen Text unverändert anzeigen.
   function mitLinks(inhalt='') {
     let html='', anfang=0
@@ -64,9 +72,12 @@ const beitraege = (() => {
     }
     return html+text(inhalt.slice(anfang))
   }
-  // Die Suche blendet Bilder und Videos aus. Der Name eines PDFs bleibt immer lesbar.
+  // Die Suche blendet Bilder und Videos aus. Der Name eines Dokuments bleibt immer lesbar.
   function kurz(inhalt='',platzhalter) {
-    const abschnitte = markdown.parse(inhalt.replace(verweis,(_t,name,art)=>art==='pdf'?name||'PDF':platzhalter??(art==='video'?'Video':'Bild')), {})
+    const abschnitte = markdown.parse(inhalt.replace(verweis,(_t,name,art)=>{
+      const {dokument,titel}=dateiarten.arten[art]
+      return dokument?name||titel:platzhalter??titel
+    }), {})
     return abschnitte.map(a => a.children
       ? a.children.map(t => t.type.endsWith('break') ? ' ' : t.content).join('')
       : a.content).filter(Boolean).join(' ').trim()
@@ -76,7 +87,7 @@ const beitraege = (() => {
   // Gespeicherte Fassungen verweisen auch in der Historie auf dieselbe Datei.
   const vorlaeufig = new Map()
   function bildpaket(inhalt) {
-    return [...vorlaeufig].filter(([id])=>inhalt.includes('bild:'+id) || inhalt.includes('video:'+id) || inhalt.includes('pdf:'+id)).map(([id,datei])=>
+    return [...vorlaeufig].filter(([id])=>inhalt.includes(':'+id+')')).map(([id,datei])=>
       new Promise((resolve,reject)=>{
         const leser=new FileReader()
         leser.onerror=()=>reject(leser.error)
@@ -86,29 +97,6 @@ const beitraege = (() => {
   }
   function bestaetigen(bilder) {
     for (const {id} of bilder) vorlaeufig.delete(id)
-  }
-  function dateiart(typ) {
-    if (typ==='application/pdf') return 'pdf'
-    if (/^video\/(mp4|quicktime|webm)$/.test(typ)) return 'video'
-    if (/^image\/(png|jpeg|webp|gif|avif)$/.test(typ)) return 'bild'
-  }
-  async function dateiPruefen(datei) {
-    const art=dateiart(datei.type)
-    if (art==='pdf') {
-      const anfang=await datei.slice(0,8).text(),ende=await datei.slice(-1024).text()
-      if (!/^%PDF-[12]\.\d/.test(anfang) || !/startxref\s+\d+\s+%%EOF\s*$/.test(ende)) throw new Error()
-    } else if (art==='video') {
-      const kopf=new Uint8Array(await datei.slice(0,12).arrayBuffer())
-      const lesbar=datei.type==='video/webm'
-        ? [26,69,223,163].every((b,i)=>kopf[i]===b)
-        : String.fromCharCode(...kopf.slice(4,8))==='ftyp'
-      if (!lesbar) throw new Error()
-    } else {
-      const bild=new Image()
-      bild.src=URL.createObjectURL(datei)
-      try { await bild.decode() }
-      finally { URL.revokeObjectURL(bild.src) }
-    }
   }
   // Nur Dateien aus diesem Entwurf übernehmen. Fremde Kennungen dürfen keine
   // bereits geöffneten Entwürfe überschreiben oder andere Anhänge mitschicken.
@@ -120,14 +108,14 @@ const beitraege = (() => {
       if (alt.includes(']('+art+':'+id+')')) continue
       if (neu.get(id)?.art===art) continue
       const b=bilder.find(b=>b.id===id)
-      if (!b || dateiart(b.format)!==art || typeof b.inhalt!=='string') throw new Error()
+      if (!b || dateiarten.vonFormat(b.format)!==art || typeof b.inhalt!=='string') throw new Error()
       const roh=atob(b.inhalt)
       const bytes=new Uint8Array(roh.length)
       for (let i=0;i<roh.length;i++) bytes[i]=roh.charCodeAt(i)
       groesse+=bytes.length
-      if (!bytes.length || bytes.length>10*1024*1024 || groesse>25*1024*1024) throw new Error()
+      if (!bytes.length || bytes.length>dateiarten.hoechstens(art) || groesse>25*1024*1024) throw new Error()
       const datei=new Blob([bytes],{type:b.format})
-      await dateiPruefen(datei)
+      await dateiarten.pruefen(datei)
       neu.set(id,{id:neuId().replaceAll('-','').slice(0,16),art,datei})
     }
     if (!form.isConnected) throw new Error()
@@ -139,7 +127,7 @@ const beitraege = (() => {
   }
   const adressen = new Map()
   function bilderAnzeigen() {
-    for (const taste of alle('button[data-pdf]')) bildAnzeigen(taste)
+    for (const taste of alle('button[data-dokument]')) bildAnzeigen(taste)
     const bilder = alle('[data-bild]')
     const sichtbar = new Set(bilder.map(b => b.dataset.bild))
     for (const [id,adresse] of adressen) {
@@ -151,7 +139,7 @@ const beitraege = (() => {
     bilder.forEach(bildAnzeigen)
   }
   function bildAnzeigen(bild) {
-    if (bild.dataset.pdf) return pdfvorschau.einrichten(bild,vorlaeufig.get(bild.dataset.pdf))
+    if (bild.dataset.dokument) return dokumentvorschau.einrichten(bild,vorlaeufig.get(bild.dataset.dokument))
     if (bild.hasAttribute('src')) return
     const id=bild.dataset.bild
     const datei=vorlaeufig.get(id)
@@ -189,35 +177,55 @@ const beitraege = (() => {
     dialog.showModal()
   }
   const werkzeuge = {
-    bild:'Bild, PDF oder Video hinzufügen', fett:'Fett', kursiv:'Kursiv',
-    link:'Link einfügen', liste:'Aufzählung', vorschau:'Markdown-Vorschau'
+    fett:'Fett', kursiv:'Kursiv', link:'Link einfügen', liste:'Aufzählung', vorschau:'Markdown-Vorschau'
   }
-  function feld(eingabe,senden='') {
-    const titelBild=werkzeuge.bild
-    const dateien = `<input type="file" accept="image/png,image/jpeg,image/gif,image/webp,image/avif,application/pdf,video/mp4,video/webm,video/quicktime" aria-label="Bilder, PDFs und Videos" multiple hidden>`
-    const leiste = 'formatierung-'+neuId()
-    const tasten = Object.entries({...werkzeuge,bild:titelBild}).filter(([name])=>!senden || name!=='bild')
+  // Der gemeinsame Editor. Mit senden steht er kompakt in einer Zeile, etwa für Kommentare.
+  // Alle anderen Seiten verwenden dieselbe große Fassung, lang gibt Artikeln mehr Höhe.
+  function editor({name='inhalt',bezeichnung,platzhalter=bezeichnung,wert='',pflicht=false,beschreibung='',lang=false,senden='',zeilen=senden?1:5}) {
+    // Der erste Zeilenumbruch gehört zur HTML-Schreibweise. So bleiben Leerzeilen am Textanfang erhalten.
+    const eingabe = `<textarea name="${name}" aria-label="${text(bezeichnung)}" placeholder="${text(platzhalter)}" ${beschreibung?`aria-describedby="${beschreibung}"`:''} rows="${zeilen}" ${pflicht?'required':''}>\n${text(wert)}</textarea>`
+    const dateien = `<input type="file" accept="${dateiarten.auswahl}" aria-label="Dateien anhängen" multiple hidden>`
+    const kennung = neuId()
+    const leiste = 'formatierung-'+kennung, menue = 'hinzufuegen-'+kennung
+    const plus = `<button type="button" class="anhangwahl" popovertarget="${menue}" title="Hinzufügen" aria-label="Hinzufügen">${icon('plus',16)}</button>`
+    const anhangmenue = `<div id="${menue}" class="anhangmenue" popover="auto">
+      <button type="button" data-format="datei">${icon('seite',16)}<span>Datei anhängen<small>Bild, PDF, Video oder .md</small></span></button>
+    </div>`
     const formatierung = `<div id="${leiste}" class="schreibleiste" role="group" aria-label="Mit Markdown formatieren" ${senden?'hidden':''}>
-        ${tasten.map(([name,titel]) => `<button type="button" class="symbol" data-format="${name}" title="${titel}" aria-label="${titel}" ${name==='vorschau'?'aria-pressed="false"':''}>
-          ${icon(name==='bild'?'plus':name,16)}
+        ${senden?'':plus}
+        ${Object.entries(werkzeuge).map(([name,titel]) => `<button type="button" class="symbol" data-format="${name}" title="${titel}" aria-label="${titel}" ${name==='vorschau'?'aria-pressed="false"':''}>
+          ${icon(name,16)}
           ${name==='vorschau'?'<span>Vorschau</span>':''}
         </button>`).join('')}
         <button type="button" data-format="markdown" aria-pressed="false" title="Markdown-Quelltext anzeigen" aria-label="Markdown-Quelltext anzeigen">${icon('code',16)}<span>Markdown</span></button>
       </div>`
     const vorschau = '<div class="schreibvorschau" hidden></div>'
-    if (!senden) return `<div class="schreibfeld">${dateien}${eingabe}${vorschau}${formatierung}</div>`
+    if (!senden) return `<div class="schreibfeld${zeilen>2?' gross':''}${lang?' lang':''}">${dateien}${eingabe}${vorschau}${formatierung}${anhangmenue}</div>`
     return `<div class="schreibfeld kurzbeitrag">
       ${dateien}
       <div class="eingabezeile">
-        <button type="button" data-format="bild" title="${titelBild}" aria-label="${titelBild}">${icon('plus',16)}</button>
+        ${plus}
         ${eingabe}${vorschau}
         <button type="button" class="formatwahl" aria-expanded="false" aria-controls="${leiste}" aria-label="Textformatierung und Vorschau" title="Textformatierung und Vorschau">
           <span>Aa</span>${icon('unten',12)}
         </button>
         ${senden}
       </div>
-      ${formatierung}
+      ${formatierung}${anhangmenue}
     </div>`
+  }
+  function menueVerbinden(rahmen) {
+    const menue=rahmen.querySelector('.anhangmenue'),plus=rahmen.querySelector('.anhangwahl')
+    menue.addEventListener('beforetoggle',e=>{
+      if (e.newState!=='open') return
+      const r=plus.getBoundingClientRect()
+      menue.style.left=Math.max(8,Math.min(r.left,innerWidth-238))+'px'
+      const oben=r.bottom+menue.children.length*44+34>innerHeight
+      menue.style.top=oben?'auto':r.bottom+5+'px'
+      menue.style.bottom=oben?innerHeight-r.top+5+'px':'auto'
+    })
+    menue.addEventListener('click',e=>{ if (e.target.closest('button')) menue.hidePopover() })
+    return menue
   }
   function verbinden(rahmen) {
     const feld = rahmen.querySelector('textarea')
@@ -228,7 +236,7 @@ const beitraege = (() => {
     const vorschauKnopf = rahmen.querySelector('[data-format=vorschau]')
     const editor=schreibansicht.verbinden(feld,markdown,bildAnzeigen)
     feld.editor=editor
-    umfrageanhaenge.verbinden(rahmen,feld)
+    umfrageanhaenge.verbinden(rahmen,feld,menueVerbinden(rahmen))
     const formatierung = rahmen.querySelectorAll('[data-format]:not([data-format=vorschau])')
     const formatwahl = rahmen.querySelector('.formatwahl')
     const leiste = rahmen.querySelector('.schreibleiste')
@@ -317,14 +325,15 @@ const beitraege = (() => {
       if (rahmen.ariaBusy==='true') return
       rahmen.ariaBusy='true'
       try {
-        for (const datei of bilder) {
-          const art=dateiart(datei.type)
+        for (const auswahl of bilder) {
+          const art=dateiarten.bestimmen(auswahl)
           if (!art) {
-            hinweis('Bitte wähle ein Bild, ein PDF oder ein Video im Format MP4, MOV oder WebM.')
+            hinweis(dateiarten.hilfe)
             continue
           }
-          if (!datei.size || datei.size>10*1024*1024) {
-            hinweis('Bitte wähle eine Datei mit höchstens 10 MB.')
+          const datei=dateiarten.einheitlich(auswahl,art),grenze=dateiarten.hoechstens(art)
+          if (!datei.size || datei.size>grenze) {
+            hinweis(`Bitte wähle eine ${art==='md'?'.md-Datei':'Datei'} mit höchstens ${grenze/1024/1024} MB.`)
             continue
           }
           const vorhanden=[...vorlaeufig].filter(([id])=>feld.value.includes(':'+id+')'))
@@ -332,11 +341,11 @@ const beitraege = (() => {
             hinweis('Pro Beitrag sind höchstens 20 Dateien und insgesamt 25 MB möglich.')
             continue
           }
-          try { await dateiPruefen(datei) }
+          try { await dateiarten.pruefen(datei) }
           catch { hinweis('Die Datei konnte nicht gelesen werden. Bitte prüfe das Format.'); continue }
           const dateiId = neuId().replaceAll('-','').slice(0,16)
-          const basis=datei.name.replace(/[\[\]\\\p{Cc}]/gu,' ').trim()
-          const name=art==='pdf'?basis||'Dokument.pdf':art==='video'?'Video':ticket?'Bild':basis.replace(/\.[^.]+$/,'')||'Bild'
+          const basis=(auswahl.name||'').replace(/[\[\]\\\p{Cc}]/gu,' ').trim()
+          const name=dateiarten.arten[art].dokument?basis||'Dokument.'+art:art==='video'?'Video':ticket?'Bild':basis.replace(/\.[^.]+$/,'')||'Bild'
           if (!feld.isConnected) return
           if (feld.hidden) umschalten(false)
           vorlaeufig.set(dateiId,datei)
@@ -379,7 +388,7 @@ const beitraege = (() => {
       if (taste===formatwahl) return werkzeugeZeigen(leiste.hidden)
       const {format:name,entfernen} = taste.dataset
       if (entfernen) return editor.mediumEntfernen(taste)
-      if (name==='bild') dateien.click()
+      if (name==='datei') dateien.click()
       else if (name==='vorschau') umschalten(vorschau.hidden)
       else if (name) format(name)
     })
@@ -450,10 +459,9 @@ const beitraege = (() => {
     }
     const konflikt=geschlossen || k.geloescht || k.inhalt!==entwurf.basis
     const meldung=k.geloescht?loeschungen.wortlaut:geschlossen?'Die Diskussion wurde inzwischen abgeschlossen.':'Dieser Kommentar wurde inzwischen geändert.'
-    const eingabe=`<textarea rows="2" name="inhalt" required aria-label="Kommentar bearbeiten">${text(entwurf.inhalt)}</textarea>`
     return {stift:'',inhalt:`<form id="korrektur-${i}" data-korrektur="${i}" ${konflikt?'data-konflikt':''}>
       ${konflikt?'<p role="alert">'+meldung+' Kopiere deinen Entwurf vor dem Abbrechen.</p>':''}
-      ${feld(eingabe)}
+      ${editor({bezeichnung:'Kommentar bearbeiten',platzhalter:'',wert:entwurf.inhalt,pflicht:true,zeilen:2})}
       <div class="aktionen">
         ${knopf('kommentar-verwerfen','Abbrechen',i,'dezent')}
         <button type="submit" class="primaer" disabled>Speichern</button>
@@ -528,5 +536,5 @@ const beitraege = (() => {
     bilderAnzeigen()
   }
   const hatEntwurf=()=>umfrageanhaenge.hatEntwurf() || korrekturen.size>0 || vorlaeufig.size>0
-  return {hatEntwurf,lesen,mitLinks,kurz,feld,nachher,bildpaket,bestaetigen,entwurfLaden,korrektur,bearbeiten,beenden,speichern,loeschen}
+  return {hatEntwurf,lesen,dateiLesen,mitLinks,kurz,editor,nachher,bildpaket,bestaetigen,entwurfLaden,korrektur,bearbeiten,beenden,speichern,loeschen}
 })()

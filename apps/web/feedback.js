@@ -12,8 +12,7 @@ function feedbackSeite() {
         </select>
         <small>Für alle Mitglieder sichtbar</small>
       </div>
-      ${editorText('inhalt','Was ist passiert oder was wünschst du dir?',t.inhalt,true)}
-      <small>Bilder, PDFs und Videos (MP4, MOV, WebM) · bis 10 MB je Datei, insgesamt 25 MB</small>
+      ${beitraege.editor({bezeichnung:'Was ist passiert oder was wünschst du dir?',wert:t.inhalt,pflicht:true})}
       ${editorAktionen('Ticket erstellen')}
     </form>`
   }
