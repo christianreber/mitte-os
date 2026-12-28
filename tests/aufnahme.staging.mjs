@@ -59,6 +59,21 @@ test('Ohne Einrichtung ist kein Hinweis und keine Bestätigung nötig',async t=>
   assert.equal((await kim(weg+'/einlass','POST')).status,200)
 })
 
+test('Nur Terminanrufe verwenden die Aufnahmefunktion und deren Beitrittsbestätigung',async t=>{
+  const {kim,max,id,lk}=await umgebung(t)
+  const seite=async nr=>(await max('/os/konferenz/'+nr)).text()
+  const termin=await seite(id)
+  assert.match(termin,/data-aufnahmen="aktiv"/)
+  assert.doesNotMatch(termin,/data-anruf/)
+  const {id:anruf}=await (await kim('/api/anrufe','POST',{an:2})).json()
+  const direkt=await seite(anruf)
+  assert.match(direkt,/data-anruf/)
+  assert.doesNotMatch(direkt,/data-aufnahmen/)
+  assert.equal((await max('/api/anrufe/'+anruf+'/einlass','POST',{})).status,200)
+  assert.equal((await kim('/api/termine/'+anruf+'/aufnahme','POST',{aktion:'starten',vorher:null})).status,404)
+  assert.equal(lk.vorgaenge.size,0)
+})
+
 test('Vor dem Beitritt gilt die Bestätigung auch ohne laufende Aufnahme',async t=>{
   const {kim,max,lea,pfad,weg,lk,raum,starten,stand,aufnahmen}=await umgebung(t)
   assert.equal((await (await kim('/api/stand')).json()).profil.aufnahmen,true)

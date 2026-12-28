@@ -1,3 +1,4 @@
+import {bildschirmTeilen} from './bildschirmfreigabe.js'
 import {raumchat} from './raumchat.js'
 import {raumgeraete} from './raumgeraete.js'
 import {raumaufnahme,gastaufnahmen} from './raumaufnahme.js'
@@ -635,14 +636,10 @@ import {raumaufnahme,gastaufnahmen} from './raumaufnahme.js'
   holen('ton').onclick=()=>raum.startAudio()
   holen('verlassen').onclick=()=>beenden(termin.titel)
   addEventListener('pagehide',()=>beenden(termin.titel))
-  // Bei 720p begrenzt LiveKit Freigaben sonst auf fünf Bilder pro Sekunde.
-  // Auch eine bereits laufende Freigabe kann später Teil der Aufnahme werden.
-  const bildschirmOptionen=document.body.dataset.aufnahmen
-    ?{screenShareEncoding:{maxFramerate:30,maxBitrate:2_500_000}}:undefined
   for (const [id,umschalten] of [
     ['mikrofon',()=>ich.setMicrophoneEnabled(!ich.isMicrophoneEnabled)],
     ['kamera',()=>ich.setCameraEnabled(!ich.isCameraEnabled)],
-    ['teilen',()=>ich.setScreenShareEnabled(!ich.isScreenShareEnabled,undefined,bildschirmOptionen)]
+    ['teilen',()=>bildschirmTeilen(ich,!!document.body.dataset.aufnahmen)]
   ]) {
     const taste=holen(id)
     taste.onclick=async()=>{
