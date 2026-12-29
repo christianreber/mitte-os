@@ -528,6 +528,54 @@ async function startbeitragPruefen(a,b) {
 async function foto(p,name) {
   if (process.env.MITTE_VORSCHAU) await p.screenshot({path:process.env.MITTE_VORSCHAU+'/'+name+'.png'})
 }
+// Foto und Name erscheinen nur zu Beginn eines Blocks. Der Verlauf bleibt dabei nur im Fenster.
+async function nachrichtenbloeckePruefen(p) {
+  await p.evaluate(()=>{
+    // Kein Abgleich mit dem Server, bis die nächste Seite geöffnet wird.
+    verlassen=true
+    const ich=profil().name,mittag=new Date().setHours(12,0,0,0),gestern=mittag-86400000
+    const an=daten.nachrichten.find(m=>[m.von,m.an].flat().includes('Mira') && !Array.isArray(m.an))
+    const partner=an.von===ich?an.an:an.von
+    const eintrag=(id,von,zeit,inhalt,mehr)=>({id,von,an:von===ich?partner:ich,zeit,inhalt,gelesen:[ich,partner],...mehr})
+    daten.nachrichten=[
+      eintrag('b1',partner,gestern,'Bis morgen!'),
+      eintrag('b2',partner,mittag,'Guten Morgen!'),
+      eintrag('b3',partner,mittag+60000,'Der Raum ist ab 18 Uhr offen. '.repeat(6)),
+      eintrag('b4',ich,mittag+120000,'Danke!'),
+      eintrag('b5',ich,mittag+180000,'Ich bringe Kaffee mit.'),
+      eintrag('b6',partner,mittag+240000,'Super'),
+      eintrag('b7',partner,mittag+300000,'',{anruf:true}),
+      eintrag('b8',partner,mittag+360000,'Ruf mich gern zurück.'),
+      eintrag('b9',partner,mittag+420000,'Bis später!')
+    ]
+    zeichnen()
+  })
+  const stand=()=>p.locator('.nachricht').evaluateAll(liste=>liste.map(el=>
+    el.querySelector('.profilverweis').checkVisibility()?el.dataset.nachricht:'').filter(Boolean))
+  assert.deepEqual(await stand(),['b1','b2','b4','b6','b7','b8'])
+  const folge=p.locator('[data-nachricht=b3]')
+  assert.equal(await folge.getAttribute('aria-label'),'Mira')
+  // Uhrzeit und Meldung bleiben mit Maus, Tastatur und Touch erreichbar.
+  const sichtbar=wert=>p.waitForFunction(wert=>[...document.querySelectorAll('[data-nachricht=b3] :is(time,.meldeflagge)')]
+    .map(el=>getComputedStyle(el).opacity).join()===wert,wert)
+  await p.mouse.move(0,0)
+  await sichtbar('0,0')
+  await folge.hover()
+  await sichtbar('1,1')
+  await foto(p,'nachrichten-bloecke')
+  await p.mouse.move(0,0)
+  await sichtbar('0,0')
+  await folge.locator('.meldeflagge').focus()
+  await sichtbar('1,1')
+  const breite=p.viewportSize()
+  await p.setViewportSize({width:320,height:740})
+  assert.equal(await p.locator('#nachrichtenverlauf').evaluate(el=>el.scrollWidth<=el.clientWidth),true)
+  await foto(p,'nachrichten-bloecke-mobil')
+  await p.setViewportSize(breite)
+  // Ein Termin von jemand anderem darf nicht zum falschen Absender führen.
+  await folge.evaluate(el=>el.insertAdjacentHTML('beforebegin','<article class="termin-beitrag"></article>'))
+  assert.deepEqual(await stand(),['b1','b2','b3','b4','b6','b7','b8'])
+}
 // Die erste ungelesene Antwort kann höher als der Bildschirm sein. Während
 // jemand liest oder schreibt, verändern andere Mitglieder denselben Verlauf.
 async function lesestellePruefen(p) {
@@ -1472,6 +1520,7 @@ try {
   assert.equal(await a.evaluate(()=>weg()),'nachrichten/mitglied-Mira')
   await oeffnen(d,'nachrichten')
   assert.equal(await d.evaluate(()=>daten.nachrichten.length),0)
+  await nachrichtenbloeckePruefen(a)
   await lesestellePruefen(a)
   await antwortenPruefen(a,b)
   await zusammenarbeitPruefen(a,b)

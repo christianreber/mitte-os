@@ -383,19 +383,23 @@ const gemeinsam = (() => {
 
   const anruftext = m => m.von === profil().name ? 'Anruf nicht angenommen' : 'Verpasster Anruf'
   const rueckruf = name => anrufe.taste(mitgliedskonto(name)?.konto,name).replace('Anrufen</button>','Zurückrufen</button>')
-  function nachricht(m) {
+  // Foto und Name stehen nur am Anfang eines Blocks. Anrufe und ein neuer Tag beginnen einen eigenen.
+  const fortgesetzt = (m,davor) => !!davor && m.von===davor.von && !m.anruf && !davor.anruf &&
+    new Date(m.zeit).toDateString()===new Date(davor.zeit).toDateString()
+  function nachricht(m,i,verlauf) {
     const zeit = new Date(m.zeit)
-    const tag = zeit.toDateString() === new Date().toDateString() ? '' : datum(m.zeit) + ' · '
+    const tag = zeit.toDateString() === new Date().toDateString() ? '' : `<span>${datum(m.zeit)} · </span>`
     const uhr = zeit.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})
-    return `<div class="nachricht" data-verlauf-zeit="${Number(m.zeit)}" data-nachricht="${text(m.id||'')}">
+    const name = m.von === profil().name ? 'Du' : text(m.von)
+    return `<article class="nachricht${fortgesetzt(m,verlauf[i-1])?' fortsetzung':''}" aria-label="${name}" data-verlauf-zeit="${Number(m.zeit)}" data-nachricht="${text(m.id||'')}">
       <div>
-        ${profilverweis(m.von,m.von === profil().name ? 'Du' : text(m.von))} <time datetime="${zeit.toISOString()}">${tag}${uhr}</time>${m.anruf?'':meldestelle.flagge('nachrichten',m.id,m.von)}
-        ${m.anruf ? `<p class="anrufvermerk">${icon('telefon',15)}${anruftext(m)}</p>${m.von===profil().name?'':rueckruf(m.von)}` :
+        ${profilverweis(m.von,name)} <time datetime="${zeit.toISOString()}">${tag}${uhr}</time>${m.anruf?'':meldestelle.flagge('nachrichten',m.id,m.von)}
+        <div class="nachrichtentext">${m.anruf ? `<p class="anrufvermerk">${icon('telefon',15)}${anruftext(m)}</p>${m.von===profil().name?'':rueckruf(m.von)}` :
           meldestelle.gesperrt('nachrichten',m.id)?meldestelle.stelle('nachrichten',m.id):
           m.umfrage && m.inhalt===m.umfrage.titel?'':beitraege.lesen(m.inhalt)}
-        ${umfragen.rahmen(m,'nachrichten/'+m.id)}
+        ${umfragen.rahmen(m,'nachrichten/'+m.id)}</div>
       </div>
-    </div>`
+    </article>`
   }
 
   function gruppeZeigen(g) {

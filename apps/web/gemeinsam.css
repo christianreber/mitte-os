@@ -124,12 +124,31 @@
   flex:1; min-height:120px; overflow:auto; padding:6px 0;
   border-top:1px solid var(--linie); scrollbar-width:thin; scrollbar-color:var(--linie) transparent;
 }
-.nachricht {--einzug:36px;padding:7px 4px 7px var(--einzug)}
+.nachricht {--einzug:36px;position:relative;margin-top:10px;padding:2px 4px 2px var(--einzug)}
 .nachricht .person {width:26px; height:26px}
 .nachricht>div {min-width:0; overflow-wrap:anywhere; max-width:74ch}
 .anrufvermerk {display:flex;align-items:center;gap:7px;margin:4px 0;color:var(--leise)}
 .nachricht .profilverweis, .nachricht time {vertical-align:middle}
 .nachricht time {display:inline-block; color:var(--leise); font-size:12px; margin-left:6px}
+/* Die Flagge behält ihre Fläche, vergrößert aber nicht den Abstand zum Text. */
+.nachricht .meldeflagge {margin-block:-6px}
+/* Weitere Nachrichten derselben Person. Nach einem Termin im Verlauf beginnt ein neuer Block. */
+.nachricht.fortsetzung:not(.termin-beitrag + *) {
+  margin-top:0;
+  .profilverweis, time span {display:none}
+  >div {display:flex;align-items:flex-start;gap:4px}
+  .nachrichtentext {min-width:0}
+  .nachrichtentext:has(.umfrage,.meldehinweis,.meldepruefung) {flex:1}
+  time {position:absolute;left:0;top:2px;margin:0;font-size:11px;line-height:20px}
+  .meldeflagge {order:1}
+}
+@media (hover:hover) and (pointer:fine) {
+  .nachricht.fortsetzung:not(.termin-beitrag + *):not(:hover,:focus-within) :is(time,.meldeflagge) {opacity:0}
+}
+@media (pointer:coarse) {
+  .nachricht .meldeflagge {margin-block:-12px}
+  .nachricht.fortsetzung:not(.termin-beitrag + *) .meldeflagge {min-height:32px;margin-block:-6px}
+}
 .empfaenger {display:flex;gap:10px;align-items:flex-start;margin:0 0 16px}
 .empfaenger label {flex:none;white-space:nowrap;color:var(--leise);margin:0;line-height:30px;font-size:1rem}
 .empfangswahl {display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
