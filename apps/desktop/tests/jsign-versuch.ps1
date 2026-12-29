@@ -27,6 +27,10 @@ try {
   $eintrag = Import-Certificate -FilePath $zertifikat -CertStoreLocation Cert:\LocalMachine\Root
   $env:MITTE_WINDOWS_ZERTIFIKAT = $eintrag.Thumbprint
   node tests/jsign-versuch.cjs
+  if ($LASTEXITCODE -ne 0) { throw "Paketprüfung abgebrochen mit Code $LASTEXITCODE." }
+  if (-not (Test-Path -LiteralPath (Join-Path $env:MITTE_JSIGN_TEST 'abschluss') -PathType Leaf)) {
+    throw 'Die vollständige Prüfung beider Pakete und Update-Listen fehlt.'
+  }
 } finally {
   $env:MITTE_TESTPASSWORT = $null
   if ($eintrag) { Remove-Item -LiteralPath $eintrag.PSPath -Force }

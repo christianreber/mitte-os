@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict')
 const {execFileSync} = require('node:child_process')
-const {readFileSync} = require('node:fs')
+const {readFileSync, writeFileSync} = require('node:fs')
 const {createHash} = require('node:crypto')
 const {join, basename} = require('node:path')
 const {paket} = require('../windows-paket.cjs')
@@ -49,6 +49,10 @@ async function pruefen() {
     assert.equal(liste.files[0].size, daten.length)
     assert.equal(basename(liste.files[0].url), name)
   }
+  for (const name of ['Mitte-Installieren.exe', 'Mitte-' + mitteVersion + '-x64.exe', 'Mitte-' + mitteVersion + '-arm64.exe']) {
+    assert.equal(signiert.filter(datei => datei === name).length, 1, name)
+  }
+  writeFileSync(join(test, 'abschluss'), String(signiert.length), {flag: 'wx'})
   console.log(signiert.length, 'Signaturen und beide Update-Listen geprüft. Keine Veröffentlichung.')
 }
 pruefen().catch(fehler => { console.error(fehler); process.exitCode = 1 })

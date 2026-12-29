@@ -26,7 +26,7 @@ function signatur(datei) {
   const skript = '$s = Get-AuthenticodeSignature -LiteralPath $env:MITTE_PRUEFDATEI; ' +
     'if ($s.Status -ne "Valid") { throw "Ungültige Signatur" }; ' +
     '[Console]::OutputEncoding = [Text.Encoding]::UTF8; $s.SignerCertificate.Subject'
-  return execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', skript],
+  return execFileSync('pwsh.exe', ['-NoProfile', '-NonInteractive', '-Command', skript],
     {env: {...process.env, MITTE_PRUEFDATEI: datei}, encoding: 'utf8'}).trim()
 }
 
