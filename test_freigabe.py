@@ -62,7 +62,7 @@ class Rechte(unittest.TestCase):
                 return {"workflow_runs": [lauf]}
             return {"jobs": jobs, "total_count": len(jobs)}
         with patch.object(f, "PRUEFSUMME", hashlib.sha256(b"a").hexdigest()):
-            self.assertEqual(f.pruefungen(stand, lesen), f.PRUEFSUMME)
+            self.assertEqual(f.pruefungen(stand, lesen), stand)
             with self.assertRaises(SystemExit):
                 f.pruefungen("b"*40, lesen)
             for schluessel, wert in [("head_repository", {"full_name": "fremd/mitte-os"}),
@@ -95,28 +95,35 @@ class Archiv(unittest.TestCase):
             app = wurzel / "Products/Applications/Mitte.app"
             app.mkdir(parents=True)
             (app / "Mitte").write_bytes(b"test")
-            (app / "Testdaten.json").write_bytes(b"{}")
-            summe = hashlib.sha256(b"{}").hexdigest()
             (wurzel / "Info.plist").write_bytes(plistlib.dumps({"ApplicationProperties": {
                 "ApplicationPath": "Applications/Mitte.app", "CFBundleIdentifier": archiv.KENNUNG}}))
             info = dict(CFBundleIdentifier=archiv.KENNUNG, CFBundleExecutable="Mitte", DTPlatformName="iphoneos",
-                        MITTENetz="NEIN", MITTEDienst=archiv.HOST)
-            for aenderung in [dict(MITTENetz="JA"), dict(MITTEDienst="live.invalid"),
+                        MITTENetz="JA", MITTEDienst=archiv.HOST, UIUserInterfaceStyle="Light", CFBundleVersion="2",
+                        CFBundleIcons={"CFBundlePrimaryIcon": {"CFBundleIconName": "AppIcon"},
+                                       "CFBundleAlternateIcons": dict.fromkeys(
+                                           ["GipfelMitSchrift", "Abendrot", "Lichtkante", "Gipfel"], {})})
+            for aenderung in [dict(MITTENetz="NEIN"), dict(CFBundleIcons={}), dict(CFBundleVersion="1"),
+                              dict(UIUserInterfaceStyle="Dark"), dict(MITTEDienst="live.invalid"),
                               dict(CFBundleIdentifier="de.fremd"), dict(ITSAppUsesNonExemptEncryption=False)]:
                 (app / "Info.plist").write_bytes(plistlib.dumps({**info, **aenderung}))
                 with self.assertRaises(SystemExit):
-                    archiv.pruefen(wurzel, summe)
+                    archiv.pruefen(wurzel)
             (app / "Info.plist").write_bytes(plistlib.dumps(info))
+            (app / "Testdaten.json").write_bytes(b"{}")
             with self.assertRaises(SystemExit):
-                archiv.pruefen(wurzel, "0"*64)
+                archiv.pruefen(wurzel)
+            (app / "Testdaten.json").unlink()
             paket = Path(tmp) / "iphone.tar.gz"
             with tarfile.open(paket, "w:gz") as datei:
                 datei.add(wurzel, arcname=wurzel.name)
             ziel = Path(tmp) / "zweites"
+            archiv.uebertragung(paket, hashlib.sha256(paket.read_bytes()).hexdigest())
+            with self.assertRaises(SystemExit):
+                archiv.uebertragung(paket, "0" * 64)
             archiv.auspacken(paket, ziel)
-            archiv.pruefen(ziel, summe)
+            archiv.pruefen(ziel)
             muster = "".join(f"-----{art} PRIVATE KEY-----\n" for art in ("BEGIN", "END"))
-            env = dict(APPLE_BUNDLE_ID=archiv.KENNUNG, APPLE_TEAM_ID="TESTTEAM01", TESTDATEN_SHA256=summe,
+            env = dict(APPLE_BUNDLE_ID=archiv.KENNUNG, APPLE_TEAM_ID="TESTTEAM01",
                        ASC_KEY_ID="TESTKEY001", ASC_ISSUER_ID="00000000-0000-0000-0000-000000000001",
                        ASC_PRIVATE_KEY=muster)
             def pruefe_export(befehl, **optionen):
@@ -153,3 +160,25 @@ class Versand(unittest.TestCase):
                     self.assertNotIn("--force", args)
         with patch.object(auftrag, "git", side_effect=[remote, ios]), self.assertRaises(SystemExit):
             auftrag.aufruf("status", True)
+
+
+class Dienst(unittest.TestCase):
+    def test_anmeldung_vor_verteilung(self):
+        import dienst
+        team = 'TESTTEAM01'
+        ziel = team + '.de.mitte.os.iphone'
+        konfig = dict(minimumBuild=2, latestBuild=2, latestVersion='1.0.0',
+                      updateUrl='https://apps.apple.com/de/app/id6853816223')
+        callback = {'/': '/api/v1/auth/callback'}
+        daten = {'/api/v1/app-config/ios': konfig, '/.well-known/apple-app-site-association': {
+                 'webcredentials': {'apps': [ziel]},
+                 'applinks': {'details': [{'appIDs': [ziel], 'components': [callback]}]}}}
+        dienst.pruefen(1, team, lambda _: self.fail("Kein Netzwerk für Build 1"))
+        dienst.pruefen(2, team, daten.__getitem__)
+        with self.assertRaises(SystemExit):
+            dienst.pruefen(2, 'TESTTEAM02', daten.__getitem__)
+        with patch.dict(callback, {'exclude': True}), self.assertRaises(SystemExit):
+            dienst.pruefen(2, team, daten.__getitem__)
+        for falsch in [dict(minimumBuild=3), dict(latestVersion=""), dict(updateUrl='https://apps.apple.com/app/id123')]:
+            with patch.dict(konfig, falsch), self.assertRaises(SystemExit):
+                dienst.pruefen(2, team, daten.__getitem__)
