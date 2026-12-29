@@ -57,7 +57,7 @@ function einstellungen(chip, herausgeber, umgebung = process.env, beta = false) 
   }
 }
 
-async function paket(argumente) {
+async function paket(argumente, signaturfunktion) {
   const signiert = argumente.includes('--signiert')
   const beta = argumente.includes('--beta')
   if (beta && signiert) throw new Error('Bitte nur einen Updatekanal wählen.')
@@ -75,6 +75,9 @@ async function paket(argumente) {
   let signieren
   for (const chip of chips) {
     const auftrag = einstellungen(chip, herausgeber, process.env, beta)
+    if (herausgeber && signaturfunktion) {
+      auftrag.config.win.signtoolOptions = {publisherName: herausgeber, signingHashAlgorithms: ['sha256'], sign: signaturfunktion}
+    }
     if (herausgeber) auftrag.config.afterSign = async ({packager, appOutDir}) => {
       signieren = datei => packager.signIf(datei)
       await weblinks(join(appOutDir, 'resources', 'Weblinks.appx'), signieren)
@@ -87,7 +90,7 @@ async function paket(argumente) {
     await starter(ziel, signieren)
   }
 }
-module.exports = {einstellungen}
+module.exports = {einstellungen, paket}
 if (require.main === module) paket(process.argv.slice(2)).catch(fehler => {
   console.error(fehler.message)
   process.exitCode = 1

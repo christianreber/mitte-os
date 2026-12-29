@@ -1,0 +1,36 @@
+name: Windows-Signatur mit Jsign erproben
+on:
+  push:
+    branches: [versuch-jsign]
+
+permissions:
+  contents: read
+
+jobs:
+  signatur:
+    if: github.repository == 'christianreber/mitte-os' && github.ref == 'refs/heads/versuch-jsign'
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          submodules: true
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Abhängigkeiten installieren und Updateprüfung testen
+        shell: bash
+        run: |
+          set -eu
+          npm ci --ignore-scripts
+          npm ci --prefix apps/windows --ignore-scripts
+          cd apps/desktop
+          npm ci --ignore-scripts
+          node node_modules/electron/install.js
+          npm run test:windows-update
+      - name: Beide Pakete mit kurzlebigem Testzertifikat bauen und prüfen
+        shell: pwsh
+        working-directory: apps/desktop
+        run: ./tests/jsign-versuch.ps1
