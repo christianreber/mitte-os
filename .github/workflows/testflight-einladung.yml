@@ -1,0 +1,58 @@
+name: TestFlight – ein internes Testkonto einladen
+on:
+  push:
+    tags: ['testflight-intern-einladung-*']
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency: testflight-intern
+
+jobs:
+  abgleich:
+    name: Bereits erfolgreichen internen Upload prüfen
+    if: github.repository == 'christianreber/mitte-os' && github.actor == github.repository_owner && github.event.created && !github.event.deleted && github.ref_name == format('testflight-intern-einladung-{0}', github.sha)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Upload und Ausgangscommit abgleichen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          stand=40ef3182e9dbdd4fc95928819c72b185fa1573a6
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA" --jq '.parents[0].sha')" = "$stand"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/52603952311" |
+            jq -e --arg stand "$stand" '.conclusion == "success" and .head_sha == $stand and .head_branch == ("testflight-intern-" + $stand)'
+
+  einladung:
+    name: Nur den vorhandenen Testdaten-Build für ein Teamkonto freigeben
+    needs: abgleich
+    environment: testflight-intern
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - name: Bereits abgeglichene Adresse des Inhabers aus unveränderlichem Commit lesen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          adresse=$(gh api "repos/$GITHUB_REPOSITORY/commits/1eccb2c11bf3e359f7c3d8cc32ca69b15eaac229" \
+            --jq 'select(.author.login == "christianreber") | .commit.author.email | ascii_downcase')
+          [[ "$adresse" =~ ^[a-z0-9._+-]+@[a-z0-9.-]+$ ]]
+          echo "::add-mask::$adresse"
+          echo "TESTKONTO=$adresse" >> "$GITHUB_ENV"
+      - name: App, internes Teamkonto und Build prüfen und einmalig einladen
+        env:
+          APPLE_BUNDLE_ID: ${{ vars.APPLE_BUNDLE_ID }}
+          ASC_KEY_ID: ${{ vars.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ vars.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+        run: node apps/ios/werkzeuge/einladung.mjs

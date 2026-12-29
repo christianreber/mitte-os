@@ -1,7 +1,7 @@
 name: TestFlight intern mit Testdaten
 on:
   push:
-    tags: ['testflight-intern-*']
+    tags: ['testflight-intern-*', '!testflight-intern-einladung-*']
 
 permissions:
   contents: read
