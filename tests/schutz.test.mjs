@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import sharp from 'sharp'
 import {besucher,protokoll,wartezeiten} from '../apps/staging/anfrageschutz.mjs'
+import {startmessung} from '../apps/staging/ladezeit.mjs'
 import {bekanntesPasswort} from '../apps/staging/passwortschutz.mjs'
 import {bereinigen} from '../apps/staging/bildschutz.mjs'
 import {zeitVergeben,bisherigeZeiten} from '../apps/staging/zeitangaben.mjs'
@@ -21,6 +22,27 @@ test('Fehlerprotokoll enthält weder Adresse noch Nachricht oder beliebige Klass
   const log=t.mock.method(console,'error',()=>{})
   const referenz=protokoll({url:'/api/stand?privat=ja',method:'PUT'},{name:'privat',message:'privat'},false)
   assert.deepEqual(JSON.parse(log.mock.calls[0].arguments[0]),{referenz,umgebung:'Produktion',vorgang:'Speichern',art:'Fehler',status:503})
+})
+
+test('Langsamer Start trennt Datenbankwartezeit von Aufbereitung, ohne Konten und Inhalte zu protokollieren',async t=>{
+  let jetzt=0
+  t.mock.method(performance,'now',()=>jetzt)
+  const log=t.mock.method(console,'info',()=>{})
+  const db={query(){ jetzt+=700 },release(){}}
+  const pool={connect(){ jetzt+=100;return db }}
+  const url=new URL('https://example.org/api/stand?abgleich=1&privat=geheim')
+  const messung=startmessung(url,'GET',pool,true)
+  await messung.sitzung(()=>{ jetzt+=50;return {id:12} })
+  const verbindung=await messung.pool.connect()
+  await verbindung.query('SELECT 1')
+  verbindung.release()
+  jetzt+=200
+  const kopf=new Map()
+  messung.abschliessen({setHeader:kopf.set.bind(kopf)})
+  assert.equal(kopf.get('Server-Timing'),'mitte;dur=1050, db;dur=850')
+  assert.deepEqual(JSON.parse(log.mock.calls[0].arguments[0]),{
+    vorgang:'Ladezeit',umgebung:'Staging',abschnitt:'Daten',server:1050,datenbank:850
+  })
 })
 
 test('Fehlversuche betreffen nur das jeweilige Paar aus Besucher und Adresse',async t=>{

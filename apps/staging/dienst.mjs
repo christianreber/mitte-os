@@ -6,6 +6,7 @@ import { kalender, terminVorschau } from '../api/termine.mjs'
 import { anrufe, anrufpfad } from '../api/anrufe.mjs'
 import { konferenzKopf, raumseite, einlass, wartebereich } from '../api/konferenz.mjs'
 import { besucher, protokoll } from './anfrageschutz.mjs'
+import { browserzeit, startmessung } from './ladezeit.mjs'
 import { appDownloads } from '../api/app-download.mjs'
 import { mcpZugang, maschinenwege } from './mcp-zugang.mjs'
 import { mcpAnfrage } from './mcp.mjs'
@@ -91,7 +92,9 @@ export function dienst({pool,weiterleitung,postschluessel,terminschluessel,anbie
   const cookie=(name,token,dauer)=>`${praefix}${name}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${token?dauer:0}${sicher?'; Secure':''}`
   const download=appDownloads()
   const server=createServer(async(req,res)=>{
+    let messung
     const antwort=(status,inhalt,format='text/plain; charset=utf-8')=>{
+      messung?.abschliessen(res)
       res.writeHead(status,{'Content-Type':format})
       res.end(inhalt)
     }
@@ -188,12 +191,14 @@ export function dienst({pool,weiterleitung,postschluessel,terminschluessel,anbie
         res.setHeader('Retry-After','300')
         return html(seite('Geschlossene Beta','<p>Wir richten den Zugang gerade ein. Bitte versuche es später erneut.</p>'),503)
       }
+      messung=startmessung(url,method,pool,testbetrieb)
+      const sitzung=()=>messung?messung.sitzung(()=>konto.sitzung(keks)):konto.sitzung(keks)
       // Nur Dateien aus dem öffentlichen Website-Ordner ausliefern. Medien brauchen keine Sitzung.
       if (lesenAnfrage && unterseiten.has(pfad)) return weiter(pfad+'/'+url.search)
       if (lesenAnfrage && !pfad.startsWith('/os/') && !pfad.startsWith('/api/') &&
           (pfad.endsWith('/') || pfad.includes('.'))) {
         const [datei,kontoWeb]=await Promise.all([
-          dateiLesen(pfad,stagingseite),pfad.endsWith('/') || pfad.endsWith('.html')?konto.sitzung(keks):null
+          dateiLesen(pfad,stagingseite),pfad.endsWith('/') || pfad.endsWith('.html')?sitzung():null
         ])
         pruefe(datei,404)
         if (!datei.oeffentlich) return antwort(200,datei.inhalt,datei.format)
@@ -224,7 +229,7 @@ export function dienst({pool,weiterleitung,postschluessel,terminschluessel,anbie
         await kalenderpost(pool,post,terminschluessel,passkeys.ursprung)
         return antwort(204)
       }
-      const profil=await konto.sitzung(keks)
+      const profil=await sitzung()
       if (pfad==='/api/sitzung' && lesenAnfrage) return json({id:profil?.id||0})
       if (pfad==='/api/bewerben' || pfad.startsWith('/api/bewerben/')) {
         pruefe(!testbetrieb,403)
@@ -253,6 +258,16 @@ export function dienst({pool,weiterleitung,postschluessel,terminschluessel,anbie
       if (pfad.startsWith('/api/')) {
         pruefe(profil,401)
         if (headers['x-mitte-profil'] || method==='PUT') pruefe(headers['x-mitte-profil']===String(profil.id),401)
+        if (pfad==='/api/ladezeit') {
+          pruefe(method==='PUT',405)
+          pruefe(headers['content-type']==='application/json')
+          konto.begrenzen('ladezeit:'+profil.id,10)
+          const inhalt=await lesen(req,512)
+          let werte
+          try { werte=JSON.parse(inhalt) } catch { pruefe(false) }
+          browserzeit(testbetrieb,werte)
+          return antwort(204)
+        }
         if (pfad==='/api/anwesenheit') {
           pruefe(headers['x-mitte-profil']===String(profil.id),401)
           pruefe(method==='GET' || method==='PUT',405)
@@ -503,7 +518,7 @@ export function dienst({pool,weiterleitung,postschluessel,terminschluessel,anbie
             const privat=url.searchParams.get('privat')
             const geaendert=privat!==null && profil.privat!==privat
             const nurPost=url.searchParams.get('posteingang')==='1'
-            const stand=await laden(pool,profil,geaendert?null:seit,versand,nurPost)
+            const stand=await laden(messung?.pool??pool,profil,geaendert?null:seit,versand,nurPost)
             if (nurPost) return stand?json(stand):antwort(204)
             if (stand && url.searchParams.get('abgleich')==='1') abgleichen(stand,seit)
             if (stand?.profil && speicher?.pruefen) stand.profil.virenpruefung=vorschau?'lokal':'aktiv'

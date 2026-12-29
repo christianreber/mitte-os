@@ -175,6 +175,21 @@ try {
   await a.waitForFunction(()=>!verlaengerungLaeuft)
   assert.ok(await frist()>2678300)
   console.log('Sitzung nur im sichtbaren Arbeitsbereich verlängert')
+  // Nur den Weg zum Dienst verzögern. Die Datenbank muss dabei schnell bleiben.
+  await a.route(ort+'/api/stand?abgleich=1',async route=>{
+    await new Promise(fertig=>setTimeout(fertig,2100))
+    await route.continue()
+  },{times:1})
+  const messung=a.waitForResponse(ort+'/api/ladezeit',{timeout:10000})
+  await a.goto(ort+'/os/start?quelle=beispiel')
+  const bericht=await messung
+  assert.equal(bericht.status(),204)
+  const zeiten=bericht.request().postDataJSON()
+  assert.ok(zeiten.gesamt>=2000 && zeiten.antwort>=2000)
+  assert.ok(zeiten.datenbank<=zeiten.datenServer && zeiten.datenServer<zeiten.antwort)
+  assert.ok(Object.values(zeiten).every(wert=>Number.isInteger(wert) && wert%50===0))
+  assert.equal(bericht.request().headers().referer,ort+'/')
+  console.log('Langsamen Dashboard-Start von der Datenbankzeit getrennt')
   await a.goto(ort+'/#frage-bildung')
   await a.waitForSelector('#frage-bildung[open]')
   await a.goto(ort+'/?website')

@@ -182,3 +182,5 @@ Die Lizenz von MITTE OS ist noch offen. Das Kernteam entscheidet darüber in MIT
 ## Größere Änderungen prüfen
 
 Die [Freigabecheckliste](dokumentation/freigabe.md) beschreibt den Prüfweg für beide Dienste und die gemeinsame Datenbank. Die freiwillige Lastprobe verwendet ausschließlich erfundene Daten.
+
+Wenn das Dashboard nach dem Öffnen lange braucht, helfen die [Zeitwerte aus Browser und Webdienst](dokumentation/staging.md#langsame-dashboard-starts-eingrenzen) bei der Fehlersuche.

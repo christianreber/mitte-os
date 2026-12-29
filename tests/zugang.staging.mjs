@@ -62,6 +62,40 @@ async function starten(t) {
   u.post.length=0
   return {...u,a,b,c}
 }
+test('Startzeiten sind auf angemeldete Erstabrufe und begrenzte Zeitwerte beschränkt',async t=>{
+  const {a,browser}=await starten(t)
+  const gast=browser()
+  for (const weg of ['/','/api/sitzung','/os/','/os/start','/api/stand?abgleich=1']) {
+    assert.equal((await gast(weg)).headers.has('Server-Timing'),false)
+    const r=await a(weg)
+    assert.equal(r.status,200)
+    assert.match(r.headers.get('Server-Timing'),/^mitte;dur=\d+, db;dur=\d+$/)
+  }
+  for (const weg of ['/os/aufgaben','/api/stand?seit=0&abgleich=1','/api/stand?posteingang=1','/api/stand']) {
+    assert.equal((await a(weg)).headers.has('Server-Timing'),false)
+  }
+  const pfad='/api/ladezeit'
+  const zeiten={gesamt:2500,html:100,oberflaeche:250,antwort:2000,uebertragung:100,anzeige:50,
+    htmlServer:null,htmlDatenbank:null,datenServer:150,datenbank:100}
+  const protokoll=t.mock.method(console,'info',()=>{})
+  assert.equal((await gast(pfad,zeiten,1)).status,401)
+  assert.equal((await a(pfad,zeiten,2)).status,401)
+  assert.equal((await a(pfad,zeiten,1,'https://fremd.example')).status,403)
+  assert.equal((await a(pfad)).status,405)
+  for (const fehler of [{url:'/privat'},{gesamt:1950},{html:-50},{anzeige:51},{antwort:300050},{datenbank:'100'}]) {
+    assert.equal((await a(pfad,{...zeiten,...fehler},1)).status,400)
+  }
+  assert.equal((await a(pfad,{text:'x'.repeat(513)},1)).status,413)
+  assert.equal(protokoll.mock.callCount(),0)
+  assert.equal((await a(pfad,zeiten,1)).status,204)
+  assert.deepEqual(JSON.parse(protokoll.mock.calls[0].arguments[0]),{
+    vorgang:'Ladezeit',umgebung:'Produktion',abschnitt:'Dashboard',...zeiten
+  })
+  for (let i=0;i<2;i++) assert.equal((await a(pfad,zeiten,1)).status,204)
+  assert.equal((await a(pfad,zeiten,1)).status,429)
+  assert.equal(protokoll.mock.callCount(),3)
+})
+
 test('Für einen Beitrag ohne Fotofreigabe genügt die Initiale aus dem öffentlichen Namen',async t=>{
   const {browser,speicher}=await starten(t)
   const gast=browser()

@@ -213,6 +213,28 @@ Der gemeinsame Editor unterstützt Bilder, PDFs, Markdown-Dateien und Videos in 
 
 Die Online-Liste steht auf allen Seiten des Arbeitsbereichs bereit und ist nur mit einer Mitgliedersitzung erreichbar. Auf der Seite für die Zugangsverwaltung und bei der Freigabe und Verwaltung von MCP-Verbindungen erscheint die Anzahl der aktiven Mitglieder. Der Link öffnet die Liste im Arbeitsbereich. MITTE Video meldet Aktivität, zeigt aber keine Online-Liste. Ein sichtbarer Tab mit Online-Anzeige ruft die Liste alle 20 Sekunden ab. Das bloße Abrufen verlängert die eigene Sichtbarkeit nicht. Sie gilt für den jeweiligen Serverprozess. Er hält aktive Kontokennungen bis zu fünf Minuten im Arbeitsspeicher. Es gibt keine Verlaufstabelle und keinen Zugriff über MCP. Mehrere gleichzeitig laufende Instanzen haben jeweils ihre eigene Liste.
 
+## Langsame Dashboard-Starts eingrenzen
+
+Im Render-Protokoll des betroffenen Dienstes um die beobachtete Uhrzeit nach `"vorgang":"Ladezeit"` suchen. Alle Zeiten sind in Millisekunden. Staging und Produktion stehen im Feld `umgebung`.
+
+Der [Webdienst](../apps/staging/ladezeit.mjs) misst bei gültiger Sitzung den Einstieg über die Website (`Einstieg`), die Dashboard-Seite (`Seite`) und den ersten vollständigen Datenabruf (`Daten`). Ab einer Sekunde schreibt er selbst einen Eintrag. `server` reicht vom Beginn der Verarbeitung bis zum Antwortkopf. Darin enthalten ist `datenbank` für die Sitzungsprüfung, das Warten auf eine freie Verbindung und die Datenbankabfragen. Auch bei schnellen Anfragen stehen beide Zeiten im Antwortkopf `Server-Timing` unter `mitte` und `db`.
+
+Bei mindestens zwei Sekunden bis zur ersten Gelegenheit, das Dashboard zu zeichnen, meldet der [sichtbare Tab](../apps/web/speicher.js) einmalig den Abschnitt `Dashboard`. Die fünf Abschnitte von `gesamt` helfen bei der Zuordnung.
+
+| Feld | Zeitraum |
+| --- | --- |
+| `html` | Beginn der Navigation auf das Dashboard bis zum Ende der HTML-Antwort |
+| `oberflaeche` | Danach bis zum Start des Datenabrufs, etwa für Skripte und Stile |
+| `antwort` | Datenabruf bis zum ersten empfangenen Byte |
+| `uebertragung` | Empfang der restlichen Daten |
+| `anzeige` | Ende des Empfangs bis zur Darstellung, einschließlich Datenaufbereitung im Browser |
+
+Die Serverzeiten `htmlServer` und `datenServer` sind bereits in `html` bzw. `antwort` enthalten, die Datenbankzeiten `htmlDatenbank` und `datenbank` jeweils in der Serverzeit. Fehlende Angaben erscheinen als `null`. Wenn zum Beispiel `antwort` 2.500 und `datenServer` 150 beträgt, liegt der größte Teil der Wartezeit außerhalb der gemessenen Serverarbeit. Das kann etwa die Übertragung zum Dienst oder das Hochfahren einer Instanz sein. Für diese Unterscheidung die Startmeldungen des Dienstes hinzuziehen.
+
+Eine vorgeschaltete Website oder Anmeldung gehört nicht zu `gesamt`. Für abgebrochene Starts, ausgeblendete Tabs oder fehlende Browsermesswerte kann der Dashboard-Eintrag fehlen. Der erste Datenabruf kann auch von einer Unterseite stammen. Die regelmäßigen Aktualisierungen bleiben ausgenommen.
+
+Der Browser rundet auf 50 Millisekunden und begrenzt jeden Wert auf fünf Minuten. Der Dienst prüft Sitzung und Profil und nimmt je Konto höchstens zehn Versuche in zehn Minuten an. Die Ladezeitprotokolle enthalten keine Kennungen, Adressen, Inhalte oder Gerätenamen. Die Messung legt keine Datenbankeinträge an. Aus den langsamen Einzelfällen lässt sich keine durchschnittliche Ladezeit für alle Starts ableiten.
+
 ## Geöffnete Desktop-App aktualisieren
 
 Der [Dienst](../apps/staging/dateien.mjs) berechnet eine Kennung aus der HTML-Seite mit den Versionsangaben ihrer Dateien. Die Kennung steht im Dokument und im Antwortfeld `X-Mitte-Oberflaeche` des normalen Datenabgleichs, auch wenn dieser keine geänderten Daten liefert. Reine Änderungen am Server lösen keinen Neustart der Oberfläche aus.

@@ -192,6 +192,38 @@ function fehlerZeigen(text,aktion,beschriftung) {
   $('#sicherung').hidden=!offen
 }
 
+// Erst nach der ersten Gelegenheit zum Zeichnen messen. Verdeckte Tabs
+// können minutenlang auf das nächste Bild warten und verfälschen den Wert.
+let startSichtbar=!document.hidden
+document.addEventListener('visibilitychange',()=>{ startSichtbar=false },{once:true})
+async function startzeitMelden() {
+  if (!startSichtbar || !profil().staging || !['','start'].includes(weg())) return
+  await new Promise(fertig=>requestAnimationFrame(()=>requestAnimationFrame(fertig)))
+  const gesamt=performance.now()
+  if (gesamt<2000 || !startSichtbar || verlassen || seite!=='start') return
+  const [seiteWeb]=performance.getEntriesByType('navigation')
+  const [stand]=performance.getEntriesByName(location.origin+'/api/stand?abgleich=1','resource')
+  if (!seiteWeb || !stand?.responseStart || !stand.responseEnd) return
+  const ms=wert=>Math.min(300000,Math.max(0,Math.round(wert/50)*50))
+  const serverzeit=(eintrag,name)=>{
+    const wert=eintrag.serverTiming?.find(t=>t.name===name)?.duration
+    return Number.isFinite(wert)?ms(wert):null
+  }
+  const zeiten={
+    gesamt:ms(gesamt),
+    html:ms(seiteWeb.responseEnd),
+    oberflaeche:ms(stand.startTime-seiteWeb.responseEnd),
+    antwort:ms(stand.responseStart-stand.startTime),
+    uebertragung:ms(stand.responseEnd-stand.responseStart),
+    anzeige:ms(gesamt-stand.responseEnd),
+    htmlServer:serverzeit(seiteWeb,'mitte'),htmlDatenbank:serverzeit(seiteWeb,'db'),
+    datenServer:serverzeit(stand,'mitte'),datenbank:serverzeit(stand,'db')
+  }
+  await fetch('/api/ladezeit',{method:'PUT',referrerPolicy:'origin',
+    headers:{'Content-Type':'application/json','X-Mitte-Profil':String(profil().id)},
+    body:JSON.stringify(zeiten)})
+}
+
 async function starten() {
   try {
     let stand=await laden()
@@ -221,6 +253,7 @@ async function starten() {
   }
   $('#seite').removeAttribute('aria-busy')
   wechselSeite()
+  void startzeitMelden().catch(()=>{}) // Keine Wiederholung oder Fehlermeldung bei Messfehlern.
   void sitzungVerlaengern()
   planen(2000)
   document.addEventListener('visibilitychange',zurueckImTab)
