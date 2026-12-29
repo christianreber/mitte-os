@@ -29,17 +29,21 @@ Vor dem Livebetrieb die [Termindienste](staging.md#termine-und-video-im-testbetr
 
 ## Migration über GitHub freigeben
 
-Der [Ablauf „Migration nach Freigabe anwenden“](../.github/workflows/migration.yml) ersetzt den lokalen Aufruf von `wartung.mjs`. Er startet nur von Hand und nur auf `main`. Die Schritte 2 bis 4 oben gelten weiter.
+Der [Ablauf „Migration nach Freigabe anwenden“](../.github/workflows/migration.yml) ersetzt den lokalen Aufruf von `wartung.mjs`. Er startet nur von Hand und nur auf `main`. Die Schritte 2 bis 4 oben gelten weiter. Die Verbindungsadresse `MITTE_WARTUNG_DATENBANK` ist nur für die lokale Wartung vorgesehen.
 
 **Einmalig einrichten.** In GitHub unter „Settings → Environments“ die Umgebung `datenbank` anlegen. Bei „Deployment branches and tags“ nur `main` zulassen, bei „Required reviewers“ die verantwortliche Person eintragen und „Allow administrators to bypass configured protection rules“ ausschalten. Ohne Reviewer wendet der Ablauf Migrationen sofort an. In der Umgebung hinterlegen:
 
 | Geheimnis | Inhalt |
 | --- | --- |
-| `MITTE_WARTUNG_DATENBANK` | Verbindung des Datenbankbesitzers über den Session Pooler von Supabase (Port 5432, ohne Zusätze hinter `/postgres`). Die direkte Adresse ist in der Regel nur über IPv6 erreichbar, das den Prüfmaschinen fehlt. |
+| `MITTE_WARTUNG_TOKEN` | [Befristeter Supabase-Schlüssel](https://supabase.com/docs/guides/platform/personal-access-tokens) für genau das gemeinsame Projekt. Nur „Database → Database permissions → Read and write“ erlauben. |
 | `MITTE_STAGING_PROJEKT` | Projektkennung |
 | `MITTE_STAGING_CA` | Stammzertifikat wie beim Dienst, falls dort gesetzt |
 
-Die Tabellen gehören der Rolle `postgres`. Der Zugang hat deshalb volle Rechte an der gemeinsamen Datenbank. Er gehört ausschließlich in diese Umgebung, nicht in die allgemeinen Geheimnisse des Repositorys.
+Zusätzlich in derselben Umgebung als **Variable** `MITTE_WARTUNG_POOLER` den Hostnamen aus „Connect → Session pooler“ hinterlegen. Port 5432 ist vorgegeben. Weder die vollständige Adresse noch ein Passwort eintragen.
+
+Nach der Freigabe fordert GitHub einen [kurzzeitigen Zugang](https://supabase.com/docs/reference/api/v1-create-login-role) an. Wie die [Supabase CLI](https://supabase.com/docs/guides/database/postgres/roles) wechselt die Wartung zur Rolle `postgres`, der die Tabellen gehören. Der Schlüssel ermöglicht damit umfassende Datenbankänderungen. Hinterlege ihn ausschließlich in der geschützten Umgebung. Das Passwort des Dienstes bleibt unverändert. Fällt die noch experimentelle Schnittstelle aus, bricht der Lauf ab.
+
+**Zugang prüfen und erneuern.** Vor der ersten Migration und nach jedem Schlüsselwechsel beide Eingabefelder leer lassen. Den Lauf „Wartungszugang prüfen (nur lesen)“ persönlich freigeben. Die Abfrage vergleicht die Prüfsummen in einer schreibgeschützten Transaktion. „Ausstehende Migrationen []“ bedeutet, dass der Stand aktuell ist. Auch angezeigte offene Dateien werden bei diesem Test nie angewendet. Das Ablaufdatum des Schlüssels vormerken. Vor Ablauf mit gleichen Rechten ersetzen, den Lesetest wiederholen und erst nach Erfolg den alten Schlüssel in Supabase widerrufen.
 
 **Anwenden.**
 

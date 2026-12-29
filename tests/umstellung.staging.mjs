@@ -4,6 +4,7 @@ import {randomUUID} from 'node:crypto'
 import {readFile} from 'node:fs/promises'
 import {pruefumgebung} from './pruefumgebung.mjs'
 import {migrationen} from '../apps/staging/migrationen.mjs'
+import {wartung} from '../apps/staging/wartung.mjs'
 import {hinweisPlanen} from '../apps/staging/versandplan.mjs'
 import {laden,speichern} from '../apps/staging/daten.mjs'
 
@@ -19,6 +20,22 @@ async function umgebung(t) {
   }
   return u
 }
+
+test('Der Lesetest lässt offene Migrationen selbst mit gültiger Sicherung und Freigabe unangetastet',async t=>{
+  const {pool}=await umgebung(t)
+  const datei='010_meldungen.sql'
+  await pool.query('DROP TABLE mitte.meldung; ALTER TABLE mitte.konto DROP COLUMN teilnahme')
+  await pool.query('DELETE FROM mitte.migration WHERE datei=$1',[datei])
+  const env={MITTE_SICHERUNG_TAG:'2026-01-01',MITTE_FREIGABE:datei}
+  await assert.rejects(wartung(pool,env,true),/Sicherung/)
+  await pool.query("INSERT INTO mitte.sicherung(tag,pfad,dateien,eintraege) VALUES ($1,'probe',0,0)",[env.MITTE_SICHERUNG_TAG])
+  await assert.rejects(wartung(pool,{...env,MITTE_FREIGABE:'001_alt.sql'},true),/Freigabe/)
+  await wartung(pool,env,false)
+  assert.deepEqual(await migrationen(pool),[datei])
+  assert.equal((await pool.query("SELECT to_regclass('mitte.meldung') AS t")).rows[0].t,null)
+  await wartung(pool,env,true)
+  assert.deepEqual(await migrationen(pool),[])
+})
 
 test('Migrationen sind wiederholbar, unbekannte Prüfsummen stoppen die Freigabe',async t=>{
   const {pool}=await umgebung(t)

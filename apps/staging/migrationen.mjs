@@ -8,6 +8,7 @@ export async function migrationen(pool,{anwenden=false,erwartet}={}) {
   const ordner=new URL('migrationen/',import.meta.url)
   const dateien=(await readdir(ordner)).filter(n=>n.endsWith('.sql')).sort()
   return transaktion(pool,async db=>{
+    if (!anwenden) await db.query('SET TRANSACTION READ ONLY')
     await db.query("SET LOCAL lock_timeout='5s'")
     await db.query('SELECT pg_advisory_xact_lock(8746554)')
     const vorhanden=(await db.query("SELECT to_regclass('mitte.migration') AS t")).rows[0].t

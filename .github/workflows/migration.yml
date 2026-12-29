@@ -1,15 +1,15 @@
 name: Migration nach Freigabe anwenden
-run-name: Migration ${{ inputs.migrationen }}
+run-name: ${{ inputs.migrationen && format('Migration {0}', inputs.migrationen) || 'Wartungszugang prüfen (nur lesen)' }}
 on:
   workflow_dispatch:
     inputs:
       stand:
-        description: Vollständiger Commit mit den geprüften Migrationen
-        required: true
+        description: Vollständiger Commit. Für den Lesetest beide Felder leer lassen.
+        required: false
         type: string
       migrationen:
         description: Alle ausstehenden Dateinamen in Reihenfolge, mit Komma ohne Leerzeichen getrennt
-        required: true
+        required: false
         type: string
 
 permissions: {}
@@ -37,7 +37,11 @@ jobs:
         with:
           node-version: '24'
           package-manager-cache: false
+      - name: Lesetest ankündigen
+        if: inputs.stand == '' && inputs.migrationen == ''
+        run: echo "Nur Verbindung und Migrationsstand prüfen. Es wird keine Migration angewendet." >> "$GITHUB_STEP_SUMMARY"
       - name: Commit, Prüfung und SQL kontrollieren
+        if: inputs.stand != '' || inputs.migrationen != ''
         env:
           GH_TOKEN: ${{ github.token }}
           STAND: ${{ inputs.stand }}
@@ -45,7 +49,7 @@ jobs:
         run: node .github/migration.mjs --vorschau
 
   anwenden:
-    name: Nach Freigabe anwenden
+    name: ${{ inputs.migrationen && 'Nach Freigabe anwenden' || 'Nach Freigabe nur lesen' }}
     needs: vorschau
     runs-on: ubuntu-24.04
     # Die Umgebung verlangt eine Freigabe und gibt die Geheimnisse nur auf main heraus.
@@ -59,16 +63,22 @@ jobs:
       - name: Pakete ohne Datenbankzugang installieren
         run: npm ci --omit=dev --ignore-scripts
       - name: Freigegebenes SQL übernehmen
+        if: inputs.migrationen != ''
         env:
           STAND: ${{ inputs.stand }}
           MIGRATIONEN: ${{ inputs.migrationen }}
         run: node .github/migration.mjs --uebernehmen
-      - name: Sicherung prüfen und Migrationen anwenden
+      - name: Sicherung prüfen und Migrationen anwenden oder nur lesen
         env:
-          MITTE_WARTUNG_DATENBANK: ${{ secrets.MITTE_WARTUNG_DATENBANK }}
+          MITTE_WARTUNG_TOKEN: ${{ secrets.MITTE_WARTUNG_TOKEN }}
+          MITTE_WARTUNG_POOLER: ${{ vars.MITTE_WARTUNG_POOLER }}
           MITTE_STAGING_PROJEKT: ${{ secrets.MITTE_STAGING_PROJEKT }}
           MITTE_STAGING_CA: ${{ secrets.MITTE_STAGING_CA }}
           MITTE_FREIGABE: ${{ inputs.migrationen }}
         run: |
           export MITTE_SICHERUNG_TAG="$(TZ=Europe/Berlin date +%F)"
-          node apps/staging/wartung.mjs --anwenden
+          if [[ -z "$MITTE_FREIGABE" ]]; then
+            node apps/staging/wartung.mjs --pruefen
+          else
+            node apps/staging/wartung.mjs --anwenden
+          fi
