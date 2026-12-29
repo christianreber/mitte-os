@@ -8,6 +8,7 @@ import {once} from 'node:events'
 import {chromium} from 'playwright-core'
 import {pruefumgebung} from './pruefumgebung.mjs'
 import {anfrage,client_id,iosTest,pruefwert,start,ziel} from './iphone.mjs'
+import {dunkelLesbar} from './kontrast.mjs'
 
 test('iPhone freigeben, Aufgabe im Web bearbeiten, Konflikt erkennen und Mindestversion zurücknehmen',async t=>{
   const browser=await chromium.launch({channel:'chrome',headless:true,chromiumSandbox:true})
@@ -37,6 +38,7 @@ test('iPhone freigeben, Aufgabe im Web bearbeiten, Konflikt erkennen und Mindest
   await p.click('form button.weiter[type=submit]')
   const erlauben=p.getByRole('button',{name:'iPhone verbinden'})
   await erlauben.waitFor()
+  await dunkelLesbar(p,'iPhone verbinden')
   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth))
   const bestaetigung=p.waitForResponse(r=>r.request().method()==='POST' && r.url()===u.ort+'/api/v1/auth/authorize')
   await erlauben.press('Enter')

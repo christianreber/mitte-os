@@ -29,7 +29,9 @@ async function pruefen() {
     }
     programm = await _electron.launch({
       executablePath: require(join(pfad, 'node_modules/electron')), args: [...args, '.'],
-      cwd: pfad, env: {...process.env, MITTE_TEST_ORT: ort}, timeout: 30000
+      cwd: pfad, env: {...process.env, MITTE_TEST_ORT: ort}, timeout: 30000,
+      // Sonst meldet Playwright der Seite immer ein helles System.
+      colorScheme: null
     })
 
     await bis(() => {
@@ -291,6 +293,32 @@ async function pruefen() {
       await webseite('location.pathname === "/os/info" && document.title === "Über Mitte"')
       assert.equal(await inhalt('document.querySelector("#seite > .kopf h1").textContent'), 'Über Mitte')
       await bild('Über Mitte', webfenster())
+    }
+    if (existsSync(join(pfad, 'farben.cjs')) && await inhalt('!!document.documentElement.dataset.farbwahl')) {
+      const farben = () => programm.evaluate(({BrowserWindow, nativeTheme}) =>
+        [nativeTheme.themeSource, BrowserWindow.getAllWindows()[0].getBackgroundColor().toLowerCase()])
+      const wartenAuf = (...soll) => bis(async () => JSON.stringify(await farben()) === JSON.stringify(soll), 'Farben ' + soll)
+      const waehlen = wahl => inhalt(`navigieren('konto/darstellung')
+        document.querySelector('#farbwahl').value='${wahl}'
+        document.querySelector('#farbwahl').dispatchEvent(new Event('change',{bubbles:true}))`)
+      await wartenAuf('light', '#faf7ef')
+      await waehlen('dunkel')
+      await wartenAuf('dark', '#1b1a17')
+      assert.equal(await inhalt('document.documentElement.dataset.farbschema'), 'dunkel')
+      await bild('Dunkle Darstellung', webfenster())
+      // Die feste Auswahl darf die Erkennung des Systems nicht überdecken.
+      const system = await programm.evaluate(({nativeTheme}) => {
+        nativeTheme.themeSource = 'system'
+        const dunkel = nativeTheme.shouldUseDarkColors
+        nativeTheme.themeSource = 'dark'
+        return dunkel ? 'dunkel' : 'hell'
+      })
+      await waehlen('system')
+      await webseite(`document.documentElement.dataset.farbschema === '${system}'`)
+      await wartenAuf('system', system === 'dunkel' ? '#1b1a17' : '#faf7ef')
+      await waehlen('hell')
+      await wartenAuf('light', '#faf7ef')
+      console.log('Fensterfarben folgen der Auswahl im Arbeitsbereich.')
     }
     console.log('Einrichtung, Anmeldung und Trennung der Oberflächen geprüft.')
     await programm.close()

@@ -101,3 +101,14 @@ svg {
   .leiste { border: 1px solid CanvasText; box-shadow: none }
   button:focus-visible { outline: 2px solid Highlight }
 }
+@media (prefers-color-scheme: dark) {
+  :root { color-scheme: dark; color: #ece9e1 }
+  .leiste { background: #24221e; border-color: #ffffff1f; box-shadow: 0 6px 20px #0008 }
+  .leiste:has(#feld:focus) { border-color: #6ba7ee }
+  .lupe, #feld::placeholder, #stand, button { color: #a8a399 }
+  .leiste.leer #stand { color: #ff8377 }
+  .trenner { background: #ffffff1f }
+  button:hover:enabled { background: #ffffff17; color: #ece9e1 }
+  button:active:enabled { background: #ffffff24 }
+  button:focus-visible { outline-color: #6ba7ee }
+}

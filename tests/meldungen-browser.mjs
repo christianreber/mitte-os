@@ -2,6 +2,7 @@ import { pruefumgebung } from './pruefumgebung.mjs'
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
+import { dunkelLesbar } from './kontrast.mjs'
 
 const ende=[],fehler=[]
 const u=await pruefumgebung({after:fn=>ende.push(fn)},4383)
@@ -40,6 +41,7 @@ async function anmelden(name,verwaltung=false) {
     await dialog.getByText(/früheren Fassung/).waitFor()
     await dialog.getByText('Frühere Einwilligung widerrufen').waitFor()
     await dialog.getByText('Ausdrücklich einwilligen').waitFor()
+    await dunkelLesbar(p,'Einwilligung verwalten')
     await p.keyboard.press('Escape')
     await p.click('#zum-einstieg')
   }
@@ -59,6 +61,7 @@ async function anmelden(name,verwaltung=false) {
     await p.route('**/api/teilnahme',r=>r.abort(),{times:1})
     await weiter.click()
     await formular.getByText(/Verbindung fehlgeschlagen/).waitFor()
+    await dunkelLesbar(p,'Einwilligung vor dem Arbeitsbereich')
     assert.equal(await p.locator('.einstieg').count(),0)
   }
   await weiter.click()
@@ -91,12 +94,14 @@ try {
   await tom.route('**/api/meldungen',r=>r.abort(),{times:1})
   await d.getByText('Meldung senden').click()
   await d.getByText(/Verbindung fehlgeschlagen/).waitFor()
+  await dunkelLesbar(tom,'Meldung senden')
   assert.equal(await d.locator('textarea').inputValue(),'Enthält unerlaubte Daten')
   await d.getByText('Meldung senden').click()
   await tom.locator('.beitragszeile').getByText('In Prüfung').waitFor()
   await lea.reload()
   await lea.locator('.beitragszeile').getByText('In Prüfung').waitFor()
   assert.match(await tom.locator('.meldehinweis').innerText(),/von\sdir/)
+  await dunkelLesbar(tom,'Gemeldeter Kommentar')
   const status=lea.locator('.beitragszeile .meldehinweis')
   assert.match(await status.innerText(),/Gemeldet am \d{2}\.\d{2}\.\d{4} um \d{2}:\d{2} Uhr/)
   assert.doesNotMatch(await status.innerText(),/Tom|unerlaubte Daten/)
@@ -112,6 +117,10 @@ try {
   await fall.locator('blockquote').getByText(/Nur dieses Beispiel/).waitFor()
   assert.equal(await fall.locator('script').count(),0)
   await fall.locator('textarea').fill('Beispiel ist zulässig.')
+  await kim.route('**/api/meldungen',r=>r.abort(),{times:1})
+  await fall.getByText('Freigeben').click()
+  await fall.getByText(/Verbindung fehlgeschlagen/).waitFor()
+  await dunkelLesbar(kim,'Meldung prüfen')
   await u.pool.query('UPDATE mitte.stand SET version=version+1')
   await kim.evaluate(()=>aktualisieren())
   assert.equal(await fall.locator('textarea').inputValue(),'Beispiel ist zulässig.')
@@ -123,6 +132,7 @@ try {
   await tom.click('#profilknopf')
   await tom.click('#profilmenue [data-meldeliste]')
   await tom.getByText('Beispiel ist zulässig.').waitFor()
+  await dunkelLesbar(tom,'Eigene Meldungen')
   await tom.keyboard.press('Escape')
   // Zwei offene Fälle verweisen auf die jeweilige Stelle, auch auf einem schmalen Bildschirm.
   const weitere=randomUUID()
@@ -140,9 +150,12 @@ try {
   }
   await kim.setViewportSize({width:375,height:720})
   await kim.goto(u.ort+'/os/')
+  await kim.getByText('2 Meldungen prüfen').waitFor()
+  await dunkelLesbar(kim,'Start mit offenen Meldungen')
   await kim.getByText('2 Meldungen prüfen').click()
   const liste=kim.locator('dialog.meldefenster')
   assert.equal(await liste.locator('form[data-fall]').count(),0)
+  await dunkelLesbar(kim,'Offene Meldungen')
   await liste.locator('article').filter({hasText:'Kommentar 2'}).getByText('Zum Kommentar').click()
   await kim.waitForURL(u.ort+'/os/frage/'+weitere+'?kommentar=2')
   await fall.locator('blockquote').getByText('Zweiter Text').waitFor()

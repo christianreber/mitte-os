@@ -44,7 +44,7 @@ function rahmen(titel,inhalt) {
   return `<!doctype html>
 <html lang="de"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${titel} · MITTE</title><link rel="icon" href="/os/medien/favicon.png">${stil}<script defer src="/os/eingaben.js"></script>
+<title>${titel} · MITTE</title><link rel="icon" href="/os/medien/favicon.png"><script src="/os/farbschema.js"></script>${stil}<link rel="stylesheet" href="/os/farbschema.css"><script defer src="/os/eingaben.js"></script>
 </head><body class="zugang" data-konto="0">
 <header>${marke}</header><main>${inhalt}</main></body></html>`
 }

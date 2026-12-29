@@ -13,6 +13,7 @@ function auswahlmotiv(feld, wert) {
     case 'kontakt':
     case 'person': return wert ? bild(wert) : icon('person',16)
     case 'team': return wert ? teambild(daten.teams.find(t=>t.id===wert),16) : icon('team',16)
+    case 'farbwahl': return icon({hell:'sonne',dunkel:'mond',system:'darstellung'}[wert],16)
     case 'filter':
     case 'planprojekt':
     case 'projekt':

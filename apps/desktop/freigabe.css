@@ -31,3 +31,11 @@ button { font: inherit; min-height: 38px; padding: 0 18px; border: 0; border-rad
 button[type=submit] { background: #16754c; color: #fff }
 button:disabled { opacity: .5; cursor: default }
 button:focus-visible { outline: 2px solid #469571; outline-offset: 2px }
+@media (prefers-color-scheme: dark) {
+  :root { color-scheme: dark }
+  body { color: #ece9e1; background: #1b1a17 }
+  label { background: #25231f }
+  label:hover, button { background: #33302b }
+  label:has(:checked) { outline-color: #6fc79d }
+  button[type=submit] { background: #6fc79d; color: #1b1a17 }
+}

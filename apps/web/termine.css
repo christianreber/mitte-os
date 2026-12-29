@@ -70,7 +70,7 @@
 .termin-zusage small {margin-top:5px}
 .termin-zusage button {padding:6px 12px;border-radius:10px;border:1px solid var(--linie);min-height:34px;background:var(--eingabe);color:var(--schrift)}
 .termin-zusage button:is(:hover,:focus-visible) {background:var(--hover)}
-.termin-zusage button[aria-pressed=true] {background:var(--gruen);color:#fff;border-color:transparent}
+.termin-zusage button[aria-pressed=true] {background:var(--gruen);color:var(--kontrast);border-color:transparent}
 .termin-zusage button[data-teilnahme=nein][aria-pressed=true] {background:var(--schrift);color:var(--rechts)}
 .termin-zusage[aria-busy=true] button {opacity:.6;cursor:progress}
 .termin-teilnahme {color:var(--leise);font-size:12px}

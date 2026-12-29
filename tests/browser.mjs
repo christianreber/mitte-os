@@ -1,6 +1,7 @@
 import { pruefumgebung } from './pruefumgebung.mjs'
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
+import {dunkelLesbar} from './kontrast.mjs'
 import { randomUUID } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 const schluss=[]
@@ -1044,6 +1045,7 @@ try {
   await gast.check('[name=regeln]')
   assert.equal(await gast.locator('[name=meinungen]').evaluate(e=>e.validity.valueMissing),true)
   await gast.check('[name=meinungen]')
+  await dunkelLesbar(gast,'Konto erstellen')
   await gast.setInputFiles('[name=foto]','apps/web/medien/favicon.png')
   await gast.fill('[name=passwort]',randomUUID())
   await gast.click('form button.weiter')

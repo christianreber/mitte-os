@@ -93,7 +93,7 @@
 }
 .editorfeld {margin:16px 0}
 .editorfeld>span {display:block;margin-bottom:6px}
-.linkeingabe {margin:auto;padding:22px;border-radius:16px;width:min(400px,92vw);border:1px solid var(--linie);background:#faf7ef;color:var(--schrift)}
+.linkeingabe {margin:auto;padding:22px;border-radius:16px;width:min(400px,92vw);border:1px solid var(--linie);background:var(--rechts);color:var(--schrift)}
 .linkeingabe::backdrop {background:#19171445}
 .linkeingabe form,.linkeingabe label {display:grid;gap:8px;min-width:0}
 .linkeingabe .aktionen {display:flex;justify-content:end;gap:12px;margin-top:8px}

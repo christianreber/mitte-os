@@ -57,6 +57,12 @@ Die [automatische Qualitätssicherung](.github/workflows/pruefen.yml) prüft die
 - Listentitel wie Aufgaben und Releases verwenden die gemeinsame `strong`-Regel mit Gewicht 460. Beschreibungen bleiben bei 400. Nutze 550 für Überschriften. Bewusste Hervorhebungen wie ungelesene Beiträge behalten ihren eigenen Stil.
 - Vergleiche bei Änderungen die Darstellung in Chrome und Safari auf dem Mac mit der Aufgabenliste, jeweils schmal und breit. Prüfe in den Entwicklerwerkzeugen die tatsächlich berechneten Schriftwerte. Ergänze bei neuen Listen den Vergleich in `tests/browser.mjs` und führe diese Datei mit der lokalen Testdatenbank aus.
 
+## Helle und dunkle Darstellung
+
+- Verwende die Farbvariablen aus `apps/web/gestaltung.css`. Text auf `--schrift`, `--gruen` oder `--mitteilung` erhält `--kontrast`, damit er in beiden Darstellungen lesbar bleibt.
+- Braucht eine Stelle eine feste Farbe, ergänze die dunkle Entsprechung in `apps/web/farbschema.css`.
+- Prüfe neue Ansichten unter **Kontomenü → Darstellung** hell und dunkel. `node tests/farbschema-browser.mjs` misst den Kontrast der Texte in der dunklen Darstellung. Ergänze dort neue Seiten. Braucht eine Ansicht die Datenbank, rufe `dunkelLesbar` aus `tests/kontrast.mjs` in ihrem Browser-Test auf.
+
 ## Änderungen prüfen
 
 | Bereich | Was sollte ein zweites Mitglied nachvollziehen können? |
