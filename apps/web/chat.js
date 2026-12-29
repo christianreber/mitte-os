@@ -412,6 +412,8 @@ const chat = (() => {
       } catch {
         if (l!==leitung) return
         l.fehler++
+        // Ohne bekannten Stand antwortet der Server sofort. Sonst bliebe der Hinweis bis zu 25 Sekunden stehen.
+        l.kennt = ''
         pause = Math.min(30000,1000*2**Math.min(5,l.fehler))
       }
       statuszeile()

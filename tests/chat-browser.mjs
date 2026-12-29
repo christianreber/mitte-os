@@ -195,6 +195,15 @@ try {
   await foto(a,'10-offline')
   await a.context().setOffline(false)
   await a.locator('.chatstatus').waitFor({state:'hidden'})
+
+  // Bricht die wartende Anfrage ab, verschwindet der Hinweis sofort nach der Rückkehr. Der
+  // Server darf den Browser dann nicht warten lassen, nur weil sich im Gespräch nichts geändert hat.
+  await a.route('**/api/chat?*',r=>new URL(r.request().url()).searchParams.get('kennt')?r.abort():r.continue())
+  await a.reload()
+  await a.locator('.chatstatus').getByText('Verbindung unterbrochen').waitFor()
+  await a.unroute('**/api/chat?*')
+  await a.locator('.chatstatus').getByRole('button',{name:'Jetzt versuchen'}).click()
+  await a.locator('.chatstatus').waitFor({state:'hidden'})
   delete a.erlaubt
 
   // Gruppe mit Vorgeschichte: Tagesmarken, Leselinie, Gruppierung, lange Nachricht, Sprung ans Ende
