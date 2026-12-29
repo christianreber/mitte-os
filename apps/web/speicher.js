@@ -252,6 +252,13 @@ function sichern() {
   if (!schreibt && !konflikt) speichern()
 }
 
+// Im Chat steht der Fehler direkt an der Nachricht. Auch nach einer Ablehnung ist ein
+// weiterer Versuch möglich, etwa wenn die angeschriebene Person wieder aktiv ist.
+function erneutSenden() {
+  konflikt=false
+  sichern()
+}
+
 // Kommentare können gleichzeitig mit anderen Kommentaren oder einer Artikelversion eintreffen.
 // Zwei konkurrierende Artikelversionen oder Korrekturen am selben Kommentar bleiben ein Konflikt.
 async function artikelAbgleichen(paket) {
@@ -446,6 +453,7 @@ async function speichern() {
         // Erst nach dem nächsten vollständigen Lesen sind auch parallele Änderungen sichtbar.
       } else version=ergebnis.version
       beitraege.bestaetigen(paket.bilder)
+      chat.bestaetigt(paket.aenderungen?paket.aenderungen.filter(a=>a.bereich==='nachrichten').map(a=>a.wert.id):paket.daten.nachrichten.map(m=>m.id))
       $('#speicherhinweis').hidden=true
     }
   } catch {
@@ -453,7 +461,8 @@ async function speichern() {
     fehlerZeigen('Lokale Änderungen sind noch nicht gespeichert.',sichern,'Erneut versuchen')
   } finally {
     schreibt=false
-    if (!offen) planen(versuche?0:300)
+    if (offen) chat.fehlgeschlagen()
+    else planen(versuche?0:300)
   }
 }
 

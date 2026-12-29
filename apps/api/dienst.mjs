@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { lokaleTermine, kalender, terminVorschau } from './termine.mjs'
 import { anrufe, anrufpfad } from './anrufe.mjs'
+import { chat, chatpfad } from './chat.mjs'
 import { konferenzZugang, konferenzKopf, raumseite, einlass, wartebereich } from './konferenz.mjs'
 import { auswerten, lokaleUmfragen, umfrageOrt } from './umfragen.mjs'
 import { appDownloads } from './app-download.mjs'
@@ -21,6 +22,7 @@ import { kontaktErgaenzen } from './kontakt.mjs'
 import { anwesenheit } from './anwesenheit.mjs'
 import { formatPasst, medienart, mediumSenden } from './medien.mjs'
 import { createServer } from 'node:http'
+import { ZodError } from 'zod'
 import { DatabaseSync } from 'node:sqlite'
 import { kontodienst } from './konten.mjs'
 import { abmeldepfad } from './sitzung.mjs'
@@ -75,6 +77,7 @@ export function lokalerDienst(datei,website=nachbarseite) {
     CREATE TABLE IF NOT EXISTS persoenlich (konto INTEGER PRIMARY KEY, wert TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS vorschau (konto INTEGER,art TEXT,ziel TEXT,zeit INTEGER);
     CREATE INDEX IF NOT EXISTS vorschau_konto ON vorschau(konto);
+    CREATE TABLE IF NOT EXISTS reaktionen (nachricht TEXT,konto INTEGER,zeichen TEXT,zeit INTEGER,PRIMARY KEY(nachricht,konto,zeichen));
   `)
   const privatLesen=db.prepare('SELECT wert FROM persoenlich WHERE konto=?')
   const privat=id=>JSON.parse(privatLesen.get(id)?.wert||'{}')
@@ -209,6 +212,34 @@ export function lokalerDienst(datei,website=nachbarseite) {
   }
 
   const online=anwesenheit()
+  const nachrichtenLesen=()=>JSON.parse(stand.get().inhalt)?.nachrichten??[]
+  function kontenVon(m) {
+    const nummern=new Map(konten.mitglieder().map(k=>[k.name,k.konto]))
+    return [m.von,...empfaenger(m)].map(name=>nummern.get(name)).filter(Boolean).sort((a,b)=>a-b)
+  }
+  const chatraum=chat({
+    kreis(profil,id) {
+      const m=nachrichtenLesen().find(m=>m.id===id)
+      if (!m || !beteiligt(m,profil.name)) throw Object.assign(new Error('Gespräch nicht verfügbar.'),{status:404})
+      return kontenVon(m)
+    },
+    lesen(kreis) {
+      const verlauf=nachrichtenLesen().filter(m=>m.id && kontenVon(m).join()===kreis.join())
+      const reaktionen={}
+      for (const r of db.prepare('SELECT nachricht,zeichen,konto FROM reaktionen WHERE nachricht IN (SELECT value FROM json_each(?)) ORDER BY zeit,rowid')
+        .all(JSON.stringify(verlauf.map(m=>m.id)))) {
+        const liste=reaktionen[r.nachricht]??=[]
+        const vorhanden=liste.find(([zeichen])=>zeichen===r.zeichen)
+        if (vorhanden) vorhanden[1].push(r.konto)
+        else liste.push([r.zeichen,[r.konto]])
+      }
+      return {verlauf:verlauf.length+'-'+verlauf.filter(m=>m.gelesen.length).length,reaktionen}
+    },
+    setzen(profil,{nachricht,zeichen,aktiv}) {
+      if (aktiv) db.prepare('INSERT OR IGNORE INTO reaktionen VALUES (?,?,?,?)').run(nachricht,profil.id,zeichen,Date.now())
+      else db.prepare('DELETE FROM reaktionen WHERE nachricht=? AND konto=? AND zeichen=?').run(nachricht,profil.id,zeichen)
+    }
+  })
   const termine=lokaleTermine(db)
   const zugang=konferenzZugang()
   const empfang=wartebereich(zugang,termine.raum)
@@ -278,6 +309,24 @@ export function lokalerDienst(datei,website=nachbarseite) {
         if (anfrage.method==='PUT') online.melden(profil.id)
         else if (anfrage.method!=='GET') return senden(405)
         return json(online.liste())
+      }
+      const gespraech=chatpfad.exec(pfad)
+      if (gespraech) {
+        if (anfrage.headers['x-mitte-profil']!==String(profil.id)) return senden(401)
+        if (gespraech[1]) {
+          if (anfrage.method!=='PUT') return senden(405)
+          if (anfrage.headers['content-type']!=='application/json') return senden(415)
+          const befehl=JSON.parse(await lesen(anfrage,256))
+          if (!sitzung.gueltig()) return senden(401)
+          if (gespraech[1]==='reaktion') return json(await chatraum.reagieren(profil,befehl))
+          await chatraum.schreibt(profil,befehl)
+          return senden(204)
+        }
+        if (anfrage.method!=='GET') return senden(405)
+        const abbruch=new AbortController()
+        antwort.once('close',()=>abbruch.abort())
+        const stand=await chatraum.verfolgen(profil,url.searchParams.get('nachricht'),url.searchParams.get('kennt'),abbruch.signal)
+        return sitzung.gueltig()?json(stand):senden(401)
       }
       const anruf=anrufpfad.exec(pfad)
       if (anruf) {
@@ -419,7 +468,11 @@ export function lokalerDienst(datei,website=nachbarseite) {
           if (bytes.length>10*1024*1024) return senden(413)
           if (!await formatPasst(datei.format,bytes)) return senden(400)
         }
+        const vorher=new Map(nachrichtenLesen().map(m=>[m.id,m.gelesen.length]))
         const status=schreiben(paket,profil)
+        if (status===200) for (const m of paket.daten.nachrichten) {
+          if (m.id && vorher.get(m.id)!==m.gelesen.length) chatraum.geaendert(kontenVon(m),profil.id)
+        }
         return status===200?json({version:paket.version+1}):senden(status)
       }
       if (anfrage.method!=='GET' && !(anfrage.method==='HEAD' && /^\/api\/bilder\/[a-f0-9]{16}$/.test(pfad))) return senden(405)
@@ -457,6 +510,7 @@ export function lokalerDienst(datei,website=nachbarseite) {
         if (anfrage.headers['x-mitte-profil'] && anfrage.headers['x-mitte-profil']!==String(profil.id)) return senden(401)
         profil.konferenz=zugang?(zugang.lokal?'lokal':'cloud'):'fehlt'
         profil.persoenlich=privat(profil.id)
+        profil.chat=true
         const gelesen=url.searchParams.get('privat')
         if ((gelesen===null || gelesen===String(profil.persoenlich.stand||0)) &&
             url.searchParams.get('seit')===String(version.get().version)) return senden(204)
@@ -489,7 +543,7 @@ export function lokalerDienst(datei,website=nachbarseite) {
     } catch (fehler) {
       if (fehler.code==='ENOENT') return senden(404)
       if ([403,404,409,429].includes(fehler.status)) return senden(fehler.status)
-      if (fehler instanceof SyntaxError || fehler.status===400) return senden(400)
+      if (fehler instanceof SyntaxError || fehler instanceof ZodError || fehler.status===400) return senden(400)
       if (fehler instanceof RangeError) return senden(413)
       senden(500)
     }
@@ -497,6 +551,7 @@ export function lokalerDienst(datei,website=nachbarseite) {
   const schliessen=dienst.close.bind(dienst)
   dienst.close=fertig=>{
     direkt?.stoppen()
+    chatraum.stoppen()
     return schliessen(fertig)
   }
   dienst.on('close',()=>db.close())

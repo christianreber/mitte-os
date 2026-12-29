@@ -490,7 +490,7 @@ function zeichnen(abgleich=false) {
   }
   kontoAktion=null
   const html=inhalt()
-  const bleibt=abgleich && seite==='frage' && diskussionAbgleichen(html)
+  const bleibt=abgleich && (seite==='frage'?diskussionAbgleichen(html):seite==='nachrichten' && chat.abgleichen(html))
   if (!bleibt) $('#seite').innerHTML=html
   meldestelle.nachher()
   auswahlGestalten()
@@ -505,7 +505,7 @@ function zeichnen(abgleich=false) {
   const h1=$('#seite>.kopf h1, #seite>:is(form,.kontosicherheit)>.kopf h1, .doku-artikel>.kopf h1')
   const ersatz=id==='neu'?{projekt:'Neues Projekt',teams:'Neues Team'}[seite]:null
   document.title=(h1?.textContent || navigationspfad().at(-1)?.[0] || ersatz || 'Aufgaben')+' · MITTE OS'
-  gemeinsam.nachher()
+  gemeinsam.nachher(bleibt)
   dokumentation.nachher()
   editorStart()
   umfragen.anzeigen()

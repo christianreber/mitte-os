@@ -49,6 +49,10 @@ BEGIN
     GRANT SELECT, INSERT, UPDATE, DELETE ON mitte.meldung TO mitte_staging;
     CREATE POLICY anwendungsdienst ON mitte.meldung TO mitte_staging USING (true) WITH CHECK (true);
   END IF;
+  IF to_regclass('mitte.reaktion') IS NOT NULL THEN
+    GRANT SELECT, INSERT, DELETE ON mitte.reaktion TO mitte_staging;
+    CREATE POLICY anwendungsdienst ON mitte.reaktion TO mitte_staging USING (true) WITH CHECK (true);
+  END IF;
   IF to_regclass('mitte.aufnahme') IS NOT NULL THEN
     GRANT SELECT, INSERT, UPDATE, DELETE ON mitte.aufnahme TO mitte_staging;
     CREATE POLICY anwendungsdienst ON mitte.aufnahme TO mitte_staging USING (true) WITH CHECK (true);

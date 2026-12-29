@@ -32,7 +32,7 @@ const sichtbar='(empfang IS NULL OR autor=$1 OR empfang=$1 OR $1=ANY(weitere))'
 // Beide Dienste teilen die Datenbank. Die ältere Version akzeptiert in „inhalt“
 // nur bekannte Felder. Beiträge können ergänzt, aber nicht umsortiert werden.
 function aufteilen(e) {
-  const {hilfe,vorstellung,umfrage,anruf,...inhalt}=e
+  const {hilfe,vorstellung,umfrage,anruf,antwortAuf,...inhalt}=e
   const zusatz={}
   const gegenstimmen={}
   if (e.beitraege) {
@@ -110,10 +110,11 @@ async function datenLesen(db,profil) {
   for (const bereich of bereiche) daten[bereich]=[]
   const {rows}=await db.query(`SELECT bereich,inhalt,zusatz,gegenstimmen,fassung,autor=$1 AS eigen,to_jsonb(e)->'bezuege' AS bezuege,
     to_jsonb(e)#>'{umfrage,vorgabe}' AS vorgabe,to_jsonb(e)#>'{umfrage,antworten}' AS antworten,
-    to_jsonb(e)->'geloescht' AS geloescht
+    to_jsonb(e)->'geloescht' AS geloescht,to_jsonb(e)->>'antwort_auf' AS antwort
     FROM mitte.eintrag e WHERE bereich<>'profil'
     AND ($2 OR bereich<>'nachrichten') AND ${sichtbar} ORDER BY erstellt`,[profil.id,mitNachrichten(profil)])
-  for (const {bereich,inhalt,zusatz,gegenstimmen,fassung,eigen,bezuege,vorgabe,antworten,geloescht} of rows) {
+  for (const {bereich,inhalt,zusatz,gegenstimmen,fassung,eigen,bezuege,vorgabe,antworten,geloescht,antwort} of rows) {
+    if (antwort) inhalt.antwortAuf=antwort
     if (vorgabe) inhalt.umfrage=vorgabe
     for (const [nr,u] of Object.entries(antworten??{})) (inhalt.beitraege??inhalt.kommentare)[nr-1].umfrage=u
     if (bereich==='projekte' && eigen) eigeneProjekte.push(inhalt.id)
@@ -162,7 +163,8 @@ export async function laden(pool,profil,seit,versand,nurPost=false,live=false) {
       ORDER BY id DESC`,[profil.id,mitNachrichten(profil)])
     const hinweise=rows.map(({id,art,ziel,zeit})=>({id,art,ziel,zeit:zeit.getTime(),betreff:betreff[art]}))
     const {id,name,mail,verwaltung}=profil
-    const {rows:[konto]}=await db.query("SELECT mailvorschau,persoenlich,to_regclass('mitte.meldung') AS bereit FROM mitte.konto WHERE id=$1",[id])
+    const {rows:[konto]}=await db.query(`SELECT mailvorschau,persoenlich,to_regclass('mitte.meldung') AS bereit,
+      to_regclass('mitte.reaktion') IS NOT NULL AS chat FROM mitte.konto WHERE id=$1`,[id])
     const schutz={}
     if (konto.bereit && !profil.freigabe) {
       // Keine Meldetexte oder fremden privaten Ziele im Arbeitsbereich.
@@ -189,7 +191,7 @@ export async function laden(pool,profil,seit,versand,nurPost=false,live=false) {
           WHERE teilnahme ? 'offen' ORDER BY id`)).rows
       }
     }
-    return {daten,fassungen,version,profil:{id,name,mail,verwaltung,...schutz,eigeneProjekte,staging:true,persoenlich:konto.persoenlich||{},mailvorschau:konto.mailvorschau!==false,produktiverVersand:versand.produktiv?.()||false,versand:versand.erlaubt(mail),hinweise}}
+    return {daten,fassungen,version,profil:{id,name,mail,verwaltung,...schutz,eigeneProjekte,staging:true,...konto.chat && !profil.freigabe && {chat:true},persoenlich:konto.persoenlich||{},mailvorschau:konto.mailvorschau!==false,produktiverVersand:versand.produktiv?.()||false,versand:versand.erlaubt(mail),hinweise}}
   })
 }
 
@@ -302,6 +304,10 @@ async function eintragen(db,profil,aenderung,jetzt,stand,antwort) {
       VALUES ($1,$2,$3,$4,$5,1,CASE WHEN $6 THEN now() END,$7,$8) ON CONFLICT DO NOTHING`,
       [bereich,e.id,profil.id,an,inhalt,bereich==='aufgaben' && e.fertig,weitere.length?weitere:null,zusatz])
     pruefe(r.rowCount,409)
+    // Eigene Spalte, damit eine ältere Fassung den Bezug beim Lesevermerk nicht entfernt.
+    if (bereich==='nachrichten' && e.antwortAuf) {
+      await db.query("UPDATE mitte.eintrag SET antwort_auf=$2 WHERE bereich='nachrichten' AND id=$1",[e.id,e.antwortAuf])
+    }
   }
   // Nur neue Vorgaben ergänzen. Gleichzeitige Stimmen bleiben in ihren eigenen Feldern.
   const neu={}

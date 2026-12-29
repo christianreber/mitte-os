@@ -6,6 +6,8 @@ import { aufnahmen } from './aufnahme.mjs'
 import { kalenderpost, kalenderweg, terminpost } from './terminpost.mjs'
 import { kalender, terminVorschau } from '../api/termine.mjs'
 import { anrufe, anrufpfad } from '../api/anrufe.mjs'
+import { chat, chatpfad } from '../api/chat.mjs'
+import { chatdaten } from './chat.mjs'
 import { konferenzKopf, raumseite, einlass, wartebereich } from '../api/konferenz.mjs'
 import { besucher, protokoll } from './anfrageschutz.mjs'
 import { appDownloads } from '../api/app-download.mjs'
@@ -93,6 +95,8 @@ export function dienst({pool,weiterleitung,postschluessel,terminschluessel,anbie
   const mcpRoute=mcpZugang({pool,konto,testbetrieb,ursprung:passkeys.ursprung})
   const {loeschen}=kontoloeschung(pool,anbieter,speicher)
   const online=anwesenheit()
+  const gespraechsdaten=chatdaten(pool)
+  const chatraum=chat(gespraechsdaten)
   const abgleichen=abgleichErstellen()
   const beitragsbild=beitragsbilder(pool,speicher)
   const post=bewerbungspost(pool,versand,links,postschluessel,konto.begrenzen)
@@ -388,6 +392,28 @@ export function dienst({pool,weiterleitung,postschluessel,terminschluessel,anbie
           await terminSenden.warten()
           return await versand.testpost({profil,url,html,antwort,weiter,res,formular:lesenAnfrage?null:new URLSearchParams(await lesen(req,512))})
         }
+        const gespraech=chatpfad.exec(pfad)
+        if (gespraech) {
+          pruefe(headers['x-mitte-profil']===String(profil.id),401)
+          if (gespraech[1]) {
+            pruefe(method==='PUT',405)
+            pruefe(headers['content-type']?.split(';')[0]==='application/json',415)
+            let befehl
+            try { befehl=JSON.parse(await lesen(req,256)) } catch { pruefe(false) }
+            konto.begrenzen('chat-'+gespraech[1]+':'+profil.id,gespraech[1]==='schreibt'?600:240)
+            if (gespraech[1]==='reaktion') return json(await chatraum.reagieren(profil,befehl))
+            await chatraum.schreibt(profil,befehl)
+            return antwort(204)
+          }
+          pruefe(method==='GET',405)
+          const abbruch=new AbortController()
+          res.once('close',()=>abbruch.abort())
+          const stand=await chatraum.verfolgen(profil,url.searchParams.get('nachricht'),url.searchParams.get('kennt'),abbruch.signal)
+          if (abbruch.signal.aborted) return
+          // Während des Wartens kann die Sitzung beendet oder das Konto gesperrt worden sein.
+          pruefe((await konto.sitzung(keks))?.id===profil.id,401)
+          return json(stand)
+        }
         const anruf=anrufpfad.exec(pfad)
         if (anruf) {
           pruefe(direkt,404)
@@ -573,6 +599,9 @@ export function dienst({pool,weiterleitung,postschluessel,terminschluessel,anbie
           }
           const stand=await speichern(pool,profil,paket,speicher,versand)
           void senden?.()
+          // Gespeichert ist gespeichert. Ohne diesen Anstoß hilft der regelmäßige Abgleich.
+          void gespraechsdaten.kreise(paket.aenderungen).then(kreise=>kreise.forEach(k=>chatraum.geaendert(k,profil.id)))
+            .catch(()=>console.warn('Ein offenes Gespräch konnte nicht sofort aktualisiert werden.'))
           return json(stand)
         }
         if (lesenAnfrage && /^\/api\/bilder\/[a-f0-9]{16}$/.test(pfad)) {
@@ -649,6 +678,7 @@ export function dienst({pool,weiterleitung,postschluessel,terminschluessel,anbie
   const schliessen=server.close.bind(server)
   server.close=fertig=>{
     direkt?.stoppen()
+    chatraum.stoppen()
     return schliessen(fertig)
   }
   server.on('listening',()=>{

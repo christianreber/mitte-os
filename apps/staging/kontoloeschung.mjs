@@ -146,6 +146,9 @@ export function kontoloeschung(pool,anbieter,speicher) {
       await db.query(`UPDATE mitte.konto SET name=$2,mail=$3,ort='',persoenlich='{}',beitragskonto=NULL,beigetreten=NULL,teilnahme=NULL WHERE id=$1`,
         [id,ehemalig+' '+id,offen(id)])
       await beitraegeAnonymisieren(db,id)
+      // Erweiterung 011 wird unabhängig von der Kontolöschung freigegeben.
+      const {rows:[{chat}]}=await db.query("SELECT to_regclass('mitte.reaktion') IS NOT NULL AS chat")
+      if (chat) await db.query('DELETE FROM mitte.reaktion WHERE konto=$1',[id])
       const termine=await termineVerlassen(db,id)
       await db.query("INSERT INTO mitte.protokoll(konto,aktion,ziel) VALUES($1,'konto-geloescht',$2)",[id,String(id)])
       await db.query('UPDATE mitte.stand SET version=version+1')

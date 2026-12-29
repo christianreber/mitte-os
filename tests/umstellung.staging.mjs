@@ -23,8 +23,8 @@ async function umgebung(t) {
 
 test('Der Lesetest lässt offene Migrationen selbst mit gültiger Sicherung und Freigabe unangetastet',async t=>{
   const {pool}=await umgebung(t)
-  const datei='010_meldungen.sql'
-  await pool.query('DROP TABLE mitte.meldung; ALTER TABLE mitte.konto DROP COLUMN teilnahme')
+  const datei='011_chat.sql'
+  await pool.query('DROP TABLE mitte.reaktion; ALTER TABLE mitte.eintrag DROP COLUMN antwort_auf')
   await pool.query('DELETE FROM mitte.migration WHERE datei=$1',[datei])
   const env={MITTE_SICHERUNG_TAG:'2026-01-01',MITTE_FREIGABE:datei}
   await assert.rejects(wartung(pool,env,true),/Sicherung/)
@@ -32,7 +32,7 @@ test('Der Lesetest lässt offene Migrationen selbst mit gültiger Sicherung und 
   await assert.rejects(wartung(pool,{...env,MITTE_FREIGABE:'001_alt.sql'},true),/Freigabe/)
   await wartung(pool,env,false)
   assert.deepEqual(await migrationen(pool),[datei])
-  assert.equal((await pool.query("SELECT to_regclass('mitte.meldung') AS t")).rows[0].t,null)
+  assert.equal((await pool.query("SELECT to_regclass('mitte.reaktion') AS t")).rows[0].t,null)
   await wartung(pool,env,true)
   assert.deepEqual(await migrationen(pool),[])
 })
@@ -141,7 +141,7 @@ test('Ein wieder vergebener Name öffnet weder alte Nachrichten noch deren Hinwe
 test('Schon vor der Umstellung geänderte Namen bleiben bei älteren Schreibzugriffen eindeutig',async t=>{
   const {pool,profil,versand}=await alsLea(t)
   await pool.query(ohneMcpKonto)
-  await pool.query(`ALTER TABLE mitte.konto DROP COLUMN teilnahme; DROP TABLE mitte.meldung,mitte.bewerbungsentwurf,mitte.aufnahme,mitte.termin; DROP TRIGGER namenswechsel ON mitte.konto;
+  await pool.query(`ALTER TABLE mitte.konto DROP COLUMN teilnahme; ALTER TABLE mitte.eintrag DROP COLUMN antwort_auf; DROP TABLE mitte.reaktion,mitte.meldung,mitte.bewerbungsentwurf,mitte.aufnahme,mitte.termin; DROP TRIGGER namenswechsel ON mitte.konto;
     DROP FUNCTION mitte.namenswechsel();
     DROP TRIGGER bezuege_sichern ON mitte.eintrag;
     DROP FUNCTION mitte.kontobezuege();
@@ -157,7 +157,7 @@ test('Schon vor der Umstellung geänderte Namen bleiben bei älteren Schreibzugr
   const alt=await lesen()
   await pool.query("UPDATE mitte.konto SET name='Jona Neu' WHERE id=2")
   await pool.query("UPDATE mitte.konto SET name='Jona' WHERE id=3")
-  await migrationen(pool,{anwenden:true,erwartet:['003_namenswechsel.sql','004_umfragen.sql','005_termine.sql','006_bewerbungsentwurf.sql','007_geloeschte_kommentare.sql','008_mcp_konto.sql','009_aufnahmen.sql','010_meldungen.sql']})
+  await migrationen(pool,{anwenden:true,erwartet:['003_namenswechsel.sql','004_umfragen.sql','005_termine.sql','006_bewerbungsentwurf.sql','007_geloeschte_kommentare.sql','008_mcp_konto.sql','009_aufnahmen.sql','010_meldungen.sql','011_chat.sql']})
   const stand=await lesen()
   assert.ok(stand.version>alt.version)
   assert.equal(stand.fassungen['fragen/'+id],2)
@@ -318,7 +318,7 @@ test('Stundenlimit zählt versandfähige Aufträge und lässt andere Auslöser u
 test('Bisherige Datenbank bleibt vor der Freigabe mit dem neuen Dienst lesbar',async t=>{
   const {pool,versand}=await umgebung(t)
   await pool.query(ohneMcpKonto)
-  await pool.query(`ALTER TABLE mitte.konto DROP COLUMN teilnahme; DROP TABLE mitte.meldung,mitte.bewerbungsentwurf,mitte.aufnahme,mitte.termin; DROP TRIGGER namenswechsel ON mitte.konto;
+  await pool.query(`ALTER TABLE mitte.konto DROP COLUMN teilnahme; ALTER TABLE mitte.eintrag DROP COLUMN antwort_auf; DROP TABLE mitte.reaktion,mitte.meldung,mitte.bewerbungsentwurf,mitte.aufnahme,mitte.termin; DROP TRIGGER namenswechsel ON mitte.konto;
     DROP FUNCTION mitte.namenswechsel();
     DROP TRIGGER bezuege_sichern ON mitte.eintrag;
     ALTER TABLE mitte.eintrag DROP COLUMN bezuege, DROP COLUMN umfrage, DROP COLUMN geloescht;
@@ -330,7 +330,7 @@ test('Bisherige Datenbank bleibt vor der Freigabe mit dem neuen Dienst lesbar',a
   const p={id:1,name:'Lea',mail:'lea@example.org'}
   const vorher=await laden(pool,p,null,versand)
   const offen=await migrationen(pool)
-  assert.deepEqual(offen,['001_kontobezuege.sql','002_versand.sql','003_namenswechsel.sql','004_umfragen.sql','005_termine.sql','006_bewerbungsentwurf.sql','007_geloeschte_kommentare.sql','008_mcp_konto.sql','009_aufnahmen.sql','010_meldungen.sql'])
+  assert.deepEqual(offen,['001_kontobezuege.sql','002_versand.sql','003_namenswechsel.sql','004_umfragen.sql','005_termine.sql','006_bewerbungsentwurf.sql','007_geloeschte_kommentare.sql','008_mcp_konto.sql','009_aufnahmen.sql','010_meldungen.sql','011_chat.sql'])
   await assert.rejects(migrationen(pool,{anwenden:true,erwartet:[]}),/Freigabe/)
   await migrationen(pool,{anwenden:true,erwartet:offen})
   assert.deepEqual((await laden(pool,p,null,versand)).daten,vorher.daten)

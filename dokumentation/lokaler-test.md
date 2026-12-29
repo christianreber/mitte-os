@@ -78,6 +78,19 @@ Starte aus dem Projektordner eine zweite Vorschau mit `node --env-file="$HOME/.c
 
 Die Vorschau nimmt ausschließlich Verbindungen vom eigenen Rechner an. Für Personen auf anderen Geräten ist eine gemeinsame, zugangsgeschützte Testumgebung nötig. Die lokale Vorschau mit ihren bekannten Testpasswörtern darf nicht öffentlich erreichbar sein.
 
+## Chat mit zwei Konten testen
+
+Melde dich in der [lokalen Vorschau](#registrierung-und-anmeldung) in zwei Browsern mit verschiedenen Testkonten an und öffne auf beiden Seiten dasselbe Gespräch.
+
+1. Schreibe auf der einen Seite. Auf der anderen erscheint die Schreibanzeige und verschwindet nach einigen Sekunden ohne Eingabe.
+2. Antworte über den Pfeil an einer Nachricht. Escape verwirft den Bezug. Ein Klick auf das gesendete Zitat hebt das Original hervor.
+3. Reagiere mit einem Emoji und nimm die Reaktion mit einem Klick zurück. Beim Darüberfahren stehen die Namen am Zähler.
+4. Tippe `@`, wähle mit den Pfeiltasten und bestätige mit Eingabe. Die nächste Eingabe sendet die Nachricht.
+5. Trenne die Verbindung und sende eine Nachricht. Sie zeigt **Nicht gesendet** und **Erneut senden**. Nach dem erneuten Versuch darf sie nur einmal erscheinen.
+6. Scrolle nach oben und schreibe vom anderen Konto. Die Leseposition bleibt stehen, der Knopf am unteren Rand zählt neue Nachrichten.
+
+`node tests/chat-browser.mjs` prüft diese Wege in der [Testumgebung mit PostgreSQL](../CONTRIBUTING.md). Mit `MITTE_BILDER=docs/screenshots` erneuert der Test die [Bildschirmfotos](../docs/screenshots/). Aufbau und Verhalten orientieren sich an [coss ui](https://coss.com/ui/chat). Der Code ist eigenständig geschrieben.
+
 ## Umfragen in Diskussionen, Aufgaben und Chats testen
 
 Starte `node tests/roadmap-vorschau.mjs 4318 --umfragen` und öffne die [Beispielumfrage](http://127.0.0.1:4318/os/frage/04abcde0-1234-41bc-beef-001122334456). Die erfundenen Testkonten `kim@example.org` und `max@example.org` verwenden ausschließlich hier das Passwort `Mitte-Roadmap-2026!`. Max, Lea und Jonas haben schon abgestimmt. Klicke auf **Ergebnis ansehen** und öffne eines der Profile. Öffne das zweite Konto in einem privaten Fenster. Beim Beenden der Vorschau gehen alle Eingaben verloren.

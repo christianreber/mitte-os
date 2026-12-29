@@ -5,7 +5,7 @@ import { transaktion } from './daten.mjs'
 
 const pruefsumme=puffer=>createHash('sha256').update(puffer).digest('base64')
 // Ältere Sicherungen enthalten noch keine Bewerbungen oder Termine und bleiben einlesbar.
-const spaeter=['bewerbung','bewerbungsverlauf','termin','meldung']
+const spaeter=['bewerbung','bewerbungsverlauf','termin','meldung','reaktion']
 const tabellen=['konto','eintrag','bild','hinweis',...spaeter]
 
 export function ziel(env) {
@@ -31,7 +31,13 @@ export function sichern(pool,speicher,schreiben) {
     await db.query("DELETE FROM mitte.meldung WHERE entschieden<now()-interval '6 months'")
     const pfad='mitte/'+tag+'/'+randomUUID()+'/'
     const daten={format:1,tag,pruefsummen:{}}
+    // Erweiterung 011 wird unabhängig von diesem Dienst freigegeben.
+    const {rows:[{chat}]}=await db.query("SELECT to_regclass('mitte.reaktion') IS NOT NULL AS chat")
     for (const t of tabellen) {
+      if (t==='reaktion' && !chat) {
+        daten[t]=[]
+        continue
+      }
       // Ersetzte Profilfotos sind im Speicher bereits gelöscht.
       const abfrage=t==='bild'?`SELECT b.* FROM mitte.bild b JOIN mitte.eintrag e ON e.bereich=b.bereich AND e.id=b.eintrag
         WHERE b.bereich<>'profil' OR b.id=e.inhalt->>'foto' OR EXISTS (

@@ -139,7 +139,7 @@ export function validieren(bereich,wert,alt,daten,profil) {
     pruefe(!e.person || alt?.person===e.person || bekannt(e.person))
     pruefe(projektstatusGueltig(e,alt,daten))
   } else if (bereich==='nachrichten') {
-    if (!alt) pruefe(neueNachrichtGueltig(e,ich,daten.konten),403)
+    if (!alt) pruefe(neueNachrichtGueltig(e,ich,daten.konten,daten.nachrichten),403)
     else pruefe(alt.an===ich && gleich(e,{...alt,gelesen:[ich]}),403)
   } else if (bereich==='feedback') {
     if (!alt) pruefe(e.person===ich && !e.erledigt && !e.kommentare.length && e.inhalt.trim(),403)

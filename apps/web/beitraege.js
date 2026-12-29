@@ -417,7 +417,7 @@ const beitraege = (() => {
     verweise.verbinden(feld,einfuegen,editor.ansicht)
     rahmen.addEventListener('keydown',e => {
       if (![feld,editor.ansicht].includes(e.target)) return
-      if (e.target===editor.ansicht && e.key==='Enter' && (e.ctrlKey || e.metaKey) && !e.isComposing && feld.onkeydown) return feld.onkeydown(e)
+      if (e.target===editor.ansicht && ['Enter','Escape'].includes(e.key) && !e.isComposing && feld.onkeydown) return feld.onkeydown(e)
       if (!(e.metaKey || e.ctrlKey) || e.isComposing) return
       const aktion = {b:'fett',i:'kursiv'}[e.key.toLowerCase()]
       if (!aktion) return
@@ -547,7 +547,7 @@ const beitraege = (() => {
   }
   function nachher(beitragBleibt) {
     for (const rahmen of alle('.schreibfeld')) {
-      if (!beitragBleibt || !rahmen.closest('#beitrag')) verbinden(rahmen)
+      if (!beitragBleibt || !rahmen.closest('#beitrag, #direktnachricht')) verbinden(rahmen)
     }
     bilderAnzeigen()
   }

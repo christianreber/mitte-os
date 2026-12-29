@@ -383,20 +383,6 @@ const gemeinsam = (() => {
 
   const anruftext = m => m.von === profil().name ? 'Anruf nicht angenommen' : 'Verpasster Anruf'
   const rueckruf = name => anrufe.taste(mitgliedskonto(name)?.konto,name).replace('Anrufen</button>','Zurückrufen</button>')
-  function nachricht(m) {
-    const zeit = new Date(m.zeit)
-    const tag = zeit.toDateString() === new Date().toDateString() ? '' : datum(m.zeit) + ' · '
-    const uhr = zeit.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})
-    return `<div class="nachricht" data-verlauf-zeit="${Number(m.zeit)}" data-nachricht="${text(m.id||'')}">
-      <div>
-        ${profilverweis(m.von,m.von === profil().name ? 'Du' : text(m.von))} <time datetime="${zeit.toISOString()}">${tag}${uhr}</time>${m.anruf?'':meldestelle.flagge('nachrichten',m.id,m.von)}
-        ${m.anruf ? `<p class="anrufvermerk">${icon('telefon',15)}${anruftext(m)}</p>${m.von===profil().name?'':rueckruf(m.von)}` :
-          meldestelle.gesperrt('nachrichten',m.id)?meldestelle.stelle('nachrichten',m.id):
-          m.umfrage && m.inhalt===m.umfrage.titel?'':beitraege.lesen(m.inhalt)}
-        ${umfragen.rahmen(m,'nachrichten/'+m.id)}
-      </div>
-    </div>`
-  }
 
   function gruppeZeigen(g) {
     const namen = [profil().name,...g.an]
@@ -431,20 +417,21 @@ const gemeinsam = (() => {
         <span class="empfangshinweis">Wähle einen Namen aus oder leere das Suchfeld.</span>
       </div>
     </div><div class="gruppenhinweis" hidden>Im Gruppenchat sehen alle ausgewählten Personen die Antworten.</div>`
-    const senden = `<button type="submit" class="primaer" aria-label="Senden" title="Senden (⌘ oder Strg + Eingabe)" ${eingabe.inhalt?.trim() && (g || eingabe.an?.length && !eingabe.suche?.trim())?'':'disabled'}>${icon('hoch',17)}</button>`
+    const senden = `<button type="submit" class="primaer" aria-label="Senden" title="Senden (Eingabe)" ${eingabe.inhalt?.trim() && (g || eingabe.an?.length && !eingabe.suche?.trim())?'':'disabled'}>${icon('hoch',17)}</button>`
     return kopf(g ? text(g.name) : 'Neue Nachricht', g ? (g.start ? '' : anrufe.taste(mitgliedskonto(g.name)?.konto,g.name)) : knopf('nachricht-abbrechen','Abbrechen','','weiter')) +
       `<div class="unterhaltung">
         ${g?.start ? gruppeZeigen(g) : ''}
-        ${g ? `<div id="nachrichtenverlauf" role="log" aria-label="Verlauf" tabindex="0">${g.verlauf.map(nachricht).join('') || '<p class="leer">Schreibe die erste Nachricht.</p>'}${termine.verlauf('chat',g.verlauf.find(m=>m.id)?.id)}</div>` : ''}
+        ${g ? chat.verlauf(g) : ''}
         <form id="direktnachricht" data-ziel="${ziel}">
-          ${an}${beitraege.editor({bezeichnung:g ? 'Nachricht an '+g.name : 'Nachricht',platzhalter:'Nachricht schreiben …',wert:eingabe.inhalt,pflicht:true,senden})}
+          ${an}${g ? `<div class="antwortziel" aria-live="polite">${chat.antwortvorschau(g,eingabe.antwortAuf)}</div>` : ''}${beitraege.editor({bezeichnung:g ? 'Nachricht an '+g.name : 'Nachricht',platzhalter:'Nachricht schreiben …',wert:eingabe.inhalt,pflicht:true,senden})}
         </form>
-        <small>${profil().testbetrieb && !profil().terminversand?'Die Beteiligten sehen die Nachricht auch auf mitte.de. Es wird keine E-Mail verschickt.':profil().staging?'Die Beteiligten können eine E-Mail mit Textvorschau erhalten.':'Lokaler Test'} Bitte keine vertraulichen Inhalte senden.</small>
+        <small>${profil().testbetrieb && !profil().terminversand?'Die Beteiligten sehen die Nachricht auch auf mitte.de. Es wird keine E-Mail verschickt.':profil().staging?'Die Beteiligten können eine E-Mail mit Textvorschau erhalten.':'Lokaler Test'} Bitte keine vertraulichen Inhalte senden. <span class="tastenhinweis">Eingabe sendet, Umschalt + Eingabe beginnt eine neue Zeile.</span></small>
       </div>`
   }
 
   function gelesen() {
-    if (document.hidden || !$('#nachrichtenverlauf')) return
+    // Wer weiter oben liest, hat neue Nachrichten am Ende noch nicht gesehen.
+    if (document.hidden || !$('#nachrichtenverlauf') || !chat.amEnde()) return
     const g = gespraeche().find(g=>g.ziel===weg())
     if (!g?.neu.length) return
     if (g.start) {
@@ -556,7 +543,8 @@ const gemeinsam = (() => {
   }
 
   let empfangSchliessen
-  function nachher() {
+  function nachher(bleibt) {
+    if (!$('#nachrichtenverlauf')) chat.verlassen()
     empfangSchliessen?.()
     empfangSchliessen=null
     listenbeobachter?.disconnect()
@@ -575,21 +563,13 @@ const gemeinsam = (() => {
     const {an,inhalt} = formular.elements
     const verlauf = $('#nachrichtenverlauf')
     if (verlauf) {
-      // Nachgeladene Bilder verschieben das Ende. Wer hochgescrollt hat, liest ungestört weiter.
-      let ende = 0
-      function zeigeEnde() {
-        if (verlauf.scrollTop < ende - 1) return
-        verlauf.scrollTop = verlauf.scrollHeight
-        ende = verlauf.scrollTop
-      }
-      zeigeEnde()
-      verlauf.addEventListener('load', zeigeEnde, true)
-      verlauf.addEventListener('umfragengroesse',zeigeEnde)
+      chat.nachher(gespraeche().find(g=>g.ziel===ziel),bleibt)
       gelesen()
     }
     const auswahl = new Set(nachrichtentwuerfe.get(key)?.an || [])
     function merken() {
-      nachrichtentwuerfe.set(key, {an:[...auswahl],inhalt:inhalt.value,suche:an?.value})
+      const antwortAuf = nachrichtentwuerfe.get(key)?.antwortAuf
+      nachrichtentwuerfe.set(key, {an:[...auswahl],inhalt:inhalt.value,suche:an?.value,...antwortAuf && {antwortAuf}})
       formular.querySelector('[type=submit]').disabled = (!inhalt.value.trim() && !umfrageanhaenge.holen(formular)) || (an && (!auswahl.size || !!an.value.trim()))
     }
     if (an) {
@@ -621,12 +601,21 @@ const gemeinsam = (() => {
     }
     formular.oninput = e => {
       if (e.target===inhalt || e.target===an) merken()
+      if (e.target===inhalt && verlauf) chat.tippen(inhalt.value)
     }
     inhalt.onkeydown = e => {
-      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.isComposing) {
+      if (e.isComposing || inhalt.dataset.eingabe) return
+      if (e.key === 'Escape' && !verweise.offen() && nachrichtentwuerfe.get(key)?.antwortAuf) {
         e.preventDefault()
-        formular.requestSubmit()
+        return antworten()
       }
+      if (e.key !== 'Enter') return
+      const kurzbefehl = e.ctrlKey || e.metaKey
+      // Mit offener @-Suche übernimmt die Eingabetaste den Namen. Bildschirmtastaturen
+      // haben keine Umschalttaste für neue Zeilen, dort sendet nur der Knopf.
+      if (!kurzbefehl && (e.shiftKey || e.altKey || verweise.offen() || matchMedia('(pointer:coarse)').matches)) return
+      e.preventDefault()
+      if (!formular.querySelector('[type=submit]').disabled) formular.requestSubmit()
     }
     formular.onsubmit = e => {
       e.preventDefault()
@@ -640,9 +629,11 @@ const gemeinsam = (() => {
       const namen = an ? [...auswahl] : gespraeche().find(g=>g.ziel===ziel)?.an
       if (!namen?.length) return hinweis('Bitte wähle mindestens ein Mitglied aus.')
       if (!namen.every(mitgliedskonto)) return hinweis('Eine Person ist nicht mehr aktiv. Bitte prüfe die Auswahl.')
+      const antwortAuf = nachrichtentwuerfe.get(key)?.antwortAuf
       const m = {id:neuId(),von:profil().name,an:namen.length===1?namen[0]:namen,
-        inhalt:inhalt.value.trimEnd() || umfrage.titel,zeit:Date.now(),gelesen:[],...umfrage && {umfrage}}
+        inhalt:inhalt.value.trimEnd() || umfrage.titel,zeit:Date.now(),gelesen:[],...umfrage && {umfrage},...antwortAuf && {antwortAuf}}
       umfrageanhaenge.entfernen(formular)
+      chat.sendet(m.id)
       daten.nachrichten.push(m)
       nachrichtentwuerfe.delete(key)
       sichern()
@@ -650,6 +641,19 @@ const gemeinsam = (() => {
       else zeichnen()
       schreibansicht.fokussieren($('#direktnachricht textarea'))
     }
+  }
+
+  // Ohne Kennung entfällt der Bezug. Der geschriebene Text bleibt in beiden Fällen stehen.
+  function antworten(nr) {
+    const formular = $('#direktnachricht')
+    const g = formular && gespraeche().find(g=>g.ziel===formular.dataset.ziel)
+    if (!g) return
+    const key = schluessel(g.ziel), feld = formular.elements.inhalt
+    if (feld.hidden) formular.querySelector('[data-format=vorschau]').click()
+    const {antwortAuf,...rest} = nachrichtentwuerfe.get(key) || {an:[],inhalt:feld.value}
+    nachrichtentwuerfe.set(key,{...rest,...nr && {antwortAuf:nr}})
+    formular.querySelector('.antwortziel').innerHTML = chat.antwortvorschau(g,nr)
+    feld.editor.fokus({preventScroll:true})
   }
 
   function aktion(name,wert) {
@@ -669,6 +673,6 @@ const gemeinsam = (() => {
     }
     return true
   }
-  const hatEntwurf=()=>teamentwuerfe.size>0 || [...nachrichtentwuerfe.values()].some(e=>e.an.length || e.inhalt || e.suche)
-  return {hatEntwurf,initialisieren,gelesen,teams,mitglieder,mitgliedersortierungZuruecksetzen,nachrichten,aktion,ungelesen,lesestand,nachher,direkt,gespraeche,mitglied,profilvorschau}
+  const hatEntwurf=()=>teamentwuerfe.size>0 || [...nachrichtentwuerfe.values()].some(e=>e.an.length || e.inhalt || e.suche || e.antwortAuf)
+  return {hatEntwurf,initialisieren,anruftext,rueckruf,antworten,gelesen,teams,mitglieder,mitgliedersortierungZuruecksetzen,nachrichten,aktion,ungelesen,lesestand,nachher,direkt,gespraeche,mitglied,profilvorschau}
 })()

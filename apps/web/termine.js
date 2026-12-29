@@ -78,6 +78,10 @@ const termine=(()=>{
       while (i>=0 && Number(zeilen[i].dataset.verlaufZeit)>erstelltAm(t)) {
         const danach=zeilen[i--]
         anker=danach.previousElementSibling?.classList.contains('leselinie')?danach.previousElementSibling:danach
+        // Ein Termin von einem früheren Tag gehört über die Tagesmarke der nächsten Nachricht.
+        const marke=anker.previousElementSibling
+        if (marke?.classList.contains('tagesmarke') &&
+            new Date(erstelltAm(t)).toDateString()!==new Date(Number(danach.dataset.verlaufZeit)).toDateString()) anker=marke
       }
       const alt=vorhandene.get(t.id)
       vorhandene.delete(t.id)

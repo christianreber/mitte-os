@@ -1,0 +1,168 @@
+/* Direktnachrichten und Gruppenchats. Aufbau und Verhalten orientieren sich an coss ui, die Abstände sind enger. */
+#seite:has(#nachrichtenverlauf) {padding-top:14px;padding-bottom:max(8px,env(safe-area-inset-bottom))}
+#seite:has(#nachrichtenverlauf)>.kopf {margin-bottom:8px}
+#seite:has(#nachrichtenverlauf)>.kopf h1 {font-size:20px;line-height:26px}
+.unterhaltung:has(#nachrichtenverlauf) {gap:5px}
+.chatrahmen {position:relative;flex:1;min-height:120px;display:flex;flex-direction:column;border-top:1px solid var(--linie)}
+#nachrichtenverlauf {
+  flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:6px 4px 8px;
+  scrollbar-width:thin;scrollbar-color:var(--linie) transparent;
+}
+#nachrichtenverlauf:focus-visible {outline-offset:-2px}
+
+.tagesmarke {position:sticky;top:2px;z-index:2;display:flex;justify-content:center;margin:8px 0 4px;pointer-events:none}
+.tagesmarke:first-child {margin-top:0}
+.tagesmarke span {padding:0 9px;border:1px solid var(--linie);border-radius:999px;background:var(--rechts);color:var(--leise);font-size:12px;line-height:18px}
+.tagesmarke.ueberholt {visibility:hidden}
+/* Die Beschriftung steht rechts, damit die mitlaufende Tagesmarke sie nicht verdeckt. */
+#nachrichtenverlauf .leselinie {margin:2px 0;line-height:20px}
+#nachrichtenverlauf .leselinie::after {flex:0 0 12px}
+#nachrichtenverlauf .termin-beitrag {margin-block:6px}
+
+.nachricht {--einzug:32px;--blase:var(--karte);position:relative;display:flex;flex-direction:column;align-items:flex-start;
+  padding:1px 0 0 var(--einzug);border-radius:12px;overflow-wrap:anywhere;scroll-margin-block:50px;outline:none}
+.nachricht.erste {padding-top:6px}
+.tagesmarke+.nachricht.erste,.leselinie+.nachricht.erste {padding-top:1px}
+.nachricht.eigen {--blase:color-mix(in srgb,var(--blau) 15%,var(--rechts));align-items:flex-end;padding-left:0}
+.nachricht>* {max-width:min(83%,74ch);min-width:0}
+.nachricht .person {width:24px;height:24px;font-size:10px}
+.nachrichtenkopf {display:none;align-items:center;gap:8px;margin-bottom:1px}
+.nachricht.erste:not(.eigen) .nachrichtenkopf {display:flex}
+.nachrichtenkopf time,.nachrichtenfuss {color:var(--leise);font-size:12px;line-height:18px}
+
+.blasenzeile {position:relative;display:flex}
+.blase {min-width:0;padding:4px 10px;border-radius:13px;background:var(--blase);transform-origin:bottom left}
+.eigen .blase {transform-origin:bottom right}
+.nachricht:not(.erste):not(.eigen) .blase {border-top-left-radius:6px}
+.nachricht:not(.letzte):not(.eigen) .blase {border-bottom-left-radius:6px}
+.eigen:not(.erste) .blase {border-top-right-radius:6px}
+.eigen:not(.letzte) .blase {border-bottom-right-radius:6px}
+.blase:has(.umfrage) {width:min(480px,100%)}
+.blase .lesefassung>:first-child {margin-top:0}
+.blase .lesefassung>:last-child {margin-bottom:0}
+.anrufvermerk {display:flex;align-items:center;gap:7px;margin:0;color:var(--leise)}
+.anrufvermerk+button {margin-top:6px}
+.nachricht .erwaehnung {padding:0 3px;border-radius:5px;background:color-mix(in srgb,var(--blau) 13%,transparent);color:var(--blau);font-weight:520;text-decoration:none}
+.nachricht .erwaehnung:hover {text-decoration:underline}
+.nachricht .erwaehnung.dich {background:var(--blau);color:var(--kontrast)}
+
+/* Lange Texte bleiben vollständig im Dokument. Nur die Höhe ist begrenzt. */
+.nachricht:not(.ausgeklappt) .nachrichtentext.lang {max-height:220px;overflow:hidden;mask-image:linear-gradient(to bottom,#000 calc(100% - 48px),transparent)}
+.mehrtext {gap:4px;margin-top:2px;min-height:24px;color:var(--leise);font-size:12px}
+.mehrtext:hover {color:var(--schrift)}
+.mehrtext[aria-expanded=true] svg {transform:rotate(180deg)}
+
+.chatbezug {display:block;width:100%;margin:2px 0 4px;padding:2px 8px;border-left:3px solid var(--blau);border-radius:3px 8px 8px 3px;
+  background:color-mix(in srgb,var(--schrift) 5%,transparent);text-align:left;font-size:12px;line-height:17px;font-weight:420}
+.chatbezug strong {display:block;color:var(--blau);font-weight:550}
+.chatbezug span {display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;color:var(--leise)}
+button.chatbezug:hover {background:color-mix(in srgb,var(--schrift) 9%,transparent)}
+button.chatbezug:active {transform:none!important}
+
+/* Mit Maus und Tastatur erscheinen die Aktionen neben der Blase, auf Touchgeräten darunter. */
+.nachrichtenleiste {position:absolute;top:50%;left:calc(100% + 6px);translate:0 -50%;display:flex;gap:1px;padding:2px;z-index:1;
+  border:1px solid var(--linie);border-radius:10px;background:var(--eingabe);box-shadow:0 1px 3px #342a1614;opacity:0;transition:opacity .12s}
+.eigen .nachrichtenleiste {left:auto;right:calc(100% + 6px)}
+.nachrichtenleiste button {width:26px;height:24px;border-radius:7px;color:var(--leise)}
+.nachrichtenleiste button:is(:hover,[aria-expanded=true]) {background:var(--hover);color:var(--schrift)}
+.nachricht:is(:hover,:focus-visible,:has(:focus-visible),.aktiv) .nachrichtenleiste {opacity:1}
+.nachricht:not(:hover,:focus-visible,:has(:focus-visible),.aktiv) .nachrichtenleiste {pointer-events:none}
+
+.reaktionschips {display:flex;flex-wrap:wrap;gap:4px;margin:2px 0 1px;position:relative}
+.reaktionschips:empty {display:none}
+.reaktionschips button {height:22px;gap:4px;padding:0 7px;border:1px solid var(--linie);border-radius:999px;background:var(--eingabe);
+  font-size:12px;line-height:1;user-select:none;-webkit-touch-callout:none}
+.reaktionschips button:hover {background:var(--karte)}
+.reaktionschips button[aria-pressed=true] {border-color:var(--blau);background:color-mix(in srgb,var(--blau) 12%,var(--eingabe));color:var(--blau);font-weight:550}
+.reaktionschips span:first-child {font-size:14px}
+.nachrichtenfuss {display:flex;align-items:center;gap:8px;padding:0 4px}
+.nachrichtenfuss:empty {display:none}
+.zustellung {display:inline-flex;align-items:center;gap:4px}
+.zustellung.gelesen {color:var(--blau)}
+.zustellung.fehler {color:var(--mitteilung)}
+.nachrichtenfuss button {color:var(--schrift);text-decoration:underline;text-underline-offset:3px;min-height:24px}
+
+#chatmenue,#reaktionspersonen {position:fixed;inset:auto;margin:0;padding:5px;border:1px solid var(--linie);border-radius:13px;background:var(--eingabe);
+  color:var(--schrift);box-shadow:0 6px 24px #342a1624;overflow:auto;overscroll-behavior:contain}
+.reaktionswahl:popover-open {display:flex;gap:2px;border-radius:999px!important}
+.reaktionswahl button {width:36px;height:36px;border-radius:50%;font-size:20px;line-height:1}
+.reaktionswahl button:is(:hover,:focus-visible) {background:var(--hover)}
+.reaktionswahl button[aria-checked=true] {background:color-mix(in srgb,var(--blau) 16%,transparent)}
+.aktionsmenue {min-width:190px}
+.aktionsmenue button {display:flex;justify-content:flex-start;gap:10px;width:100%;padding:8px 10px;border-radius:8px;text-align:left}
+.aktionsmenue button:is(:hover,:focus-visible) {background:var(--hover)}
+.aktionsmenue svg {width:16px;height:16px;color:var(--leise)}
+#reaktionspersonen {padding:9px 12px;max-width:240px;font-size:12px}
+#reaktionspersonen strong {font-weight:550}
+#reaktionspersonen ul {list-style:none;margin:6px 0 0;padding:0;display:grid;gap:5px;max-height:190px;overflow:auto}
+#reaktionspersonen li {display:flex;align-items:center;gap:7px}
+#reaktionspersonen .person {width:20px;height:20px;font-size:9px}
+
+.nach-unten {position:absolute;bottom:10px;left:50%;translate:-50% 0;z-index:3;gap:6px;min-height:32px;padding:0 13px;border:1px solid var(--linie);
+  border-radius:999px;background:var(--eingabe);box-shadow:0 2px 10px #342a1624;font-size:12px;white-space:nowrap}
+.nach-unten.mit-neuen {background:var(--blau);border-color:transparent;color:var(--kontrast)}
+.tippzeile {display:flex;align-items:center;gap:8px;min-height:20px;padding-left:4px;color:var(--leise);font-size:12px}
+.tippzeile .teamfotos {display:flex;margin:0}
+.tippzeile .person {width:20px;height:20px;font-size:9px}
+.tippzeile .person+.person {margin-left:-6px}
+.punkte {display:inline-flex;gap:3px;padding:6px 8px;border-radius:12px;background:var(--karte)}
+.punkte i {width:5px;height:5px;border-radius:50%;background:var(--leise);animation:tippen 1.4s infinite ease-in-out}
+.punkte i:nth-child(2) {animation-delay:.16s}
+.punkte i:nth-child(3) {animation-delay:.32s}
+.chatstatus {display:flex;align-items:center;justify-content:space-between;gap:12px;padding:7px 12px;border-radius:10px;background:#f7ead0;color:#6d430c;font-size:12px}
+.chatstatus button {flex:none;font-weight:550;text-decoration:underline;text-underline-offset:3px}
+/* Solange nichts ungesichert ist, genügt der Hinweis im Gespräch. */
+body:has(.chatstatus:not([hidden])) #speicherhinweis:has(#sicherung[hidden]) {display:none}
+#direktnachricht.gesperrt {opacity:.55;pointer-events:none}
+#direktnachricht :is(textarea,.schreibansicht) {max-height:30dvh;overflow:auto}
+
+.chatleer {display:grid;justify-items:center;align-content:center;gap:5px;height:100%;min-height:150px;color:var(--leise);text-align:center}
+.chatleer strong {color:var(--schrift);font-weight:550}
+.chatladen {display:grid;gap:12px;max-width:790px;padding-top:70px}
+.chatladen i {height:38px;width:46%;border-radius:16px;background:var(--karte);animation:laden 1.4s infinite ease-in-out}
+.chatladen i:nth-of-type(even) {justify-self:end;width:34%}
+
+.nachrichtendetails {margin:auto;width:min(420px,92vw);max-height:85dvh;padding:20px 22px;border:1px solid var(--linie);border-radius:18px;background:var(--rechts);color:var(--schrift);overflow-wrap:anywhere}
+.nachrichtendetails::backdrop {background:#19171445}
+.nachrichtendetails blockquote {margin:14px 0;padding:8px 12px;border-radius:12px;background:var(--karte)}
+.nachrichtendetails dl {margin:0;display:grid;gap:8px}
+.nachrichtendetails dl div {display:grid;grid-template-columns:88px minmax(0,1fr);gap:10px}
+.nachrichtendetails dt {color:var(--leise)}
+.nachrichtendetails dd {margin:0;white-space:pre-line}
+
+.nachricht.mailziel {background:none;outline:none}
+.nachricht.mailziel .blase {box-shadow:0 0 0 3px color-mix(in srgb,var(--blau) 45%,transparent)}
+@media (prefers-reduced-motion:no-preference) {
+  .eingetroffen .blase {animation:eintreffen .35s cubic-bezier(.2,.9,.3,1.1)}
+  .nachricht.mailziel .blase {animation:hinweisen .42s ease-in-out;transition:box-shadow .3s}
+  .reaktionschips .neu {animation:auftauchen .44s cubic-bezier(.3,1.5,.5,1)}
+}
+@media (prefers-reduced-motion:reduce) {
+  .punkte i,.chatladen i {animation:none}
+}
+@keyframes eintreffen {from {opacity:0;transform:scale(.92)}}
+@keyframes hinweisen {50% {transform:scale(1.05)}}
+@keyframes auftauchen {from {opacity:0;transform:scale(.5)}}
+@keyframes tippen {0%,60%,100% {opacity:.35;transform:none} 30% {opacity:1;transform:translateY(-3px)}}
+@keyframes laden {50% {opacity:.5}}
+
+@media (pointer:coarse),(max-width:760px) {
+  /* Neben kurzen Nachrichten ist Platz für die Aktionen, bei langen rutschen sie darunter. */
+  .nachricht>.blasenzeile {flex-wrap:wrap;align-items:center;max-width:100%}
+  .eigen>.blasenzeile {flex-direction:row-reverse}
+  .blase {max-width:88%}
+  .nachrichtenleiste {position:static;translate:none;border:none;background:none;box-shadow:none;padding:0}
+  .nach-unten {min-height:40px}
+}
+@media (pointer:coarse) {
+  .nachrichtenleiste {opacity:1;pointer-events:auto!important}
+  .nachrichtenleiste button {width:36px;height:32px}
+  .reaktionschips button {height:32px;padding:0 11px}
+  .reaktionswahl button {width:44px;height:44px}
+  .aktionsmenue button {min-height:44px}
+  .chatbezug,.mehrtext,.chatstatus button,.nachrichtenfuss button {min-height:36px}
+  .tastenhinweis {display:none}
+}
+@media (max-width:760px) and (pointer:fine) {
+  .nachricht:not(:hover,:focus-visible,:has(:focus-visible),.aktiv) .nachrichtenleiste {display:none}
+}

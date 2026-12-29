@@ -195,6 +195,17 @@ Ein älterer Dienst sieht nur Zustimmungen. Bei einem neuen Like entfernt die Da
 
 Ändern zwei Fenster gleichzeitig Stimmen, lädt der Browser die Diskussion erneut. Er übernimmt die eigene Auswahl als einen Wert (dafür, dagegen oder neutral) und behält die Stimmen anderer Mitglieder bei. Nach höchstens drei weiteren Versuchen meldet er einen Konflikt. Inzwischen abgeschlossene Diskussionen bleiben geschlossen.
 
+## Antworten, Reaktionen und Schreibanzeige im Chat
+
+[Erweiterung 011](freigabe.md) muss angewendet sein. Vorher blendet der Dienst diese Funktionen aus.
+
+- **Abgleich.** Ein geöffnetes Gespräch hält eine Anfrage an `/api/chat` bis zu 25 Sekunden offen. Bei einer neuen Nachricht, einer Reaktion oder einer Schreibanzeige antwortet der Dienst sofort. Der regelmäßige Abgleich über `/api/stand` bleibt bestehen. Reaktionen ändern keine Fassung einer Nachricht und lösen keine E-Mail aus.
+- **Schreibanzeige.** Sie liegt nur im Arbeitsspeicher und verfällt nach sechs Sekunden. Der Browser meldet höchstens alle drei Sekunden eine Eingabe, ohne deren Text zu übertragen.
+- **Zwei Dienste.** Staging und mitte.de teilen die Datenbank, aber nicht den Arbeitsspeicher. Zwischen beiden erscheint keine Schreibanzeige. Reaktionen kommen spätestens mit der nächsten Anfrage an.
+- **Zugriff.** Nur Beteiligte sehen Reaktionen und Schreibanzeige. KI-Apps erhalten keinen Zugang zu `/api/chat`.
+
+Auf Staging sind Gespräche echt. Senden, Reagieren und Löschen ausschließlich [lokal](lokaler-test.md#chat-mit-zwei-konten-testen) testen.
+
 ## Kontaktangaben im Profil
 
 Unter „Mein Profil“ kann jedes Mitglied freiwillig Links zu Instagram, X, LinkedIn, Crunchbase und GitHub, eine Telefonnummer, eine E-Mail-Adresse und bis zu zwei Websites eintragen. Alle angemeldeten Mitglieder sehen die ausgefüllten Angaben im Profil. Leere Felder erscheinen nicht. Die E-Mail-Adresse für die Anmeldung ist davon getrennt. Das Formular übernimmt sie nicht, und andere Mitglieder sehen sie nicht.
