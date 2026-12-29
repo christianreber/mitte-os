@@ -1,0 +1,131 @@
+name: TestFlight – geschützte interne Aufträge
+on:
+  push:
+    tags: ['testflight-intern-auftrag-*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mitte-testflight-intern
+  cancel-in-progress: false
+
+jobs:
+  pruefen:
+    if: >-
+      github.repository_id == '1506219760' && github.repository == 'christianreber/mitte-os' && github.actor_id == '108807' && github.triggering_actor == 'christianreber' && github.ref_type == 'tag' && github.ref_protected && github.event.created && !github.event.deleted && !github.event.forced
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      art: ${{ steps.auftrag.outputs.art }}
+      stand: ${{ steps.auftrag.outputs.stand }}
+      daten: ${{ steps.auftrag.outputs.daten }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - name: Inhaber, Steuerung und iPhone-Prüfungen bestätigen
+        id: auftrag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -I freigabe.py
+
+  archiv:
+    needs: pruefen
+    if: needs.pruefen.outputs.art == 'bauen' && github.triggering_actor == 'christianreber'
+    runs-on: macos-26
+    timeout-minutes: 40
+    outputs:
+      versuch: ${{ steps.lauf.outputs.versuch }}
+    steps:
+      - id: lauf
+        run: echo "versuch=$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: quelle
+          ref: ${{ needs.pruefen.outputs.stand }}
+          persist-credentials: false
+          sparse-checkout: apps/ios
+      - name: iPhone-Archiv ohne Apple-Zugang erzeugen
+        run: python3 -I archiv.py bauen
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: iphone-${{ github.run_id }}-${{ github.run_attempt }}
+          path: iphone.tar.gz
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+
+  signieren:
+    needs: [pruefen, archiv]
+    if: >-
+      needs.pruefen.outputs.art == 'bauen' && github.repository_id == '1506219760' && github.repository == 'christianreber/mitte-os' && github.actor_id == '108807' && github.triggering_actor == 'christianreber' && github.ref_type == 'tag' && github.ref_protected && github.event.created && !github.event.deleted && !github.event.forced
+    runs-on: macos-26
+    timeout-minutes: 25
+    environment: testflight-intern
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - name: Auftrag samt auslösendem Konto erneut prüfen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -I freigabe.py
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: iphone-${{ github.run_id }}-${{ needs.archiv.outputs.versuch }}
+          path: eingang
+      - name: Archiv ohne Ausführen von App-Code validieren
+        env:
+          TESTDATEN_SHA256: ${{ needs.pruefen.outputs.daten }}
+        run: python3 -I archiv.py pruefen
+      - name: Ausschließlich für internes TestFlight signieren und hochladen
+        if: github.triggering_actor == 'christianreber' && !runner.debug
+        env:
+          TESTDATEN_SHA256: ${{ needs.pruefen.outputs.daten }}
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+          APPLE_BUNDLE_ID: ${{ vars.APPLE_BUNDLE_ID }}
+          ASC_KEY_ID: ${{ vars.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ vars.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+        run: python3 -I archiv.py signieren
+
+  verwalten:
+    needs: pruefen
+    if: >-
+      needs.pruefen.outputs.art == 'verwalten' && github.repository_id == '1506219760' && github.repository == 'christianreber/mitte-os' && github.actor_id == '108807' && github.triggering_actor == 'christianreber' && github.ref_type == 'tag' && github.ref_protected && github.event.created && !github.event.deleted && !github.event.forced
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    environment: testflight-intern
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - name: Auftrag samt auslösendem Konto erneut prüfen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -I freigabe.py
+      - name: Internen Auftrag für MITTE OS ausführen
+        if: github.triggering_actor == 'christianreber' && !runner.debug
+        env:
+          APPLE_BUNDLE_ID: ${{ vars.APPLE_BUNDLE_ID }}
+          ASC_KEY_ID: ${{ vars.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ vars.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+        run: node steuerung.mjs

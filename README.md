@@ -1,0 +1,56 @@
+# MITTE OS intern über TestFlight
+
+Dieser Zweig steuert ausschließlich die [iPhone-App MITTE OS](https://appstoreconnect.apple.com/apps/6853816223/distribution/info) mit der Kennung `de.mitte.os.iphone`. Der App-Code kommt aus [ios-app](https://github.com/christianreber/mitte-os/tree/ios-app). Die bisherigen Upload- und Einladungs-Tags haben keinen Zugang zur geschützten Umgebung mehr. Für interne Aufträge gilt diese Anleitung anstelle des alten Tag-Verfahrens in der iPhone-Anleitung.
+
+## Aufträge für Cloud-Codex
+
+Nur im Auftrag des Inhabers mit dessen GitHub-Identität arbeiten. Keine Zugangsdaten in den Cloud-Arbeitsbereich kopieren. Die folgenden Befehle in einem eigenen Arbeitsordner ausführen.
+
+```sh
+git clone --branch testflight-steuerung --single-branch --no-tags https://github.com/christianreber/mitte-os.git mitte-testflight
+cd mitte-testflight
+python3 -B auftrag.py status
+```
+
+Ohne `--senden` erscheint nur eine Vorschau. Mit `--senden` setzt [auftrag.py](auftrag.py) einen einzelnen leichten Git-Tag auf den aktuellen Stand der Steuerung. Der Tag enthält den Auftrag und eine Zufallskennung. Niemals einen fremden Commit direkt markieren. Keine Adressen, Klarnamen oder Zugangsdaten in Aufträge schreiben. Gruppenkürzel sind öffentlich.
+
+| Beispiel | Wirkung |
+| --- | --- |
+| `python3 -B auftrag.py status --senden` | Liest bis zu 20 aktuelle interne iOS-Builds, Exportstatus und Gruppengrößen. |
+| `python3 -B auftrag.py bauen --senden` | Baut ausschließlich die geprüfte Spitze von `ios-app` mit Testdaten. Signiert und lädt sie intern hoch. |
+| `python3 -B auftrag.py gruppe-kern --senden` | Legt die Gruppe „MITTE OS intern kern“ ohne automatische Verteilung an oder prüft sie. |
+| `python3 -B auftrag.py zuordnen-kern-1.0.0-1 --senden` | Ordnet nach Apple-Freigabe genau Version 1.0.0, Build 1 der Gruppe zu. Bereits aufgenommene Personen erhalten Zugriff. |
+| `python3 -B auftrag.py einladen-kern-inhaber --senden` | Nimmt den Apple-Team-Inhaber in diese Gruppe auf. Apple kann dabei die Einladung versenden. |
+| `python3 -B auftrag.py entfernen-kern-inhaber --senden` | Entfernt ausschließlich die Mitgliedschaft in dieser Testgruppe. |
+
+Für weitere bereits berechtigte Teammitglieder kann statt `inhaber` der SHA-256-Prüfwert der genauen Apple-Ressourcen-ID des Benutzers stehen, als 64 kleine Hexadezimalzeichen. Die Ressourcen-ID ist die `id` des Kontos in Apples [Benutzerliste](https://developer.apple.com/documentation/appstoreconnectapi/get-v1-users). Kein Hash einer E-Mail-Adresse. Eine Auswahl ist nur zulässig, wenn das Teamkonto bereits Zugriff auf diese App und eine für interne Tests geeignete Rolle hat. Der Ablauf legt weder Apple-Teamkonten noch externe Gruppen an. Bei mehrdeutiger Zuordnung oder unvollständiger Liste bricht er ab.
+
+### Ablauf und Wiederholung
+
+1. Einen Auftrag nach dem anderen senden und den gemeldeten Tag mit dem [Actions-Lauf](https://github.com/christianreber/mitte-os/actions/workflows/testflight.yml) abgleichen. Im öffentlichen Lauf erscheinen nur technische Statusangaben und Gruppenkürzel. Die Schritte mit Apple-Zugang verwenden den Schlüssel ausschließlich auf GitHub.
+2. Nach dem Upload den Status abfragen. Erst bei `VALID` und `READY_FOR_BETA_TESTING` oder `IN_BETA_TESTING` einen aktiven internen Build zuordnen. Niemanden ohne Auftrag einladen. Gruppen haben keinen öffentlichen Link. Vor der ersten Einladung den gewünschten Build zuordnen.
+3. Bei unterbrochenem Upload oder Versand zuerst den Stand bei Apple prüfen. Nur den tatsächlich fehlgeschlagenen Vorgang wiederholen. In GitHub ist das mit `gh run rerun LAUFNUMMER --failed --repo christianreber/mitte-os` oder der entsprechenden Actions-Funktion möglich. Keinen Diagnosemodus verwenden. Nach Ablauf des eintägigen Archivs oder ohne Zugriff auf die Wiederholungsfunktion einen neuen Auftrag senden. Nach bereits erfolgreichem Upload keinen zweiten Build anstoßen. Historische Läufe vor der Umstellung bleiben gesperrt.
+
+## Schutz und Zuständigkeit
+
+Der Inhaber verantwortet den zugelassenen Code und die Auswahl der internen Testpersonen. Das [Environment](https://github.com/christianreber/mitte-os/settings/environments/32570622768/edit) darf nur den Tag-Typ `testflight-intern-auftrag-*` akzeptieren. Die [Repository-Regeln](https://github.com/christianreber/mitte-os/settings/rules) beschränken die Erstellung auf das Inhaberkonto, verbieten das Überschreiben und Löschen interner Tags und sperren gleichnamige Zweige. Die Identität des Inhabers ist die Vertrauensgrenze. GitHub prüft beim Anlegen das Tag-Muster und den Akteur. Ein Tag auf geändertem Workflow-Code könnte dessen eigene Prüfungen umgehen. Deshalb ausschließlich die geschützte Steuerung als Ziel verwenden und niemals allgemeine Schreibrollen oder Apps als Ausnahme eintragen. Bei Änderungen an dieser Vertrauensgrenze zuerst die Pflichtfreigabe wieder aktivieren.
+
+Der [Workflow](.github/workflows/testflight.yml) prüft den Auslöser auch bei Wiederholungen und vergleicht den Tag mit der Spitze von `testflight-steuerung`. Für Uploads prüft er den aktuellen Commit, den Inhalt von `iphone.yml` und beide erfolgreichen Jobs aus demselben iPhone-Lauf. Nach Änderungen an der iPhone-Prüfung muss deren Prüfsumme nach Durchsicht in [freigabe.py](freigabe.py) aktualisiert werden. Der App-Code und seine Pakete laufen ausschließlich im Job ohne Apple-Zugang. Das unsignierte Archiv ist als öffentliches GitHub-Artefakt höchstens einen Tag vorgesehen und darf ausschließlich Testdaten enthalten. Die Signierung verarbeitet auf einem neuen Rechner nur das geprüfte Archiv. Xcode exportiert mit `testFlightInternalTestingOnly`. Änderungen an der App, an Produktionsdiensten und an den lokalen und webbasierten MCP-Zugängen für KI-Apps sind nicht Teil dieses Zweigs.
+
+Der vorhandene [Apple-Teamschlüssel](https://developer.apple.com/help/app-store-connect/get-started/app-store-connect-api/) gilt für das ganze Team. Seine Rolle ist nach Erstellung nicht änderbar. [Automatische Verteilungssignaturen](https://developer.apple.com/documentation/appstoreconnectapi/userrole) brauchen zusätzliche Rechte. Ein Wechsel zu einem schwächer berechtigten Schlüssel wäre erst nach separatem Signaturtest sinnvoll. Eine Trennung von Signierung und Verwaltung mit zwei ausschließlich für ihren jeweiligen Zweck verfügbaren Zugangsdaten wäre eine weitere Möglichkeit. Keinen bestehenden Schlüssel automatisch ersetzen oder widerrufen.
+
+## Exportangaben
+
+`MISSING_EXPORT_COMPLIANCE` und `IN_EXPORT_COMPLIANCE_REVIEW` sperren die Verteilung. Der Workflow beantwortet keine Rechtsfragen. Die App bindet [LiveKit 2.21.0 mit WebRTC und weiteren Bibliotheken](https://github.com/livekit/client-sdk-swift/blob/2.21.0/Package.swift) ein. Vor einer Erklärung die tatsächlich enthaltenen Bibliotheken und ihre Versionen, die Transportverschlüsselung von WebRTC, optionale [Ende-zu-Ende-Verschlüsselung](https://docs.livekit.io/transport/encryption/), die Apple-Systemfunktionen und die vorgesehenen Länder prüfen. Der deaktivierte Netzwerkzugang im Testmodus klärt diese Einstufung allein nicht.
+
+Erst nach dokumentierter Prüfung aller Komponenten kann die verantwortliche Person die zutreffende Angabe für künftige Builds in der App hinterlegen. [Apple erläutert die Bedingungen für ITSAppUsesNonExemptEncryption](https://developer.apple.com/documentation/bundleresources/information-property-list/itsappusesnonexemptencryption). Falls Dokumente erforderlich sind, zuerst [Apples Verfahren](https://developer.apple.com/help/app-store-connect/manage-app-information/determine-and-upload-app-encryption-documentation/) abschließen und gegebenenfalls den erteilten Code mit `ITSEncryptionExportComplianceCode` verwenden. Die Sperre in [archiv.py](archiv.py) erst dann auf die bestätigten Werte umstellen. Bei geänderten Abhängigkeiten oder Vertriebsgebieten erneut prüfen.
+
+## Lokal prüfen
+
+```sh
+python3 -B -m unittest test_freigabe
+node --test steuerung.test.mjs
+actionlint .github/workflows/testflight.yml
+```
+
+Die Tests laufen mit erfundenen Daten ohne Apple-Anfrage, Versand, Signierung, Build oder Tag.

@@ -1,0 +1,155 @@
+"""Lokale Negativtests ohne Apple, GitHub, Xcode oder echte Zugangsdaten."""
+
+import hashlib
+import io
+import os
+import plistlib
+import tarfile
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+import archiv
+import auftrag
+import freigabe as f
+
+
+class Rechte(unittest.TestCase):
+    def setUp(self):
+        ref = "refs/tags/" + f.PRAEFIX + "status-" + "0" * 12
+        self.env = dict(GITHUB_REPOSITORY=f.REPO, GITHUB_REPOSITORY_ID="1506219760", GITHUB_ACTOR_ID="108807",
+                        GITHUB_ACTOR=f.INHABER, GITHUB_TRIGGERING_ACTOR=f.INHABER, GITHUB_EVENT_NAME="push",
+                        GITHUB_REF_TYPE="tag", GITHUB_REF_PROTECTED="true", GITHUB_REF=ref, GITHUB_SHA="a"*40)
+        self.event = dict(created=True, deleted=False, forced=False, sender={"id": 108807}, after="a"*40, ref=ref)
+        self.lesen = lambda _: {"object": {"type": "commit", "sha": "a"*40}}
+
+    def test_inhaber(self):
+        self.assertEqual(f.auftrag(self.env, self.event, self.lesen), "status")
+
+    def test_fremde_und_wiederholungen(self):
+        for feld, wert in [("GITHUB_TRIGGERING_ACTOR", "fremd"), ("GITHUB_ACTOR_ID", "77"),
+                           ("GITHUB_REPOSITORY_ID", "78"), ("GITHUB_EVENT_NAME", "pull_request"),
+                           ("GITHUB_REF_PROTECTED", "false"), ("GITHUB_REF_TYPE", "branch"),
+                           ("RUNNER_DEBUG", "1")]:
+            with self.subTest(feld=feld), self.assertRaises(SystemExit):
+                f.auftrag({**self.env, feld: wert}, self.event, self.lesen)
+        for merkmal in [dict(forced=True), dict(created=False), dict(deleted=True), dict(sender={"id": 0})]:
+            with self.assertRaises(SystemExit):
+                f.auftrag(self.env, {**self.event, **merkmal}, self.lesen)
+
+    def test_falscher_tag_oder_ziel(self):
+        for befehl in ["testflight-intern-alt", f.PRAEFIX + "extern-aabbccddee11",
+                       f.PRAEFIX + "einladen-team-person@beispiel.invalid-aabbccddee11"]:
+            ref = "refs/tags/" + befehl
+            with self.assertRaises(SystemExit):
+                f.auftrag(dict(self.env, GITHUB_REF=ref), dict(self.event, ref=ref), self.lesen)
+        with self.assertRaises(SystemExit):
+            f.auftrag(self.env, self.event, lambda _: {"object": {"type": "commit", "sha": "b"*40}})
+
+    def test_herkunft_und_beide_pruefungen(self):
+        stand = "a"*40
+        lauf = dict(id=9, event="pull_request", path=f.PRUEFUNG, head_sha=stand, head_branch="ios-app",
+                    head_repository={"full_name": f.REPO}, status="completed", conclusion="success",
+                    actor={"id": 108807}, triggering_actor={"id": 108807})
+        jobs = [dict(name=name, conclusion="success", head_sha=stand) for name in f.JOBS]
+        def lesen(pfad):
+            if pfad.startswith("git/"):
+                return {"object": {"sha": stand}}
+            if pfad.startswith("contents/"):
+                return dict(type="file", encoding="base64", content="YQ==")
+            if pfad.startswith("actions/workflows"):
+                return {"workflow_runs": [lauf]}
+            return {"jobs": jobs, "total_count": len(jobs)}
+        with patch.object(f, "PRUEFSUMME", hashlib.sha256(b"a").hexdigest()):
+            self.assertEqual(f.pruefungen(stand, lesen), f.PRUEFSUMME)
+            with self.assertRaises(SystemExit):
+                f.pruefungen("b"*40, lesen)
+            for schluessel, wert in [("head_repository", {"full_name": "fremd/mitte-os"}),
+                                     ("status", "queued"), ("path", "andere.yml")]:
+                with patch.dict(lauf, {schluessel: wert}), self.assertRaises(SystemExit):
+                    f.pruefungen(stand, lesen)
+            jobs[0]["conclusion"] = "skipped"
+            with self.assertRaises(SystemExit):
+                f.pruefungen(stand, lesen)
+        with self.assertRaises(SystemExit):
+            f.pruefungen(stand, lesen)
+
+
+class Archiv(unittest.TestCase):
+    def test_pfade_und_verweise(self):
+        for pfad, art in [("Mitte.xcarchive/../fremd", tarfile.REGTYPE), ("/absolut", tarfile.REGTYPE),
+                          ("Mitte.xcarchive/link", tarfile.SYMTYPE), ("Mitte.xcarchive/hart", tarfile.LNKTYPE)]:
+            with tempfile.TemporaryDirectory() as tmp:
+                paket = Path(tmp) / "paket"
+                with tarfile.open(paket, "w:gz") as datei:
+                    teil = tarfile.TarInfo(pfad)
+                    teil.type = art
+                    datei.addfile(teil, io.BytesIO())
+                with self.assertRaises(SystemExit):
+                    archiv.auspacken(paket, Path(tmp) / "ziel")
+
+    def test_archiv_und_signatur(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            wurzel = Path(tmp) / "Mitte.xcarchive"
+            app = wurzel / "Products/Applications/Mitte.app"
+            app.mkdir(parents=True)
+            (app / "Mitte").write_bytes(b"test")
+            (app / "Testdaten.json").write_bytes(b"{}")
+            summe = hashlib.sha256(b"{}").hexdigest()
+            (wurzel / "Info.plist").write_bytes(plistlib.dumps({"ApplicationProperties": {
+                "ApplicationPath": "Applications/Mitte.app", "CFBundleIdentifier": archiv.KENNUNG}}))
+            info = dict(CFBundleIdentifier=archiv.KENNUNG, CFBundleExecutable="Mitte", DTPlatformName="iphoneos",
+                        MITTENetz="NEIN", MITTEDienst=archiv.HOST)
+            for aenderung in [dict(MITTENetz="JA"), dict(MITTEDienst="live.invalid"),
+                              dict(CFBundleIdentifier="de.fremd"), dict(ITSAppUsesNonExemptEncryption=False)]:
+                (app / "Info.plist").write_bytes(plistlib.dumps({**info, **aenderung}))
+                with self.assertRaises(SystemExit):
+                    archiv.pruefen(wurzel, summe)
+            (app / "Info.plist").write_bytes(plistlib.dumps(info))
+            with self.assertRaises(SystemExit):
+                archiv.pruefen(wurzel, "0"*64)
+            paket = Path(tmp) / "iphone.tar.gz"
+            with tarfile.open(paket, "w:gz") as datei:
+                datei.add(wurzel, arcname=wurzel.name)
+            ziel = Path(tmp) / "zweites"
+            archiv.auspacken(paket, ziel)
+            archiv.pruefen(ziel, summe)
+            muster = "".join(f"-----{art} PRIVATE KEY-----\n" for art in ("BEGIN", "END"))
+            env = dict(APPLE_BUNDLE_ID=archiv.KENNUNG, APPLE_TEAM_ID="TESTTEAM01", TESTDATEN_SHA256=summe,
+                       ASC_KEY_ID="TESTKEY001", ASC_ISSUER_ID="00000000-0000-0000-0000-000000000001",
+                       ASC_PRIVATE_KEY=muster)
+            def pruefe_export(befehl, **optionen):
+                self.assertNotIn("ASC_PRIVATE_KEY", os.environ)
+                self.assertIn("-exportArchive", befehl)
+                self.assertNotIn("-project", befehl)
+                datei = Path(befehl[befehl.index("-authenticationKeyPath")+1])
+                self.assertEqual(datei.stat().st_mode & 0o777, 0o600)
+                werte = plistlib.loads((optionen["cwd"] / "Export.plist").read_bytes())
+                self.assertIs(werte["testFlightInternalTestingOnly"], True)
+                self.assertEqual(werte["destination"], "upload")
+                self.datei = datei
+                return archiv.subprocess.CompletedProcess(befehl, 0)
+            with patch.dict(os.environ, env, clear=True), patch.object(archiv, "ARCHIV", ziel), \
+                    patch.object(archiv.subprocess, "run", side_effect=pruefe_export):
+                with patch("sys.stdout", io.StringIO()):
+                    archiv.signieren()
+            self.assertFalse(self.datei.exists())
+
+
+class Versand(unittest.TestCase):
+    def test_vorschau_und_genau_ein_leichtes_tag(self):
+        ziel = "a"*40
+        ios = "b"*40
+        remote = ziel + "\trefs/heads/testflight-steuerung\n" + ios + "\trefs/heads/ios-app"
+        for senden in [False, True]:
+            with patch.object(auftrag, "git", side_effect=[remote, ziel, "", ""]) as git, \
+                    patch("sys.stdout", io.StringIO()):
+                auftrag.aufruf("bauen", senden)
+                self.assertEqual(git.call_count, 4 if senden else 3)
+                if senden:
+                    args = git.call_args.args
+                    self.assertRegex(args[-1], "^" + ziel + ":refs/tags/" + f.PRAEFIX + "bauen-" + ios + "-[0-9a-f]{12}$")
+                    self.assertNotIn("--force", args)
+        with patch.object(auftrag, "git", side_effect=[remote, ios]), self.assertRaises(SystemExit):
+            auftrag.aufruf("status", True)

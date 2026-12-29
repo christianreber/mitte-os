@@ -1,0 +1,116 @@
+"""iPhone-Archiv ohne Zugangsdaten bauen und auf einem frischen Rechner exportieren."""
+
+import hashlib
+import os
+import plistlib
+import re
+import shutil
+import stat
+import subprocess
+import sys
+import tarfile
+import tempfile
+from pathlib import Path, PurePosixPath
+
+KENNUNG = "de.mitte.os.iphone"
+ARCHIV = Path("Mitte.xcarchive")
+PAKET = Path("iphone.tar.gz")
+HOST = "testdaten.invalid"
+
+
+def fordere(ok):
+    if not ok:
+        raise SystemExit("Unzulässiges Archiv oder unerwartete TestFlight-Konfiguration.")
+
+
+def bauen():
+    fordere("ASC_PRIVATE_KEY" not in os.environ)
+    subprocess.run(["/usr/bin/xcodebuild", "-quiet", "-project", "quelle/apps/ios/Mitte.xcodeproj",
+                    "-scheme", "Mitte", "-configuration", "Release", "-destination", "generic/platform=iOS",
+                    "-archivePath", str(ARCHIV.absolute()), f"MITTE_APP_KENNUNG={KENNUNG}",
+                    "MITTE_NETZ=NEIN", f"MITTE_DIENST={HOST}", "CODE_SIGNING_ALLOWED=NO",
+                    "CODE_SIGNING_REQUIRED=NO", "archive"], check=True)
+    with tarfile.open(PAKET, "x:gz", dereference=False) as ziel:
+        ziel.add(ARCHIV, arcname=ARCHIV.name)
+
+
+def auspacken(paket, ziel):
+    # Keine Verweise, Sonderdateien, Pfadwechsel oder Überschreibungen auf dem Signierrechner.
+    ziel.mkdir(mode=0o700)
+    rest = 3 * 1024**3
+    with tarfile.open(paket, "r|gz") as quelle:
+        for index, teil in enumerate(quelle):
+            pfad = PurePosixPath(teil.name)
+            rest -= teil.size
+            fordere(index < 75000 and rest >= 0 and teil.size >= 0 and pfad.parts
+                    and pfad.parts[0] == ARCHIV.name and ".." not in pfad.parts
+                    and (teil.isdir() or teil.isreg()) and not teil.issparse())
+            ort = ziel.joinpath(*pfad.parts[1:])
+            if teil.isdir():
+                ort.mkdir(exist_ok=True, parents=True)
+            else:
+                ort.parent.mkdir(parents=True, exist_ok=True)
+                with quelle.extractfile(teil) as eingang, ort.open("xb") as ausgang:
+                    shutil.copyfileobj(eingang, ausgang)
+                ort.chmod(0o700 if teil.mode & stat.S_IXUSR else 0o600)
+
+
+def pruefen(archiv, erwartete_daten):
+    apps = archiv / "Products/Applications"
+    app = apps / "Mitte.app"
+    fordere(list(apps.iterdir()) == [app] and (app / "Mitte").is_file())
+    fordere(not any(p != app and p.suffix.lower() in (".app", ".appex", ".xpc", ".plugin")
+                    for p in archiv.rglob("*")))
+    kopf = plistlib.loads((archiv / "Info.plist").read_bytes())["ApplicationProperties"]
+    fordere(kopf["ApplicationPath"] == "Applications/Mitte.app" and kopf["CFBundleIdentifier"] == KENNUNG)
+    info = plistlib.loads((app / "Info.plist").read_bytes())
+    for name, wert in {"CFBundleIdentifier": KENNUNG, "CFBundleExecutable": "Mitte",
+                       "DTPlatformName": "iphoneos", "MITTENetz": "NEIN", "MITTEDienst": HOST}.items():
+        fordere(info.get(name) == wert)
+    fordere(hashlib.sha256((app / "Testdaten.json").read_bytes()).hexdigest() == erwartete_daten)
+    # Eine künftige Verschlüsselungserklärung erfordert eine eigene fachliche Prüfung.
+    fordere("ITSAppUsesNonExemptEncryption" not in info and "ITSEncryptionExportComplianceCode" not in info)
+
+
+def signieren():
+    schluessel = os.environ.pop("ASC_PRIVATE_KEY")
+    team, key, issuer = (os.environ[n] for n in ("APPLE_TEAM_ID", "ASC_KEY_ID", "ASC_ISSUER_ID"))
+    fordere(os.environ["APPLE_BUNDLE_ID"] == KENNUNG and re.fullmatch("[A-Z0-9]{10}", team)
+            and re.fullmatch("[A-Z0-9]{10}", key)
+            and re.fullmatch("[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}", issuer)
+            and schluessel.startswith("-----BEGIN PRIVATE KEY-----")
+            and schluessel.rstrip().endswith("-----END PRIVATE KEY-----"))
+    pruefen(ARCHIV, os.environ["TESTDATEN_SHA256"])
+    with tempfile.TemporaryDirectory(prefix="mitte-signatur-") as tmp:
+        ordner = Path(tmp)
+        datei = ordner / f"AuthKey_{key}.p8"
+        with os.fdopen(os.open(datei, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600), "wb") as ausgabe:
+            ausgabe.write(schluessel.encode())
+        optionen = ordner / "Export.plist"
+        optionen.write_bytes(plistlib.dumps({
+            "method": "app-store-connect", "destination": "upload", "teamID": team,
+            "signingStyle": "automatic", "testFlightInternalTestingOnly": True,
+            "manageAppVersionAndBuildNumber": True,
+        }))
+        # Nur Apple-Werkzeuge. Keine Projektdateien oder Skripte aus dem Build ausführen.
+        prozess = subprocess.run([
+            "/usr/bin/xcodebuild", "-exportArchive", "-archivePath", str(ARCHIV.absolute()),
+            "-exportOptionsPlist", str(optionen), "-exportPath", str(ordner / "Export"),
+            "-allowProvisioningUpdates", "-authenticationKeyPath", str(datei),
+            "-authenticationKeyID", key, "-authenticationKeyIssuerID", issuer,
+        ], cwd=ordner, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=1200)
+        if prozess.returncode:
+            raise SystemExit(f"Interner Export fehlgeschlagen (Xcode {prozess.returncode}). Vor Wiederholung Status prüfen.")
+    print("Interner Upload abgeschlossen. Verarbeitungsstatus vor der Zuordnung prüfen.")
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["bauen"]:
+        bauen()
+    elif sys.argv[1:] == ["pruefen"]:
+        auspacken(Path("eingang") / PAKET, ARCHIV)
+        pruefen(ARCHIV, os.environ["TESTDATEN_SHA256"])
+    elif sys.argv[1:] == ["signieren"]:
+        signieren()
+    else:
+        raise SystemExit("Aktion fehlt.")
