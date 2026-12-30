@@ -92,7 +92,7 @@ Die Anmeldung gilt 31 Tage und verlängert sich, wenn dein Agent auf MITTE OS zu
 Du musst dir die Namen nicht merken. Beschreibe dein Anliegen, der Agent wählt das passende Werkzeug.
 
 - **Aufgaben.** Für den Status `arbeit` braucht die Aufgabe eine verantwortliche Person. Du kannst im selben Schritt `person` auf einen Mitgliedsnamen oder `ich` setzen. Um die Zuweisung zu entfernen, wähle zuvor oder gleichzeitig `offen` oder `fertig`.
-- **Stimmen.** Der Agent sieht Punkte, deine Stimme und das Karma in der Mitgliederliste. Nur auf deinen ausdrücklichen Wunsch setzt er eine Stimme für oder gegen einen Beitrag oder nimmt sie zurück. `stimme_setzen` erwartet `dafuer`, `dagegen` oder `zuruecknehmen`. Die Nummer 0 steht für den Ausgangsbeitrag.
+- **Stimmen.** Der Agent sieht Punkte, deine Stimme und das Karma in der Mitgliederliste, einschließlich der Punkte für gemergte Pull Requests. Nur auf deinen ausdrücklichen Wunsch setzt er eine Stimme für oder gegen einen Beitrag oder nimmt sie zurück. `stimme_setzen` erwartet `dafuer`, `dagegen` oder `zuruecknehmen`. Die Nummer 0 steht für den Ausgangsbeitrag.
 - **Kontaktangaben.** Im Profil kannst du Instagram, X, LinkedIn, Crunchbase, GitHub, Telefon, E-Mail und zwei Websites eintragen, ändern und entfernen. Alle Mitglieder sehen diese Angaben.
 - **Neue Diskussionen.** `diskussion_starten` benachrichtigt andere aktive Mitglieder, bei einem Projekt dessen Team und Leitung. Je nach Einstellung erhalten sie eine Sofortmail mit einem Auszug. Das gilt für beide MCP-Zugänge. Der Aufruf gibt weder Adresslisten noch die Mailauswahl anderer Mitglieder zurück.
 - **Antworten.** Dein Agent kann auf einen bestimmten Beitrag einer Diskussion antworten. Nenne ihm dafür die Person oder den Inhalt des Beitrags.

@@ -15,6 +15,25 @@ Bots sind eigene Konten mit dem Zeichen **Bot**. Es steht an Nachrichten und Dis
 
 Eine Korrektur oder Stimme löst keinen Auftrag aus. Schließt jemand die Diskussion ab, endet das Mitlesen. In Aufgaben und der lokalen SQLite-Vorschau antwortet der Bot nicht.
 
+## Karma für gemergte Pull Requests
+
+Wird ein Pull Request gemergt, den Devin für `@mitgebaut` erstellt hat, erhält die Person hinter der Idee Karma.
+
+| Herkunft | Wer erhält es? | Karma |
+| --- | --- | --- |
+| Gruppengespräch | Wer den Bot dort zuerst beauftragt hat | 10 |
+| Diskussion | Wer die Diskussion begonnen hat, auch wenn jemand anderes den Bot erwähnt | 10 + 2 je Stimme dafür, Bonus höchstens 20 |
+
+**Formel:** `10 + min(20, 2 × Stimmen dafür)`, also 10 bis 30 Karma je Pull Request. Gezählt werden die Stimmen dafür zum Ausgangsbeitrag beim Eintragen des Merges. Die eigene Stimme, Stimmen dagegen und Stimmen zu Antworten zählen nicht mit. Spätere Stimmen ändern die Gutschrift nicht. Die Punkte aus den Stimmen selbst zählen weiterhin zusätzlich.
+
+- **Genau einmal je Pull Request.** Nennt eine weitere Sitzung denselben Link, gilt die erste. Mehrere Pull Requests aus derselben Diskussion zählen einzeln.
+- **Kein Karma** gibt es für Bots, gesperrte oder gelöschte Konten und ohne Merge geschlossene Pull Requests.
+- Der Bot schreibt „PR gemergt … +14 Karma für @Max“ an den Ausgangsort, auch nach `stopp`. In abgeschlossenen Diskussionen, bei gesperrtem Bot und in Gesprächen mit gesperrten Beteiligten bleibt nur die Gutschrift.
+- Karma und die Anzahl gemergter Pull Requests stehen für alle Mitglieder im Profil. Links aus privaten Gesprächen sehen nur die Beteiligten.
+- „Zuerst“ gilt je Auftrag. Er beginnt mit der Erwähnung und endet mit `stopp`. Läuft nur die Sitzung bei Devin ab, bleibt es bei derselben Person.
+
+**Merge erkennen.** Der Abgleich mit Devin ruht, sobald Devin fertig ist, also meist vor dem Merge. Außerdem dokumentiert Devin die Werte von `pr_state` nicht, und v1 nennt gar keinen Stand. Deshalb liest ein eigener Lauf im Hauptdienst das Feld `merged` bei GitHub: am ersten Tag alle 10 Minuten, bis zum 14. Tag stündlich, danach täglich. Nach 90 Tagen endet die Suche. An GitHub geht nur die Adresse des Pull Requests.
+
 ## Welche Daten gehen an Devin?
 
 Ohne Erwähnung des Bots geht nichts an Devin. Aus Direktnachrichten geht nie etwas an Devin. **Wer den Bot beauftragt, gibt das ganze Gespräch oder die ganze Diskussion weiter**, auch frühere Beiträge der anderen. Übertragen werden Texte, Namen, Zeitpunkte und Links zu Anhängen. E-Mail-Adressen, Dateien, gelöschte oder nach einer Meldung verdeckte Beiträge sowie andere Gespräche und Diskussionen gehören nicht dazu. Die Links zu Anhängen funktionieren nur mit einer Anmeldung bei MITTE OS.
@@ -30,7 +49,7 @@ Danach gehen neue Beiträge dort an Devin, bis jemand den Bot anhält oder die S
 > [!WARNING]
 > Die aktuelle [Einwilligung](../apps/staging/einwilligung.mjs) schließt eine Weitergabe an externe KI-Anbieter aus. Vor dem Einsatz mit echten Gesprächen und Diskussionen müssen Einwilligung und Datenschutzhinweise geprüft und angepasst werden. Bis dahin `DEVIN_API_KEY` im Livebetrieb leer lassen.
 
-Beim Löschen eines Kontos entfernt MITTE OS die Zuordnungen seiner privaten Gespräche. In Diskussionen enden Aufträge, die diese Person zuletzt angestoßen hat. Der Link zur Sitzung bleibt dort für die anderen erhalten. Bereits übertragene Daten müssen in Devin gesondert gelöscht werden.
+Beim Löschen eines Kontos entfernt MITTE OS die Zuordnungen seiner privaten Gespräche. In Diskussionen enden Aufträge, die diese Person zuletzt angestoßen hat. Der Link zur Sitzung bleibt dort für die anderen erhalten. Offene Pull Requests des Kontos und seiner privaten Gespräche bringen kein Karma mehr. Bereits gemergte bleiben gespeichert, damit keiner doppelt zählt. Bereits übertragene Daten müssen in Devin gesondert gelöscht werden.
 
 ## Devin einrichten
 
@@ -42,9 +61,11 @@ Beim Löschen eines Kontos entfernt MITTE OS die Zuordnungen seiner privaten Ges
 | `DEVIN_API_KEY` | Schlüssel des Dienstzugangs, beginnt mit `cog_`. Ohne ihn bleibt der Bot ausgeschaltet und sagt das an Ort und Stelle. |
 | `DEVIN_ORG_ID` | Kennung der Organisation. Empfohlen. Fehlt sie, fragt der Dienst `GET /v3/self` ab. |
 | `DEVIN_API_BASE_URL` | Optional. Vorgabe ist `https://api.devin.ai`. Andere Adressen brauchen `https`, ausgenommen dieser Rechner. |
+| `GITHUB_TOKEN` | Optional, nur für Karma. Öffentliche Repositories brauchen keinen Schlüssel, dann gelten 60 Abfragen pro Stunde. Für private Repositories einen Schlüssel mit reinem Lesezugriff auf Pull Requests hinterlegen. Nur als Umgebungsvariable, nicht in `.env.local`. |
 
 3. [Erweiterung 013](../apps/staging/migrationen/013_bots.sql) nach gesonderter Freigabe und mit aktueller Sicherung einspielen, danach [zugriffsrechte.sql](../apps/staging/zugriffsrechte.sql). Der nächste Start legt `@mitgebaut` an. Ohne die Erweiterung läuft MITTE OS ohne Bots weiter.
-4. Unter **Zugänge → Bots** den Stand prüfen.
+4. Für Karma zusätzlich [Erweiterung 014](../apps/staging/migrationen/014_karma.sql) auf demselben Weg freigeben und einspielen. Sie kann gemeinsam mit 013 oder später folgen. Ohne sie arbeiten Bots ohne Karma. Aufträge aus Gruppengesprächen, die vor 014 begonnen haben, bringen kein Karma, weil die erste Person nicht gespeichert ist.
+5. Unter **Zugänge → Bots** den Stand prüfen.
 
 Schlüssel mit `cog_` verwenden immer v3. Ältere Schlüssel mit `apk_` verwenden v1, sofern keine Organisation gesetzt ist. In v1 gibt es kein Stilllegen. Der gemeinsame Testdienst mit `MITTE_BETRIEB=test` startet keinen Botdienst.
 
@@ -55,9 +76,11 @@ Schlüssel mit `cog_` verwenden immer v3. Ältere Schlüssel mit `apk_` verwende
 | [bots.mjs](../apps/staging/bots.mjs) | Verzeichnis der Bots, Anlegen, Erkennen von Aufträgen, Antworten in Gesprächen und Diskussionen |
 | [botdienst.mjs](../apps/staging/botdienst.mjs) | Überträgt Nachrichten, fragt Antworten ab und wiederholt nach Störungen |
 | [devin.mjs](../apps/api/devin.mjs) | Zugriff auf Devin v3 und v1 |
+| [karma.mjs](../apps/staging/karma.mjs) | Merkt Pull Requests vor, prüft den Merge und schreibt Karma gut |
+| [github.mjs](../apps/api/github.mjs) | Liest den Stand eines Pull Requests |
 | [botverlauf.mjs](../apps/api/botverlauf.mjs) | Fasst den Verlauf für den Bot zusammen |
 
-`mitte.bot_sitzung` ordnet jede Devin-Sitzung entweder einem Personenkreis (`kreis`) oder einer Diskussion (`diskussion`) zu. Je Bot und Ort ist nur eine Sitzung aktiv.
+`mitte.bot_sitzung` ordnet jede Devin-Sitzung entweder einem Personenkreis (`kreis`) oder einer Diskussion (`diskussion`) zu. Je Bot und Ort ist nur eine Sitzung aktiv. `mitte.bot_pr` enthält jeden Pull Request einmal, mit Konto, Stand und gutgeschriebenen Punkten. Die vereinheitlichte Adresse ist der Schlüssel.
 
 Das Speichern einer Nachricht oder eines Beitrags wartet nie auf Devin. Es hält den Auftrag in derselben Transaktion fest, der Botdienst überträgt ihn danach. Abfragen laufen alle 5 Sekunden, bei älteren Aufträgen alle 15 und schließlich alle 60 Sekunden. Wartet Devin auf eine Antwort oder ist fertig, ruhen sie bis zur nächsten Nachricht. Nach Störungen verlängert sich der Abstand, `Retry-After` wird beachtet. Jede Antwort wird anhand ihrer `event_id` nur einmal übernommen. Je Konto sind zehn neue Aufträge pro Stunde möglich.
 
@@ -67,4 +90,4 @@ Ein weiterer Anbieter braucht einen Adapter mit `isConfigured()`, `onMention()`,
 
 ## Prüfen
 
-`npm test`, `npm run test:staging` und `node tests/bots-browser.mjs` verwenden einen [nachgebauten Devin-Dienst](../tests/devin-nachbau.mjs) und erfundene Konten. Sie rufen Devin nicht auf.
+`npm test`, `npm run test:staging` und `node tests/bots-browser.mjs` verwenden einen [nachgebauten Devin-Dienst](../tests/devin-nachbau.mjs) und erfundene Konten. Sie rufen weder Devin noch GitHub auf.

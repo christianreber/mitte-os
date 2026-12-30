@@ -15,6 +15,7 @@
 | Termine | Die Tabelle `mitte.termin` enthält die privaten Termine beider Dienste mit Eingeladenen, Vorschlägen, Antworten, Zu- und Absagen und gegebenenfalls offenen Versandaufträgen. Das Feld `live` trennt die Termine von mitte.de (`true`) und Staging (`false` oder fehlend). |
 | Meldungen und Teilnahme ab Erweiterung 010 | Fälle in `mitte.meldung`, vorläufig gesperrte Originale einschließlich gemeldeter Profilfotos sowie Nachweise und offene Widerrufe in `konto.teilnahme`. Die Ausnahme für Terminaufnahmen gilt weiterhin. |
 | Bots ab Erweiterung 013 | Bot-Konten und in `mitte.bot_sitzung` die Zuordnung von Gruppengesprächen und Diskussionen zu Devin-Sitzungen. Nach der Wiederherstellung ruhen alle Zuordnungen. Eine neue Erwähnung beginnt eine neue Sitzung. Die Liste bereits übernommener Antworten in `mitte.bot_ereignis` fehlt im Export. |
+| Karma aus Pull Requests ab Erweiterung 014 | `mitte.bot_pr` mit Adresse, Konto, Stand und Punkten. Nach der Wiederherstellung bleibt gutgeschriebenes Karma erhalten. Offene Pull Requests fragt der Dienst nicht mehr ab. |
 | Bewerbungen | Bewerbungen und ihr Verlauf. Gelöschte Bewerbungen bleiben in älteren Tagesständen, bis diese ablaufen. |
 | Benachrichtigungen | Der Import sperrt offene Aufträge in `mitte.hinweis`. Für Kalenderpost gilt eine [eigene Prüfung vor dem Wiederanlauf](#kalenderpost-vor-dem-wiederanlauf-prüfen). |
 
