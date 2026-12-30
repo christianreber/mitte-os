@@ -321,14 +321,10 @@ export function schreibwerkzeuge(werkzeug,{v,umfragen,chatUmfragen}) {
       if (offen) await persoenlich(alles.profil,{art:'gruppe',start:gruppe[0].id,anzahl:gruppe.filter(n=>n.von!==alles.ich).length})
       return {markiert:offen,weiterhin_ungelesen:0}
     }
-    // Antworten eines Bots als Gast haben einen eigenen Zähler, wie in Gruppen.
-    const gaeste=eigeneNachrichten(alles).filter(n=>n.bot==='gast' && dieselbe(runde(n,alles.ich),mit))
-    const neueGaeste=gaeste.length-(gaeste.length && alles.profil.persoenlich?.gruppen?.[gaeste[0].id]||0)
-    if (neueGaeste>0) await persoenlich(alles.profil,{art:'gruppe',start:gaeste[0].id,anzahl:gaeste.length})
     const {ergebnis}=await v.schreiben(alles=>{
       const alle=ungelesen(alles).filter(n=>n.von===mit), jetzt=alle.slice(0,100)
       for (const n of jetzt) n.gelesen=[alles.ich]
-      return {eintraege:jetzt.map(n=>['nachrichten',n]),ergebnis:{markiert:jetzt.length+Math.max(0,neueGaeste),weiterhin_ungelesen:alle.length-jetzt.length}}
+      return {eintraege:jetzt.map(n=>['nachrichten',n]),ergebnis:{markiert:jetzt.length,weiterhin_ungelesen:alle.length-jetzt.length}}
     })
     return ergebnis
   })

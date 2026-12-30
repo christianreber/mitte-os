@@ -49,7 +49,7 @@ const verweise = (() => {
     }
     const auswahl = (liste,anzahl) => liste.sort((a,b) => rang(a.titel)-rang(b.titel)).slice(0,anzahl)
       .map(e => ({...e, titel:e.titel.replace(/\s+/g,' ')}))
-    const mitglieder = daten.konten.filter(k => k.status==='aktiv' && k.konto && k.name.toLowerCase().includes(suche))
+    const mitglieder = daten.konten.filter(k => k.status==='aktiv' && k.konto && (!k.bot || gemeinsam.botsMoeglich()) && k.name.toLowerCase().includes(suche))
       .map(k => ({gruppe:'Mitglieder', ziel:'mitglieder/'+k.konto, titel:k.name, motiv:bild(k.name), art:'', bot:!!k.bot}))
     const seiten = Object.entries(seitenarten).flatMap(([bereich,{liste,titel,symbol,art}]) => liste()
       // Eine entschiedene Frage erscheint einmal, und zwar als Entscheidung.

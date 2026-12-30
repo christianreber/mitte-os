@@ -30,7 +30,7 @@ export async function botsAnlegen(pool) {
   const {rowCount}=await pool.query("SELECT 1 FROM mitte.konto WHERE bot='devin'")
   if (rowCount) return
   const id=await botEintragen(pool,{name:'mitgebaut',adapter:'devin',
-    beitrag:'Ich setze Aufgaben mit Devin um. Erwähne mich in einem Gespräch oder einer Diskussion. Der gesamte Verlauf und neue Beiträge gehen dann an Devin.'})
+    beitrag:'Ich setze Aufgaben mit Devin um. Erwähne mich in einem Gruppengespräch oder einer Diskussion. Der gesamte Verlauf und neue Beiträge gehen dann an Devin.'})
   if (!id) console.warn('Der Name „mitgebaut“ ist vergeben. Die Verwaltung kann den Bot unter einem anderen Namen anlegen.')
 }
 
@@ -39,10 +39,9 @@ async function botNachricht(db,bot,kreis,inhalt) {
   const {rows}=await db.query('SELECT id,name FROM mitte.konto WHERE id=ANY($1::int[])',[[bot,...kreis]])
   const name=id=>rows.find(k=>k.id===id).name
   const an=kreis.filter(k=>k!==bot), id=randomUUID()
-  const [empfang,...weitere]=an
   await db.query(`INSERT INTO mitte.eintrag(bereich,id,autor,empfang,weitere,inhalt,fassung,zusatz)
-    VALUES('nachrichten',$1,$2,$3,$4,$5,1,$6)`,[id,bot,empfang,weitere.length?weitere:null,
-    {id,von:name(bot),an:an.length===1?name(an[0]):an.map(name),zeit:Date.now(),inhalt,gelesen:[]},
+    VALUES('nachrichten',$1,$2,$3,$4,$5,1,$6)`,[id,bot,an[0],an.slice(1),
+    {id,von:name(bot),an:an.map(name),zeit:Date.now(),inhalt,gelesen:[]},
     {bot:kreis.includes(bot)?'mitglied':'gast'}])
 }
 
@@ -81,6 +80,8 @@ export async function botsAnstossen(db,profil,m,konten) {
   if (!konten.some(k=>k.bot)) return
   const nummer=name=>konten.find(k=>k.name===name).konto
   const kreis=[profil.id,...empfaenger(m).map(nummer)].sort((a,b)=>a-b)
+  // In Direktnachrichten bleibt eine Erwähnung gewöhnlicher Text.
+  if (kreis.length<3) return
   await anstossen(db,profil,{kreis,diskussion:null},m.id,m.inhalt,konten)
 }
 
@@ -102,9 +103,8 @@ async function anstossen(db,profil,ort,ausloeser,inhalt,konten) {
   const {kreis,diskussion}=ort
   const erwaehnt=erwaehnteKonten(inhalt,konten)
   for (const bot of konten.filter(k=>k.bot)) {
-    const direkt=kreis?.length===2 && kreis.includes(bot.konto)
     const {rows:[s]}=await db.query('SELECT id FROM mitte.bot_sitzung WHERE bot=$1 AND (kreis=$2::int[] OR diskussion=$3) AND aktiv FOR UPDATE',[bot.konto,kreis,diskussion])
-    if (istStopp(inhalt,bot) && (direkt || erwaehnt.has(bot.konto))) {
+    if (istStopp(inhalt,bot) && erwaehnt.has(bot.konto)) {
       if (s) await db.query(beendet+' WHERE id=$1',[s.id])
       await botAntwort(db,bot.konto,ort,s?
         'Ich lese hier nicht mehr mit und halte die Sitzung in Devin an. Mit einer neuen Erwähnung fange ich neu an.':
@@ -116,7 +116,7 @@ async function anstossen(db,profil,ort,ausloeser,inhalt,konten) {
         status=CASE WHEN devin_session_id IS NULL THEN 'wartet' ELSE 'arbeitet' END,geaendert=now() WHERE id=$1`,[s.id,profil.id,ausloeser])
       continue
     }
-    if (!direkt && !erwaehnt.has(bot.konto)) continue
+    if (!erwaehnt.has(bot.konto)) continue
     const {rows:[{anzahl}]}=await db.query("SELECT count(*)::int AS anzahl FROM mitte.bot_sitzung WHERE ausgeloest=$1 AND angelegt>now()-interval '1 hour'",[profil.id])
     if (anzahl>=neueSitzungenProStunde) {
       await botAntwort(db,bot.konto,ort,'In der letzten Stunde hast du schon '+neueSitzungenProStunde+' Aufträge gestartet. Bitte versuche es später noch einmal. Es wurde nichts übertragen.')

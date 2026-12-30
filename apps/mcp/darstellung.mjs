@@ -159,29 +159,23 @@ export const eigeneNachrichten=({daten,ich})=>daten.nachrichten.filter(n=>beteil
 // Ein Bot kann als Gast antworten. Dann zählen nur die genannten Beteiligten.
 export function runde(n,ich) {
   if (!Array.isArray(n.an)) return n.von===ich?n.an:n.von
-  const andere=(n.bot==='gast'?n.an:[n.von,...n.an]).filter(name=>name!==ich).sort()
-  return andere.length>1?andere:andere[0]
+  return (n.bot==='gast'?n.an:[n.von,...n.an]).filter(name=>name!==ich).sort()
 }
 export const dieselbe=(a,b)=>JSON.stringify(a)===JSON.stringify(b)
 export const ungelesen=({daten,ich})=>daten.nachrichten.filter(n=>n.an===ich && n.von!==ich && !n.gelesen.includes(ich))
 export function gespraeche(alles,ursprung) {
   const {ich}=alles, partner=new Map()
   for (const n of eigeneNachrichten(alles)) {
-    const mit=runde(n,ich), key=JSON.stringify(mit), gruppe=Array.isArray(mit), gast=!gruppe && n.bot==='gast'
+    const mit=runde(n,ich), key=JSON.stringify(mit), gruppe=Array.isArray(mit)
     const g=partner.get(key)||{mit,link:ursprung+'/os/nachrichten/'+(gruppe?'gruppe-'+n.id:'mitglied-'+encodeURIComponent(mit)),
       // Bei Gruppen merkt sich MITTE OS nur, wie viele Nachrichten jemand schon gesehen hat.
       nachrichten:0,ungelesen:gruppe?-(alles.profil.persoenlich?.gruppen?.[n.id]||0):0,zuletzt:0}
     g.nachrichten++
-    // In direkten Gesprächen zählt der Lesestand der Gastantworten ab der ersten eigenen Kennung.
-    if (gast) {
-      g.gast??={start:n.id,anzahl:0}
-      g.gast.anzahl++
-      if (g.gast.anzahl>(alles.profil.persoenlich?.gruppen?.[g.gast.start]||0)) g.ungelesen++
-    } else if (gruppe?n.von!==ich:n.an===ich && !n.gelesen.includes(ich)) g.ungelesen++
+    if (gruppe?n.von!==ich:n.an===ich && !n.gelesen.includes(ich)) g.ungelesen++
     g.zuletzt=Math.max(g.zuletzt,n.zeit)
     partner.set(key,g)
   }
-  return [...partner.values()].sort((a,b)=>b.zuletzt-a.zuletzt).map(({gast,...g})=>({...g,ungelesen:Math.max(0,g.ungelesen),zuletzt:zeitpunkt(g.zuletzt)}))
+  return [...partner.values()].sort((a,b)=>b.zuletzt-a.zuletzt).map(g=>({...g,ungelesen:Math.max(0,g.ungelesen),zuletzt:zeitpunkt(g.zuletzt)}))
 }
 
 export function durchsuchen(alles,ursprung,suche,auswahl) {

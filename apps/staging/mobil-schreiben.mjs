@@ -101,13 +101,11 @@ function eintrag(bereich,id,alt,aktion,daten,ich) {
 
 function gruppenstand({profil,daten},nachricht) {
   pruefe(nachricht.von!==profil.name,403)
-  const raeume=lesestand.gespraeche(profil,daten.nachrichten,daten.konten.map(k=>k.name))
+  const raeume=lesestand.gespraeche(profil,daten.nachrichten,[])
   const gruppe=raeume.find(g=>g.verlauf.includes(nachricht))
   pruefe(gruppe,404)
   const bis=gruppe.verlauf.indexOf(nachricht)+1
-  const gelesen=gruppe.verlauf.slice(0,bis)
-  if (!gruppe.start) return {art:'gruppe',start:gruppe.gaststart,anzahl:gelesen.filter(m=>m.bot==='gast').length}
-  const anzahl=gelesen.filter(m=>m.von!==profil.name).length
+  const anzahl=gruppe.verlauf.slice(0,bis).filter(m=>m.von!==profil.name).length
   return {art:'gruppe',start:gruppe.start,anzahl}
 }
 

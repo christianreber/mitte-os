@@ -15,7 +15,7 @@ function abschnitt({zeit,name,bot,inhalt,umfrage},ursprung) {
 export function einleitung({bot,beteiligte,auftrag,ursprung,diskussion}) {
   const text=verlinkt(auftrag.inhalt,ursprung)
   const ort=diskussion?'in einer Diskussion in MITTE OS. Jede deiner Nachrichten erscheint dort als Beitrag, den alle Mitglieder lesen können.':
-    'in einem privaten Gespräch im Messenger von MITTE OS. Jede deiner Nachrichten erscheint dort für alle Beteiligten.'
+    'in einem privaten Gruppengespräch im Messenger von MITTE OS. Jede deiner Nachrichten erscheint dort für alle Beteiligten.'
   return `Du antwortest als „${bot}“ ${ort}
 Antworte kurz und auf Deutsch, wenn der Verlauf nichts anderes vorgibt. Verlinke Pull Requests. Frage nach, wenn etwas unklar ist.
 Anhänge sind als Links angegeben und nur mit Anmeldung erreichbar. Bitte bei Bedarf um den Inhalt.

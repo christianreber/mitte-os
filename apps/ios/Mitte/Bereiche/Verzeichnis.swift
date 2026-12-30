@@ -184,14 +184,14 @@ struct Verzeichnis: View {
             if eintrag["bot"].bool { BotMarke() }
             if eintrag["online"].bool { Label("Gerade online", systemImage: "circle.fill").foregroundStyle(.green).font(.footnote) }
             if !eintrag["ort"].text.isEmpty { Label(eintrag["ort"].text, systemImage: "mappin") }
-            if eintrag.id != modell.ich.id {
+            if eintrag.id != modell.ich.id && !eintrag["bot"].bool {
                 let aktionen = schrift >= .xxLarge
                     ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
                     : AnyLayout(HStackLayout(spacing: 12))
                 aktionen {
                     Button("Nachricht", systemImage: "envelope") { schreiben = true }
                         .buttonStyle(.borderedProminent)
-                    if modell.anrufeErlaubt && !eintrag["bot"].bool { AnrufKnopf(person: eintrag) }
+                    if modell.anrufeErlaubt { AnrufKnopf(person: eintrag) }
                 }
                 .blattAktiv(schreiben)
                 .sheet(isPresented: $schreiben) { BeitragEditor(art: .nachricht, an: [eintrag.name]) }

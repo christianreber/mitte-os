@@ -464,25 +464,29 @@ test('Umfragen in Aufgaben, Kommentaren, Antworten und Nachrichten behalten ihre
   assert.deepEqual((await noa.api('polls')).eintraege,[])
 })
 
-test('Das iPhone erkennt Bots, beauftragt sie und führt Gastantworten im selben Gespräch',async t=>{
+test('Das iPhone erkennt Bots, beauftragt sie und führt Gastantworten in derselben Gruppe',async t=>{
   const u=await umgebung(t),kim=await u.person('Kim'),lea=await u.person('Lea')
   await botsAnlegen(u.pool)
   const mitglieder=(await kim.api('members')).eintraege
   assert.deepEqual(mitglieder.filter(m=>m.bot).map(m=>m.name),['mitgebaut'])
   const bot=mitglieder.find(m=>m.bot).id
-  await kim.api('messages',{an:['Lea'],inhalt:'@mitgebaut los'})
+  const noa=await u.person('Noa')
+  // In Direktnachrichten arbeitet kein Bot.
+  await kim.api('messages',{an:['Noa'],inhalt:'@mitgebaut los'})
+  assert.equal((await kim.roh('messages',{an:['mitgebaut'],inhalt:'Hallo'})).status,403)
+  assert.equal((await u.pool.query('SELECT 1 FROM mitte.bot_sitzung')).rowCount,0)
+  await kim.api('messages',{an:['Lea','Noa'],inhalt:'@mitgebaut los'})
   const {rows:[s]}=await u.pool.query('SELECT bot,kreis FROM mitte.bot_sitzung')
-  assert.deepEqual(s,{bot,kreis:[kim.id,lea.id]})
+  assert.deepEqual(s,{bot,kreis:[kim.id,lea.id,noa.id]})
   await botAntwort(u.pool,bot,s,'Eins')
   await botAntwort(u.pool,bot,s,'Zwei')
   await u.pool.query('UPDATE mitte.stand SET version=version+1')
   const lesen=async()=>(await lea.api('messages')).eintraege
   const [zwei,eins,frage]=await lesen()
-  assert.deepEqual([zwei.bot,zwei.von,zwei.an,zwei.gelesen,frage.gelesen],['gast','mitgebaut',['Kim','Lea'],false,false])
+  assert.deepEqual([zwei.bot,zwei.von,zwei.an,zwei.gelesen,frage.gelesen],['gast','mitgebaut',['Kim','Lea','Noa'],false,false])
   await lea.api('messages/'+eins.id+'/read',{fassung:eins.fassung},'PUT')
-  assert.deepEqual((await lesen()).map(m=>m.gelesen),[false,true,false])
+  assert.deepEqual((await lesen()).map(m=>m.gelesen),[false,true,true])
   await lea.api('messages/'+zwei.id+'/read',{fassung:zwei.fassung},'PUT')
-  await lea.api('messages/'+frage.id+'/read',{fassung:frage.fassung},'PUT')
   assert.deepEqual((await lesen()).map(m=>m.gelesen),[true,true,true])
   assert.equal((await kim.roh('tasks',{titel:'Für den Bot',person:'mitgebaut'})).status,400)
 })

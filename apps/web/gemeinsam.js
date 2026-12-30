@@ -110,10 +110,9 @@ const gemeinsam = (() => {
   const botBereit = konto => profil().botsBereit?.includes(konto) ?? true
   function botprofil(konto) {
     const angaben = [['Rolle','Bot'],['Aufgabe',konto.beitrag ? beitraege.mitLinks(konto.beitrag) : ''],
-      ['Daten','Sobald du den Bot erwähnst oder ihm schreibst, gehen der gesamte Verlauf dieses Gesprächs oder dieser Diskussion und alle neuen Beiträge darin an Devin. Andere Gespräche und Diskussionen gehören nicht dazu.'],
+      ['Daten','In Gruppengesprächen und Diskussionen: Sobald jemand den Bot erwähnt, gehen der gesamte Verlauf dieses Gesprächs oder dieser Diskussion und alle neuen Beiträge darin an Devin. Andere Gespräche und Diskussionen gehören nicht dazu.'],
       ['Stand',botBereit(konto.konto) ? 'Eingerichtet' : 'Noch nicht eingerichtet']].filter(([,wert]) => wert)
-    return kopf(`<span class="zeile mitgliedsname">${bild(konto.name)}<span>${text(konto.name)}</span>${botzeichen}</span>`,
-      `<a class="zeile sekundaer" href="/os/${direkt(konto.name)}">${icon('post',16)}Nachricht schreiben</a>`) +
+    return kopf(`<span class="zeile mitgliedsname">${bild(konto.name)}<span>${text(konto.name)}</span>${botzeichen}</span>`) +
       `<dl class="profilangaben">${angaben.map(([titel,wert]) => `<div><dt>${titel}</dt><dd>${wert}</dd></div>`).join('')}</dl>`
   }
 
@@ -140,6 +139,9 @@ const gemeinsam = (() => {
       </div>`
     }).join('')
   }
+  const nurBot = namen => namen.length===1 && !!mitgliedskonto(namen[0])?.bot
+  // Die Suche nach Erwähnungen bietet Bots in Direktnachrichten nicht an.
+  const botsMoeglich = () => seite!=='nachrichten' || !gespraeche().some(g=>g.ziel===weg() && !g.start)
   // Vor dem Senden steht fest, wer den Text erhält. Auch für Verweise und von Hand geschriebene Namen.
   function bothinweis(inhalt,namen,diskussion=false) {
     const bots = daten.konten.filter(k=>k.bot && k.status==='aktiv')
@@ -147,6 +149,7 @@ const gemeinsam = (() => {
     const gemeint = bots.filter(k=>namen.length===1 && namen[0]===k.name || kleiner.includes('@'+k.name.toLowerCase()))
     if (!gemeint.length) return ''
     const name = gemeint.map(k=>k.name).join(' und ')
+    if (!diskussion && namen.length<2) return (nurBot(namen)?'Füge mindestens eine weitere Person hinzu. ':'')+name+' arbeitet nur in Gruppengesprächen und Diskussionen. Es geht nichts an Devin.'
     if (gemeint.every(k=>!botBereit(k.konto))) return name+' ist noch nicht eingerichtet. Es wird nichts an Devin übertragen.'
     if (diskussion) return 'Beim Senden gehen die ganze Diskussion mit allen Namen und alle neuen Beiträge an Devin, einen externen KI-Dienst. Die Antworten und den Link zur Sitzung sehen alle Mitglieder.'
     return 'Beim Senden gehen der gesamte bisherige Verlauf dieses Gesprächs mit allen Namen und alle neuen Nachrichten an Devin, einen externen KI-Dienst.'
@@ -201,7 +204,7 @@ const gemeinsam = (() => {
         felder.push(konto?.bot ? '–' : teamlinks(name) || '<span class="leise">Kein Team</span>', konto?.beitrag ? beitraege.mitLinks(konto.beitrag) : '–')
       }
       const anzeige = text(name) + (ich ? ' <span class="leise">(du)</span>' : '')
-      const schreiben = !konto ? '' : ich ? (zuordnung ? profilBearbeiten(icon('stift',16),'schreiben') : '') : `<a class="schreiben" href="/os/${direkt(name)}" aria-label="Nachricht an ${text(name)}" title="Nachricht an ${text(name)}">${icon('post',16)}</a>`
+      const schreiben = !konto || konto.bot ? '' : ich ? (zuordnung ? profilBearbeiten(icon('stift',16),'schreiben') : '') : `<a class="schreiben" href="/os/${direkt(name)}" aria-label="Nachricht an ${text(name)}" title="Nachricht an ${text(name)}">${icon('post',16)}</a>`
       const werte = zuordnung ? ` data-leseziel="${text(name)}" data-ort="${text(konto?.ort||'')}" data-rolle="${rolle}" data-karma="${punkte}"` : ''
       return `<tr class="personenreihe"${werte}>
         <th scope="row"><div class="zeile">${profilverweis(name,anzeige,konto)}
@@ -416,7 +419,7 @@ const gemeinsam = (() => {
       .sort((a,b) => letzteZeit(b) - letzteZeit(a))
       .map(g => {
         const m = g.verlauf.at(-1)
-        const von = m.anruf ? '' : m.von === profil().name ? 'Du · ' : g.start || m.bot==='gast' ? m.von+' · ' : ''
+        const von = m.anruf ? '' : m.von === profil().name ? 'Du · ' : g.start ? m.von+' · ' : ''
         const bilder = g.start ? `<span class="teamfotos" role="img" aria-label="Gruppenchat">${g.an.slice(0,2).map(bild).join('')}</span>` : bild(g.name)
         const kurz = m.anruf ? anruftext(m) : beitraege.kurz(m.inhalt)
         return `<a class="reihe gespraech" href="/os/${g.ziel}">
@@ -504,10 +507,7 @@ const gemeinsam = (() => {
       void persoenlichSpeichern({art:'gruppe',start:g.start,anzahl:g.eingang})
       return
     }
-    if (g.neu.some(m=>m.bot==='gast')) void persoenlichSpeichern({art:'gruppe',start:g.gaststart,anzahl:g.gasteingang})
-    const direkte = g.neu.filter(m=>m.bot!=='gast')
-    if (!direkte.length) return
-    direkte.forEach(m => m.gelesen.push(profil().name))
+    g.neu.forEach(m => m.gelesen.push(profil().name))
     sichern()
     leiste()
   }
@@ -645,14 +645,15 @@ const gemeinsam = (() => {
     }
     const auswahl = new Set(nachrichtentwuerfe.get(key)?.an || [])
     const botzeile = formular.querySelector('.bothinweis')
+    const empfangende = () => an ? [...auswahl] : gespraeche().find(g=>g.ziel===ziel)?.an || []
     function empfangZeigen() {
-      const neu = bothinweis(inhalt.value, an ? [...auswahl] : gespraeche().find(g=>g.ziel===ziel)?.an || [])
+      const neu = bothinweis(inhalt.value, empfangende())
       if (botzeile.textContent!==neu) botzeile.textContent = neu
     }
     function merken() {
       empfangZeigen()
       nachrichtentwuerfe.set(key, {an:[...auswahl],inhalt:inhalt.value,suche:an?.value})
-      formular.querySelector('[type=submit]').disabled = (!inhalt.value.trim() && !umfrageanhaenge.holen(formular)) || (an && (!auswahl.size || !!an.value.trim()))
+      formular.querySelector('[type=submit]').disabled = (!inhalt.value.trim() && !umfrageanhaenge.holen(formular)) || (an && (!auswahl.size || !!an.value.trim())) || nurBot(empfangende())
     }
     if (an) {
       const zeile = formular.querySelector('.ausgewaehlt')
@@ -695,7 +696,7 @@ const gemeinsam = (() => {
       e.preventDefault()
       e.stopPropagation()
       const umfrage=umfrageanhaenge.holen(formular)
-      if (key !== schluessel(ziel) || (!inhalt.value.trim() && !umfrage) || !umfrageanhaenge.pruefen(formular)) return
+      if (key !== schluessel(ziel) || nurBot(empfangende()) || (!inhalt.value.trim() && !umfrage) || !umfrageanhaenge.pruefen(formular)) return
       if (an?.value.trim()) {
         an.focus()
         return hinweis('Wähle einen Namen aus oder leere das Suchfeld.')
@@ -733,5 +734,5 @@ const gemeinsam = (() => {
     return true
   }
   const hatEntwurf=()=>teamentwuerfe.size>0 || [...nachrichtentwuerfe.values()].some(e=>e.an.length || e.inhalt || e.suche)
-  return {hatEntwurf,initialisieren,gelesen,teams,mitglieder,mitgliedersortierungZuruecksetzen,nachrichten,aktion,ungelesen,lesestand,nachher,direkt,gespraeche,mitglied,profilvorschau,diskussionsbots,bothinweis,bothinweisZeigen}
+  return {hatEntwurf,initialisieren,gelesen,teams,mitglieder,mitgliedersortierungZuruecksetzen,nachrichten,aktion,ungelesen,lesestand,nachher,direkt,gespraeche,mitglied,profilvorschau,diskussionsbots,bothinweis,bothinweisZeigen,botsMoeglich}
 })()

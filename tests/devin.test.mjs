@@ -119,7 +119,7 @@ test('Der Verlauf nennt Namen, Zeiten und Anhänge und lässt bei langen Texten 
     '![Plan](https://mitte.de/api/bilder/0123456789abcdef) [@Kim](https://mitte.de/os/mitglieder/1)')
   const nachrichten=[{erstellt:1,zeit,name:'Kim',inhalt:'Kurz'},{erstellt:2,zeit,name:'Max',inhalt:'😀'.repeat(900)},{erstellt:3,zeit,name:'Kim',inhalt:'@mitgebaut los'}]
   const kopf=einleitung({bot:'mitgebaut',beteiligte:['Kim','Max'],auftrag:nachrichten[2],ursprung})
-  assert.match(kopf,/privaten Gespräch/)
+  assert.match(kopf,/privaten Gruppengespräch/)
   const offen=einleitung({bot:'mitgebaut',beteiligte:['Kim'],auftrag:nachrichten[2],ursprung,diskussion:true})
   assert.match(offen,/Diskussion in MITTE OS.*alle Mitglieder/)
   assert.doesNotMatch(offen,/privat/)
@@ -146,13 +146,12 @@ test('Nur echte Erwähnungen zählen',()=>{
   for (const text of ['mitgebaut','post@mitgebaut.de','`@mitgebaut`','> @mitgebaut','@mitgebauter']) assert.ok(!bot(text),text)
 })
 
-test('Gastantworten bleiben im Gespräch der Beteiligten und haben dort einen eigenen Lesestand',()=>{
+test('Gastantworten bleiben im Gruppengespräch der Beteiligten',()=>{
   const m=(id,von,an,mehr)=>({id,von,an,zeit:1,inhalt:'x',gelesen:[],...mehr})
-  const nachrichten=[m('a','Kim','Max'),m('b','mitgebaut',['Kim','Max'],{bot:'gast'}),m('c','mitgebaut',['Kim','Max'],{bot:'gast'}),
-    m('d','Kim',['Max','Lea']),m('e','mitgebaut',['Kim','Lea','Max'],{bot:'gast'}),m('f','mitgebaut','Kim',{bot:'mitglied'})]
-  const konto={id:2,name:'Max',persoenlich:{gruppen:{b:1}}}
+  const nachrichten=[m('a','Kim','Max'),m('d','Kim',['Max','Lea']),m('e','mitgebaut',['Kim','Lea','Max'],{bot:'gast'}),m('f','mitgebaut',['Kim','Lea'],{bot:'mitglied'})]
+  const konto={id:2,name:'Max',persoenlich:{gruppen:{d:1}}}
   const raeume=nachrichtenregeln.gespraeche(konto,nachrichten,['Kim','Max','Lea','mitgebaut']).filter(g=>g.verlauf.length)
-  assert.deepEqual(raeume.map(g=>[g.an.join(),g.verlauf.map(x=>x.id).join(''),g.neu.map(x=>x.id).join('')]),[['Kim','abc','ac'],['Kim,Lea','de','de']])
+  assert.deepEqual(raeume.map(g=>[g.an.join(),g.verlauf.map(x=>x.id).join(''),g.neu.map(x=>x.id).join('')]),[['Kim','a','a'],['Kim,Lea','de','e']])
   const uebersicht=gespraeche({ich:'Max',profil:konto,daten:{nachrichten}},'https://mitte.de')
-  assert.deepEqual(uebersicht.map(g=>[[g.mit].flat().join(),g.nachrichten,g.ungelesen]),[['Kim',3,2],['Kim,Lea',2,2]])
+  assert.deepEqual(uebersicht.map(g=>[[g.mit].flat().join(),g.nachrichten,g.ungelesen]),[['Kim',1,1],['Kim,Lea',2,1]])
 })

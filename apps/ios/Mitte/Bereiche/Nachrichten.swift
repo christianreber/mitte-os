@@ -160,19 +160,15 @@ struct Nachrichten: View {
             guard !neu.isEmpty else { return }
             laeuft = true
             defer { laeuft = false }
-            let direkt = chat?.personen.count == 1
-            var erledigt = Set<String>()
-            for n in neu where !erledigt.contains(n.id) {
+            for n in neu {
                 guard !Task.isCancelled, durchlauf == lauf, phase == .active else { return }
                 let antwort = try await modell.senden("messages/\(n.id)/read", ["fassung": n["fassung"]], methode: "PUT")
                 guard !Task.isCancelled, durchlauf == lauf else { return }
                 if n["an"].liste.count > 1 {
                     // Der Server setzt für Gruppen den Lesestand bis zum jüngsten Eingang.
-                    // Im direkten Gespräch gilt er nur für die Antworten eines Bots als Gast.
-                    let ids = Set(neu.filter { !direkt || $0["bot"].text == "gast" }.map(\.id))
-                    erledigt.formUnion(ids)
+                    let ids = Set(neu.map(\.id))
                     for i in nachrichten.indices where ids.contains(nachrichten[i].id) { nachrichten[i]["gelesen"] = true }
-                    continue
+                    break
                 }
                 if let i = nachrichten.firstIndex(where: { $0.id == n.id }) {
                     nachrichten[i]["gelesen"] = true

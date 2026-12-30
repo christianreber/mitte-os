@@ -43,7 +43,7 @@ const passtInsFenster=async p=>assert.ok(await p.evaluate(()=>document.documentE
 try {
   const kim=await anmelden('Kim Beispiel','Berlin',true)
   const max=await anmelden('Max Beispiel','Bremen')
-  await anmelden('Lea Beispiel','Hamburg')
+  const lea=await anmelden('Lea Beispiel','Hamburg')
   await botsAnlegen(u.pool)
   const {rows:[bot]}=await u.pool.query("SELECT id FROM mitte.konto WHERE bot='devin'")
 
@@ -57,10 +57,30 @@ try {
   await kim.locator('h1 .botmarke').waitFor()
   await kim.getByText(/Andere Gespräche und Diskussionen gehören nicht dazu/).waitFor()
   assert.equal(await kim.locator('[data-aktion=anrufen]').count(),0)
+  assert.equal(await kim.getByText('Nachricht schreiben').count(),0)
   await bild(kim,'bot-profil')
 
   // Erwähnung mit der Tastatur, Hinweis vor dem Senden
-  const gespraech='/os/nachrichten/mitglied-'+encodeURIComponent('Max Beispiel')
+  const eingabefeld=p=>p.locator('#direktnachricht .cm-content, #direktnachricht [contenteditable=true], #direktnachricht textarea').locator('visible=true').first()
+  // In einer Direktnachricht fehlt der Bot in der Suche. Von Hand geschrieben bewirkt der Name nichts.
+  await kim.goto(u.ort+'/os/nachrichten/mitglied-'+encodeURIComponent('Lea Beispiel'))
+  await eingabefeld(kim).click()
+  await kim.keyboard.type('@mitgebaut')
+  await kim.locator('.bothinweis').getByText('arbeitet nur in Gruppengesprächen und Diskussionen. Es geht nichts an Devin.').waitFor()
+  assert.equal(await kim.locator('#verweissuche [role=option]',{hasText:'mitgebaut'}).count(),0)
+  assert.equal(await kim.locator('#direktnachricht [type=submit]').isEnabled(),true)
+  await bild(kim,'bot-direktnachricht')
+  await kim.keyboard.press('ControlOrMeta+A')
+  await kim.keyboard.press('Backspace')
+
+  // Eine Gruppe aus drei Personen
+  const erste=randomUUID()
+  await lea.evaluate(id=>{
+    daten.nachrichten.push({id,von:'Lea Beispiel',an:['Kim Beispiel','Max Beispiel'],inhalt:'Hier planen wir den Kalender.',zeit:Date.now(),gelesen:[]})
+    sichern()
+  },erste)
+  await lea.waitForFunction(()=>!offen && !schreibt)
+  const gespraech='/os/nachrichten/gruppe-'+erste
   await kim.goto(u.ort+gespraech)
   const feld=kim.locator('#direktnachricht .cm-content, #direktnachricht [contenteditable=true], #direktnachricht textarea').locator('visible=true').first()
   await feld.click()
@@ -87,7 +107,7 @@ try {
   assert.match(await leiste.getByText('Devin-Sitzung').getAttribute('href'),/^https:\/\/app\.devin\.ai\//)
   await bild(kim,'bot-arbeitet')
   await max.goto(u.ort+'/os/nachrichten')
-  await max.locator('.gespraech',{hasText:'Kim Beispiel'}).locator('.ungelesen').waitFor()
+  await max.locator('.gespraech',{hasText:'Lea Beispiel'}).locator('.ungelesen').waitFor()
   assert.equal(await max.locator('.gespraech').count(),1,'Die Gastantwort öffnet kein zweites Gespräch')
   devin.antworten('Ich habe die Ursache gefunden: Der erste Wochentag ist fest auf Sonntag gestellt. Soll die Woche überall am Montag beginnen?',{detail:'waiting_for_user'})
   await leiste.getByText('Wartet auf eure Antwort').waitFor()
@@ -97,7 +117,7 @@ try {
   await kim.keyboard.type('Mein Entwurf')
   await max.locator('.gespraech').click()
   await max.locator('.nachricht',{hasText:'fest auf Sonntag'}).locator('.botmarke').waitFor()
-  const maxFeld=max.locator('#direktnachricht .cm-content, #direktnachricht [contenteditable=true], #direktnachricht textarea').locator('visible=true').first()
+  const maxFeld=eingabefeld(max)
   await maxFeld.click()
   devin.letzte().detail='working'
   await max.keyboard.type('Ja, überall am Montag.')
@@ -111,7 +131,7 @@ try {
   await leiste.getByText('Fertig').waitFor()
   assert.equal(await leiste.getByText('Pull Request').getAttribute('href'),'https://github.com/beispiel/kalender/pull/42')
   assert.match(await kim.locator('#direktnachricht').evaluate(f=>f.elements.inhalt.value),/Mein Entwurf/)
-  assert.equal(await kim.locator('.nachricht').count(),6)
+  assert.equal(await kim.locator('.nachricht').count(),7)
   await bild(kim,'bot-gespraech')
   // Erst eine angezeigte Antwort gilt als gelesen.
   await max.locator('.nachricht').getByText('beginnt jetzt überall am Montag').waitFor()
@@ -237,7 +257,14 @@ try {
   await max.locator('#empfangsliste [role=option] .botmarke').waitFor()
   await max.keyboard.press('Enter')
   await max.locator('.ausgewaehlt .botmarke').waitFor()
-  await max.locator('.bothinweis').getByText(/an Devin/).waitFor()
+  await max.locator('.bothinweis').getByText(/Füge mindestens eine weitere Person hinzu/).waitFor()
+  await eingabefeld(max).click()
+  await max.keyboard.type('Hallo')
+  assert.equal(await max.locator('#direktnachricht [type=submit]').isDisabled(),true)
+  await max.fill('#empfang','Kim')
+  await max.locator('#empfangsliste [role=option]').first().waitFor()
+  await max.keyboard.press('Enter')
+  await max.waitForFunction(()=>!document.querySelector('.bothinweis').textContent && !document.querySelector('#direktnachricht [type=submit]').disabled)
 
   // Bots stehen nicht für Aufgaben zur Wahl. Die Verwaltung kann sie anlegen und sperren.
   assert.equal(await max.evaluate(()=>teamnamen().includes('mitgebaut')),false)

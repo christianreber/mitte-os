@@ -72,7 +72,7 @@ struct BeitragEditor: View {
         guard !auftrag.aktiv && !dateiLaedt && text.count <= 99_000 else { return false }
         if text.getrimmt.isEmpty && !(neu && fragebogen) { return false }
         if neu && (titel.getrimmt.isEmpty || titel.count > 160) { return false }
-        if art == .nachricht && auswahl.isEmpty { return false }
+        if art == .nachricht && (auswahl.isEmpty || nurBot) { return false }
         return !fragebogen || umfrage.gueltig(mitTitel: !neu)
     }
 
@@ -80,7 +80,7 @@ struct BeitragEditor: View {
         NavigationStack {
             Form {
                 empfang
-                if beauftragt || !eintrag["bots"].liste.isEmpty { botHinweis }
+                if beauftragt || nurBot || !eintrag["bots"].liste.isEmpty { botHinweis }
                 Section {
                     if neu { TextField("Titel", text: $titel, axis: .vertical).font(.headline) }
                     if vorschau {
@@ -185,17 +185,23 @@ struct BeitragEditor: View {
     // Vor dem Senden steht fest, dass ein externer Dienst den Verlauf erhält.
     private var beauftragt: Bool {
         let inhalt = titel + "\n" + text
-        return bots.contains { name in
-            inhalt.localizedCaseInsensitiveContains("@" + name) || (art == .nachricht && auswahl == [name])
+        return bots.contains { name in inhalt.localizedCaseInsensitiveContains("@" + name) }
+    }
+    // Bots nehmen keine Direktnachrichten an.
+    private var nurBot: Bool { art == .nachricht && auswahl.count == 1 && bots.contains(auswahl[0]) }
+    private var weitergabe: String {
+        if nurBot { return "Bots arbeiten nur in Gruppengesprächen und Diskussionen. Füge mindestens eine weitere Person hinzu." }
+        if art != .nachricht {
+            return "Beim Senden gehen die ganze Diskussion mit allen Namen und alle neuen Beiträge an einen externen KI-Dienst. Die Antworten sehen alle Mitglieder."
         }
+        if auswahl.count < 2 { return "Bots arbeiten nur in Gruppengesprächen und Diskussionen. Es geht nichts an einen KI-Dienst." }
+        return "Beim Senden gehen der gesamte bisherige Verlauf dieses Gesprächs mit allen Namen und alle neuen Nachrichten an einen externen KI-Dienst."
     }
 
     private var botHinweis: some View {
         Section {
-            if beauftragt {
-                Text(art == .nachricht
-                    ? "Beim Senden gehen der gesamte bisherige Verlauf dieses Gesprächs mit allen Namen und alle neuen Nachrichten an einen externen KI-Dienst."
-                    : "Beim Senden gehen die ganze Diskussion mit allen Namen und alle neuen Beiträge an einen externen KI-Dienst. Die Antworten sehen alle Mitglieder.")
+            if beauftragt || nurBot {
+                Text(weitergabe)
                     .font(.footnote).foregroundStyle(.orange)
             } else {
                 BotLiestMit(namen: eintrag["bots"].liste.map(\.text))

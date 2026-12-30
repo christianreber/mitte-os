@@ -397,7 +397,7 @@ export function zugang(pool,anbieter,versand,ursprung,speicher,testbetrieb=false
   async function botbereich() {
     if (!await botBereit(pool)) return ''
     const {rows}=await pool.query('SELECT id,name,bot,aktiv FROM mitte.konto WHERE bot IS NOT NULL ORDER BY id')
-    return '<h2 id="bots">Bots</h2><p>Wer einen Bot in einem Gespräch oder einer Diskussion erwähnt, gibt den gesamten Verlauf an den Dienst dahinter weiter. Bots können sich nicht anmelden.</p>'+
+    return '<h2 id="bots">Bots</h2><p>Wer einen Bot in einem Gruppengespräch oder einer Diskussion erwähnt, gibt den gesamten Verlauf an den Dienst dahinter weiter. Bots können sich nicht anmelden.</p>'+
       rows.map(k=>`<small>${text(k.name)} · Bot mit ${text(adapternamen[k.bot]??k.bot)}${!k.aktiv?' · gesperrt':bots?.bereit(k.bot)?' · eingerichtet':' · Zugang fehlt'}</small>`+
         formular('/verwaltung',verborgen('aktion',k.aktiv?'bot-sperren':'bot-aktivieren')+verborgen('id',k.id),k.aktiv?'Bot sperren':'Bot wieder freigeben')).join('')+
       formular('/verwaltung',verborgen('aktion','bot-anlegen')+

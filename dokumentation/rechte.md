@@ -38,7 +38,7 @@ MITTE OS kennt zwei Rollen:
 | Aufnahme stoppen | Nur die Person, die sie gestartet hat | Nur die Person, die sie gestartet hat |
 | Aufnahme für alle löschen | Nur Aufgezeichnete | Nur Aufgezeichnete |
 | [Bots](bots.md) anlegen, sperren und wieder freigeben | Nein | Ja |
-| Bot in einem Gespräch beauftragen oder anhalten | Nur Beteiligte des Gesprächs | Nur Beteiligte des Gesprächs |
+| Bot in einem Gruppengespräch beauftragen oder anhalten, nicht in Direktnachrichten | Nur Beteiligte des Gesprächs | Nur Beteiligte des Gesprächs |
 | Bot in einer Diskussion beauftragen oder anhalten | Alle Mitglieder, solange sie offen ist | Alle Mitglieder, solange sie offen ist |
 | Entscheidung festhalten oder wieder öffnen | Nein | Ja. Zum Festhalten gehört eine Begründung |
 
@@ -68,7 +68,7 @@ Unter [MCP-Verbindungen](https://mitte.de/os/verbindungen) kannst du jede App ei
 
 **Lokal eingerichtete KI-Apps** nutzen eine eigene Sitzung mit deinen Kontorechten. Schon beim Lesen können sie auf deine Nachrichten zugreifen. Die Einstellung `MITTE_SCHREIBEN=1` schaltet zusätzliche Werkzeuge frei, etwa für Einladungen und bei Verwaltungskonten auch für Entscheidungen. Details stehen in der [Anleitung für den lokalen Zugang](../apps/mcp/README.md#was-der-lokale-agent-kann).
 
-**Bots** lassen sich über den Webzugang weder erwähnen noch anschreiben. Eine lokal eingerichtete KI-App handelt mit deiner eigenen Sitzung. Liest in einem Gespräch oder einer Diskussion bereits ein [Bot](bots.md) mit, geht auch ihr Beitrag an den Anbieter des Bots. Ein Diskussionsbeitrag über den Webzugang löst keine Übertragung aus, gehört aber zum Verlauf, sobald der nächste Beitrag aus MITTE OS folgt.
+**Bots** lassen sich über den Webzugang weder erwähnen noch anschreiben. Eine lokal eingerichtete KI-App handelt mit deiner eigenen Sitzung. Liest in einem Gruppengespräch oder einer Diskussion bereits ein [Bot](bots.md) mit, geht auch ihr Beitrag an den Anbieter des Bots. Ein Diskussionsbeitrag über den Webzugang löst keine Übertragung aus, gehört aber zum Verlauf, sobald der nächste Beitrag aus MITTE OS folgt.
 
 ## Verantwortung übertragen und zurückgeben
 

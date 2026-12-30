@@ -27,7 +27,8 @@ CREATE TRIGGER bot_ohne_anmeldung BEFORE INSERT OR UPDATE ON mitte.passkey
 CREATE TABLE mitte.bot_sitzung (
   id uuid PRIMARY KEY,
   bot integer NOT NULL REFERENCES mitte.konto(id) ON DELETE CASCADE,
-  kreis integer[] CHECK (cardinality(kreis)>1),
+  -- Bots arbeiten nur in Gruppengesprächen, nie zwischen zwei Mitgliedern oder allein mit einer Person.
+  kreis integer[] CHECK (cardinality(kreis)>2),
   diskussion uuid,
   ausgeloest integer NOT NULL REFERENCES mitte.konto(id) ON DELETE CASCADE,
   -- Kennung der Nachricht. In Diskussionen die Nummer des Beitrags, 0 für den Startbeitrag.

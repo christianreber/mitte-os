@@ -269,6 +269,8 @@ async function eintragen(db,profil,aenderung,jetzt,stand,antwort) {
   const alt=liste[i]
   bisherigeZeiten(wert,alt)
   const e=validieren(bereich,wert,alt,jetzt,profil)
+  // Bots nehmen keine Direktnachrichten an.
+  if (bereich==='nachrichten' && !alt) pruefe(!jetzt.konten.some(k=>k.bot && k.name===e.an),403)
   // Eine verbundene KI-App darf keinen Bot beauftragen, auch nicht mit dem Recht zum Schreiben.
   if (bereich==='nachrichten' && !alt && profil.freigabe) {
     pruefe(![].concat(e.an).some(n=>jetzt.konten.some(k=>k.name===n && k.bot)),403)

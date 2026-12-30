@@ -6,18 +6,20 @@ Bots sind eigene Konten mit dem Zeichen **Bot**. Es steht an Nachrichten und Dis
 
 ## In Nachrichten und Diskussionen verwenden
 
-1. Schreibe in einem Direkt- oder Gruppengespräch oder in einer offenen Diskussion `@mitgebaut` und deinen Auftrag. Du kannst dem Bot auch direkt schreiben oder ihn schon im Titel oder Text einer neuen Diskussion erwähnen. Unter dem Eingabefeld steht vor dem Senden, welche Daten an Devin gehen.
+1. Schreibe in einem Gruppengespräch oder in einer offenen Diskussion `@mitgebaut` und deinen Auftrag. Du kannst ihn auch schon im Titel oder Text einer neuen Diskussion erwähnen. Unter dem Eingabefeld steht vor dem Senden, welche Daten an Devin gehen.
 2. Der Bot bestätigt den Auftrag und verlinkt die Sitzung bei Devin. Über dem Eingabefeld erscheinen sein Stand und Links zu Pull Requests.
 3. Antwortet einfach im Gespräch oder in der Diskussion. Eine erneute Erwähnung ist nicht nötig.
 4. `@mitgebaut stopp` beendet das Mitlesen. Mit v3 legt der Dienst die Sitzung bei Devin still. Eine spätere Erwähnung beginnt eine neue Sitzung.
+
+**In Direktnachrichten arbeitet der Bot nicht.** Zwischen zwei Mitgliedern bleibt seine Erwähnung gewöhnlicher Text. Eine Nachricht nur an den Bot lehnt MITTE OS ab.
 
 Eine Korrektur oder Stimme löst keinen Auftrag aus. Schließt jemand die Diskussion ab, endet das Mitlesen. In Aufgaben und der lokalen SQLite-Vorschau antwortet der Bot nicht.
 
 ## Welche Daten gehen an Devin?
 
-Ohne Erwähnung oder direkte Nachricht an den Bot geht nichts an Devin. **Wer den Bot beauftragt, gibt das ganze Gespräch oder die ganze Diskussion weiter**, auch frühere Beiträge der anderen. Übertragen werden Texte, Namen, Zeitpunkte und Links zu Anhängen. E-Mail-Adressen, Dateien, gelöschte oder nach einer Meldung verdeckte Beiträge sowie andere Gespräche und Diskussionen gehören nicht dazu. Die Links zu Anhängen funktionieren nur mit einer Anmeldung bei MITTE OS.
+Ohne Erwähnung des Bots geht nichts an Devin. Aus Direktnachrichten geht nie etwas an Devin. **Wer den Bot beauftragt, gibt das ganze Gespräch oder die ganze Diskussion weiter**, auch frühere Beiträge der anderen. Übertragen werden Texte, Namen, Zeitpunkte und Links zu Anhängen. E-Mail-Adressen, Dateien, gelöschte oder nach einer Meldung verdeckte Beiträge sowie andere Gespräche und Diskussionen gehören nicht dazu. Die Links zu Anhängen funktionieren nur mit einer Anmeldung bei MITTE OS.
 
-| | Private Nachrichten | Diskussionen |
+| | Gruppengespräche | Diskussionen |
 | --- | --- | --- |
 | Wer liest mit und kann beauftragen? | Nur die Beteiligten | Alle Mitglieder |
 | Wer sieht Antworten, Stand und Link zur Sitzung? | Nur die Beteiligten | Alle Mitglieder |

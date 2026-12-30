@@ -67,20 +67,20 @@ async function umgebung(t,{nachbau,env,optionen}={}) {
 }
 
 for (const [name,nachbau] of [['v3',{}],['v1',{schluessel:'apk_test'}]]) {
-  test(`${name}: Erwähnung im direkten Gespräch, Antwort, Rückfrage und Weiterarbeit`,async t=>{
-    const u=await umgebung(t,{nachbau}),{kim,max,lea,bot,devin}=u
-    await u.schreiben(kim,'Max','Der Kalender zeigt den falschen Tag. ![Bild](bild:0123456789abcdef)')
-    await u.schreiben(max,'Kim','Bei mir auch.')
+  test(`${name}: Erwähnung in der Gruppe, Antwort, Rückfrage und Weiterarbeit`,async t=>{
+    const u=await umgebung(t,{nachbau}),{kim,max,lea,bot,devin}=u,noa=await u.person('Noa')
+    await u.schreiben(kim,['Lea','Max'],'Der Kalender zeigt den falschen Tag. ![Bild](bild:0123456789abcdef)')
+    await u.schreiben(max,['Kim','Lea'],'Bei mir auch.')
     await u.schreiben(kim,'Lea','Geheim zwischen Kim und Lea')
-    await u.schreiben(kim,['Lea','Max'],'Geheim in der Gruppe')
+    await u.schreiben(kim,['Lea','Max','Noa'],'Geheim in der größeren Gruppe')
     assert.equal(await u.bots.pruefen(),0,'Ohne Erwähnung geschieht nichts')
-    await u.schreiben(kim,'Max',`[@mitgebaut](/os/mitglieder/${bot.id}) bitte beheben`)
+    await u.schreiben(kim,['Lea','Max'],`[@mitgebaut](/os/mitglieder/${bot.id}) bitte beheben`)
     await u.runden(1)
     const [prompt]=devin.gesendet()
-    for (const teil of ['Auftrag von Kim','Kim:\nDer Kalender','Max:\nBei mir auch','https://mitte.de/api/bilder/0123456789abcdef','Beteiligte: Kim, Max']) assert.ok(prompt.includes(teil),teil)
+    for (const teil of ['Auftrag von Kim','Kim:\nDer Kalender','Max:\nBei mir auch','https://mitte.de/api/bilder/0123456789abcdef',"Beteiligte: Kim, Max."]) assert.ok(prompt.includes(teil),teil)
     assert.ok(!/Geheim|example\.org/.test(JSON.stringify(devin.anfragen)))
     let [s]=await u.vorgaenge()
-    assert.deepEqual([s.status,s.devin_session_id,s.session_url,s.kreis],['arbeitet',devin.letzte().id,devin.letzte().url,[kim.id,max.id]])
+    assert.deepEqual([s.status,s.devin_session_id,s.session_url,s.kreis],['arbeitet',devin.letzte().id,devin.letzte().url,[kim.id,max.id,lea.id]])
 
     devin.antworten('Welcher Browser?',name==='v3'?{detail:'waiting_for_user'}:{status:'blocked'})
     await u.runden(4)
@@ -91,17 +91,17 @@ for (const [name,nachbau] of [['v3',{}],['v1',{schluessel:'apk_test'}]]) {
     const vorher=devin.anfragen.length
     await u.runden(3)
     assert.equal(devin.anfragen.length,vorher)
-    for (const p of [kim,max]) {
+    for (const p of [kim,max,lea]) {
       const liste=(await u.nachrichten(p)).filter(m=>m.bot)
-      assert.deepEqual(liste.map(m=>[m.von,m.an,m.bot]),liste.map(()=>['mitgebaut',['Kim','Max'],'gast']))
+      assert.deepEqual(liste.map(m=>[m.von,m.an,m.bot]),liste.map(()=>['mitgebaut',['Kim','Max','Lea'],'gast']))
       assert.equal((await u.antworten(p)).at(-1),'Welcher Browser?')
     }
-    assert.deepEqual(await u.antworten(lea),[])
+    assert.deepEqual(await u.antworten(noa),[])
 
     // Die Antwort braucht keine erneute Erwähnung. Eigene Texte erhält Devin nie zurück.
     devin.letzte().detail='working'
     if (name==='v1') devin.letzte().status='working'
-    await u.schreiben(max,'Kim','Chrome')
+    await u.schreiben(max,['Kim','Lea'],'Chrome')
     await u.runden(1)
     assert.match(devin.gesendet().at(-1),/Max:\nChrome/)
     assert.ok(!devin.gesendet().at(-1).includes('Welcher Browser'))
@@ -116,13 +116,13 @@ for (const [name,nachbau] of [['v3',{}],['v1',{schluessel:'apk_test'}]]) {
     assert.equal((await u.pool.query("SELECT 1 FROM mitte.hinweis WHERE konto=$1 OR kontext->>'autor'=$1::text",[bot.id])).rowCount,0)
     const stand=(await laden(u.pool,max.profil,null,u.versand)).profil.botsitzungen
     assert.deepEqual(stand.map(x=>[x.status,x.adresse,x.links.length]),[['fertig',devin.letzte().url,1]])
-    assert.deepEqual((await laden(u.pool,lea.profil,null,u.versand)).profil.botsitzungen,[])
+    assert.deepEqual((await laden(u.pool,noa.profil,null,u.versand)).profil.botsitzungen,[])
   })
 }
 
 test('Mehrere Dienste und ein Absturz erzeugen keine doppelte Antwort',async t=>{
   const u=await umgebung(t),{kim,devin}=u
-  await u.schreiben(kim,'mitgebaut','Hallo')
+  await u.schreiben(kim,['Lea','Max'],'@mitgebaut Hallo')
   await u.runden(1)
   devin.antworten('Einmal',{id:'ereignis-1'})
   const zweiter=botdienst(u.pool,botregister(devin.env),{abstand:()=>0,schonfrist:0})
@@ -134,7 +134,7 @@ test('Mehrere Dienste und ein Absturz erzeugen keine doppelte Antwort',async t=>
   assert.equal(devin.sitzungen.size,1)
 })
 
-test('Im direkten Gespräch mit dem Bot startet jede Nachricht, in der Gruppe erst die Erwähnung',async t=>{
+test('Auch als Mitglied einer Gruppe antwortet der Bot erst nach einer Erwähnung',async t=>{
   const u=await umgebung(t),{kim,max,devin}=u
   await u.schreiben(kim,['Max','mitgebaut'],'Nur zur Info')
   await u.runden(1)
@@ -144,23 +144,40 @@ test('Im direkten Gespräch mit dem Bot startet jede Nachricht, in der Gruppe er
   assert.match(devin.gesendet()[0],/Nur zur Info/)
   const m=(await u.nachrichten(kim)).at(-1)
   assert.deepEqual([m.von,m.an,m.bot],['mitgebaut',['Kim','Max'],'mitglied'])
-  await u.schreiben(kim,'mitgebaut','Hallo')
+})
+
+test('In Direktnachrichten arbeitet kein Bot',async t=>{
+  const u=await umgebung(t),{kim,max,bot,devin}=u
+  // Zwischen zwei Mitgliedern bleibt die Erwähnung gewöhnlicher Text, auch „stopp“ löst keine Antwort aus.
+  await u.schreiben(kim,'Max',`[@mitgebaut](/os/mitglieder/${bot.id}) bitte beheben`)
+  await u.schreiben(max,'Kim','@mitgebaut stopp')
+  assert.deepEqual((await u.nachrichten(kim)).map(m=>m.von),['Kim','Max'])
+  // Allein mit dem Bot nimmt der Dienst nichts an, auch nicht als Liste oder von einer alten Oberfläche.
+  for (const an of ['mitgebaut',['mitgebaut']]) await assert.rejects(u.schreiben(kim,an,'Hallo'),e=>e.status===403 || e.name==='ZodError')
+  assert.equal((await u.vorgaenge()).length,0)
+  // Die Datenbank sichert die Grenze zusätzlich ab.
+  await assert.rejects(u.pool.query(`INSERT INTO mitte.bot_sitzung(id,bot,kreis,ausgeloest,ausloeser)
+    VALUES($1,$2,$3,$4,'x')`,[randomUUID(),bot.id,[kim.id,max.id],kim.id]),/bot_sitzung_kreis_check/)
   await u.runden(1)
-  assert.equal(devin.sitzungen.size,2)
-  assert.ok(!devin.gesendet().at(-1).includes('hilf uns'))
+  assert.equal(devin.anfragen.length,0)
+  // Dieselben Personen können den Bot in einer Gruppe beauftragen. Die Direktnachrichten gehören nicht dazu.
+  await u.schreiben(kim,['Max','mitgebaut'],'@mitgebaut in der Gruppe')
+  await u.runden(1)
+  assert.equal(devin.sitzungen.size,1)
+  assert.doesNotMatch(devin.gesendet()[0],/bitte beheben/)
 })
 
 test('Störungen verzögern nur den Bot. Dauerhafte Fehler nennt er im Gespräch',async t=>{
   const u=await umgebung(t),{kim,devin}=u
   // Devin hat die Sitzung angelegt, die Antwort ging verloren.
   devin.stoerungen.push({method:'POST'})
-  await u.schreiben(kim,'Max','@mitgebaut los')
+  await u.schreiben(kim,['Lea','Max'],'@mitgebaut los')
   await u.runden(1)
   let [s]=await u.vorgaenge()
   assert.equal(s.versuche,1)
   assert.ok(s.naechste>Date.now())
   assert.deepEqual(await u.antworten(kim),[])
-  await u.schreiben(kim,'Max','Das Gespräch geht weiter')
+  await u.schreiben(kim,['Lea','Max'],'Das Gespräch geht weiter')
   await u.runden(1)
   assert.equal(devin.sitzungen.size,1)
   assert.match(devin.gesendet().at(-1),/Kim:\nDas Gespräch geht weiter/)
@@ -176,19 +193,19 @@ test('Störungen verzögern nur den Bot. Dauerhafte Fehler nennt er im Gespräch
   assert.match((await u.antworten(kim)).at(-1),/nicht erreichbar/)
   devin.stoerungen.length=0
   devin.stoerungen.push({method:'POST',vorher:true,status:403})
-  await u.schreiben(kim,'Max','@mitgebaut noch einmal')
+  await u.schreiben(kim,['Lea','Max'],'@mitgebaut noch einmal')
   await u.runden(1)
   assert.match((await u.antworten(kim)).at(-1),/Zugang abgelehnt/)
 })
 
 test('Eine beendete Sitzung wird beim nächsten Auftrag mit dem ganzen Verlauf ersetzt',async t=>{
   const u=await umgebung(t),{kim,devin}=u
-  await u.schreiben(kim,'Max','@mitgebaut Erstens')
+  await u.schreiben(kim,['Lea','Max'],'@mitgebaut Erstens')
   await u.runden(1)
   devin.antworten('Pause',{detail:'finished'})
   await u.runden(4)
   devin.letzte().status='exit'
-  await u.schreiben(kim,'Max','Zweitens')
+  await u.schreiben(kim,['Lea','Max'],'Zweitens')
   await u.runden(3)
   assert.equal(devin.sitzungen.size,2)
   assert.match(devin.letzte().prompt,/Erstens[^]*mitgebaut \(Bot\):\nPause[^]*Zweitens/)
@@ -198,15 +215,15 @@ test('Eine beendete Sitzung wird beim nächsten Auftrag mit dem ganzen Verlauf e
   const texte=await u.antworten(kim)
   assert.equal(texte.at(-2),'Letzte Worte')
   assert.match(texte.at(-1),/mit einem Fehler beendet/)
-  await u.schreiben(kim,'Max','Ohne Erwähnung bleibt es ruhig')
+  await u.schreiben(kim,['Lea','Max'],'Ohne Erwähnung bleibt es ruhig')
   await u.runden(1)
   assert.equal(devin.sitzungen.size,2)
 })
 
 test('Lange Verläufe kommen vollständig und in Reihenfolge an',async t=>{
   const u=await umgebung(t,{optionen:{grenze:12000}}),{kim,max,devin}=u
-  for (let i=0;i<6;i++) await u.schreiben(i%2?kim:max,i%2?'Max':'Kim','Teil'+i+' '+String(i).repeat(5000))
-  await u.schreiben(kim,'Max','@mitgebaut fass zusammen')
+  for (let i=0;i<6;i++) await u.schreiben(i%2?kim:max,i%2?['Lea','Max']:['Kim','Lea'],'Teil'+i+' '+String(i).repeat(5000))
+  await u.schreiben(kim,['Lea','Max'],'@mitgebaut fass zusammen')
   await u.runden(1)
   const texte=devin.gesendet()
   assert.ok(texte.length>1 && texte.every(x=>x.length<=12000))
@@ -220,13 +237,13 @@ test('Lange Verläufe kommen vollständig und in Reihenfolge an',async t=>{
 
 test('stopp beendet das Mitlesen und hält die Sitzung bei Devin an',async t=>{
   const u=await umgebung(t),{kim,max,bot,devin}=u
-  await u.schreiben(kim,'Max','@mitgebaut los')
+  await u.schreiben(kim,['Lea','Max'],'@mitgebaut los')
   await u.runden(1)
-  await u.schreiben(max,'Kim',`[@mitgebaut](/os/mitglieder/${bot.id}) stopp`)
+  await u.schreiben(max,['Kim','Lea'],`[@mitgebaut](/os/mitglieder/${bot.id}) stopp`)
   await u.runden(2)
   assert.ok(devin.letzte().archiviert)
   const anzahl=devin.gesendet().length
-  await u.schreiben(kim,'Max','Das bleibt unter uns')
+  await u.schreiben(kim,['Lea','Max'],'Das bleibt unter uns')
   await u.runden(2)
   assert.equal(devin.gesendet().length,anzahl)
   assert.match((await u.antworten(kim)).at(-1),/lese hier nicht mehr mit/)
@@ -234,7 +251,7 @@ test('stopp beendet das Mitlesen und hält die Sitzung bei Devin an',async t=>{
 
 test('Ohne Schlüssel bleibt der Bot ausgeschaltet und sagt es',async t=>{
   const u=await umgebung(t,{env:{}}),{kim,devin}=u
-  await u.schreiben(kim,'Max','@mitgebaut los')
+  await u.schreiben(kim,['Lea','Max'],'@mitgebaut los')
   await u.runden(1)
   assert.equal(devin.anfragen.length,0)
   const texte=await u.antworten(kim)
@@ -255,7 +272,7 @@ test('Nur Beteiligte beauftragen den Bot. Gefälschte Antworten bleiben außen v
   // Bots übernehmen keine Teams oder Aufgaben und stehen in keinem Hinweis.
   await assert.rejects(speichern(u.pool,kim.profil,{aenderungen:[{bereich:'teams',fassung:0,wert:{id:randomUUID(),name:'Runde',mitglieder:['Kim','mitgebaut']}}],bilder:[]},u.speicher,u.versand),{status:400})
   // Wird eine beteiligte Person gesperrt, endet auch das Mitlesen.
-  await u.schreiben(kim,'Max','@mitgebaut los')
+  await u.schreiben(kim,['Lea','Max'],'@mitgebaut los')
   await u.runden(1)
   await u.pool.query('UPDATE mitte.konto SET aktiv=false WHERE id=$1',[max.id])
   devin.antworten('Zu spät')
@@ -268,8 +285,8 @@ test('Nur Beteiligte beauftragen den Bot. Gefälschte Antworten bleiben außen v
 test('Zu viele neue Aufträge begrenzt der Bot, ohne die Nachricht zu verlieren',async t=>{
   const u=await umgebung(t),{kim}=u
   await u.pool.query(`INSERT INTO mitte.bot_sitzung(id,bot,kreis,ausgeloest,ausloeser,aktiv,naechste)
-    SELECT gen_random_uuid(),$1,ARRAY[$2::int,$1],$2,gen_random_uuid(),false,NULL FROM generate_series(1,10)`,[u.bot.id,kim.id])
-  await u.schreiben(kim,'Max','@mitgebaut los')
+    SELECT gen_random_uuid(),$1,ARRAY[$2::int,$3,$1],$2,gen_random_uuid(),false,NULL FROM generate_series(1,10)`,[u.bot.id,kim.id,u.max.id])
+  await u.schreiben(kim,['Lea','Max'],'@mitgebaut los')
   assert.match((await u.antworten(kim))[0],/später noch einmal/)
   assert.equal((await u.vorgaenge()).length,10)
   assert.equal((await u.nachrichten(kim)).length,2)
@@ -308,31 +325,31 @@ test('Nur die Verwaltung legt Bots an, sperrt sie und gibt sie frei',async t=>{
   assert.deepEqual(konten.filter(k=>k.bot).map(k=>[k.name,k.bot]),[['mitgebaut','devin'],['baumeister','devin']])
   assert.ok(konten.filter(k=>!k.bot).every(k=>!('bot' in k)))
 
-  await u.schreiben(kim,'Max','@mitgebaut los')
+  await u.schreiben(kim,['Lea','Max'],'@mitgebaut los')
   await u.runden(1)
   assert.equal((await kim.b('/verwaltung',{aktion:'bot-sperren',id:bot.id})).status,303)
   await u.runden(1)
   assert.ok(devin.letzte().archiviert)
-  await u.schreiben(kim,'Max','@mitgebaut noch da?')
-  await assert.rejects(u.schreiben(kim,'mitgebaut','Hallo'),{status:403})
+  await u.schreiben(kim,['Lea','Max'],'@mitgebaut noch da?')
+  await assert.rejects(u.schreiben(kim,['Max','mitgebaut'],'Hallo'),{status:403})
   assert.equal((await u.vorgaenge()).length,1)
   // Der nächste Start legt keinen zweiten Bot an und hebt die Sperre nicht auf.
   await botsAnlegen(u.pool)
   assert.equal((await u.pool.query("SELECT 1 FROM mitte.konto WHERE bot='devin'")).rowCount,2)
   assert.equal((await kim.b('/verwaltung',{aktion:'bot-aktivieren',id:bot.id})).status,303)
-  await u.schreiben(kim,'mitgebaut','Hallo')
+  await u.schreiben(kim,['Max','mitgebaut'],'@mitgebaut Hallo')
   assert.equal((await u.vorgaenge()).length,2)
 })
 
 test('Kontolöschung entfernt die Zuordnung, die Sicherung stellt Bots ruhend wieder her',async t=>{
-  const u=await umgebung(t),ziel=await pruefumgebung(t),{kim,max,lea}=u
-  await u.schreiben(kim,'Max','@mitgebaut los')
-  await u.schreiben(kim,'Lea','@mitgebaut auch hier')
+  const u=await umgebung(t),ziel=await pruefumgebung(t),{kim,max,lea}=u,noa=await u.person('Noa')
+  await u.schreiben(kim,['Lea','Max'],'@mitgebaut los')
+  await u.schreiben(kim,['Lea','Noa'],'@mitgebaut auch hier')
   await u.runden(1)
   await kontoloeschung(u.pool,u.anbieter,u.speicher).loeschen(max.profil)
-  assert.deepEqual((await u.vorgaenge()).map(s=>s.kreis),[[kim.id,lea.id]])
+  assert.deepEqual((await u.vorgaenge()).map(s=>s.kreis),[[kim.id,lea.id,noa.id]])
   assert.equal((await u.pool.query('SELECT 1 FROM mitte.bot_ereignis')).rowCount,1)
-  assert.deepEqual((await u.nachrichten(kim)).find(m=>m.bot).an,['Kim','Ehemaliges Mitglied '+max.id])
+  assert.deepEqual((await u.nachrichten(kim)).find(m=>m.bot && m.an.length===3 && !m.an.includes('Noa')).an,['Kim','Ehemaliges Mitglied '+max.id,'Lea'])
   const archiv=new Map()
   assert.equal(await sichern(u.pool,u.speicher,async(name,puffer)=>archiv.set(name.split('/').slice(3).join('/'),puffer)),true)
   await wiederherstellen(ziel.pool,name=>archiv.get(name),ziel.speicher)
@@ -371,7 +388,7 @@ test('Der Dienst mit eingeschränkten Datenbankrechten kann Bots vollständig be
     await db.query('SET LOCAL ROLE bot_rechteprobe')
     // Ein Durchlauf in einer einzigen Verbindung, damit die Rolle erhalten bleibt und nichts zurückbleibt.
     const pool={query:(...w)=>db.query(...w),connect:async()=>({query:(sql,...w)=>/^(BEGIN|COMMIT)$/.test(sql)?null:db.query(sql,...w),release() {}})}
-    await speichern(pool,kim.profil,{aenderungen:[{bereich:'nachrichten',fassung:0,wert:{id:randomUUID(),von:'Kim',an:'Max',inhalt:'@mitgebaut los',zeit:Date.now(),gelesen:[]}}],bilder:[]},u.speicher,u.versand)
+    await speichern(pool,kim.profil,{aenderungen:[{bereich:'nachrichten',fassung:0,wert:{id:randomUUID(),von:'Kim',an:['Lea','Max'],inhalt:'@mitgebaut los',zeit:Date.now(),gelesen:[]}}],bilder:[]},u.speicher,u.versand)
     const d=botdienst(pool,botregister(devin.env),{abstand:()=>0,schonfrist:0})
     assert.equal(await d.pruefen(),1)
     devin.antworten('Mit wenigen Rechten')
@@ -387,7 +404,7 @@ test('Der Dienst mit eingeschränkten Datenbankrechten kann Bots vollständig be
 test('Diskussion: Erwähnung, ganzer Verlauf, Antwort, Folgebeitrag und stopp',async t=>{
   const u=await umgebung(t),{kim,max,lea,bot,devin}=u
   const andere=await u.diskutieren(lea,'Fremdes Thema','Gehört nicht dazu')
-  await u.schreiben(kim,'Max','Privat zwischen Kim und Max')
+  await u.schreiben(kim,['Lea','Max'],'Privat zwischen Kim und Max')
   const id=await u.diskutieren(kim,'Wochentag im Kalender','Er beginnt am Sonntag. ![Bild](bild:0123456789abcdef)',
     {umfrage:{optionen:['Montag','Sonntag'],mehrfach:false,ohneNamen:false,frist:null}})
   await u.kommentieren(max,id,'Bei mir auch.')
