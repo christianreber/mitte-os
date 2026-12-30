@@ -1,17 +1,19 @@
 import XCTest
+import UIKit
 
 /// Die erfundenen Antworten leben ausschließlich im UI-Testziel.
 /// Der Simulator prüft bei Schreibvorgängen auch die tatsächlich gesendeten Daten.
 @MainActor
 final class AblaufTests: XCTestCase {
-    private func starten(abbruch: Bool = false, sperre: Bool = false) throws -> XCUIApplication {
+    private func starten(abbruch: Bool = false, sperre: Bool = false, langerEingang: Bool = false) throws -> XCUIApplication {
         continueAfterFailure = false
         let aufgabe = "11111111-2222-4333-8444-555555555555"
         let nachricht = "22222222-2222-4333-8444-555555555555"
         let offen: [String: Any] = ["id": aufgabe, "titel": "Probelauf", "nummer": 108,
             "person": "Kim", "erstelltVon": "Kim", "status": "offen", "fassung": 1, "kommentare": []]
         var naechste = offen
-        naechste["id"] = "33333333-2222-4333-8444-555555555555"
+        let zweiteID = "33333333-2222-4333-8444-555555555555"
+        naechste["id"] = zweiteID
         naechste["titel"] = "Nächste Aufgabe"
         naechste["nummer"] = 95
         var aktiv = offen
@@ -19,7 +21,11 @@ final class AblaufTests: XCTestCase {
         aktiv["fassung"] = 2
         let hinweis = ["id": "post", "art": "direkt", "betreff": "Neue Nachricht",
                        "ziel": "nachrichten?nachricht=" + nachricht]
-        let home: [String: Any] = ["aufgaben": [offen], "hinweise": [hinweis], "termine": [],
+        let hinweise = langerEingang ? (1...10).map { nr in
+            ["id": String(nr), "art": "direkt", "betreff": "Testnachricht " + String(nr),
+             "ziel": "nachrichten?nachricht=" + nachricht]
+        } : [hinweis]
+        let home: [String: Any] = ["aufgaben": [offen], "hinweise": hinweise, "termine": [],
                                    "abstimmungen": [], "ungelesen": 0]
         let mitglieder = (1...24).map { ["id": String($0), "name": "Testperson " + String($0)] }
         let antworten: [String: Any] = [
@@ -34,6 +40,7 @@ final class AblaufTests: XCTestCase {
             "GET tasks?cursor=seite-2": ["eintraege": [offen, naechste]],
             "GET projects?limit=100": ["eintraege": []],
             "GET tasks/" + aufgabe: offen,
+            "GET tasks/" + zweiteID: naechste,
             "PUT tasks/" + aufgabe + "/status": ["erwartet": ["fassung": 1, "status": "arbeit"],
                 "ergebnis": ["id": aufgabe, "fassung": 2], "danach": ["GET tasks/" + aufgabe: aktiv]],
             "GET discussions?abgeschlossen=0": ["eintraege": []],
@@ -118,6 +125,15 @@ final class AblaufTests: XCTestCase {
         XCTAssertFalse(app.buttons["aufgabenstatus"].exists)
         tippen(erste)
         XCTAssertTrue(app.buttons["aufgabenstatus"].waitForExistence(timeout: 12))
+        let schliessen = app.buttons["detail-schliessen"]
+        if schliessen.exists {
+            // Im geteilten Fenster muss die Liste links weiter auf Berührung reagieren.
+            tippen(app.buttons["aufgabe-MIT-95"])
+            XCTAssertTrue(app.staticTexts["Nächste Aufgabe"].waitForExistence(timeout: 12))
+            tippen(schliessen)
+            XCTAssertTrue(app.buttons["aufgabenstatus"].waitForNonExistence(timeout: 8))
+            XCTAssertTrue(erste.isHittable)
+        }
     }
 
     func testMitgliederScrollenUndPosteingangOeffnen() throws {
@@ -134,6 +150,30 @@ final class AblaufTests: XCTestCase {
         tippen(app.buttons["posteingang"])
         tippen(app.buttons["hinweis-oeffnen-post"])
         XCTAssertTrue(app.staticTexts["Bis morgen"].waitForExistence(timeout: 12))
+    }
+
+    func testStartScrolltAufBreitemBildschirmUnabhaengig() throws {
+        XCUIDevice.shared.orientation = .landscapeLeft
+        defer { XCUIDevice.shared.orientation = .portrait }
+        let app = try starten(langerEingang: true)
+        let links = app.scrollViews["start-eingang"]
+        XCTAssertTrue(links.waitForExistence(timeout: 10))
+        let rechts = app.scrollViews["start-arbeit"]
+        if !rechts.exists {
+            // Der äußere Bildschirm und kleine Fenster bleiben einspaltig.
+            XCTAssertLessThan(links.frame.width, 633)
+            XCTAssertTrue(app.buttons["hinweis-oeffnen-10"].exists)
+            return
+        }
+        let aufgabe = app.buttons["kurzaufgabe-MIT-108"]
+        XCTAssertTrue(aufgabe.wait(for: \.isHittable, toEqual: true, timeout: 10))
+        XCTAssertLessThanOrEqual(links.frame.maxX, rechts.frame.minX + 1)
+        let vorher = aufgabe.frame.midY
+        let unterster = app.buttons["hinweis-oeffnen-1"]
+        XCTAssertFalse(unterster.isHittable)
+        for _ in 0..<4 where !unterster.isHittable { links.swipeUp() }
+        XCTAssertTrue(unterster.isHittable)
+        XCTAssertEqual(aufgabe.frame.midY, vorher, accuracy: 3)
     }
 
     func testRueckkehrLaedtDasProfilNeu() throws {

@@ -72,6 +72,15 @@ struct BereichLink<Inhalt: View>: View {
     }
 }
 
+/// Nur der tatsächlich links sichtbare Stapel kann die Randgeste für
+/// „Zurück“ benötigen. Der rechte Verlauf ändert daran nichts.
+struct LinkerStapel: PreferenceKey {
+    static let defaultValue: [Bereich: Bool] = [:]
+    static func reduce(value: inout [Bereich: Bool], nextValue: () -> [Bereich: Bool]) {
+        value.merge(nextValue()) { _, neu in neu }
+    }
+}
+
 struct BereichNavigation<Inhalt: View>: View {
     let bereich: Bereich
     let inhalt: () -> Inhalt
@@ -116,6 +125,7 @@ struct BereichNavigation<Inhalt: View>: View {
             }
             .frame(width: geo.size.width, height: geo.size.height)
             .background(Color.papier.ignoresSafeArea())
+            .preference(key: LinkerStapel.self, value: [bereich: plan.liste.isEmpty])
             .onPreferenceChange(BlattAktiv.self) { aktiv in
                 // Beim Drehen keinen präsentierenden Stack entfernen. So bleiben
                 // Dateiauswahl, laufende Anrufe und Eingabefokus erhalten.

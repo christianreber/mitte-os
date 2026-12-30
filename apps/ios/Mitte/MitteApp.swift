@@ -214,18 +214,21 @@ struct Arbeitsbereich: View {
     @EnvironmentObject var modell: MitteModell
     @Environment(\.accessibilityReduceMotion) var ohneBewegung
     @State private var gezogen: CGFloat = 0
+    @State private var menuerand: [Bereich: Bool] = [:]
     @State private var einstellungen = false
 
     var body: some View {
         GeometryReader { geo in
             let breite = min(370, geo.size.width * 0.84)
             let x = min(breite, max(0, (modell.menue ? breite : 0) + gezogen))
-            let zug = Seitenzug(offen: modell.menue, amAnfang: (modell.wege[modell.tab] ?? []).isEmpty)
+            let amAnfang = menuerand[modell.tab] ?? (modell.wege[modell.tab] ?? []).isEmpty
+            let zug = Seitenzug(offen: modell.menue, amAnfang: amAnfang)
             let bewegung: Animation? = ohneBewegung ? nil : .snappy(duration: 0.24)
             ZStack(alignment: .leading) {
                 // Die Liste bleibt am selben Ort. Dadurch ändern sich auf dem
                 // Duo weder die sicheren Ränder noch der verfügbare Spaltenplatz.
                 hauptinhalt
+                    .onPreferenceChange(LinkerStapel.self) { menuerand = $0 }
                     .accessibilityHidden(modell.menue)
                     .allowsHitTesting(!modell.menue && gezogen == 0)
                 Color.black.opacity(0.21 * x / max(breite, 1))
