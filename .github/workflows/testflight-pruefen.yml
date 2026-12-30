@@ -1,0 +1,58 @@
+name: TestFlight-Steuerung ohne Apple-Zugang prüfen
+on:
+  pull_request:
+    branches: [testflight-steuerung]
+
+permissions:
+  contents: read
+
+jobs:
+  pruefen:
+    runs-on: xcode-27
+    timeout-minutes: 35
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Aufträge, Berechtigungen und lokale Signatur prüfen
+        run: |
+          set -euo pipefail
+          python3 -B -m unittest test_freigabe 2>&1 | tee "$RUNNER_TEMP/test.log" || {
+            tail -20 "$RUNNER_TEMP/test.log" | sed 's/^/::error title=Signaturtest::/'
+            exit 1
+          }
+      - name: Gruppensteuerung mit erfundenen Daten testen
+        run: node --test steuerung.test.mjs
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: quelle
+          ref: ios-app
+          persist-credentials: false
+          sparse-checkout: |
+            apps/ios
+            .github/workflows
+      - name: Prüfworkflow mit der hinterlegten Prüfsumme abgleichen
+        run: |
+          python3 -B - <<'PY'
+          import hashlib, pathlib, freigabe
+          datei = pathlib.Path("quelle") / freigabe.PRUEFUNG
+          if hashlib.sha256(datei.read_bytes()).hexdigest() != freigabe.PRUEFSUMME:
+              raise SystemExit("Prüfsumme der iPhone-Prüfung stimmt nicht überein.")
+          PY
+      - name: Archiv ohne Export oder Upload aufbauen, auspacken und lokal vorzeichnen
+        run: |
+          set -euo pipefail
+          trap 'tail -12 "$RUNNER_TEMP/archiv.log" | sed "s/^/::error title=Archiv::/"' ERR
+          exec 2> >(tee "$RUNNER_TEMP/archiv.log" >&2)
+          python3 -I archiv.py bauen
+          python3 -B - <<'PY'
+          import archiv, tempfile
+          from pathlib import Path
+          with tempfile.TemporaryDirectory() as tmp:
+              ordner = Path(tmp)
+              ziel = ordner / archiv.ARCHIV
+              archiv.auspacken(archiv.PAKET, ziel)
+              archiv.vorzeichnen(archiv.pruefen(ziel), "TESTTEAM01", ordner)
+          PY
