@@ -69,10 +69,11 @@ final class AblaufTests: XCTestCase {
         let feld = app.descendants(matching: .any).matching(identifier: "beitragstext").firstMatch
         tippen(feld)
         feld.typeText("Mein Entwurf")
-        tippen(app.buttons["Schließen"])
+        tippen(app.buttons["beitrag-schliessen"])
+        XCTAssertTrue(feld.waitForNonExistence(timeout: 10))
         tippen(app.buttons["beitrag-verfassen"])
-        XCTAssertTrue(feld.waitForExistence(timeout: 10))
-        XCTAssertEqual(feld.value as? String, "Mein Entwurf")
+        let wiederhergestellt = expectation(for: NSPredicate(format: "value == %@", "Mein Entwurf"), evaluatedWith: feld)
+        wait(for: [wiederhergestellt], timeout: 12)
     }
 
     func testHinweisOeffnetGespraechUndSucheFindetAufgabe() throws {
@@ -93,8 +94,11 @@ final class AblaufTests: XCTestCase {
     func testWiederaufnahmeGeraeteUndAbmeldung() throws {
         let app = try starten()
         XCUIDevice.shared.press(.home)
-        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 15))
+        // Je nach Auslastung kann iOS den Prozess vor der ersten Abfrage schon anhalten.
+        let hinten = app.wait(for: .runningBackground, timeout: 3) || app.wait(for: .runningBackgroundSuspended, timeout: 12)
+        XCTAssertTrue(hinten, "Unerwarteter App-Zustand: \(app.state.rawValue)")
         app.activate()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 15))
         tippen(app.buttons["seitenmenue"])
         tippen(app.buttons["einstellungen"])
         tippen(app.descendants(matching: .any).matching(identifier: "geraete").firstMatch)

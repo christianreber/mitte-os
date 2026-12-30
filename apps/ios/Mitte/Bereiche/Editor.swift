@@ -133,7 +133,10 @@ struct BeitragEditor: View {
                     Button("Schließen") {
                         if anhaenge.isEmpty { schliessen() }
                         else { anhaengeVerwerfen = true }
-                    }.disabled(auftrag.aktiv)
+                    }
+                    .disabled(auftrag.aktiv)
+                    .accessibilityLabel("Schließen")
+                    .accessibilityIdentifier("beitrag-schliessen")
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Senden") { Task { await senden() } }
