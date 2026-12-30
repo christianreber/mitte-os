@@ -92,6 +92,20 @@ final class SpaltenTests: XCTestCase {
 }
 
 extension SpaltenTests {
+    func testScrollenBleibtAuchMitSeitlichemSchlenkerVertikal() {
+        let zug = Seitenzug(offen: false, amAnfang: true)
+        var senkrecht = Seitenbewegung()
+        senkrecht.aktualisieren(zug, start: 17, weg: CGSize(width: 3, height: 19))
+        senkrecht.aktualisieren(zug, start: 17, weg: CGSize(width: 235, height: 71))
+        XCTAssertEqual(senkrecht.horizontal, false)
+        XCTAssertEqual(senkrecht.strecke, 0)
+        var waagerecht = Seitenbewegung()
+        waagerecht.aktualisieren(zug, start: 17, weg: CGSize(width: 19, height: 4))
+        waagerecht.aktualisieren(zug, start: 17, weg: CGSize(width: 235, height: 71))
+        XCTAssertEqual(waagerecht.horizontal, true)
+        XCTAssertEqual(waagerecht.strecke, 235)
+    }
+
     func testSeitenzugGibtVertikalesScrollenUndZurueckgesteFrei() {
         let zu = Seitenzug(offen: false, amAnfang: true)
         XCTAssertTrue(zu.nimmtAn(x: 18))

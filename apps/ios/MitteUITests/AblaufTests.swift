@@ -65,8 +65,11 @@ final class AblaufTests: XCTestCase {
     }
 
     private func tippen(_ ziel: XCUIElement, datei: StaticString = #filePath, zeile: UInt = #line) {
-        XCTAssertTrue(ziel.wait(for: \.isHittable, toEqual: true, timeout: 15),
-                      "Nicht erreichbar: " + ziel.description, file: datei, line: zeile)
+        guard ziel.wait(for: \.isHittable, toEqual: true, timeout: 15) else {
+            let lage = ziel.exists ? String(describing: ziel.frame) : "fehlt"
+            XCTFail("Nicht erreichbar: " + ziel.description + " · " + lage, file: datei, line: zeile)
+            return
+        }
         ziel.tap()
     }
 

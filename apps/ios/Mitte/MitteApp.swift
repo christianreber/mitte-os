@@ -213,14 +213,14 @@ private struct Einstieg: View {
 struct Arbeitsbereich: View {
     @EnvironmentObject var modell: MitteModell
     @Environment(\.accessibilityReduceMotion) var ohneBewegung
-    @State private var gezogen: CGFloat = 0
+    @GestureState private var bewegungAmRand = Seitenbewegung()
     @State private var menuerand: [Bereich: Bool] = [:]
     @State private var einstellungen = false
 
     var body: some View {
         GeometryReader { geo in
             let breite = min(370, geo.size.width * 0.84)
-            let x = min(breite, max(0, (modell.menue ? breite : 0) + gezogen))
+            let x = min(breite, max(0, (modell.menue ? breite : 0) + bewegungAmRand.strecke))
             let amAnfang = menuerand[modell.tab] ?? (modell.wege[modell.tab] ?? []).isEmpty
             let zug = Seitenzug(offen: modell.menue, amAnfang: amAnfang)
             let bewegung: Animation? = ohneBewegung ? nil : .snappy(duration: 0.24)
@@ -230,19 +230,22 @@ struct Arbeitsbereich: View {
                 hauptinhalt
                     .onPreferenceChange(LinkerStapel.self) { menuerand = $0 }
                     .accessibilityHidden(modell.menue)
-                    .allowsHitTesting(!modell.menue && gezogen == 0)
-                Color.black.opacity(0.21 * x / max(breite, 1))
-                    .ignoresSafeArea()
-                    .allowsHitTesting(false).accessibilityHidden(true)
-                // Nur der freie Streifen neben dem Menü soll es schließen.
-                if modell.menue {
-                    Color.clear
-                        .frame(width: max(0, geo.size.width - breite))
-                        .contentShape(Rectangle())
-                        .onTapGesture { modell.menue = false }
-                        .frame(maxWidth: .infinity, alignment: .trailing)
-                        .accessibilityHidden(true)
-                }
+                    .allowsHitTesting(!modell.menue && bewegungAmRand.horizontal != true)
+                    .overlay(alignment: .trailing) {
+                        if x > 0 {
+                            Color.black.opacity(0.21 * x / max(breite, 1))
+                                .ignoresSafeArea()
+                                .allowsHitTesting(false).accessibilityHidden(true)
+                        }
+                        if modell.menue {
+                            // Nur der freie Streifen neben dem Menü soll es schließen.
+                            Color.clear
+                                .frame(width: max(0, geo.size.width - breite))
+                                .contentShape(Rectangle())
+                                .onTapGesture { modell.menue = false }
+                                .accessibilityHidden(true)
+                        }
+                    }
                 // Geschlossen bleibt kein verschobener ScrollView mit
                 // Bedienelementen außerhalb des Fensters zurück.
                 if modell.menue || x > 0 {
@@ -256,13 +259,20 @@ struct Arbeitsbereich: View {
                 }
             }
             .animation(bewegung, value: modell.menue)
-            .gesture(MenueGeste(zug: zug, bewegen: { gezogen = $0 }, beenden: { strecke, tempo in
-                withAnimation(bewegung) {
-                    gezogen = 0
-                    modell.menue = zug.endetOffen(strecke: strecke, tempo: tempo, breite: breite)
+            // SwiftUI vermittelt den Zug parallel zu Listen, Tabs und Tasten.
+            // Ein abgebrochener Zug setzt sich mit dem Gestenzustand zurück.
+            .simultaneousGesture(DragGesture(minimumDistance: 13)
+                .updating($bewegungAmRand) { wert, zustand, _ in
+                    zustand.aktualisieren(zug, start: wert.startLocation.x, weg: wert.translation)
                 }
-            }))
-            .onChange(of: geo.size.width) { gezogen = 0 }
+                .onEnded { wert in
+                    guard bewegungAmRand.horizontal != false, zug.nimmtAn(x: wert.startLocation.x),
+                          zug.beginnt(CGPoint(x: wert.translation.width, y: wert.translation.height)) else { return }
+                    withAnimation(bewegung) {
+                        modell.menue = zug.endetOffen(strecke: wert.translation.width,
+                            tempo: wert.velocity.width, breite: breite)
+                    }
+                })
         }
         .sheet(isPresented: $einstellungen) { Einstellungen(angemeldet: true) }
         .modifier(AnrufEmpfang())
