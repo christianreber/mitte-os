@@ -55,6 +55,8 @@ Der vorhandene [Apple-Teamschlüssel](https://developer.apple.com/help/app-store
 
 ## Exportangaben
 
+Der Statusauftrag liest pro Build Apples Feld `usesNonExemptEncryption` aus. Nur echte Wahrheitswerte erscheinen als `true` oder `false`. `unbekannt` bedeutet, dass keine eindeutige Angabe vorliegt. Die Abfrage ändert keine Erklärung und gibt keine Dokumente oder Exportcodes aus.
+
 `MISSING_EXPORT_COMPLIANCE` und `IN_EXPORT_COMPLIANCE_REVIEW` sperren die Verteilung. Der Workflow beantwortet keine Rechtsfragen. Die App bindet [LiveKit 2.21.0 mit WebRTC und weiteren Bibliotheken](https://github.com/livekit/client-sdk-swift/blob/2.21.0/Package.swift) ein. Vor einer Erklärung die tatsächlich enthaltenen Bibliotheken und ihre Versionen, die Transportverschlüsselung von WebRTC, optionale [Ende-zu-Ende-Verschlüsselung](https://docs.livekit.io/transport/encryption/), die Apple-Systemfunktionen und die vorgesehenen Länder prüfen.
 
 Erst nach dokumentierter Prüfung aller Komponenten kann die verantwortliche Person die zutreffende Angabe für künftige Builds in der App hinterlegen. [Apple erläutert die Bedingungen für ITSAppUsesNonExemptEncryption](https://developer.apple.com/documentation/bundleresources/information-property-list/itsappusesnonexemptencryption). Falls Dokumente erforderlich sind, zuerst [Apples Verfahren](https://developer.apple.com/help/app-store-connect/manage-app-information/determine-and-upload-app-encryption-documentation/) abschließen und gegebenenfalls den erteilten Code mit `ITSEncryptionExportComplianceCode` verwenden. Die Sperre in [archiv.py](archiv.py) erst dann auf die bestätigten Werte umstellen. Bei geänderten Abhängigkeiten oder Vertriebsgebieten erneut prüfen.
