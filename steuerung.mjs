@@ -93,14 +93,17 @@ export async function ausfuehren(befehl, apple, melden = console.log) {
       const bereit = a.expired === false && a.processingState === 'VALID'
         && ['READY_FOR_BETA_TESTING', 'IN_BETA_TESTING'].includes(status);
       return { id: b.id, version: nummer(version.version), nummer: nummer(a.version),
-        verarbeitung: kurz(a.processingState), status, bereit };
+        verarbeitung: kurz(a.processingState), status, bereit,
+        verschluesselung: a.usesNonExemptEncryption };
     });
   }
   if (aktion === 'status') {
     const eintraege = await builds();
     for (const b of eintraege) {
+      // Ein freigegebener Build allein sagt nichts über die abgegebene Erklärung aus.
+      const angabe = typeof b.verschluesselung === 'boolean' ? String(b.verschluesselung) : 'unbekannt';
       melden('iOS ' + b.version + ' (' + b.nummer + ') ' + b.verarbeitung + ' / ' + b.status
-        + (b.bereit ? ' – bereit' : ' – gesperrt'));
+        + (b.bereit ? ' – bereit' : ' – gesperrt') + ' · usesNonExemptEncryption=' + angabe);
     }
     if (!eintraege.length) melden('Noch kein interner iOS-Build vorhanden.');
     const gruppen = await alle('betaGroups', { ...gruppenfilter, 'filter[isInternalGroup]': 'true' });

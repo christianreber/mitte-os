@@ -53,8 +53,20 @@ test('Status meldet Exportstopp ohne Adressen oder Änderungen', async () => {
   f.status.internalBuildState = 'MISSING_EXPORT_COMPLIANCE';
   await f.starte('status');
   assert.match(f.ausgaben[0], /MISSING_EXPORT_COMPLIANCE/);
+  assert.match(f.ausgaben[0], /gesperrt · usesNonExemptEncryption=unbekannt$/);
   assert.doesNotMatch(f.ausgaben.join(), /@/);
   assert.equal(f.eintraege.length, 0);
+});
+
+test('Status gibt nur einen ausdrücklich gespeicherten Wahrheitswert als Exportangabe aus', async () => {
+  for (const wert of [false, true, null, 0, 'false', 'privat@beispiel.invalid']) {
+    const f = beispiel();
+    f.build.attributes.usesNonExemptEncryption = wert;
+    await f.starte('status');
+    const erwartet = typeof wert === 'boolean' ? String(wert) : 'unbekannt';
+    assert.equal(f.ausgaben[0], 'iOS 1.0.0 (1) VALID / READY_FOR_BETA_TESTING – bereit · usesNonExemptEncryption=' + erwartet);
+    assert.equal(f.eintraege.length, 0);
+  }
 });
 
 test('Nur interne Gruppe ohne automatische Verteilung und genau der gewählte Build', async () => {
