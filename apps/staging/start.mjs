@@ -10,6 +10,8 @@ import { dienst } from './dienst.mjs'
 import { devinUmgebung } from '../api/devin.mjs'
 import { botregister, botsAnlegen } from './bots.mjs'
 import { botdienst } from './botdienst.mjs'
+import { githubAbfrage } from '../api/github.mjs'
+import { karmadienst } from './karma.mjs'
 import { mobilKonfiguration } from './mobil.mjs'
 import { anbieter } from './supabase.mjs'
 import { guardDuty } from './virenpruefung.mjs'
@@ -114,6 +116,9 @@ try {
   const adapter=testbetrieb?null:botregister(devinUmgebung(env))
   for (const a of adapter?.values()??[]) if (!a.isConfigured()) console.warn(a.titel+' ist nicht eingerichtet.',a.grund)
   const bots=adapter && botdienst(pool,adapter)
+  // Unabhängig vom Botdienst: Der Merge kommt oft erst, wenn die Sitzung bei Devin längst ruht.
+  const karma=testbetrieb?null:karmadienst(pool,githubAbfrage(env))
+  karma?.starten()
   const server=dienst({ios,bots,aufnahme,pool,liveTermine,video,terminschluessel,weiterleitung:env.MITTE_WEITERLEITUNG,postschluessel:testbetrieb?undefined:env.MITTE_POST_GEHEIMNIS,anbieter:supabase,speicher,versand,testbetrieb,testversand,anschrift:env.MITTE_ANSCHRIFT,ursprung,links:'https://mitte.de',
     // Der Browser sieht die eigene Domain, nicht die Adresse des Dienstes hinter Cloudflare.
     passkeys:{ursprung:testbetrieb?'https://staging.mitte.de':'https://mitte.de',domain:'mitte.de'}})
@@ -126,6 +131,7 @@ try {
     server.close(async()=>{
       await stoppen?.()
       await bots?.stoppen()
+      await karma?.stoppen()
       await server.postausgang.warten()
       await server.aufnahmen?.warten()
       await pool.end()

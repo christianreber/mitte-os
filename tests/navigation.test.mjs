@@ -487,6 +487,9 @@ test('Karma zählt die Punkte auf eigenen Beiträgen ohne die eigene Stimme',()=
   assert.equal(ausfuehren("karma('Kai')"),-2)
   assert.equal(ausfuehren("karma('Lea')"),4)
   assert.equal(ausfuehren("karma('Mira')"),0)
+  // Gemergte Pull Requests kommen hinzu, auch ohne eigenen Beitrag.
+  ausfuehren("daten.konten=[{name:'Kai',prKarma:{punkte:14,anzahl:1}},{name:'Noa',prKarma:{punkte:10,anzahl:1}},{name:'Lea'}]")
+  assert.deepEqual(['Kai','Noa','Lea'].map(name=>ausfuehren(`karma('${name}')`)),[12,10,4])
   assert.equal(ausfuehren("karma('Unbekannt')"),0)
 })
 

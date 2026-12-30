@@ -79,13 +79,14 @@ const stimmenzahl = a=>(a.anzahl||0)+(a.zustimmung?.length||0)-(a.ablehnung?.len
 const eigeneStimme = a=>a.zustimmung?.includes(profil().name)?1:a.ablehnung?.includes(profil().name)?-1:0
 const punktzahl = zahl=>zahl<0?'−'+-zahl:String(zahl)
 const punkte = zahl=>`${punktzahl(zahl)} ${Math.abs(zahl)===1?'Punkt':'Punkte'}`
-// Karma ist die Summe der Punkte auf eigenen Beiträgen. Die eigene Stimme zählt nicht mit.
+// Karma ist die Summe der Punkte auf eigenen Beiträgen und aus gemergten Pull Requests. Die eigene Stimme zählt nicht mit.
 function karmastand() {
   const stand=new Map()
   for (const f of fragen) for (const e of [f,...f.beitraege]) {
     const fremde=liste=>liste?.filter(n=>n!==e.person).length||0
     stand.set(e.person,(stand.get(e.person)||0)+(e.anzahl||0)+fremde(e.zustimmung)-fremde(e.ablehnung))
   }
+  for (const {name,prKarma} of daten?.konten??[]) if (prKarma) stand.set(name,(stand.get(name)||0)+prKarma.punkte)
   return stand
 }
 const karma = name=>karmastand().get(name)||0

@@ -1,8 +1,9 @@
 import {randomUUID} from 'node:crypto'
 import {BotFehler,textgrenze} from '../api/devin.mjs'
 import {einleitung,fortsetzung,fortsetzungDiskussion,paket} from '../api/botverlauf.mjs'
-import {abgeschlossen,botAntwort} from './bots.mjs'
+import {botAntwort,ortErreichbar} from './bots.mjs'
 import {transaktion} from './daten.mjs'
+import {auftraggeberMerken,prVormerken} from './karma.mjs'
 
 const minute=60*1000
 const hoechstversuche=10
@@ -40,17 +41,6 @@ export function botdienst(pool,adapter,{links='https://mitte.de',takt=3000,absta
     return rows
   }
 
-  // Ein Gespräch braucht alle Beteiligten, eine Diskussion muss noch offen sein.
-  async function erreichbar(db,s) {
-    if (s.diskussion) {
-      const {rows:[f]}=await db.query(`SELECT e.inhalt->'verlauf' AS verlauf FROM mitte.eintrag e JOIN mitte.konto k ON k.id=$2 AND k.aktiv
-        WHERE e.bereich='fragen' AND e.id=$1`,[s.diskussion,s.bot])
-      return !!f && !abgeschlossen(f)
-    }
-    const ids=[...new Set([s.bot,...s.kreis])]
-    return (await db.query('SELECT 1 FROM mitte.konto WHERE id=ANY($1::int[]) AND aktiv',[ids])).rowCount===ids.length
-  }
-
   // Beiträge, Lesezeichen und Status gehören zusammen. Nach einem Absturz erscheint so nichts doppelt.
   function festhalten(s,werte,{sekunden=null,beitraege=[],weiter=false}={}) {
     return transaktion(pool,async db=>{
@@ -65,7 +55,7 @@ export function botdienst(pool,adapter,{links='https://mitte.de',takt=3000,absta
         if (werte.session_url) await db.query('UPDATE mitte.stand SET version=version+1')
         return false
       }
-      const gesperrt=!await erreichbar(db,s)
+      const gesperrt=!await ortErreichbar(db,s)
       if (gesperrt) {
         werte={aktiv:false,status:'beendet'}
         beitraege=[]
@@ -77,6 +67,7 @@ export function botdienst(pool,adapter,{links='https://mitte.de',takt=3000,absta
         await botAntwort(db,s.bot,s,text)
         neu++
       }
+      if (werte.links) await prVormerken(db,s.id,werte.links)
       const offen=jetzt.anstoss>(werte.bearbeitet??jetzt.bearbeitet)
       // Während des Abrufs kann eine neue Nachricht eingegangen sein. Ihr Status geht vor.
       if (offen && werte.aktiv!==false && !werte.versuche) { delete werte.status; sekunden=0 }
@@ -129,7 +120,7 @@ export function botdienst(pool,adapter,{links='https://mitte.de',takt=3000,absta
 
   async function uebertragen(s,a) {
     for (;;) {
-      if (!await erreichbar(pool,s)) return beenden(s,null,'beendet')
+      if (!await ortErreichbar(pool,s)) return beenden(s,null,'beendet')
       const nachrichten=await verlauf(s)
       const neu=!s.devin_session_id
       const auftrag=nachrichten.find(m=>m.id===s.ausloeser)
@@ -193,8 +184,11 @@ export function botdienst(pool,adapter,{links='https://mitte.de',takt=3000,absta
   function neuBeginnen(s) {
     return transaktion(pool,async db=>{
       const r=await db.query("UPDATE mitte.bot_sitzung SET aktiv=false,status='beendet',naechste=NULL,sperre=NULL,gesperrt_bis=NULL WHERE id=$1 AND sperre=$2 AND aktiv RETURNING ausgeloest,ausloeser",[s.id,s.sperre])
-      if (r.rowCount) await db.query('INSERT INTO mitte.bot_sitzung(id,bot,kreis,diskussion,ausgeloest,ausloeser) VALUES($1,$2,$3,$4,$5,$6)',
-        [randomUUID(),s.bot,s.kreis,s.diskussion,r.rows[0].ausgeloest,r.rows[0].ausloeser])
+      if (!r.rowCount) return
+      const id=randomUUID()
+      await db.query('INSERT INTO mitte.bot_sitzung(id,bot,kreis,diskussion,ausgeloest,ausloeser) VALUES($1,$2,$3,$4,$5,$6)',
+        [id,s.bot,s.kreis,s.diskussion,r.rows[0].ausgeloest,r.rows[0].ausloeser])
+      await auftraggeberMerken(db,id,null,s.id)
     })
   }
 

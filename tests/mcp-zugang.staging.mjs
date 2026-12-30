@@ -588,6 +588,14 @@ test('Eine verbundene KI-App erkennt Bots, kann sie aber nicht beauftragen',asyn
   assert.equal((await u.pool.query('SELECT 1 FROM mitte.bot_sitzung')).rowCount,0)
   assert.equal((await laden(u.pool,profil,null,u.versand)).profil.botsitzungen,undefined)
 
+  // Das Karma enthält gemergte Pull Requests. Deren Adressen erhält die App nicht.
+  await u.pool.query(`INSERT INTO mitte.bot_pr(adresse,konto,stand,punkte,gemergt_am,naechste)
+    VALUES('https://github.com/beispiel/kalender/pull/7',1,'gemergt',14,now(),NULL)`)
+  await u.pool.query('UPDATE mitte.stand SET version=version+1')
+  const mitKarma=(await app.rufen('lesen',{bereich:'mitglieder',id:'Kim'})).content[0].text
+  assert.equal(JSON.parse(mitKarma).karma,14)
+  assert.doesNotMatch(mitKarma,/github|prKarma/)
+
   // In Diskussionen gelten dieselben Regeln.
   const diskutieren=(titel,hintergrund='')=>app.rufen('diskussion_starten',{titel,hintergrund})
   assert.match((await diskutieren('Kalender','@mitgebaut los')).content[0].text,/Bots beauftragt die Person selbst/)

@@ -58,6 +58,8 @@ services:
         sync: false
       - key: DEVIN_API_BASE_URL
         sync: false
+      - key: GITHUB_TOKEN
+        sync: false
   # Die Testversion greift auf dieselben Daten zu. Gemeinsamer Postausgang und Sicherung bleiben bei main. Staging hat einen eigenen Versandzugang.
   - type: web
     name: mitte-os-testbetrieb

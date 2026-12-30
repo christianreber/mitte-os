@@ -80,7 +80,8 @@ const gemeinsam = (() => {
   const teamlinks = name => daten.teams.filter(t => t.mitglieder.includes(name))
     .map(t => `<a href="/os/teams/${text(t.id)}?aus=mitglieder">${text(t.name)}</a>`).join(' · ')
 
-  const karmaAnzeige = zahl => `<span class="karma" title="Punkte aus Stimmen anderer Mitglieder für Diskussionen und Antworten">${icon('hoch',15)}${punktzahl(zahl)}</span>`
+  const karmaAnzeige = zahl => `<span class="karma" title="Punkte aus Stimmen anderer Mitglieder für Diskussionen und Antworten sowie aus gemergten Pull Requests">${icon('hoch',15)}${punktzahl(zahl)}</span>`
+  const prAngabe = ({prKarma:pr}) => pr ? ` <span class="leise">davon ${pr.punkte} aus ${pr.anzahl===1?'einem gemergten Pull Request':pr.anzahl+' gemergten Pull Requests'}</span>` : ''
 
   function profilvorschau(e) {
     if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return false
@@ -162,7 +163,7 @@ const gemeinsam = (() => {
 
   function mitgliedsprofil(konto) {
     if (konto.bot) return botprofil(konto)
-    const angaben = [['Rolle', konto.verwaltung ? 'Admin' : 'Mitglied'], ['Karma', karmaAnzeige(karma(konto.name))], ['Ort', text(konto.ort || '')],
+    const angaben = [['Rolle', konto.verwaltung ? 'Admin' : 'Mitglied'], ['Karma', karmaAnzeige(karma(konto.name)) + prAngabe(konto)], ['Ort', text(konto.ort || '')],
       ['Teams', teamlinks(konto.name)], ['Unterstützung', konto.beitrag ? beitraege.mitLinks(konto.beitrag) : '']].filter(([,wert]) => wert)
     const liste = eintraege => `<dl class="profilangaben">${eintraege.map(([titel,wert]) => `<div><dt>${titel}</dt><dd>${wert}</dd></div>`).join('')}</dl>`
     const vorstellung=fragen.filter(f=>f.vorstellung && f.person===konto.name).sort((a,b)=>b.zeit-a.zeit)[0]

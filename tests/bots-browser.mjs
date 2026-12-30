@@ -4,6 +4,7 @@ import {devinNachbau} from './devin-nachbau.mjs'
 import {beiAnmeldung,fassung} from '../apps/staging/teilnahme.mjs'
 import {botAntwort,botregister,botsAnlegen} from '../apps/staging/bots.mjs'
 import {botdienst} from '../apps/staging/botdienst.mjs'
+import {karmadienst} from '../apps/staging/karma.mjs'
 import {chromium} from 'playwright-core'
 import {randomUUID} from 'node:crypto'
 import {join} from 'node:path'
@@ -225,6 +226,49 @@ try {
   await kim.getByText('Antwort von mitgebaut').first().waitFor()
   await kim.locator('.botmarke').first().waitFor()
   await bild(kim,'bot-diskussionsliste')
+
+  // Ein Merge belohnt Max für die Diskussion und Kim für den Auftrag in der Gruppe.
+  await kim.goto(u.ort+'/os/frage/'+id)
+  for (const p of [kim,lea]) {
+    await p.goto(u.ort+'/os/frage/'+id)
+    await p.getByRole('button',{name:'Dafür stimmen'}).first().click()
+    await p.waitForFunction(()=>!offen && !schreibt)
+  }
+  await eingabe(kim).click()
+  await kim.keyboard.type('Entwurf während des Merges')
+  await max.goto(u.ort+'/os/mitglieder/'+(await max.evaluate(()=>profil().id)))
+  await max.locator('.profilangaben .karma').waitFor()
+  assert.equal(await max.locator('.profilangaben').getByText('Pull Request').count(),0)
+  const karma=karmadienst(u.pool,async()=>'gemergt')
+  assert.equal(await karma.pruefen(),2)
+  await beitraegeVon(kim).getByText('+14 Karma').waitFor()
+  assert.match(await kim.locator('#beitrag').evaluate(f=>f.elements.inhalt.value),/Entwurf während des Merges/)
+  // Das geöffnete Profil aktualisiert sich ohne neues Laden. Zwei Punkte stammen aus den Stimmen selbst.
+  await max.locator('.profilangaben').getByText('davon 14 aus einem gemergten Pull Request').waitFor()
+  assert.equal(await max.locator('.profilangaben .karma').innerText(),'16')
+  await bild(max,'karma-profil')
+  const versatz=await max.locator('.profilangaben .karma').evaluate(k=>{
+    const unten=e=>{ const r=document.createRange(); r.selectNodeContents(e); return r.getClientRects()[0].bottom }
+    return Math.abs(unten(k.lastChild)-unten(k.nextElementSibling))
+  })
+  assert.ok(versatz<1,'Zahl und Zusatz stehen auf einer Linie')
+  await max.setViewportSize({width:375,height:720})
+  await passtInsFenster(max)
+  await max.waitForTimeout(500)
+  await bild(max,'karma-profil-schmal')
+  await max.setViewportSize({width:1280,height:860})
+  await beitraegeVon(kim).getByText('+14 Karma').evaluate(e=>e.scrollIntoView({block:'center'}))
+  await bild(kim,'karma-diskussion')
+  await lea.goto(u.ort+'/os/mitglieder')
+  assert.deepEqual(await lea.locator('tr.personenreihe').evaluateAll(l=>l.map(z=>[z.dataset.leseziel,z.dataset.karma])),
+    [['Kim Beispiel','10'],['Lea Beispiel','0'],['Max Beispiel','16'],['mitgebaut','0']])
+  await bild(lea,'karma-mitgliederliste')
+  await lea.goto(u.ort+gespraech)
+  await lea.locator('.nachricht',{hasText:'+10 Karma'}).locator('.botmarke').waitFor()
+  await bild(lea,'karma-gespraech')
+  await lea.goto(u.ort+'/os/')
+  await kim.keyboard.press('ControlOrMeta+A')
+  await kim.keyboard.press('Backspace')
 
   // Auch der Startbeitrag einer neuen Diskussion nennt die Weitergabe vor dem Senden.
   await max.goto(u.ort+'/os/fragen')

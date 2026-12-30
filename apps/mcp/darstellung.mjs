@@ -89,7 +89,7 @@ export function zeile(alles,ursprung,bereich,e) {
   if (bereich==='diskussionen') return {...kopf,...bewertung(e,ich),...e.bearbeitet && {bearbeitet:true},zustand:zustand(e),ergebnis:beschluss(e)?.ergebnis,person:e.person,projekt,beitraege:loeschungen.vorhandene(e.beitraege).length,zeit:zeitpunkt(e.zeit),gemerkt:gemerkt(alles,e)||undefined}
   if (bereich==='artikel') return {...kopf,person:e.fassungen.at(-1).person,zeit:zeitpunkt(e.fassungen.at(-1).zeit),fassungen:e.fassungen.length}
   if (bereich==='teams') return {id:e.id,name:e.name,mitglieder:e.mitglieder,meins:e.mitglieder.includes(ich)}
-  if (bereich==='mitglieder') return {name:e.name,karma:karma(daten.fragen,e.name),ort:e.ort||undefined,beitrag:e.beitrag||undefined,verwaltung:e.verwaltung||undefined,bot:!!e.bot||undefined,
+  if (bereich==='mitglieder') return {name:e.name,karma:karma(daten.fragen,e.name)+(e.prKarma?.punkte??0),ort:e.ort||undefined,beitrag:e.beitrag||undefined,verwaltung:e.verwaltung||undefined,bot:!!e.bot||undefined,
     status:e.status==='aktiv'?undefined:e.status,teams:daten.teams.filter(t=>t.mitglieder.includes(e.name)).map(t=>t.name)}
   return {...kopf,art:e.art,erledigt:e.erledigt,person:e.person,zeit:zeitpunkt(e.zeit),kommentare:loeschungen.vorhandene(e.kommentare).length||undefined}
 }

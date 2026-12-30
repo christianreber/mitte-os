@@ -3,6 +3,7 @@ import {devinAdapter} from '../api/devin.mjs'
 import {erwaehnteKonten} from '../api/benachrichtigungen.mjs'
 import {empfaenger} from '../api/nachrichten.mjs'
 import {namenAufloesen} from './daten.mjs'
+import {auftraggeberMerken,karmaKontoVerlassen} from './karma.mjs'
 
 // Jeder Adapter bietet isConfigured(), onMention(), onThreadMessage(), abfragen(), wiederfinden() und archivieren().
 // Ein weiterer Anbieter braucht nur einen Eintrag in dieser Liste.
@@ -67,6 +68,17 @@ async function botKommentar(db,bot,diskussion,text) {
 }
 export const abgeschlossen=f=>!!(f.verlauf.at(-1)?.abgeschlossen || f.verlauf.at(-1)?.ergebnis)
 
+// Ein Gespräch braucht alle Beteiligten, eine Diskussion muss noch offen sein.
+export async function ortErreichbar(db,{bot,kreis,diskussion}) {
+  if (diskussion) {
+    const {rows:[f]}=await db.query(`SELECT e.inhalt->'verlauf' AS verlauf FROM mitte.eintrag e JOIN mitte.konto k ON k.id=$2 AND k.aktiv
+      WHERE e.bereich='fragen' AND e.id=$1`,[diskussion,bot])
+    return !!f && !abgeschlossen(f)
+  }
+  const ids=[...new Set([bot,...kreis])]
+  return (await db.query('SELECT 1 FROM mitte.konto WHERE id=ANY($1::int[]) AND aktiv',[ids])).rowCount===ids.length
+}
+
 // Der Ort ist ein Vorgang oder nennt wie dieser entweder „kreis“ oder „diskussion“.
 export async function botAntwort(db,bot,ort,text) {
   // Die Datenbank nimmt weder Nullzeichen noch halbe Emojis an.
@@ -122,8 +134,10 @@ async function anstossen(db,profil,ort,ausloeser,inhalt,konten) {
       await botAntwort(db,bot.konto,ort,'In der letzten Stunde hast du schon '+neueSitzungenProStunde+' Aufträge gestartet. Bitte versuche es später noch einmal. Es wurde nichts übertragen.')
       continue
     }
+    const id=randomUUID()
     await db.query('INSERT INTO mitte.bot_sitzung(id,bot,kreis,diskussion,ausgeloest,ausloeser) VALUES($1,$2,$3,$4,$5,$6)',
-      [randomUUID(),bot.konto,kreis,diskussion,profil.id,ausloeser])
+      [id,bot.konto,kreis,diskussion,profil.id,ausloeser])
+    await auftraggeberMerken(db,id,profil.id)
   }
 }
 
@@ -142,6 +156,7 @@ export async function botsitzungenBeenden(db,bot) {
 // Diskussionen bleiben für die anderen bestehen. Von dieser Person zuletzt angestoßene Sitzungen enden.
 export async function botsKontoVerlassen(db,konto) {
   if (!await botBereit(db)) return
+  await karmaKontoVerlassen(db,konto)
   await db.query('DELETE FROM mitte.bot_sitzung WHERE kreis @> ARRAY[$1::int]',[konto])
   await db.query(beendet+' WHERE diskussion IS NOT NULL AND ausgeloest=$1 AND aktiv',[konto])
 }

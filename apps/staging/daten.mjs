@@ -15,6 +15,7 @@ import { kontaktErgaenzen } from '../api/kontakt.mjs'
 import { formatPasst, medienart } from '../api/medien.mjs'
 import { benachrichtigungen, betreff } from '../api/benachrichtigungen.mjs'
 import { botsAnstossen, botsInDiskussion, botsitzungenLesen, keinBot } from './bots.mjs'
+import { karmaErgaenzen } from './karma.mjs'
 import { bereiche, paket, pruefe, validieren } from './regeln.mjs'
 
 export async function transaktion(pool,arbeit) {
@@ -108,6 +109,7 @@ async function datenLesen(db,profil,auswahl) {
   const konten=personen.filter(k=>k.status==='aktiv')
   pruefe(konten.some(k=>k.konto===profil.id),401)
   for (const konto of konten) for (const feld of ['kontakt','bot']) if (!konto[feld]) delete konto[feld]
+  await karmaErgaenzen(db,konten)
   const daten={fassung:1,konten}
   const fassungen={}
   const eigeneProjekte=[]
