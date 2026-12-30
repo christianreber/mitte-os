@@ -108,7 +108,7 @@ def vorzeichnen(app, team, ordner):
                     "--generate-entitlement-der", "--entitlements", str(datei), str(app)],
                    capture_output=True, check=True, timeout=120)
     subprocess.run(["/usr/bin/codesign", "--verify", str(app)], capture_output=True, check=True, timeout=120)
-    signatur = subprocess.run(["/usr/bin/codesign", "-d", "--entitlements", "-", str(app)],
+    signatur = subprocess.run(["/usr/bin/codesign", "-d", "--entitlements", "-", "--xml", str(app)],
                               capture_output=True, check=True, timeout=30)
     fordere(plistlib.loads(signatur.stdout) == rechte)
 

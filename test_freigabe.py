@@ -92,7 +92,10 @@ class Archiv(unittest.TestCase):
             archiv.subprocess.run(["/usr/bin/xcrun", "--sdk", "iphoneos", "clang",
                                    "-target", "arm64-apple-ios18.0", "-x", "c", "-", "-o", str(app / "Mitte")],
                                   input=b"int main(void) { return 0; }", check=True, timeout=90)
-            archiv.vorzeichnen(app, "TESTTEAM01", ordner)
+            try:
+                archiv.vorzeichnen(app, "TESTTEAM01", ordner)
+            except archiv.subprocess.CalledProcessError as fehler:
+                self.fail(f"{fehler.cmd[1]}: {fehler.stderr.decode(errors='replace')[:500]}")
 
     def test_geaenderte_quellrechte_stoppen_den_build(self):
         with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {}, clear=True), \
