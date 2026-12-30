@@ -119,6 +119,10 @@ test('Der Verlauf nennt Namen, Zeiten und Anhänge und lässt bei langen Texten 
     '![Plan](https://mitte.de/api/bilder/0123456789abcdef) [@Kim](https://mitte.de/os/mitglieder/1)')
   const nachrichten=[{erstellt:1,zeit,name:'Kim',inhalt:'Kurz'},{erstellt:2,zeit,name:'Max',inhalt:'😀'.repeat(900)},{erstellt:3,zeit,name:'Kim',inhalt:'@mitgebaut los'}]
   const kopf=einleitung({bot:'mitgebaut',beteiligte:['Kim','Max'],auftrag:nachrichten[2],ursprung})
+  assert.match(kopf,/privaten Gespräch/)
+  const offen=einleitung({bot:'mitgebaut',beteiligte:['Kim'],auftrag:nachrichten[2],ursprung,diskussion:true})
+  assert.match(offen,/Diskussion in MITTE OS.*alle Mitglieder/)
+  assert.doesNotMatch(offen,/privat/)
   let teil=0,bis=0,text='',erster=true
   for (let i=0;i<20;i++) {
     const p=paket({kopf:erster?kopf:fortsetzung,nachrichten:nachrichten.filter(m=>m.erstellt>bis),teil,ursprung,grenze:kopf.length+300})

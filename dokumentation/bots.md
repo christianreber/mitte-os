@@ -2,27 +2,33 @@
 
 [Zur Architektur](../README.md) · [Rechte](rechte.md) · [Beta betreiben](staging.md)
 
-Bots sind eigene Konten mit dem Zeichen **Bot**. Es steht an Nachrichten, in der Mitgliederliste, im Profil und in der Suche nach @-Erwähnungen. Der erste Bot heißt **@mitgebaut** und bearbeitet Aufträge mit [Devin](https://docs.devin.ai).
+Bots sind eigene Konten mit dem Zeichen **Bot**. Es steht an Nachrichten und Diskussionsbeiträgen, in der Mitgliederliste, im Profil und in der Suche nach @-Erwähnungen. Der erste Bot heißt **@mitgebaut** und bearbeitet Aufträge mit [Devin](https://docs.devin.ai).
 
-## In einem Gespräch verwenden
+## In Nachrichten und Diskussionen verwenden
 
-1. Schreibe in einem Direkt- oder Gruppengespräch `@mitgebaut` und deinen Auftrag. Du kannst dem Bot auch direkt schreiben. Unter dem Eingabefeld steht vor dem Senden, welche Daten an Devin gehen.
+1. Schreibe in einem Direkt- oder Gruppengespräch oder in einer offenen Diskussion `@mitgebaut` und deinen Auftrag. Du kannst dem Bot auch direkt schreiben oder ihn schon im Titel oder Text einer neuen Diskussion erwähnen. Unter dem Eingabefeld steht vor dem Senden, welche Daten an Devin gehen.
 2. Der Bot bestätigt den Auftrag und verlinkt die Sitzung bei Devin. Über dem Eingabefeld erscheinen sein Stand und Links zu Pull Requests.
-3. Antwortet einfach im Gespräch. Eine erneute Erwähnung ist nicht nötig.
+3. Antwortet einfach im Gespräch oder in der Diskussion. Eine erneute Erwähnung ist nicht nötig.
 4. `@mitgebaut stopp` beendet das Mitlesen. Mit v3 legt der Dienst die Sitzung bei Devin still. Eine spätere Erwähnung beginnt eine neue Sitzung.
 
-In Diskussionen, Aufgaben und der lokalen SQLite-Vorschau antwortet der Bot nicht.
+Eine Korrektur oder Stimme löst keinen Auftrag aus. Schließt jemand die Diskussion ab, endet das Mitlesen. In Aufgaben und der lokalen SQLite-Vorschau antwortet der Bot nicht.
 
 ## Welche Daten gehen an Devin?
 
-Ohne Erwähnung oder direkte Nachricht an den Bot geht nichts an Devin. **Wer den Bot beauftragt, gibt das ganze Gespräch weiter**, auch frühere Nachrichten der anderen Beteiligten. Übertragen werden Texte, Namen, Zeitpunkte und Links zu Anhängen. E-Mail-Adressen, Dateien und andere Gespräche gehören nicht dazu. Die Links zu Anhängen funktionieren nur mit einer Anmeldung bei MITTE OS.
+Ohne Erwähnung oder direkte Nachricht an den Bot geht nichts an Devin. **Wer den Bot beauftragt, gibt das ganze Gespräch oder die ganze Diskussion weiter**, auch frühere Beiträge der anderen. Übertragen werden Texte, Namen, Zeitpunkte und Links zu Anhängen. E-Mail-Adressen, Dateien, gelöschte oder nach einer Meldung verdeckte Beiträge sowie andere Gespräche und Diskussionen gehören nicht dazu. Die Links zu Anhängen funktionieren nur mit einer Anmeldung bei MITTE OS.
 
-Danach gehen neue Nachrichten in diesem Gespräch an Devin, bis jemand den Bot anhält, die Sitzung bei Devin endet oder eine beteiligte Person gesperrt wird. Die Verwaltung kann den Bot jederzeit sperren.
+| | Private Nachrichten | Diskussionen |
+| --- | --- | --- |
+| Wer liest mit und kann beauftragen? | Nur die Beteiligten | Alle Mitglieder |
+| Wer sieht Antworten, Stand und Link zur Sitzung? | Nur die Beteiligten | Alle Mitglieder |
+| Wessen Beiträge gehen an Devin? | Die der Beteiligten | Die aller Mitglieder, die dort schreiben |
+
+Danach gehen neue Beiträge dort an Devin, bis jemand den Bot anhält oder die Sitzung bei Devin endet. Ein privates Gespräch endet auch, wenn eine beteiligte Person gesperrt wird. Eine Diskussion endet mit ihrem Abschluss. Solange der Bot mitliest, steht das über dem Eingabefeld. Die Verwaltung kann den Bot jederzeit sperren.
 
 > [!WARNING]
-> Die aktuelle [Einwilligung](../apps/staging/einwilligung.mjs) schließt eine Weitergabe an externe KI-Anbieter aus. Vor dem Einsatz mit echten Gesprächen müssen Einwilligung und Datenschutzhinweise geprüft und angepasst werden. Bis dahin `DEVIN_API_KEY` im Livebetrieb leer lassen.
+> Die aktuelle [Einwilligung](../apps/staging/einwilligung.mjs) schließt eine Weitergabe an externe KI-Anbieter aus. Vor dem Einsatz mit echten Gesprächen und Diskussionen müssen Einwilligung und Datenschutzhinweise geprüft und angepasst werden. Bis dahin `DEVIN_API_KEY` im Livebetrieb leer lassen.
 
-Beim Löschen eines Kontos entfernt MITTE OS die Zuordnungen seiner Gespräche. Bereits übertragene Daten müssen in Devin gesondert gelöscht werden.
+Beim Löschen eines Kontos entfernt MITTE OS die Zuordnungen seiner privaten Gespräche. In Diskussionen enden Aufträge, die diese Person zuletzt angestoßen hat. Der Link zur Sitzung bleibt dort für die anderen erhalten. Bereits übertragene Daten müssen in Devin gesondert gelöscht werden.
 
 ## Devin einrichten
 
@@ -31,7 +37,7 @@ Beim Löschen eines Kontos entfernt MITTE OS die Zuordnungen seiner Gespräche. 
 
 | Variable | Bedeutung |
 | --- | --- |
-| `DEVIN_API_KEY` | Schlüssel des Dienstzugangs, beginnt mit `cog_`. Ohne ihn bleibt der Bot ausgeschaltet und sagt das im Gespräch. |
+| `DEVIN_API_KEY` | Schlüssel des Dienstzugangs, beginnt mit `cog_`. Ohne ihn bleibt der Bot ausgeschaltet und sagt das an Ort und Stelle. |
 | `DEVIN_ORG_ID` | Kennung der Organisation. Empfohlen. Fehlt sie, fragt der Dienst `GET /v3/self` ab. |
 | `DEVIN_API_BASE_URL` | Optional. Vorgabe ist `https://api.devin.ai`. Andere Adressen brauchen `https`, ausgenommen dieser Rechner. |
 
@@ -44,12 +50,14 @@ Schlüssel mit `cog_` verwenden immer v3. Ältere Schlüssel mit `apk_` verwende
 
 | Datei | Aufgabe |
 | --- | --- |
-| [bots.mjs](../apps/staging/bots.mjs) | Verzeichnis der Bots, Anlegen, Erkennen von Aufträgen und Antworten im Gespräch |
+| [bots.mjs](../apps/staging/bots.mjs) | Verzeichnis der Bots, Anlegen, Erkennen von Aufträgen, Antworten in Gesprächen und Diskussionen |
 | [botdienst.mjs](../apps/staging/botdienst.mjs) | Überträgt Nachrichten, fragt Antworten ab und wiederholt nach Störungen |
 | [devin.mjs](../apps/api/devin.mjs) | Zugriff auf Devin v3 und v1 |
-| [botverlauf.mjs](../apps/api/botverlauf.mjs) | Fasst den Gesprächsverlauf für den Bot zusammen |
+| [botverlauf.mjs](../apps/api/botverlauf.mjs) | Fasst den Verlauf für den Bot zusammen |
 
-Das Speichern einer Nachricht wartet nie auf Devin. Es hält den Auftrag in derselben Transaktion fest, der Botdienst überträgt ihn danach. Abfragen laufen alle 5 Sekunden, bei älteren Aufträgen alle 15 und schließlich alle 60 Sekunden. Wartet Devin auf eine Antwort oder ist fertig, ruhen sie bis zur nächsten Nachricht. Nach Störungen verlängert sich der Abstand, `Retry-After` wird beachtet. Jede Antwort wird anhand ihrer `event_id` nur einmal übernommen. Je Konto sind zehn neue Aufträge pro Stunde möglich.
+`mitte.bot_sitzung` ordnet jede Devin-Sitzung entweder einem Personenkreis (`kreis`) oder einer Diskussion (`diskussion`) zu. Je Bot und Ort ist nur eine Sitzung aktiv.
+
+Das Speichern einer Nachricht oder eines Beitrags wartet nie auf Devin. Es hält den Auftrag in derselben Transaktion fest, der Botdienst überträgt ihn danach. Abfragen laufen alle 5 Sekunden, bei älteren Aufträgen alle 15 und schließlich alle 60 Sekunden. Wartet Devin auf eine Antwort oder ist fertig, ruhen sie bis zur nächsten Nachricht. Nach Störungen verlängert sich der Abstand, `Retry-After` wird beachtet. Jede Antwort wird anhand ihrer `event_id` nur einmal übernommen. Je Konto sind zehn neue Aufträge pro Stunde möglich.
 
 Ein weiterer Anbieter braucht einen Adapter mit `isConfigured()`, `onMention()`, `onThreadMessage()`, `abfragen()`, `wiederfinden()` und `archivieren()` sowie einen Eintrag im Verzeichnis. Danach kann die Verwaltung Bots damit anlegen.
 

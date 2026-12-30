@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
 import {RoomServiceClient} from 'livekit-server-sdk'
 import {beiAnmeldung,fassung as teilnahmefassung} from '../apps/staging/teilnahme.mjs'
-import {botNachricht,botsAnlegen} from '../apps/staging/bots.mjs'
+import {botAntwort,botsAnlegen} from '../apps/staging/bots.mjs'
 import {pruefumgebung} from './pruefumgebung.mjs'
 import {registrierung} from './profil.mjs'
 import {iphone,iosTest} from './iphone.mjs'
@@ -473,8 +473,8 @@ test('Das iPhone erkennt Bots, beauftragt sie und führt Gastantworten im selben
   await kim.api('messages',{an:['Lea'],inhalt:'@mitgebaut los'})
   const {rows:[s]}=await u.pool.query('SELECT bot,kreis FROM mitte.bot_sitzung')
   assert.deepEqual(s,{bot,kreis:[kim.id,lea.id]})
-  await botNachricht(u.pool,bot,s.kreis,'Eins')
-  await botNachricht(u.pool,bot,s.kreis,'Zwei')
+  await botAntwort(u.pool,bot,s,'Eins')
+  await botAntwort(u.pool,bot,s,'Zwei')
   await u.pool.query('UPDATE mitte.stand SET version=version+1')
   const lesen=async()=>(await lea.api('messages')).eintraege
   const [zwei,eins,frage]=await lesen()
@@ -485,4 +485,19 @@ test('Das iPhone erkennt Bots, beauftragt sie und führt Gastantworten im selben
   await lea.api('messages/'+frage.id+'/read',{fassung:frage.fassung},'PUT')
   assert.deepEqual((await lesen()).map(m=>m.gelesen),[true,true,true])
   assert.equal((await kim.roh('tasks',{titel:'Für den Bot',person:'mitgebaut'})).status,400)
+})
+
+test('Das iPhone beauftragt Bots in Diskussionen und erkennt ihre Beiträge',async t=>{
+  const u=await umgebung(t),kim=await u.person('Kim'),lea=await u.person('Lea')
+  await botsAnlegen(u.pool)
+  const f=await kim.api('discussions',{titel:'Kalender',inhalt:'Er beginnt am Sonntag.'})
+  assert.equal((await kim.api('discussions/'+f.id)).bots,undefined)
+  await lea.api('discussions/'+f.id+'/replies',{fassung:f.fassung,inhalt:'@mitgebaut los'})
+  const {rows:[s]}=await u.pool.query('SELECT bot,kreis,diskussion,ausloeser FROM mitte.bot_sitzung')
+  assert.deepEqual([s.kreis,s.diskussion,s.ausloeser],[null,f.id,'1'])
+  await botAntwort(u.pool,s.bot,s,'Eins')
+  await u.pool.query('UPDATE mitte.stand SET version=version+1')
+  const danach=await kim.api('discussions/'+f.id)
+  assert.deepEqual(danach.beitraege.map(b=>[b.person,b.bot]),[['Lea',undefined],['mitgebaut',true]])
+  assert.deepEqual(danach.bots,['mitgebaut'])
 })

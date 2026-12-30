@@ -401,6 +401,7 @@ function fragenEditor() {
       :{bezeichnung:'Hintergrund der Frage (optional)'}})}
     ${vorstellung || frage?'':umfragen.editor(f,false,zentral)}
     ${vorstellung || frage?'':'<small class="leise" data-diskussionspost role="status"></small>'}
+    ${frage?'':`<small class="bothinweis" role="status">${text(gemeinsam.bothinweis((f.titel??'')+'\n'+(f.grund??''),[],true))}</small>`}
     <div class="entwurfsfehler" role="alert" hidden></div>
     <div class="aktionen">
       <input type="file" accept=".json,application/json" hidden aria-label="Gesicherten Entwurf auswählen" data-entwurf>
@@ -418,6 +419,7 @@ function frageVerbinden(form,entwurf) {
     post.textContent=diskussionspost(form.elements.projekt.value)
   }
   empfaengerAnzeigen()
+  if (!frage) form.addEventListener('input',()=>gemeinsam.bothinweisZeigen(form,form.elements.titel.value+'\n'+form.elements.grund.value))
   form.elements.projekt?.addEventListener('change',empfaengerAnzeigen)
   const auswahl=form.querySelector('[data-entwurf]')
   const alt=frage

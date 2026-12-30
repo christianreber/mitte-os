@@ -1,8 +1,8 @@
-// Bot im Gespräch mit einem nachgebauten Devin-Dienst. Mit MITTE_BILDER=<Ordner> entstehen die Bilder der Dokumentation.
+// Bot in Gespräch und Diskussion mit einem nachgebauten Devin-Dienst. Mit MITTE_BILDER=<Ordner> entstehen die Bilder der Dokumentation.
 import {pruefumgebung} from './pruefumgebung.mjs'
 import {devinNachbau} from './devin-nachbau.mjs'
 import {beiAnmeldung,fassung} from '../apps/staging/teilnahme.mjs'
-import {botregister,botsAnlegen} from '../apps/staging/bots.mjs'
+import {botAntwort,botregister,botsAnlegen} from '../apps/staging/bots.mjs'
 import {botdienst} from '../apps/staging/botdienst.mjs'
 import {chromium} from 'playwright-core'
 import {randomUUID} from 'node:crypto'
@@ -55,7 +55,7 @@ try {
   await bild(kim,'bot-mitgliederliste')
   await zeile.locator('a.profilverweis').click()
   await kim.locator('h1 .botmarke').waitFor()
-  await kim.getByText(/Andere Gespräche bleiben privat/).waitFor()
+  await kim.getByText(/Andere Gespräche und Diskussionen gehören nicht dazu/).waitFor()
   assert.equal(await kim.locator('[data-aktion=anrufen]').count(),0)
   await bild(kim,'bot-profil')
 
@@ -113,9 +113,117 @@ try {
   assert.match(await kim.locator('#direktnachricht').evaluate(f=>f.elements.inhalt.value),/Mein Entwurf/)
   assert.equal(await kim.locator('.nachricht').count(),6)
   await bild(kim,'bot-gespraech')
+  // Erst eine angezeigte Antwort gilt als gelesen.
+  await max.locator('.nachricht').getByText('beginnt jetzt überall am Montag').waitFor()
+  await max.waitForFunction(()=>!offen && !schreibt && !gemeinsam.ungelesen())
   await max.goto(u.ort+'/os/nachrichten')
   await max.locator('.gespraech').waitFor()
   await max.waitForFunction(()=>!document.querySelector('.gespraech .ungelesen'))
+
+  // Diskussion: Erwähnung mit der Tastatur, Hinweis für alle Mitglieder, Antwort und Folgebeitrag
+  await max.goto(u.ort+'/os/')
+  await max.waitForFunction(()=>fragen && version)
+  const id=await max.evaluate(()=>{
+    const f={id:crypto.randomUUID(),titel:'Kalender beginnt am falschen Tag',grund:'In der Wochenansicht steht der Sonntag vorn. Das verwirrt bei der Planung.',
+      projekt:'',entwurf:'',person:profil().name,zeit:Date.now(),beitraege:[],verlauf:[]}
+    fragen.push(f)
+    sichern()
+    return f.id
+  })
+  await kim.waitForFunction(id=>fragen?.some(f=>f.id===id),id)
+  await kim.goto(u.ort+'/os/frage/'+id)
+  const eingabe=p=>p.locator('#beitrag [contenteditable=true], #beitrag textarea').locator('visible=true').first()
+  await eingabe(kim).click()
+  assert.equal(await kim.locator('#beitrag .bothinweis').innerText(),'')
+  await kim.keyboard.type('@mitge')
+  await vorschlag.locator('.botmarke').waitFor()
+  await bild(kim,'bot-diskussion-erwaehnung')
+  await kim.keyboard.press('Enter')
+  await kim.keyboard.type('kannst du das bitte ändern?')
+  await kim.locator('#beitrag .bothinweis').getByText(/ganze Diskussion.*Devin.*alle Mitglieder/).waitFor()
+  await bild(kim,'bot-diskussion-hinweis')
+  await kim.click('#beitrag [type=submit]')
+  const stand=kim.locator('#beitrag .botleiste')
+  await stand.getByText('Arbeitet …').waitFor()
+  const beitraegeVon=p=>p.locator('.austausch')
+  await beitraegeVon(kim).getByText('Ich arbeite daran').waitFor()
+  await beitraegeVon(kim).locator('.botmarke').first().waitFor()
+  assert.equal(await kim.locator('#beitrag .bothinweis').innerText(),'')
+  assert.match(devin.letzte().prompt,/Titel: Kalender beginnt am falschen Tag/)
+  assert.doesNotMatch(devin.letzte().prompt,/Pull Request #42|fest auf Sonntag/)
+
+  // Der Entwurf übersteht die Antwort. Max sieht Stand und Link ohne eigenes Zutun.
+  await eingabe(kim).click()
+  await kim.keyboard.type('Mein Diskussionsentwurf')
+  await max.goto(u.ort+'/os/frage/'+id)
+  await max.locator('#beitrag .botleiste').getByText('Devin-Sitzung').waitFor()
+  devin.antworten('Die Woche beginnt fest am Sonntag. Soll der Montag für alle gelten oder einstellbar sein?',{detail:'waiting_for_user'})
+  await stand.getByText('Wartet auf eure Antwort').waitFor()
+  await beitraegeVon(max).getByText('Soll der Montag für alle gelten').waitFor()
+  assert.match(await kim.locator('#beitrag').evaluate(f=>f.elements.inhalt.value),/Mein Diskussionsentwurf/)
+
+  // Schreibt der Bot, während Max sendet, bleiben beide Beiträge erhalten und Max sendet genau einmal.
+  devin.letzte().detail='working'
+  let gekreuzt=false
+  await max.route('**/api/stand',async r=>{
+    if (r.request().method()==='PUT' && !gekreuzt) {
+      gekreuzt=true
+      const db=await u.pool.connect()
+      try {
+        await db.query('BEGIN')
+        await db.query('SELECT version FROM mitte.stand FOR UPDATE')
+        await botAntwort(db,bot.id,{diskussion:id},'Ich sehe mir schon die Einstellungen an.')
+        await db.query('UPDATE mitte.stand SET version=version+1')
+        await db.query('COMMIT')
+      } finally { db.release() }
+    }
+    await r.continue()
+  })
+  await eingabe(max).click()
+  await max.keyboard.type('Für alle, bitte.')
+  await max.click('#beitrag [type=submit]')
+  await beitraegeVon(kim).getByText('Für alle, bitte.').waitFor()
+  await max.unroute('**/api/stand')
+  assert.ok(gekreuzt)
+  assert.deepEqual(fehler.splice(0).map(f=>f.replace(/ .*/,'')),['409'],'Der Konflikt löst sich ohne Zutun')
+  assert.equal(await max.locator('#speicherhinweis').isHidden(),true)
+  for (let i=0;i<40 && !/Für alle, bitte/.test(devin.gesendet().at(-1));i++) await kim.waitForTimeout(100)
+  assert.match(devin.gesendet().at(-1),/^Neue Beiträge aus der Diskussion:[^]*Max Beispiel:\nFür alle, bitte\.$/)
+  devin.antworten('Erledigt. Der Kalender beginnt jetzt für alle am Montag.\n\n[Pull Request #43](https://github.com/beispiel/kalender/pull/43)',
+    {detail:'finished',pr:'https://github.com/beispiel/kalender/pull/43'})
+  await stand.getByText('Fertig').waitFor()
+  assert.equal(await stand.getByText('Pull Request').getAttribute('href'),'https://github.com/beispiel/kalender/pull/43')
+  assert.equal((await u.pool.query("SELECT jsonb_array_length(inhalt->'beitraege') AS n FROM mitte.eintrag WHERE id=$1",[id])).rows[0].n,6)
+  await kim.setViewportSize({width:1280,height:1150})
+  await kim.locator('.austausch').evaluate(e=>e.scrollIntoView({block:'start'}))
+  await bild(kim,'bot-diskussion')
+  await kim.setViewportSize({width:375,height:720})
+  await passtInsFenster(kim)
+  await bild(kim,'bot-diskussion-schmal')
+  await kim.setViewportSize({width:1280,height:860})
+  await kim.goto(u.ort+'/os/fragen')
+  await kim.getByText('Antwort von mitgebaut').first().waitFor()
+  await kim.locator('.botmarke').first().waitFor()
+  await bild(kim,'bot-diskussionsliste')
+
+  // Auch der Startbeitrag einer neuen Diskussion nennt die Weitergabe vor dem Senden.
+  await max.goto(u.ort+'/os/fragen')
+  await max.getByRole('button',{name:'Neue Frage'}).click()
+  await max.fill('[name=titel]','@mitgebaut Suche verbessern')
+  await max.locator('.bothinweis').getByText(/ganze Diskussion/).waitFor()
+  await max.fill('[name=titel]','')
+  await max.waitForFunction(()=>!document.querySelector('.bothinweis').textContent)
+
+  // stopp im Browser: Der Hinweis erscheint ohne Konflikt, die Leiste endet.
+  await max.goto(u.ort+'/os/frage/'+id)
+  await eingabe(max).click()
+  await max.keyboard.type('@mitgebaut stopp')
+  await max.keyboard.press('Escape')
+  await max.click('#beitrag [type=submit]')
+  await beitraegeVon(max).getByText('Ich lese hier nicht mehr mit').waitFor()
+  await max.locator('#beitrag .botleiste[data-status=beendet]').waitFor()
+  await max.goto(u.ort+'/os/')
+  await kim.goto(u.ort+gespraech)
 
   // Schmal, Profilvorschau und Empfängersuche
   await kim.setViewportSize({width:375,height:720})
@@ -145,7 +253,7 @@ try {
   await kim.locator('.nachricht',{hasText:'fest auf Sonntag'}).locator('.botmarke').waitFor()
   assert.ok(bot.id)
   assert.deepEqual(fehler,[])
-  console.log('Bot erwähnen, Antwort, Rückfrage, Weiterarbeit, Lesestand und Verwaltung in Chrome geprüft.')
+  console.log('Bot in Nachrichten und Diskussionen erwähnen, Antwort, Rückfrage, Weiterarbeit, Lesestand und Verwaltung in Chrome geprüft.')
 } catch (e) {
   console.error('Seitenfehler',fehler)
   for (const k of browser.contexts()) for (const p of k.pages()) if (process.env.MITTE_FEHLERBILD) await p.screenshot({path:join(process.env.MITTE_FEHLERBILD,'fehler-'+randomUUID().slice(0,4)+'.png')})

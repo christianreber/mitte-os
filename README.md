@@ -97,7 +97,7 @@ flowchart TD
     ses -->|Kalenderantworten| post["Amazon S3 und AWS Lambda"]
     post -->|Geprüfte Antwort| os
     os <-->|PDF, Video und Markdown prüfen| scan["Amazon S3 und GuardDuty"]
-    os <-. "Gespräche mit Bot, falls eingerichtet" .-> devin["Devin"]
+    os <-. "Gespräche und Diskussionen mit Bot, falls eingerichtet" .-> devin["Devin"]
     os -->|Tagesstand| kopie["Amazon S3 · Sicherung"]
     video -. "Aufnahme, falls eingerichtet" .-> mitschnitt["Amazon S3 · Aufnahmen"]
     mitschnitt -.-> os
@@ -113,7 +113,7 @@ Die S3-Speicher für eingehende Kalenderpost, Prüfkopien, Tagesstände und Aufn
 | [MITTE OS auf Render](apps/staging/dienst.mjs) | Je ein Node.js-Dienst in Frankfurt liefert die [Weboberfläche](apps/web/) aus und prüft Sitzungen und Zugriffsrechte für den Hauptbetrieb und Staging. Die Online-Anzeige zeigt die in den letzten fünf Minuten aktiven Mitglieder. Der letzte Aktivitätszeitpunkt bleibt vorübergehend im Arbeitsspeicher. |
 | [Supabase](apps/staging/supabase.mjs) | Supabase verwaltet die Anmeldung. PostgreSQL speichert die [Einträge und ihre Fassungen](apps/staging/schema.sql), darunter Beiträge mit ihren Umfragen und private Termine mit den Antworten. Bilder, Videos und PDFs liegen im privaten Dateispeicher. |
 | [KI-Apps über MCP](apps/mcp/) | Der MCP-Server läuft auf dem eigenen Gerät oder im Webdienst. Jede Webverbindung ist einzeln widerrufbar. Für Umfragen und die Bearbeitung von Bewerbungen gelten [eigene Freigaben](apps/mcp/README.md#bewerbungen). Nur die Verwaltung kann Bewerbungsnachrichten vorbereiten lassen und persönlich zum Versand bestätigen. Beide MCP-Zugänge lassen private Termine, Raumchat und Online-Liste außen vor. |
-| [Bots](dokumentation/bots.md) | Noch nicht freigegeben. `@mitgebaut` bearbeitet Aufträge aus Gesprächen mit Devin. Erst eine Erwähnung oder direkte Nachricht gibt das jeweilige Gespräch weiter. Ohne Zugang zu Devin bleibt der Bot ausgeschaltet. |
+| [Bots](dokumentation/bots.md) | Noch nicht freigegeben. `@mitgebaut` bearbeitet Aufträge aus Nachrichten und Diskussionen mit Devin. Erst eine Erwähnung oder direkte Nachricht gibt das jeweilige Gespräch oder die Diskussion weiter. Ohne Zugang zu Devin bleibt der Bot ausgeschaltet. |
 | [MITTE Video](dokumentation/staging.md#termine-und-video-im-testbetrieb) | MITTE OS prüft Einladung, Einlass oder die Beteiligung an einem direkten Anruf. Browser und Desktop-App übertragen Ton, Bild, Bildschirmfreigaben und Raumchat über LiveKit Cloud. MITTE OS speichert den Raumchat nicht als Unterhaltung. Verbindungen können über Server außerhalb der EU laufen. |
 | [Aufnahmen](dokumentation/staging.md#aufnahmen-von-terminen) | Bei aktivierter Aufnahmefunktion schreibt LiveKit die Aufnahme in einen eigenen S3-Speicher in Frankfurt. MITTE OS prüft Zustimmung und Einladung, liefert das Video zur Wiedergabe oder zum Download und speichert es bis zur Löschung. Beide MCP-Zugänge und die Datensicherung lassen Aufnahmen außen vor. |
 | [Kalenderpost](dokumentation/staging.md#kalenderantworten-vor-der-freigabe-prüfen) | [Amazon SES](apps/api/versand.mjs) verschickt Bestätigungscodes, Benachrichtigungen und Einladungen und nimmt Kalenderantworten entgegen. In Frankfurt legt SES die eingehende Nachricht vorübergehend in S3 ab. AWS Lambda prüft sie und leitet die Antwort an den zuständigen Dienst weiter. Die Nachricht ist nach einem Tag zur Löschung vorgesehen. |

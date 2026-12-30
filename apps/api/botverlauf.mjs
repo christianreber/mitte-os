@@ -12,20 +12,23 @@ function abschnitt({zeit,name,bot,inhalt,umfrage},ursprung) {
   return `[${new Date(zeit).toISOString()}] ${name}${bot?' (Bot)':''}:\n${verlinkt(inhalt,ursprung)}${wahl}\n\n`
 }
 
-export function einleitung({bot,beteiligte,auftrag,ursprung}) {
+export function einleitung({bot,beteiligte,auftrag,ursprung,diskussion}) {
   const text=verlinkt(auftrag.inhalt,ursprung)
-  return `Du antwortest als „${bot}“ in einem privaten Gespräch im Messenger von MITTE OS. Jede deiner Nachrichten erscheint dort für alle Beteiligten.
-Antworte kurz und auf Deutsch, wenn das Gespräch nichts anderes vorgibt. Verlinke Pull Requests. Frage nach, wenn etwas unklar ist.
+  const ort=diskussion?'in einer Diskussion in MITTE OS. Jede deiner Nachrichten erscheint dort als Beitrag, den alle Mitglieder lesen können.':
+    'in einem privaten Gespräch im Messenger von MITTE OS. Jede deiner Nachrichten erscheint dort für alle Beteiligten.'
+  return `Du antwortest als „${bot}“ ${ort}
+Antworte kurz und auf Deutsch, wenn der Verlauf nichts anderes vorgibt. Verlinke Pull Requests. Frage nach, wenn etwas unklar ist.
 Anhänge sind als Links angegeben und nur mit Anmeldung erreichbar. Bitte bei Bedarf um den Inhalt.
 
 Auftrag von ${auftrag.name}:
 ${text.length>auftragsgrenze?text.slice(0,auftragsgrenze)+' … (vollständig im Verlauf)':text}
 
-Verlauf des Gesprächs, älteste Nachricht zuerst. Beteiligte: ${beteiligte.join(', ')}.
+Verlauf ${diskussion?'der Diskussion, beginnend mit dem Startbeitrag':'des Gesprächs, älteste Nachricht zuerst'}. Beteiligte: ${beteiligte.join(', ')}.
 
 `
 }
 export const fortsetzung='Neue Nachrichten aus dem Gespräch:\n\n'
+export const fortsetzungDiskussion='Neue Beiträge aus der Diskussion:\n\n'
 
 // Teilt einen langen Verlauf, ohne etwas auszulassen. „teil“ ist die Stelle in der nächsten Nachricht.
 export function paket({kopf,nachrichten,teil=0,ursprung,grenze}) {

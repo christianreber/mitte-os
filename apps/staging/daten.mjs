@@ -14,7 +14,7 @@ import { profilPasst } from '../api/profil.mjs'
 import { kontaktErgaenzen } from '../api/kontakt.mjs'
 import { formatPasst, medienart } from '../api/medien.mjs'
 import { benachrichtigungen, betreff } from '../api/benachrichtigungen.mjs'
-import { botsAnstossen, botsitzungenLesen, keinBot } from './bots.mjs'
+import { botsAnstossen, botsInDiskussion, botsitzungenLesen, keinBot } from './bots.mjs'
 import { bereiche, paket, pruefe, validieren } from './regeln.mjs'
 
 export async function transaktion(pool,arbeit) {
@@ -128,7 +128,7 @@ async function datenLesen(db,profil,auswahl) {
   }
   daten.aufgaben.reverse()
   daten.projekte.reverse()
-  return {daten,fassungen,eigeneProjekte}
+  return {daten,fassungen,eigeneProjekte,botnamen:personen.filter(k=>k.bot).map(k=>k.name)}
 }
 
 // Kein kompletter Arbeitsbereich für ein ausgeblendetes Desktop-Fenster.
@@ -157,7 +157,7 @@ export async function laden(pool,profil,seit,versand,nurPost=false,live=false,au
     const {version}=(await db.query('SELECT version FROM mitte.stand')).rows[0]
     if (String(version)===seit) return null
     if (nurPost) return posteingangLesen(db,profil,version)
-    const {daten,fassungen,eigeneProjekte}=await datenLesen(db,profil,auswahl)
+    const {daten,fassungen,eigeneProjekte,botnamen}=await datenLesen(db,profil,auswahl)
     // Direktnachrichten erscheinen in den fünf letzten Meldungen im Konto.
     // Sie verdrängen keinen Eintrag aus dem Posteingang auf der Startseite.
     const {rows}=await db.query(`
@@ -170,6 +170,8 @@ export async function laden(pool,profil,seit,versand,nurPost=false,live=false,au
     const {id,name,mail,verwaltung}=profil
     const {rows:[konto]}=await db.query("SELECT mailvorschau,persoenlich,to_regclass('mitte.meldung') AS bereit FROM mitte.konto WHERE id=$1",[id])
     const schutz={}
+    // Auch Beiträge eines gesperrten Bots bleiben als solche erkennbar.
+    if (botnamen.length) schutz.botnamen=botnamen
     // Links zu Devin bleiben in der Oberfläche. KI-Apps erhalten dafür keine zusätzlichen Rechte.
     if (!profil.freigabe) schutz.botsitzungen=await botsitzungenLesen(db,id)
     if (konto.bereit && !profil.freigabe) {
@@ -340,6 +342,8 @@ async function eintragen(db,profil,aenderung,jetzt,stand,antwort) {
       [profil.id,'Kommentar gelöscht',bereich+'/'+e.id+'?kommentar='+nr])
   }
   if (bereich==='nachrichten' && !alt && !profil.freigabe) await botsAnstossen(db,profil,e,jetzt.konten)
+  // Über eine KI-App startet kein Auftrag. Schließt sie eine Diskussion ab, endet das Mitlesen trotzdem.
+  if (bereich==='fragen' && (!profil.freigabe || e.verlauf.length>(alt?.verlauf.length??0))) await botsInDiskussion(db,profil,e,alt,jetzt.konten)
   antwort.fassungen[key]=fassung+1
 }
 

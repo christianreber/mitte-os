@@ -303,6 +303,33 @@ async function artikelAbgleichen(paket) {
   return true
 }
 
+// Neue Antworten verändern keine früheren. Kreuzen sie sich mit Beiträgen anderer oder eines Bots, folgen sie darauf.
+// Geht nur die Bestätigung verloren, steht der eigene Beitrag schon im Stand. Er wird nicht noch einmal gesendet.
+async function antwortenAbgleichen(paket,versuche) {
+  if (versuche>=5 || paket.aenderungen?.length!==1) return false
+  const {bereich,wert,fassung}=paket.aenderungen[0]
+  if (bereich!=='fragen' || !fassung) return false
+  const key='fragen/'+wert.id
+  const basis=JSON.parse(grundstand.get(key)), anzahl=basis.beitraege.length
+  const nurNeues=f=>JSON.stringify({...f,zeit:0,beitraege:f.beitraege.slice(0,anzahl)})===JSON.stringify({...basis,zeit:0})
+  if (wert.beitraege.length<=anzahl || !nurNeues(wert)) return false
+  const stand=await laden()
+  if (!stand || stand.profil.id!==profil().id || !(stand.fassungen[key]>fassung)) return false
+  const aktuell=stand.daten.fragen.find(f=>f.id===wert.id), lokal=findeFrage(wert.id)
+  if (!aktuell || istAbgeschlossen(aktuell) || !nurNeues(lokal)) return false
+  const fremde=aktuell.beitraege.slice(anzahl), eigene=lokal.beitraege.slice(anzahl)
+  if (eigene.some(b=>fremde.some(f=>f.person===b.person && f.inhalt===b.inhalt))) return false
+  for (const b of eigene) if (b.antwortAuf>anzahl) b.antwortAuf+=fremde.length
+  const zeit=lokal.zeit
+  Object.assign(lokal,structuredClone(aktuell),{zeit})
+  lokal.beitraege.push(...eigene)
+  grundstand.set(key,JSON.stringify(aktuell))
+  fassungen[key]=stand.fassungen[key]
+  // Die eigene Antwort steht jetzt weiter unten. Nur der Verlauf ändert sich, ein neuer Entwurf bleibt.
+  if (frage?.id===wert.id) zeichnen(true)
+  return true
+}
+
 // Auch eine nachträglich korrigierte Antwort behält ihre Position.
 // Nur den eigenen geänderten Wunsch auf den neuen Stand übertragen, nie erneut umschalten.
 async function stimmenAbgleichen(paket,versuche) {
@@ -434,7 +461,7 @@ async function speichern(stimmeZurueck) {
         },'Neu laden')
         return
       }
-      if (antwort.status===409 && ((!versuche && await artikelAbgleichen(paket)) || await stimmenAbgleichen(paket,versuche))) {
+      if (antwort.status===409 && ((!versuche && await artikelAbgleichen(paket)) || await antwortenAbgleichen(paket,versuche) || await stimmenAbgleichen(paket,versuche))) {
         versuche++
         offen=true
         continue

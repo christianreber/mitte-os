@@ -21,14 +21,17 @@ CREATE TRIGGER bot_ohne_anmeldung BEFORE INSERT OR UPDATE ON mitte.einmal
 CREATE TRIGGER bot_ohne_anmeldung BEFORE INSERT OR UPDATE ON mitte.passkey
   FOR EACH ROW EXECUTE FUNCTION mitte.bot_ohne_anmeldung();
 
--- Ein Gespräch gehört genau einem Personenkreis. „kreis“ enthält alle Konten sortiert,
--- den Bot nur, wenn er selbst Mitglied des Gesprächs ist.
+-- Ein Vorgang gehört zu genau einem privaten Gespräch oder zu einer Diskussion. „kreis“ enthält alle
+-- Konten des Gesprächs sortiert, den Bot nur, wenn er selbst Mitglied ist. Diskussionen lesen alle
+-- Mitglieder. Sie haben deshalb keinen Kreis, sondern nennen den Eintrag im Bereich „fragen“.
 CREATE TABLE mitte.bot_sitzung (
   id uuid PRIMARY KEY,
   bot integer NOT NULL REFERENCES mitte.konto(id) ON DELETE CASCADE,
-  kreis integer[] NOT NULL CHECK (cardinality(kreis)>1),
+  kreis integer[] CHECK (cardinality(kreis)>1),
+  diskussion uuid,
   ausgeloest integer NOT NULL REFERENCES mitte.konto(id) ON DELETE CASCADE,
-  ausloeser uuid NOT NULL,
+  -- Kennung der Nachricht. In Diskussionen die Nummer des Beitrags, 0 für den Startbeitrag.
+  ausloeser text NOT NULL,
   aktiv boolean NOT NULL DEFAULT true,
   status text NOT NULL DEFAULT 'wartet'
     CHECK (status IN ('wartet','arbeitet','rueckfrage','pausiert','fertig','fehler','beendet')),
@@ -39,6 +42,7 @@ CREATE TABLE mitte.bot_sitzung (
   last_event_id text,
   lesezeichen text,
   -- Bis zu welcher Nachricht der Verlauf übertragen ist, bei langen Texten auch wie weit.
+  -- In Diskussionen zählt die Position, 1 für den Startbeitrag.
   gesendet bigint NOT NULL DEFAULT 0,
   gesendet_teil integer NOT NULL DEFAULT 0,
   gesendet_am timestamptz,
@@ -55,9 +59,11 @@ CREATE TABLE mitte.bot_sitzung (
   sperre uuid,
   gesperrt_bis timestamptz,
   angelegt timestamptz NOT NULL DEFAULT now(),
-  geaendert timestamptz NOT NULL DEFAULT now()
+  geaendert timestamptz NOT NULL DEFAULT now(),
+  CHECK ((kreis IS NULL)<>(diskussion IS NULL))
 );
 CREATE UNIQUE INDEX bot_sitzung_gespraech ON mitte.bot_sitzung(bot,kreis) WHERE aktiv;
+CREATE UNIQUE INDEX bot_sitzung_diskussion ON mitte.bot_sitzung(bot,diskussion) WHERE aktiv;
 CREATE INDEX bot_sitzung_faellig ON mitte.bot_sitzung(naechste) WHERE naechste IS NOT NULL;
 CREATE INDEX bot_sitzung_kreis ON mitte.bot_sitzung USING gin(kreis);
 

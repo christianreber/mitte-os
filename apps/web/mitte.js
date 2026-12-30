@@ -47,11 +47,12 @@ function mitgliedsbild(name,foto) {
   return `<span class="person" aria-hidden="true" data-profil="${person?.[0] || ''}">${text(initialen || '?')}</span>`
 }
 const botzeichen='<span class="botmarke">Bot</span>'
-const botmarke=name=>mitgliedskonto(name)?.bot?botzeichen:''
+// Auch frühere Beiträge eines gesperrten Bots behalten ihr Zeichen.
+const botmarke=name=>mitgliedskonto(name)?.bot || profil().botnamen?.includes(name)?botzeichen:''
 // Ein gemeinsames Linkziel für Bild und Name, auch bei der Tastaturnavigation.
 function profilverweis(name,beschriftung=text(name),person=mitgliedskonto(name)) {
   const konto=person?.konto
-  const inhalt=mitgliedsbild(name,person?.foto)+'<span class="anzeigename">'+beschriftung+'</span>'+(person?.bot?botzeichen:'')
+  const inhalt=mitgliedsbild(name,person?.foto)+'<span class="anzeigename">'+beschriftung+'</span>'+botmarke(name)
   return konto?`<a class="profilverweis" href="/os/mitglieder/${text(konto)}">${inhalt}</a>`
     :`<span class="profilverweis">${inhalt}</span>`
 }
@@ -99,7 +100,7 @@ function fragenliste(liste,leer='Keine offenen Fragen',thema='') {
     const neu=neueAntworten(f,ungelesen)
     const zeit=fertig?f.verlauf.at(-1).zeit:beitragszeit(f)
     const aktivitaet=fertig?(beschluss(f)?'Mit Entscheidung':'Abgeschlossen'):
-      letzte?'Antwort von '+text(wer):'Von '+text(wer)+(f.vorstellung?'':' '+punkt+' Noch keine Antwort')
+      letzte?'Antwort von '+text(wer)+botmarke(wer):'Von '+text(wer)+(f.vorstellung?'':' '+punkt+' Noch keine Antwort')
     const ziel=ausListe('frage/'+f.id+themenpfad(thema))
     const sprung=ungelesen<0?'':(ziel.includes('?')?'&amp;':'?')+'kommentar='+(ungelesen+1)
     return `<div class="fragenzeile"><a data-leseziel="frage-${text(f.id)}" class="reihe${ungelesen<0?'':' ungelesen'}" href="/os/${ziel}${sprung}">
@@ -306,7 +307,7 @@ function antwortVorschau(nummer) {
   const original=frage.beitraege[nummer-1]
   if (!original) return ''
   return `<div class="zitat">
-    <div><strong>${original.geloescht?'Antwort':'Antwort an '+text(original.person)}</strong><span>${zitatText(original)}</span></div>
+    <div><strong>${original.geloescht?'Antwort':'Antwort an '+text(original.person)+botmarke(original.person)}</strong><span>${zitatText(original)}</span></div>
     <button type="button" data-aktion="antwort-entfernen" aria-label="Antwortbezug entfernen" title="Antwortbezug entfernen">${icon('schliessen',15)}</button>
   </div>`
 }
@@ -328,7 +329,7 @@ function diskussionsverlauf(eintraege,diskussion=false,geschlossen=false) {
   function zitat(nummer,von) {
     if (!zitate.has(nummer)) {
       const original=eintraege[nummer-1]
-      zitate.set(nummer,`<div>${original.geloescht?'':`<strong>${text(original.person)}</strong>`}<span>${zitatText(original)}</span></div>`)
+      zitate.set(nummer,`<div>${original.geloescht?'':`<strong>${text(original.person)}${botmarke(original.person)}</strong>`}<span>${zitatText(original)}</span></div>`)
     }
     const ziel=text(pfad)+(pfad.includes('?')?'&amp;':'?')+'kommentar='+nummer
     return `<a class="zitat" data-antwort="${von}" href="/os/${ziel}" title="Zum ursprünglichen Beitrag">
@@ -377,7 +378,8 @@ function diskussionsverlauf(eintraege,diskussion=false,geschlossen=false) {
     <h2>${diskussion?'Diskussion':ticket?'Antworten':'Kommentare'}${anzahl?`<span>${anzahl}</span>`:''}</h2>
     ${zeilen}
     ${ticket?'':termine.verlauf(seite,id)}
-    ${geschlossen?'':`<form id="${typ}">${diskussion?`<div class="antwortziel" aria-live="polite">${antwortVorschau(antwortAuf)}</div>`:''}${beitraege.editor({...feld,senden})}</form>`}
+    ${geschlossen?'':`<form id="${typ}">${diskussion?`<div class="antwortziel" aria-live="polite">${antwortVorschau(antwortAuf)}</div><div class="botbereich">${gemeinsam.diskussionsbots(id)}</div>`:''}${beitraege.editor({...feld,senden})}${
+      diskussion?`<small class="bothinweis" role="status">${text(gemeinsam.bothinweis(wert,[],true))}</small>`:''}</form>`}
   </section>`
 }
 function frageUmschalten() {
@@ -473,9 +475,10 @@ function diskussionAbgleichen(html) {
   }
   davorErsetzen(feld.parentNode,neu.parentNode)
   davorErsetzen(feld,neu)
-  const ziel=feld.querySelector('.antwortziel')
-  const vorschau=neu.querySelector('.antwortziel')
-  if (!ziel.isEqualNode(vorschau)) ziel.replaceWith(vorschau)
+  for (const teil of ['.antwortziel','.botbereich','.bothinweis']) {
+    const ziel=feld.querySelector(teil), stand=neu.querySelector(teil)
+    if (!ziel.isEqualNode(stand)) ziel.replaceWith(stand)
+  }
   return true
 }
 function zeichnen(abgleich=false) {
@@ -631,6 +634,7 @@ document.addEventListener('input',e=>{
     const schluessel=notizSchluessel()
     notizen.set(schluessel,{...notizen.get(schluessel),wert:e.target.value})
     e.target.form.querySelector('[type=submit]').disabled=!e.target.value.trim() && !umfrageanhaenge.holen(e.target.form)
+    if (seite==='frage') gemeinsam.bothinweisZeigen(e.target.form,e.target.value)
   }
 })
 document.addEventListener('change',e=>{

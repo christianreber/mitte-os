@@ -7,6 +7,7 @@ import {devinNachbau} from './devin-nachbau.mjs'
 import {beiAnmeldung,fassung} from '../apps/staging/teilnahme.mjs'
 import {botregister,botsAnlegen} from '../apps/staging/bots.mjs'
 import {botdienst} from '../apps/staging/botdienst.mjs'
+import loeschungen from '../apps/web/geloescht.js'
 import {kontoloeschung} from '../apps/staging/kontoloeschung.mjs'
 import {laden,speichern} from '../apps/staging/daten.mjs'
 import {sichern,wiederherstellen} from '../apps/staging/sicherung.mjs'
@@ -45,7 +46,24 @@ async function umgebung(t,{nachbau,env,optionen}={}) {
   const vorgaenge=async()=>(await u.pool.query('SELECT * FROM mitte.bot_sitzung ORDER BY angelegt')).rows
   const faellig=()=>u.pool.query("UPDATE mitte.bot_sitzung SET naechste=now() WHERE naechste IS NOT NULL")
   const runden=async n=>{ for (let i=0;i<n;i++) await u.bots.pruefen() }
-  return {...u,devin,kim,max,lea,bot,person,schreiben,nachrichten,antworten,vorgaenge,faellig,runden}
+  const frage=async(p,id)=>{
+    const stand=await laden(u.pool,p.profil,null,u.versand)
+    return {f:stand.daten.fragen.find(f=>f.id===id),fassung:stand.fassungen['fragen/'+id],profil:stand.profil}
+  }
+  const fragen=(p,wert,fassung,mehr={})=>speichern(u.pool,{...p.profil,...mehr},{aenderungen:[{bereich:'fragen',fassung,wert}],bilder:[]},u.speicher,u.versand)
+  async function diskutieren(p,titel,grund='',mehr={}) {
+    const id=randomUUID()
+    await fragen(p,{id,titel,grund,projekt:'',entwurf:'',person:p.name,zeit:Date.now(),beitraege:[],verlauf:[],...mehr},0)
+    return id
+  }
+  async function kommentieren(p,id,inhalt,mehr={}) {
+    const {f,fassung}=await frage(p,id)
+    const zeit=f.zeit=Date.now()
+    f.beitraege.push({person:p.name,inhalt,zeit,anzahl:0,zustimmung:[],...mehr})
+    return fragen(p,f,fassung)
+  }
+  const botbeitraege=async(p,id)=>(await frage(p,id)).f.beitraege.filter(b=>b.person===bot.name).map(b=>b.inhalt)
+  return {...u,devin,kim,max,lea,bot,person,frage,fragen,diskutieren,kommentieren,botbeitraege,schreiben,nachrichten,antworten,vorgaenge,faellig,runden}
 }
 
 for (const [name,nachbau] of [['v3',{}],['v1',{schluessel:'apk_test'}]]) {
@@ -364,4 +382,148 @@ test('Der Dienst mit eingeschränkten Datenbankrechten kann Bots vollständig be
     await db.query('ROLLBACK')
     db.release()
   }
+})
+
+test('Diskussion: Erwähnung, ganzer Verlauf, Antwort, Folgebeitrag und stopp',async t=>{
+  const u=await umgebung(t),{kim,max,lea,bot,devin}=u
+  const andere=await u.diskutieren(lea,'Fremdes Thema','Gehört nicht dazu')
+  await u.schreiben(kim,'Max','Privat zwischen Kim und Max')
+  const id=await u.diskutieren(kim,'Wochentag im Kalender','Er beginnt am Sonntag. ![Bild](bild:0123456789abcdef)',
+    {umfrage:{optionen:['Montag','Sonntag'],mehrfach:false,ohneNamen:false,frist:null}})
+  await u.kommentieren(max,id,'Bei mir auch.')
+  await u.kommentieren(lea,id,'Bitte nicht weitergeben')
+  await u.kommentieren(lea,id,'Verdeckter Beitrag')
+  const loeschen=await u.frage(lea,id)
+  loeschen.f.beitraege[1]=loeschungen.leeren(loeschen.f.beitraege[1])
+  await u.fragen(lea,loeschen.f,loeschen.fassung)
+  await u.pool.query(`INSERT INTO mitte.meldung(id,bereich,eintrag,nr,grund,stand,verdeckt,abdruck,original)
+    VALUES($1,'fragen',$2,3,'Test','offen',true,'x','{}')`,[randomUUID(),id])
+  assert.equal(await u.bots.pruefen(),0,'Ohne Erwähnung geschieht nichts')
+  await u.kommentieren(max,id,`[@mitgebaut](/os/mitglieder/${bot.id}) bitte beheben`,{antwortAuf:1})
+  await u.runden(1)
+  const [text]=devin.gesendet()
+  assert.match(text,/in einer Diskussion.*alle Mitglieder lesen/)
+  assert.match(text,/Auftrag von Max:/)
+  assert.match(text,/Kim:\nTitel: Wochentag im Kalender\n\nEr beginnt am Sonntag\. !\[Bild\]\(https:\/\/mitte\.de\/api\/bilder\/0123456789abcdef\)\nUmfrage mit den Antworten: Montag · Sonntag/)
+  assert.match(text,/\[\d{4}-\d\d-\d\dT[^\]]+\] Max:\nBei mir auch\./)
+  assert.doesNotMatch(text,/Fremdes|Gehört nicht|Privat|nicht weitergeben|Verdeckter|@example\.org/)
+  const [s]=await u.vorgaenge()
+  assert.deepEqual([s.diskussion,s.kreis,s.ausloeser,s.status],[id,null,'4','arbeitet'])
+  assert.match((await u.botbeitraege(kim,id))[0],/neuen Beiträge in dieser Diskussion.*stopp/)
+
+  // Alle Mitglieder sehen Stand und Link. Die andere Diskussion und private Gespräche bleiben unberührt.
+  assert.deepEqual((await u.frage(lea,id)).profil.botsitzungen.map(b=>[b.diskussion,b.adresse,b.aktiv]),[[id,devin.letzte().url,true]])
+  devin.antworten('Behoben: https://github.com/beispiel/kalender/pull/7',{id:'e1',detail:'waiting_for_user',pr:'https://github.com/beispiel/kalender/pull/7'})
+  await u.faellig()
+  await u.runden(3)
+  assert.equal((await u.botbeitraege(kim,id)).filter(b=>b.startsWith('Behoben')).length,1)
+  assert.deepEqual((await u.vorgaenge())[0].links,['https://github.com/beispiel/kalender/pull/7'])
+  assert.equal((await u.frage(kim,andere)).f.beitraege.length,0)
+  assert.equal((await u.nachrichten(kim)).length,1)
+
+  // Jeder weitere Beitrag geht in dieselbe Sitzung, ohne die eigenen Antworten des Bots.
+  await u.kommentieren(lea,id,'Gilt das auch für den Export?')
+  await u.kommentieren(lea,andere,'Hier liest niemand mit')
+  await u.runden(1)
+  assert.equal(devin.sitzungen.size,1)
+  assert.match(devin.gesendet().at(-1),/^Neue Beiträge aus der Diskussion:\n\n\[[^\]]+\] Lea:\nGilt das auch für den Export\?$/)
+
+  // Eine Stimme und eine Korrektur beauftragen niemanden.
+  const vorher=devin.gesendet().length
+  const {f,fassung}=await u.frage(max,id)
+  Object.assign(f.beitraege[0],{inhalt:'Bei mir auch, seit gestern.',bearbeitet:true})
+  await u.fragen(max,f,fassung)
+  await u.faellig()
+  await u.runden(1)
+  assert.equal(devin.gesendet().length,vorher)
+
+  // Die Antwort auf „stopp“ entsteht in derselben Transaktion und bringt keine Fassung durcheinander.
+  const r=await u.kommentieren(max,id,'@mitgebaut stopp')
+  const danach=await u.frage(max,id)
+  assert.equal(danach.fassung,r.fassungen['fragen/'+id]+1)
+  assert.match(danach.f.beitraege.at(-1).inhalt,/lese hier nicht mehr mit/)
+  await u.runden(1)
+  assert.ok(devin.letzte().archiviert)
+  await u.kommentieren(kim,id,'Unter uns weiter')
+  await u.runden(1)
+  assert.equal(devin.gesendet().length,vorher)
+  // Eine neue Erwähnung beginnt neu und bringt den ganzen Verlauf mit.
+  await u.kommentieren(kim,id,'@mitgebaut noch einmal')
+  await u.runden(1)
+  assert.equal(devin.sitzungen.size,2)
+  assert.match(devin.gesendet().at(-1),/mitgebaut \(Bot\):\nBehoben[^]*Unter uns weiter/)
+})
+
+test('Diskussion: Schon der Startbeitrag beauftragt den Bot, der Abschluss beendet ihn',async t=>{
+  const u=await umgebung(t),{kim,max,devin}=u
+  const id=await u.diskutieren(kim,'@mitgebaut Suche verbessern')
+  await u.runden(1)
+  assert.match(devin.gesendet()[0],/Auftrag von Kim:\nTitel: @mitgebaut Suche verbessern/)
+  // Nach dem Abschluss erscheint auch eine schon fertige Antwort nicht mehr.
+  devin.antworten('Zu spät')
+  const {f,fassung}=await u.frage(kim,id),anzahl=f.beitraege.length
+  f.verlauf.push({person:'Kim',zeit:Date.now(),abgeschlossen:true})
+  await u.fragen(kim,f,fassung)
+  await u.faellig()
+  await u.runden(2)
+  assert.equal((await u.frage(kim,id)).f.beitraege.length,anzahl)
+  assert.deepEqual((await u.vorgaenge()).map(s=>[s.aktiv,s.status]),[[false,'beendet']])
+  assert.ok(devin.letzte().archiviert)
+  // Mehrere Diskussionen haben eigene Sitzungen.
+  const a=await u.diskutieren(max,'Eins','@mitgebaut a'),b=await u.diskutieren(max,'Zwei','@mitgebaut b')
+  await u.runden(1)
+  assert.equal(devin.sitzungen.size,3)
+  assert.notEqual((await u.vorgaenge()).find(s=>s.diskussion===a).devin_session_id,(await u.vorgaenge()).find(s=>s.diskussion===b).devin_session_id)
+})
+
+test('Diskussion: Antworten des Bots erhalten Stimmen, Namen und fremde Beiträge',async t=>{
+  const u=await umgebung(t),{kim,max,lea,devin}=u
+  const id=await u.diskutieren(kim,'Kalender')
+  await u.kommentieren(max,id,'@mitgebaut los')
+  {
+    const {f,fassung}=await u.frage(lea,id)
+    f.zustimmung=['Lea']
+    f.beitraege[0].ablehnung=['Lea']
+    await u.fragen(lea,f,fassung)
+  }
+  await u.pool.query("UPDATE mitte.konto SET name='Maxime' WHERE id=$1",[max.id])
+  await u.runden(1)
+  assert.match(devin.gesendet()[0],/Auftrag von Maxime:/)
+  const {f}=await u.frage(kim,id)
+  assert.deepEqual([f.zustimmung,f.beitraege[0].person,f.beitraege[0].ablehnung,f.beitraege[1].person],[['Lea'],'Maxime',['Lea'],'mitgebaut'])
+  // Wer noch den Stand vor der Antwort hat, überschreibt sie nicht.
+  const alt=await u.frage(kim,id)
+  devin.antworten('Neu',{id:'neu'})
+  await u.faellig()
+  await u.runden(1)
+  alt.f.beitraege.push({person:'Kim',inhalt:'Gleichzeitig',zeit:Date.now(),anzahl:0,zustimmung:[]})
+  await assert.rejects(u.fragen(kim,alt.f,alt.fassung),{status:409})
+  assert.ok((await u.botbeitraege(kim,id)).includes('Neu'))
+  // Niemand schreibt im Namen des Bots.
+  await assert.rejects(u.kommentieren({...kim,name:'mitgebaut'},id,'Gefälscht'),{status:403})
+  // Ein gesperrter Bot schreibt nichts mehr, seine Beiträge bleiben erkennbar.
+  await u.pool.query("UPDATE mitte.konto SET aktiv=false WHERE bot='devin'")
+  devin.antworten('Zu spät')
+  await u.faellig()
+  await u.runden(2)
+  const danach=await u.frage(kim,id)
+  assert.ok(!danach.f.beitraege.some(b=>b.inhalt==='Zu spät'))
+  assert.deepEqual(danach.profil.botnamen,['mitgebaut'])
+  assert.ok(devin.letzte().archiviert)
+})
+
+test('Diskussion: Kontolöschung beendet eigene Aufträge, die Sicherung enthält die Zuordnung',async t=>{
+  const u=await umgebung(t),ziel=await pruefumgebung(t),{kim,max,devin}=u
+  const a=await u.diskutieren(kim,'Von Kim','@mitgebaut los'),b=await u.diskutieren(max,'Von Max','@mitgebaut los')
+  await u.runden(1)
+  await kontoloeschung(u.pool,u.anbieter,u.speicher).loeschen(max.profil)
+  assert.deepEqual((await u.vorgaenge()).map(s=>[s.diskussion,s.aktiv]).sort(),[[a,true],[b,false]].sort())
+  await u.runden(1)
+  assert.equal([...devin.sitzungen.values()].filter(s=>s.archiviert).length,1)
+  const archiv=new Map()
+  assert.equal(await sichern(u.pool,u.speicher,async(name,puffer)=>archiv.set(name.split('/').slice(3).join('/'),puffer)),true)
+  await wiederherstellen(ziel.pool,name=>archiv.get(name),ziel.speicher)
+  const {rows}=await ziel.pool.query('SELECT diskussion,aktiv,kreis FROM mitte.bot_sitzung')
+  assert.deepEqual(rows.map(s=>s.diskussion).sort(),[a,b].sort())
+  assert.ok(rows.every(s=>!s.aktiv && s.kreis===null))
 })

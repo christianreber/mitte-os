@@ -1,7 +1,7 @@
 import {randomUUID} from 'node:crypto'
 import {BotFehler,textgrenze} from '../api/devin.mjs'
-import {einleitung,fortsetzung,paket} from '../api/botverlauf.mjs'
-import {botNachricht} from './bots.mjs'
+import {einleitung,fortsetzung,fortsetzungDiskussion,paket} from '../api/botverlauf.mjs'
+import {abgeschlossen,botAntwort} from './bots.mjs'
 import {transaktion} from './daten.mjs'
 
 const minute=60*1000
@@ -17,14 +17,14 @@ export const wiederholung=(versuch,vorgabe)=>Math.max(vorgabe??0,Math.min(300,5*
 
 const hinweise={
   einrichtung:'Ich bin noch nicht eingerichtet. Es wurde nichts an Devin übertragen. Die Verwaltung kann den Zugang hinterlegen.',
-  zugangFehlt:'Mein Zugang zu Devin fehlt gerade. Neue Nachrichten werden nicht übertragen.',
+  zugangFehlt:'Mein Zugang zu Devin fehlt gerade. Neue Beiträge werden nicht übertragen.',
   zugang:'Devin hat meinen Zugang abgelehnt. Bitte die Verwaltung, den Schlüssel und seine Rechte zu prüfen.',
   abgelehnt:'Devin hat die Anfrage abgelehnt. Erwähne mich noch einmal, um neu zu beginnen.',
   netz:'Devin ist seit mehreren Versuchen nicht erreichbar. Erwähne mich später noch einmal.',
   kontingent:'Das Kontingent bei Devin ist aufgebraucht. Bitte die Verwaltung, es zu prüfen.',
   fehler:'Devin hat die Sitzung mit einem Fehler beendet. Erwähne mich noch einmal, um neu zu beginnen.'
 }
-const beginn=(name,url)=>'Ich arbeite daran. Bis zum Stopp gehen alle Nachrichten in diesem Gespräch an Devin. '+
+const beginn=(name,url,diskussion)=>`Ich arbeite daran. Bis zum Stopp gehen alle ${diskussion?'neuen Beiträge in dieser Diskussion':'Nachrichten in diesem Gespräch'} an Devin. `+
   `Mit „@${name} stopp“ beendest du das.`+(url?`\n\n[Sitzung in Devin öffnen](${url})`:'')
 
 export function botdienst(pool,adapter,{links='https://mitte.de',takt=3000,abstand=abfrageabstand,grenze=textgrenze,schonfrist=minute}={}) {
@@ -40,7 +40,13 @@ export function botdienst(pool,adapter,{links='https://mitte.de',takt=3000,absta
     return rows
   }
 
-  async function alleAktiv(db,s) {
+  // Ein Gespräch braucht alle Beteiligten, eine Diskussion muss noch offen sein.
+  async function erreichbar(db,s) {
+    if (s.diskussion) {
+      const {rows:[f]}=await db.query(`SELECT e.inhalt->'verlauf' AS verlauf FROM mitte.eintrag e JOIN mitte.konto k ON k.id=$2 AND k.aktiv
+        WHERE e.bereich='fragen' AND e.id=$1`,[s.diskussion,s.bot])
+      return !!f && !abgeschlossen(f)
+    }
     const ids=[...new Set([s.bot,...s.kreis])]
     return (await db.query('SELECT 1 FROM mitte.konto WHERE id=ANY($1::int[]) AND aktiv',[ids])).rowCount===ids.length
   }
@@ -59,7 +65,7 @@ export function botdienst(pool,adapter,{links='https://mitte.de',takt=3000,absta
         if (werte.session_url) await db.query('UPDATE mitte.stand SET version=version+1')
         return false
       }
-      const gesperrt=!await alleAktiv(db,s)
+      const gesperrt=!await erreichbar(db,s)
       if (gesperrt) {
         werte={aktiv:false,status:'beendet'}
         beitraege=[]
@@ -68,7 +74,7 @@ export function botdienst(pool,adapter,{links='https://mitte.de',takt=3000,absta
       for (const {id,text} of beitraege) {
         const r=await db.query('INSERT INTO mitte.bot_ereignis(sitzung,ereignis) VALUES($1,$2) ON CONFLICT DO NOTHING',[s.id,id])
         if (!r.rowCount) continue
-        await botNachricht(db,s.bot,s.kreis,text)
+        await botAntwort(db,s.bot,s,text)
         neu++
       }
       const offen=jetzt.anstoss>(werte.bearbeitet??jetzt.bearbeitet)
@@ -90,7 +96,7 @@ export function botdienst(pool,adapter,{links='https://mitte.de',takt=3000,absta
   const beenden=(s,grund,status='fehler')=>festhalten(s,{aktiv:false,status},{beitraege:grund?[{id:'hinweis:'+grund,text:hinweise[grund]}]:[]})
 
   // Der Kreis bestimmt das Gespräch. Antworten als Gast zählen dazu, andere Gespräche nie.
-  async function verlauf(s) {
+  async function gespraech(s) {
     const {rows}=await pool.query(`SELECT e.id,e.erstellt,e.inhalt->>'inhalt' AS inhalt,(e.inhalt->>'zeit')::bigint AS zeit,
         e.umfrage->'vorgabe' AS umfrage,e.autor=$1 AS bot,k.name
       FROM mitte.eintrag e JOIN mitte.konto k ON k.id=e.autor
@@ -100,19 +106,36 @@ export function botdienst(pool,adapter,{links='https://mitte.de',takt=3000,absta
         AND NOT EXISTS (SELECT 1 FROM mitte.meldung m WHERE m.bereich='nachrichten' AND m.eintrag=e.id
           AND (m.stand='entfernt' OR (m.stand='offen' AND m.verdeckt)))
       ORDER BY e.erstellt`,[s.bot,s.kreis,s.gesendet])
-    // Frühere Antworten gehören nur zum Verlauf einer neuen Sitzung. Devin erhält nie seine eigenen Texte zurück.
-    return rows.map(m=>({...m,erstellt:Number(m.erstellt),zeit:Number(m.zeit)})).filter(m=>!m.bot || !s.devin_session_id)
+    return rows.map(m=>({...m,erstellt:Number(m.erstellt),zeit:Number(m.zeit)}))
   }
+
+  // Nur dieser eine Eintrag. Gelöschte und vorläufig gesperrte Beiträge bleiben in MITTE OS.
+  async function diskussion(s) {
+    const {rows:[e]}=await pool.query(`SELECT inhalt,bezuege,umfrage,geloescht,ARRAY(SELECT nr FROM mitte.meldung m WHERE m.bereich='fragen'
+        AND m.eintrag=e.id AND (m.stand='entfernt' OR (m.stand='offen' AND m.verdeckt))) AS gesperrt
+      FROM mitte.eintrag e WHERE bereich='fragen' AND id=$1`,[s.diskussion])
+    const {rows}=await pool.query('SELECT id,name FROM mitte.konto WHERE uid IS NOT NULL')
+    const namen=new Map(rows.map(k=>[k.id,k.name]))
+    const {titel,grund,person,zeit,beitraege}=e.inhalt
+    const weg=new Set([...e.geloescht??[],...e.gesperrt])
+    return [{person,zeit,inhalt:'Titel: '+titel+(grund.trim()?'\n\n'+grund:'')},...beitraege].map((b,nr)=>{
+      const konto=e.bezuege?.[b.person]
+      return {id:String(nr),erstellt:nr+1,zeit:b.zeit,inhalt:b.inhalt,name:namen.get(konto)??b.person,bot:konto===s.bot,
+        umfrage:nr?e.umfrage?.antworten?.[nr]:e.umfrage?.vorgabe}
+    }).filter((b,nr)=>!weg.has(nr) && b.erstellt>Number(s.gesendet))
+  }
+  // Frühere Antworten gehören nur zum Verlauf einer neuen Sitzung. Devin erhält nie seine eigenen Texte zurück.
+  const verlauf=async s=>(await (s.diskussion?diskussion(s):gespraech(s))).filter(m=>!m.bot || !s.devin_session_id)
 
   async function uebertragen(s,a) {
     for (;;) {
-      if (!await alleAktiv(pool,s)) return beenden(s,null,'beendet')
+      if (!await erreichbar(pool,s)) return beenden(s,null,'beendet')
       const nachrichten=await verlauf(s)
       const neu=!s.devin_session_id
       const auftrag=nachrichten.find(m=>m.id===s.ausloeser)
       if (neu && !auftrag) return beenden(s,null,'beendet')
       if (!nachrichten.length) return festhalten(s,{bearbeitet:s.anstoss,versuche:0},{sekunden:abstand(0)})
-      const kopf=neu?einleitung({bot:s.botname,auftrag,ursprung:links,beteiligte:[...new Set(nachrichten.filter(m=>!m.bot).map(m=>m.name))]}):fortsetzung
+      const kopf=neu?einleitung({diskussion:!!s.diskussion,bot:s.botname,auftrag,ursprung:links,beteiligte:[...new Set(nachrichten.filter(m=>!m.bot).map(m=>m.name))]}):s.diskussion?fortsetzungDiskussion:fortsetzung
       const p=paket({kopf,nachrichten,teil:Number(s.gesendet_teil),ursprung:links,grenze})
       const werte={gesendet:p.bis || s.gesendet,gesendet_teil:p.teil,gesendet_am:new Date(),versuche:0,leerlauf:0,status:'arbeitet',
         ...p.fertig && {bearbeitet:s.anstoss}}
@@ -130,7 +153,7 @@ export function botdienst(pool,adapter,{links='https://mitte.de',takt=3000,absta
         }
         const {id,url}=sitzung
         Object.assign(werte,{devin_session_id:id,session_url:url})
-        beitraege.push({id:'hinweis:beginn',text:beginn(s.botname,url)})
+        beitraege.push({id:'hinweis:beginn',text:beginn(s.botname,url,!!s.diskussion)})
       } else await a.onThreadMessage({sitzung:s.devin_session_id,text:p.text})
       Object.assign(s,werte)
       if (!await festhalten(s,{...werte},{beitraege,sekunden:abstand(0),weiter:!p.fertig}) || p.fertig) return
@@ -170,8 +193,8 @@ export function botdienst(pool,adapter,{links='https://mitte.de',takt=3000,absta
   function neuBeginnen(s) {
     return transaktion(pool,async db=>{
       const r=await db.query("UPDATE mitte.bot_sitzung SET aktiv=false,status='beendet',naechste=NULL,sperre=NULL,gesperrt_bis=NULL WHERE id=$1 AND sperre=$2 AND aktiv RETURNING ausgeloest,ausloeser",[s.id,s.sperre])
-      if (r.rowCount) await db.query('INSERT INTO mitte.bot_sitzung(id,bot,kreis,ausgeloest,ausloeser) VALUES($1,$2,$3,$4,$5)',
-        [randomUUID(),s.bot,s.kreis,r.rows[0].ausgeloest,r.rows[0].ausloeser])
+      if (r.rowCount) await db.query('INSERT INTO mitte.bot_sitzung(id,bot,kreis,diskussion,ausgeloest,ausloeser) VALUES($1,$2,$3,$4,$5,$6)',
+        [randomUUID(),s.bot,s.kreis,s.diskussion,r.rows[0].ausgeloest,r.rows[0].ausloeser])
     })
   }
 

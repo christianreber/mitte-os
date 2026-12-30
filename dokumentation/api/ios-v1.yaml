@@ -912,6 +912,7 @@
           "abo": {"type":"boolean"},
           "gelesen": {"type":"integer"},
           "abgeschlossen": {"type":"boolean"},
+          "bots": {"type":"array","items":{"type":"string"},"description":"Bots, die gerade mitlesen. Neue Beiträge gehen an ihren externen Dienst."},
           "punkte": {"type":"integer"},
           "stimme": {"type":"integer","enum":[-1,0,1]},
           "beitraege": {
@@ -920,6 +921,7 @@
               "type": "object",
               "properties": {
                 "person": {"type":"string"},
+                "bot": {"type":"boolean","description":"Der Beitrag stammt von einem Bot."},
                 "inhalt": {"type":"string"},
                 "zeit": {"type":"integer","format":"int64"},
                 "punkte": {"type":"integer"},

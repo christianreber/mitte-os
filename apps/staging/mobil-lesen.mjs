@@ -33,16 +33,17 @@ function aufgabe({id,nummer,titel,inhalt,person,erstelltVon,projekt,release,prio
 
 const abgeschlossen=s=>!!(s?.abgeschlossen || s?.ergebnis)
 const aktiveAufgabe=a=>a.status==='offen' || a.status==='arbeit'
-function frage({id,titel,grund,person,zeit,projekt,verlauf,beitraege,umfrage,zustimmung,ablehnung},{profil,fassungen}) {
+function frage({id,titel,grund,person,zeit,projekt,verlauf,beitraege,umfrage,zustimmung,ablehnung},{profil,fassungen,daten}) {
   const p=profil.persoenlich
   const abo=!p.stumm?.includes(id) && (p.abos?.includes(id) || person===profil.name || beitraege.some(b=>b.person===profil.name))
   const stimmen=({zustimmung=[],ablehnung=[]})=>({punkte:zustimmung.length-ablehnung.length,
     stimme:zustimmung.includes(profil.name)?1:ablehnung.includes(profil.name)?-1:0})
+  const bots=(profil.botsitzungen??[]).filter(s=>s.diskussion===id && s.aktiv).map(s=>daten.konten.find(k=>k.konto===s.bot)?.name).filter(Boolean)
   return {id,fassung:fassungen['fragen/'+id],titel,inhalt:grund,person,zeit,projekt,
     gemerkt:!!p.gemerkt?.includes(id),abo,gelesen:p.gelesen?.[id]??0,abgeschlossen:abgeschlossen(verlauf.at(-1)),
     ...stimmen({zustimmung,ablehnung}),beitraege:beitraege.map(({person,inhalt,zeit,antwortAuf,geloescht,...rest})=>
-      ({person,inhalt,zeit,antwortAuf,geloescht,...stimmen(rest),umfrage:vorgabe(rest.umfrage)})),
-    umfrage:vorgabe(umfrage)}
+      ({person,bot:profil.botnamen?.includes(person) || undefined,inhalt,zeit,antwortAuf,geloescht,...stimmen(rest),umfrage:vorgabe(rest.umfrage)})),
+    umfrage:vorgabe(umfrage),bots:bots.length?bots:undefined}
 }
 
 export function termin({id,titel,von,kreis,zeit,zeiten,dauer,version,folge,ort,teilnahmen={},antworten={},abgesagt}) {

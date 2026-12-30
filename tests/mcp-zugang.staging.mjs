@@ -7,7 +7,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { Client, StreamableHTTPClientTransport, UnauthorizedError } from '@modelcontextprotocol/client'
 import { pruefumgebung } from './pruefumgebung.mjs'
 import { laden, sitzungPruefen, speichern } from '../apps/staging/daten.mjs'
-import { botsAnlegen } from '../apps/staging/bots.mjs'
+import { botAntwort, botsAnlegen } from '../apps/staging/bots.mjs'
 import { mcpZugang } from '../apps/staging/mcp-zugang.mjs'
 import { beiAnmeldung, fassung } from '../apps/staging/teilnahme.mjs'
 
@@ -587,4 +587,24 @@ test('Eine verbundene KI-App erkennt Bots, kann sie aber nicht beauftragen',asyn
   await senden('Kai','@mitgebaut los')
   assert.equal((await u.pool.query('SELECT 1 FROM mitte.bot_sitzung')).rowCount,0)
   assert.equal((await laden(u.pool,profil,null,u.versand)).profil.botsitzungen,undefined)
+
+  // In Diskussionen gelten dieselben Regeln.
+  const diskutieren=(titel,hintergrund='')=>app.rufen('diskussion_starten',{titel,hintergrund})
+  assert.match((await diskutieren('Kalender','@mitgebaut los')).content[0].text,/Bots beauftragt die Person selbst/)
+  assert.match((await diskutieren('@mitgebaut los')).content[0].text,/Bots beauftragt die Person selbst/)
+  const {id}=JSON.parse((await diskutieren('Kalender')).content[0].text)
+  const beitrag=inhalt=>app.rufen('beitrag_schreiben',{id,inhalt})
+  assert.match((await beitrag('@mitgebaut los')).content[0].text,/Bots beauftragt die Person selbst/)
+  const stand=async()=>{ const s=await laden(u.pool,profil,null,u.versand); return [s.daten.fragen.find(f=>f.id===id),s.fassungen['fragen/'+id]] }
+  let [f,fassung]=await stand()
+  assert.equal(f.beitraege.length,0)
+  f.beitraege.push({person:'Kim',inhalt:'@mitgebaut los',zeit:Date.now(),anzahl:0,zustimmung:[]})
+  await speichern(u.pool,profil,{aenderungen:[{bereich:'fragen',fassung,wert:f}],bilder:[]},u.speicher,u.versand)
+  assert.equal((await u.pool.query('SELECT 1 FROM mitte.bot_sitzung')).rowCount,0)
+  const {rows:[bot]}=await u.pool.query("SELECT id FROM mitte.konto WHERE bot='devin'")
+  await botAntwort(u.pool,bot.id,{diskussion:id},'Vom Bot')
+  await u.pool.query('UPDATE mitte.stand SET version=version+1')
+  const gelesen=(await app.rufen('lesen',{bereich:'diskussionen',id})).content[0].text
+  assert.match(gelesen,/"bot":true/)
+  assert.equal(gelesen.match(/"bot":true/g).length,1)
 })

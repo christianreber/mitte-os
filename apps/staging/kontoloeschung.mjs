@@ -4,7 +4,7 @@ import Markdown from '../web/markdown-it/markdown-it.umd.min.js'
 import { namenAufloesen, sitzungPruefen, transaktion } from './daten.mjs'
 import { pruefe } from './regeln.mjs'
 import { planeTerminpost } from './terminpost.mjs'
-import { botBereit } from './bots.mjs'
+import { botsKontoVerlassen } from './bots.mjs'
 import { ehemalig, sperren } from './zugang.mjs'
 
 // Die Kontonummer bleibt für Beiträge und Abstimmungen bestehen. Statt der Adresse steht ein
@@ -140,8 +140,7 @@ export function kontoloeschung(pool,anbieter,speicher) {
       if ((await db.query("SELECT to_regclass('mitte.mobil_vorgang') AS t")).rows[0].t) {
         await db.query('DELETE FROM mitte.mobil_vorgang WHERE konto=$1',[id])
       }
-      // Das Gespräch nimmt danach keine Nachrichten mehr an. Zuordnung und Links zu Devin entfallen.
-      if (await botBereit(db)) await db.query('DELETE FROM mitte.bot_sitzung WHERE kreis @> ARRAY[$1::int]',[id])
+      await botsKontoVerlassen(db,id)
       await db.query('DELETE FROM mitte.rueckweg WHERE konto=$1',[id])
       await db.query('DELETE FROM mitte.linkcode WHERE mail=$1',[k.mail])
       // Verlauf und Antwortwege der eigenen Bewerbung entfernt die Datenbank mit.

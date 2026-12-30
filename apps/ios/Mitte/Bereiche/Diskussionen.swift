@@ -87,6 +87,7 @@ private struct FragenVorschau: View {
 struct Verfasser: View {
     let person: String
     let datum: Date
+    var bot = false
     @Environment(\.seitenmass) private var masse
     @Environment(\.dynamicTypeSize) private var schrift
     var body: some View {
@@ -96,7 +97,10 @@ struct Verfasser: View {
         HStack(spacing: 8) {
             PersonenBild(name: person, groesse: 28)
             zeile {
-                Text(person).font(.subheadline.weight(.medium)).frame(maxWidth: .infinity, alignment: .leading)
+                HStack(spacing: 6) {
+                    Text(person).font(.subheadline.weight(.medium))
+                    if bot { BotMarke() }
+                }.frame(maxWidth: .infinity, alignment: .leading)
                 Text(datum, style: .relative).font(.caption).foregroundStyle(.secondary)
             }
         }
@@ -107,7 +111,7 @@ struct Kommentar: View {
     let kommentar: JSON
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Verfasser(person: kommentar["person"].text, datum: kommentar.zeitpunkt)
+            Verfasser(person: kommentar["person"].text, datum: kommentar.zeitpunkt, bot: kommentar["bot"].bool)
             if kommentar["geloescht"].bool {
                 Text("Beitrag gelöscht").foregroundStyle(.secondary)
             } else {
@@ -151,7 +155,12 @@ struct FragenDetail: View {
             .toolbar { einstellungen(frage) }
             .safeAreaInset(edge: .bottom) {
                 if !frage["abgeschlossen"].bool {
-                    SchreibKnopf(titel: "Antwort schreiben") { antwortAuf = nil; editor = true }
+                    VStack(spacing: 6) {
+                        if !frage["bots"].liste.isEmpty {
+                            BotLiestMit(namen: frage["bots"].liste.map(\.text)).seitenrand()
+                        }
+                        SchreibKnopf(titel: "Antwort schreiben") { antwortAuf = nil; editor = true }
+                    }
                 }
             }
             .blattAktiv(editor)
@@ -201,7 +210,7 @@ struct FragenDetail: View {
 
     private func zitat(_ nr: Int, _ liste: [JSON]) -> String? {
         guard nr > 0, nr <= liste.count, !liste[nr - 1]["geloescht"].bool else { return nil }
-        return liste[nr - 1]["person"].text + "\n" + liste[nr - 1].inhalt
+        return liste[nr - 1]["person"].text + (liste[nr - 1]["bot"].bool ? " · Bot" : "") + "\n" + liste[nr - 1].inhalt
     }
 
     private func reaktionen(_ frage: JSON, _ beitrag: JSON, _ nr: Int) -> some View {

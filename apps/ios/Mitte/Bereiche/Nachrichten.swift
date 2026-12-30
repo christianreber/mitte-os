@@ -262,6 +262,19 @@ private struct Sprechblase: View {
     }
 }
 
+struct BotLiestMit: View {
+    let namen: [String]
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            BotMarke()
+            Text(namen.formatted(.list(type: .and)) + (namen.count == 1 ? " liest" : " lesen")
+                + " mit. Neue Beiträge gehen an einen externen KI-Dienst. „@" + (namen.first ?? "") + " stopp“ beendet das.")
+                .font(.footnote).foregroundStyle(.secondary)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
 struct BotMarke: View {
     var body: some View {
         Text("Bot").font(.caption2.weight(.semibold))

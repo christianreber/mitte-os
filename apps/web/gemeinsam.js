@@ -110,7 +110,7 @@ const gemeinsam = (() => {
   const botBereit = konto => profil().botsBereit?.includes(konto) ?? true
   function botprofil(konto) {
     const angaben = [['Rolle','Bot'],['Aufgabe',konto.beitrag ? beitraege.mitLinks(konto.beitrag) : ''],
-      ['Daten','Sobald du den Bot erwähnst oder ihm schreibst, gehen der gesamte Verlauf dieses Gesprächs und neue Nachrichten darin an Devin. Andere Gespräche bleiben privat.'],
+      ['Daten','Sobald du den Bot erwähnst oder ihm schreibst, gehen der gesamte Verlauf dieses Gesprächs oder dieser Diskussion und alle neuen Beiträge darin an Devin. Andere Gespräche und Diskussionen gehören nicht dazu.'],
       ['Stand',botBereit(konto.konto) ? 'Eingerichtet' : 'Noch nicht eingerichtet']].filter(([,wert]) => wert)
     return kopf(`<span class="zeile mitgliedsname">${bild(konto.name)}<span>${text(konto.name)}</span>${botzeichen}</span>`,
       `<a class="zeile sekundaer" href="/os/${direkt(konto.name)}">${icon('post',16)}Nachricht schreiben</a>`) +
@@ -122,10 +122,12 @@ const gemeinsam = (() => {
     fertig:'Fertig',fehler:'Fehler',beendet:'Liest nicht mehr mit'}
   function botvorgaenge(g) {
     const kreis = [profil().name,...g.an].map(name=>daten.konten.find(k=>k.name===name)?.konto).sort((a,b)=>a-b).join()
-    return (profil().botsitzungen||[]).filter(s=>s.kreis.join()===kreis)
+    return (profil().botsitzungen||[]).filter(s=>s.kreis?.join()===kreis)
   }
-  function botleiste(g) {
-    return botvorgaenge(g).map(s=>{
+  const botleiste = g => botleisten(botvorgaenge(g),'Nachrichten')
+  const diskussionsbots = id => botleisten((profil().botsitzungen||[]).filter(s=>s.diskussion===id),'Beiträge')
+  function botleisten(vorgaenge,art) {
+    return vorgaenge.map(s=>{
       const konto = daten.konten.find(k=>k.konto===s.bot)
       if (!konto) return ''
       const laeuft = s.aktiv && ['wartet','arbeitet'].includes(s.status)
@@ -134,19 +136,25 @@ const gemeinsam = (() => {
       return `<div class="botleiste" role="status" data-status="${text(s.status)}">
         <span class="zeile"><strong>${text(konto.name)}</strong>${botzeichen}<span class="botstatus">${laeuft?'<span class="botpuls" aria-hidden="true"><i></i><i></i><i></i></span>':''}${text(botstatus[s.status]||'')}</span></span>
         ${links.length?`<span class="zeile">${links.join('')}</span>`:''}
-        ${s.aktiv?`<small>Neue Nachrichten hier gehen auch an Devin. „@${text(konto.name)} stopp“ beendet das.</small>`:''}
+        ${s.aktiv?`<small>Neue ${art} hier gehen auch an Devin. „@${text(konto.name)} stopp“ beendet das.</small>`:''}
       </div>`
     }).join('')
   }
   // Vor dem Senden steht fest, wer den Text erhält. Auch für Verweise und von Hand geschriebene Namen.
-  function bothinweis(inhalt,namen) {
+  function bothinweis(inhalt,namen,diskussion=false) {
     const bots = daten.konten.filter(k=>k.bot && k.status==='aktiv')
     const kleiner = inhalt.toLowerCase()
     const gemeint = bots.filter(k=>namen.length===1 && namen[0]===k.name || kleiner.includes('@'+k.name.toLowerCase()))
     if (!gemeint.length) return ''
     const name = gemeint.map(k=>k.name).join(' und ')
     if (gemeint.every(k=>!botBereit(k.konto))) return name+' ist noch nicht eingerichtet. Es wird nichts an Devin übertragen.'
+    if (diskussion) return 'Beim Senden gehen die ganze Diskussion mit allen Namen und alle neuen Beiträge an Devin, einen externen KI-Dienst. Die Antworten und den Link zur Sitzung sehen alle Mitglieder.'
     return 'Beim Senden gehen der gesamte bisherige Verlauf dieses Gesprächs mit allen Namen und alle neuen Nachrichten an Devin, einen externen KI-Dienst.'
+  }
+
+  function bothinweisZeigen(formular,inhalt) {
+    const zeile = formular.querySelector('.bothinweis'), neu = bothinweis(inhalt,[],true)
+    if (zeile && zeile.textContent!==neu) zeile.textContent = neu
   }
 
   function mitgliedsprofil(konto) {
@@ -725,5 +733,5 @@ const gemeinsam = (() => {
     return true
   }
   const hatEntwurf=()=>teamentwuerfe.size>0 || [...nachrichtentwuerfe.values()].some(e=>e.an.length || e.inhalt || e.suche)
-  return {hatEntwurf,initialisieren,gelesen,teams,mitglieder,mitgliedersortierungZuruecksetzen,nachrichten,aktion,ungelesen,lesestand,nachher,direkt,gespraeche,mitglied,profilvorschau}
+  return {hatEntwurf,initialisieren,gelesen,teams,mitglieder,mitgliedersortierungZuruecksetzen,nachrichten,aktion,ungelesen,lesestand,nachher,direkt,gespraeche,mitglied,profilvorschau,diskussionsbots,bothinweis,bothinweisZeigen}
 })()

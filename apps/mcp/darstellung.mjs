@@ -102,7 +102,7 @@ export function umfrageVerweis(art,id,e,nr=0) {
 
 // Beiträge erscheinen immer ganz. Die Fortsetzung beginnt beim nächsten Beitrag.
 // Eigene Beiträge tragen ihren Stand, damit die Person sie korrigieren kann.
-export function abschnitt(liste,ab=1,ich,art,id) {
+export function abschnitt(liste,ab=1,ich,art,id,bots=[]) {
   const teile=[]
   let i=ab-1, platz=grenze
   for (;i<liste.length;i++) {
@@ -113,7 +113,7 @@ export function abschnitt(liste,ab=1,ich,art,id) {
       teile.push({nummer:i+1,geloescht:true})
       continue
     }
-    teile.push({nummer:i+1,...umfrageVerweis(art,id??liste[i].id,liste[i],id?i+1:0),person:liste[i].person,...liste[i].bot && {bot:true},zeit:zeitpunkt(liste[i].zeit),inhalt:liste[i].inhalt,
+    teile.push({nummer:i+1,...umfrageVerweis(art,id??liste[i].id,liste[i],id?i+1:0),person:liste[i].person,...(liste[i].bot || bots.includes(liste[i].person)) && {bot:true},zeit:zeitpunkt(liste[i].zeit),inhalt:liste[i].inhalt,
       ...liste[i].antwortAuf && {antwort_auf:liste[i].antwortAuf},...liste[i].bearbeitet && {bearbeitet:true},
       ...liste[i].zustimmung && bewertung(liste[i],ich),...liste[i].zustimmung?.length && {zustimmung:liste[i].zustimmung},...ich && liste[i].person===ich && {stand:stand(liste[i])}})
   }
@@ -139,7 +139,7 @@ export function ausfuehrlich(alles,ursprung,bereich,e,{beitraege_ab,zeichen_ab=0
     }),
     aufgaben:daten.aufgaben.filter(a=>a.projekt===e.id).map(a=>({code:code(a),titel:a.titel,status:a.status,release:releaseVon(daten,a),person:a.person||undefined})),
     diskussionen:daten.fragen.filter(f=>f.projekt===e.id).map(f=>({id:f.id,titel:f.titel,zustand:zustand(f)}))}
-  if (bereich==='diskussionen') return {...basis,gemerkt:gemerkt(alles,e),abonniert:abonniert(alles,e),grund:textteil(e.grund,zeichen_ab),zustimmung:e.zustimmung?.length?e.zustimmung:undefined,beitraege:abschnitt(e.beitraege,beitraege_ab,ich,art,e.id),
+  if (bereich==='diskussionen') return {...basis,gemerkt:gemerkt(alles,e),abonniert:abonniert(alles,e),grund:textteil(e.grund,zeichen_ab),zustimmung:e.zustimmung?.length?e.zustimmung:undefined,beitraege:abschnitt(e.beitraege,beitraege_ab,ich,art,e.id,alles.profil?.botnamen),
     verlauf:e.verlauf.map(s=>({person:s.person,zeit:zeitpunkt(s.zeit),schritt:s.ergebnis?'entschieden':s.abgeschlossen?'abgeschlossen':'wieder geöffnet',ergebnis:s.ergebnis,begruendung:s.grund})),
     folgen:{projekte:daten.projekte.filter(p=>p.frage===e.id).map(p=>p.titel),aufgaben:daten.aufgaben.filter(a=>a.frage===e.id).map(code)}}
   if (bereich==='artikel') {

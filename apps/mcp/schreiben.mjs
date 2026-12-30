@@ -34,6 +34,11 @@ export function schreibwerkzeuge(werkzeug,{v,umfragen,chatUmfragen}) {
     return {gespeichert:true,...bereich==='aufgaben' && {code:code({nummer:nummern[e.id]??e.nummer})},id:e.id,link:link(v.ursprung,bereich,e)}
   }
   const bezug=(alles,bereich,wert)=>wert?finden(alles.daten,bereich,wert).id:''
+  // Ein Auftrag gibt den ganzen Verlauf weiter. Das entscheidet die Person selbst in der Oberfläche.
+  const ohneBots=(alles,inhalt,empfang=[])=>{
+    const gemeint=erwaehnteKonten(inhalt,alles.daten.konten)
+    if (alles.daten.konten.some(k=>k.bot && (empfang.includes(k.name) || gemeint.has(k.konto)))) throw new Hinweis('Bots beauftragt die Person selbst in MITTE OS. Es wurde nichts gesendet.')
+  }
   const wer=(alles,wert)=>wert?person(alles,wert):''
   const entscheidung=(alles,wert)=>{
     const f=finden(alles.daten,'diskussionen',wert)
@@ -123,19 +128,23 @@ export function schreibwerkzeuge(werkzeug,{v,umfragen,chatUmfragen}) {
   werkzeug('diskussion_starten',{title:'Diskussion starten',description:'Stellt eine Frage zur Diskussion. Benachrichtigt andere aktive Mitglieder, bei einem Projekt dessen Team und Leitung, je nach Einstellung auch sofort per E-Mail.'+sehen,annotations:neu,
     inputSchema:z.object({titel:titel.describe('Die Frage'),hintergrund:text.default(''),projekt:z.string().optional().describe('Titel oder id'),dateien,...umfrageFeld(umfragen,true)}).strict()},async w=>{
     const {text:grund,bilder}=await anhaengen(w.hintergrund,w.dateien), eigene=randomUUID(), zeit=Date.now()
-    return speichern('diskussionen',alles=>({id:eigene,titel:w.titel,grund,...anhang(w),projekt:bezug(alles,'projekte',w.projekt),entwurf:'',person:alles.ich,zeit,beitraege:[],verlauf:[]}),bilder)
+    return speichern('diskussionen',alles=>{
+      ohneBots(alles,w.titel+'\n'+grund)
+      return {id:eigene,titel:w.titel,grund,...anhang(w),projekt:bezug(alles,'projekte',w.projekt),entwurf:'',person:alles.ich,zeit,beitraege:[],verlauf:[]}
+    },bilder)
   })
   const offene=(alles,wert)=>{
     const f=finden(alles.daten,'diskussionen',wert)
     if (abgeschlossen(f)) throw new Hinweis('Diese Diskussion ist abgeschlossen. Sie muss zuerst wieder geöffnet werden.')
     return f
   }
-  werkzeug('beitrag_schreiben',{title:'Beitrag schreiben',description:'Schreibt einen Beitrag in eine offene Diskussion. Löschen geht nur in der Oberfläche, korrigieren mit beitrag_korrigieren.'+sehen,annotations:neu,
+  werkzeug('beitrag_schreiben',{title:'Beitrag schreiben',description:'Schreibt einen Beitrag in eine offene Diskussion. Löschen geht nur in der Oberfläche, korrigieren mit beitrag_korrigieren. Bots lassen sich hier nicht beauftragen. Liest ein Bot in der Diskussion mit, kann auch dieser Beitrag an seinen Dienst gehen.'+sehen,annotations:neu,
     inputSchema:z.object({id,inhalt:text.default(''),antwort_auf:z.number().int().positive().optional().describe('Nummer des Beitrags aus lesen, auf den diese Antwort sich bezieht. Ohne Angabe antwortet sie auf den Ausgangsbeitrag'),dateien,...mitUmfrage}).strict()},async w=>{
     const {text:inhalt,bilder}=await anhaengen(w.inhalt || w.umfrage?.titel || '',w.dateien), zeit=Date.now()
     gefuellt(inhalt)
     return speichern('diskussionen',alles=>{
       const f=offene(alles,w.id)
+      ohneBots(alles,inhalt)
       if (w.umfrage && f.vorstellung) throw new Hinweis('In Vorstellungen gibt es keine Umfragen.')
       if (w.antwort_auf) nummeriert(f.beitraege,w.antwort_auf)
       f.beitraege.push({person:alles.ich,inhalt,zeit,anzahl:0,zustimmung:[],...anhang(w),...w.antwort_auf && {antwortAuf:w.antwort_auf}})
@@ -296,8 +305,7 @@ export function schreibwerkzeuge(werkzeug,{v,umfragen,chatUmfragen}) {
     const {ergebnis:an,...danach}=await v.schreiben(alles=>{
       const an=gegenueber(alles,w.an), gesperrt=[an].flat().filter(name=>!alles.daten.konten.some(k=>k.name===name && k.status==='aktiv'))
       if (an===alles.ich) throw new Hinweis('Du kannst dir nicht selbst schreiben.')
-      const bots=alles.daten.konten.filter(k=>k.bot), gemeint=erwaehnteKonten(inhalt,alles.daten.konten)
-      if (bots.some(k=>[an].flat().includes(k.name) || gemeint.has(k.konto))) throw new Hinweis('Bots beauftragt die Person selbst in MITTE OS. Es wurde nichts gesendet.')
+      ohneBots(alles,inhalt,[an].flat())
       if (gesperrt.length) throw new Hinweis('Nachrichten gehen nur an aktive Mitglieder. Nicht aktiv: '+gesperrt.join(', ')+'.')
       return {eintraege:[['nachrichten',{id:eigene,von:alles.ich,an,inhalt,zeit,gelesen:[],...anhang(w)}]],ergebnis:an}
     },bilder)

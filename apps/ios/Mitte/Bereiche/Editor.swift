@@ -61,6 +61,7 @@ struct BeitragEditor: View {
     @State private var projekt = ""
     @State private var projekte: [JSON] = []
     @State private var projektFehler: String?
+    @State private var bots = [String]()
 
     private var neu: Bool { art == .frage || art == .umfrage }
     private var schluessel: String {
@@ -79,6 +80,7 @@ struct BeitragEditor: View {
         NavigationStack {
             Form {
                 empfang
+                if beauftragt || !eintrag["bots"].liste.isEmpty { botHinweis }
                 Section {
                     if neu { TextField("Titel", text: $titel, axis: .vertical).font(.headline) }
                     if vorschau {
@@ -151,6 +153,11 @@ struct BeitragEditor: View {
                 if !erfolg && modell.phase == .bereit { modell.anhaenge[schluessel] = anhaenge }
             }
             .task { if neu { await projekteLaden() } }
+            .task {
+                if art != .kommentar {
+                    bots = ((try? await modell.auswahl("members")) ?? []).filter { $0["bot"].bool }.map(\.name)
+                }
+            }
             .onChange(of: auswahl) { _, wert in
                 if an.isEmpty && !erfolg { modell.entwuerfe[schluessel + "/an"] = wert.joined(separator: "\u{0}") }
             }
@@ -164,7 +171,7 @@ struct BeitragEditor: View {
             .onChange(of: titel) { _, wert in if !erfolg { modell.entwuerfe[schluessel + "/titel"] = wert } }
             .interactiveDismissDisabled(auftrag.aktiv || !anhaenge.isEmpty)
             .sheet(isPresented: $personWaehlen) {
-                Personenwahl(auswahl: $auswahl, adressieren: art == .nachricht, mitBots: art == .nachricht) { name in text += "@" + name + " " }
+                Personenwahl(auswahl: $auswahl, adressieren: art == .nachricht, mitBots: art != .kommentar) { name in text += "@" + name + " " }
             }
             .fileImporter(isPresented: $dateiOeffnen, allowedContentTypes: [.image, .pdf, .movie, .plainText, .data]) { ergebnis in
                 do { let url = try ergebnis.get(); aufnehmen(try Anhang.lesen(url)) }
@@ -172,6 +179,27 @@ struct BeitragEditor: View {
             }
             .task(id: foto) { await fotoLaden() }
             .meldeFehler(auftrag)
+        }
+    }
+
+    // Vor dem Senden steht fest, dass ein externer Dienst den Verlauf erhält.
+    private var beauftragt: Bool {
+        let inhalt = titel + "\n" + text
+        return bots.contains { name in
+            inhalt.localizedCaseInsensitiveContains("@" + name) || (art == .nachricht && auswahl == [name])
+        }
+    }
+
+    private var botHinweis: some View {
+        Section {
+            if beauftragt {
+                Text(art == .nachricht
+                    ? "Beim Senden gehen der gesamte bisherige Verlauf dieses Gesprächs mit allen Namen und alle neuen Nachrichten an einen externen KI-Dienst."
+                    : "Beim Senden gehen die ganze Diskussion mit allen Namen und alle neuen Beiträge an einen externen KI-Dienst. Die Antworten sehen alle Mitglieder.")
+                    .font(.footnote).foregroundStyle(.orange)
+            } else {
+                BotLiestMit(namen: eintrag["bots"].liste.map(\.text))
+            }
         }
     }
 
@@ -348,7 +376,7 @@ struct Personenwahl: View {
                                         if person["bot"].bool { BotMarke() }
                                     }
                                     if person["bot"].bool {
-                                        Text("Gibt den gesamten Verlauf dieses Gesprächs an einen externen KI-Dienst weiter.")
+                                        Text("Gibt den gesamten Verlauf an einen externen KI-Dienst weiter.")
                                             .font(.caption).foregroundStyle(.secondary)
                                     }
                                 }

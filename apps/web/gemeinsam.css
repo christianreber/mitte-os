@@ -202,5 +202,6 @@
 .botpuls i:nth-child(3) {animation-delay:.3s}
 @keyframes botpuls {50% {opacity:.25}}
 @media (prefers-reduced-motion:reduce) {.botpuls i {animation:none}}
+.botbereich:not(:empty) {margin-bottom:8px}
 .bothinweis:empty {display:none}
 .bothinweis {color:var(--orange);margin:6px 0 0}
