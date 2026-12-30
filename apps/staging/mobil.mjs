@@ -32,21 +32,25 @@ export function istAppPfad(pfad) {
 export function mobilRouter({ios,...umgebung}) {
   if (!ios) return null
   let konfig=mobilKonfiguration(ios,umgebung.ursprung)
-  const zugang=mobilZugang(umgebung)
-  return async function bearbeiten(anfrage) {
+  // Bei einer ungültigen Änderung behalten laufende Instanzen den letzten gültigen Stand.
+  function minimum() {
+    if (!Object.isFrozen(ios)) {
+      try { konfig=mobilKonfiguration(ios,umgebung.ursprung) } catch {}
+    }
+    return konfig.minimumBuild
+  }
+  const zugang=mobilZugang({...umgebung,minimum})
+  async function bearbeiten(anfrage) {
     const {req,res,url,pfad,method,headers,lesen,json,antwort,html,ip}=anfrage
     // Bei „no-referrer“ senden Browser das Bestätigungsformular mit Origin: null.
     // Nur die Herkunft freigeben, nie den Weg mit der einmaligen Kennung.
     res.setHeader('Referrer-Policy',pfad.startsWith('/os/iphone/')?'strict-origin':'no-referrer')
     pruefe(['GET','POST','PUT'].includes(method),405)
 
-    // Bei einer ungültigen Änderung behalten laufende Instanzen den letzten gültigen Stand.
-    if (!Object.isFrozen(ios)) {
-      try { konfig=mobilKonfiguration(ios,umgebung.ursprung) } catch {}
-    }
+    const grenze=minimum()
     const zulaessig=wert=>{
       pruefe(typeof wert==='string' && /^[1-9]\d{0,9}$/.test(wert) && build.safeParse(Number(wert)).success)
-      if (Number(wert)>=konfig.minimumBuild) return true
+      if (Number(wert)>=grenze) return true
       if (istAppPfad(pfad)) {
         antwort(403,JSON.stringify({code:'APP_UPDATE_REQUIRED',minimumBuild:konfig.minimumBuild}),'application/json; charset=utf-8')
       } else {
@@ -104,4 +108,5 @@ export function mobilRouter({ios,...umgebung}) {
     pruefe(profil.mobil.eingewilligt,412)
     return mobilDaten({...umgebung,req,res,url,pfad,method,headers,lesen,lesenAnfrage:method==='GET',json,antwort,profil})
   }
+  return Object.assign(bearbeiten,{anmeldeziel:zugang.anmeldeziel,verbinden:zugang.verbinden})
 }

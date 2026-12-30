@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
 import {pruefumgebung} from './pruefumgebung.mjs'
+import {passkeygeraet} from './passkeygeraet.mjs'
 import {mobilZugang} from '../apps/staging/mobil-zugang.mjs'
 import {mobilRouter} from '../apps/staging/mobil.mjs'
 import {beiAnmeldung,fassung} from '../apps/staging/teilnahme.mjs'
@@ -98,6 +99,99 @@ test('Freigabe erfordert genaue Clientkennung, Rücksprungadresse, PKCE, aktuell
   const alt=await freigabe(u,u.kim)
   await u.pool.query("UPDATE mitte.mobil_freigabe SET bis=now()-interval '1 second'")
   assert.equal((await u.token(alt.token)).status,401)
+})
+
+async function beginn(u,b=u.browser()) {
+  const code_verifier=pruefwert(),state=pruefwert()
+  const r=await b(start(code_verifier,state))
+  const weiter=r.headers.get('location')
+  assert.match(weiter,/^\/os\/iphone\/[\w-]{43}$/)
+  const login=(await b(weiter)).headers.get('location')
+  return {b,weiter,login,state,code_verifier}
+}
+
+async function letzterSchritt(u) {
+  const a=await beginn(u)
+  const seite=await (await a.b(a.login)).text()
+  assert.match(seite,/Mit Passkey anmelden und iPhone verbinden/)
+  assert.match(seite,/private Nachrichten/)
+  assert.doesNotMatch(seite,/username webauthn/)
+  assert.equal((await a.b('/anmelden',{...u.kim,weiter:a.weiter})).headers.get('location'),'/zweiter-faktor')
+  const faktor=await (await a.b('/zweiter-faktor')).text()
+  assert.match(faktor,/Anmelden und iPhone verbinden/)
+  assert.match(faktor,/kim@example.org/)
+  assert.match(faktor,/selbst in der MITTE-App begonnen/)
+  const iphone=faktor.match(/name="iphone" value="([a-f0-9]{64})"/)?.[1]
+  assert.ok(iphone)
+  return {...a,iphone,anmelden:(wert=iphone)=>a.b('/zweiter-faktor',{code:'123456',iphone:wert})}
+}
+
+async function rueckkehr(u,a,r) {
+  assert.equal(r.status,303)
+  const ort=new URL(r.headers.get('location'),ziel)
+  assert.equal(ort.origin+ort.pathname,ziel)
+  assert.equal(ort.searchParams.get('state'),a.state)
+  assert.equal(ort.searchParams.get('iss'),ort.origin)
+  const token={grant_type:'authorization_code',client_id,redirect_uri:ziel,
+    code_verifier:a.code_verifier,code:ort.searchParams.get('code')}
+  assert.equal((await u.token({...token,code_verifier:pruefwert()})).status,401)
+  assert.equal((await u.token(token)).status,200)
+  assert.equal((await u.token(token)).status,401)
+}
+
+test('Nur der aktuelle Knopf beim zweiten Faktor verbindet das iPhone direkt und einmalig',async t=>{
+  const u=await starten(t),a=await letzterSchritt(u),b=await letzterSchritt(u)
+  assert.equal((await a.b('/zweiter-faktor',{code:'123456',iphone:a.iphone},undefined,'https://fremd.example.org')).status,403)
+  assert.equal((await a.b('/zweiter-faktor',{code:'123456',iphone:a.iphone,weiter:b.weiter})).status,400)
+  assert.equal((await b.anmelden(a.iphone)).headers.get('location'),b.weiter)
+  assert.match(await (await b.b(b.weiter)).text(),/Mit dem iPhone verbinden/)
+  const falsch=await a.b('/zweiter-faktor',{code:'000000',iphone:a.iphone})
+  assert.equal(falsch.status,401)
+  const aktuell=(await falsch.text()).match(/name="iphone" value="([a-f0-9]{64})"/)?.[1]
+  assert.ok(aktuell && aktuell!==a.iphone)
+  assert.equal((await u.pool.query('SELECT 1 FROM mitte.mobil_freigabe WHERE code IS NOT NULL')).rowCount,0)
+  await rueckkehr(u,a,await a.anmelden(aktuell))
+  assert.equal((await a.anmelden(aktuell)).status,401)
+  // Auch eine bereits angemeldete Sitzung erhält niemals per GET einen Code.
+  const neu=await beginn(u,a.b)
+  assert.match(await (await a.b(neu.weiter)).text(),/Mit dem iPhone verbinden/)
+})
+
+test('Fremde, veränderte, gesperrte und abgelaufene Tickets erzeugen beim Login keinen Code',async t=>{
+  const u=await starten(t)
+  const fremd=await beginn(u),b=u.browser()
+  assert.doesNotMatch(await (await b(fremd.login)).text(),/iPhone verbinden/)
+  await b('/anmelden',{...u.noah,weiter:fremd.weiter})
+  assert.doesNotMatch(await (await b('/zweiter-faktor')).text(),/iPhone verbinden/)
+  assert.equal((await b('/zweiter-faktor',{code:'123456',iphone:'verbinden'})).headers.get('location'),fremd.weiter)
+  for (const aenderung of ['nachweis','zustand','ursprung','abgelaufen','gesperrt']) {
+    const a=await letzterSchritt(u)
+    if (aenderung==='gesperrt') u.ios.minimumBuild=2
+    else if (aenderung==='abgelaufen') await u.pool.query("UPDATE mitte.mobil_freigabe SET bis=now()-interval '1 second'")
+    else await u.pool.query('UPDATE mitte.mobil_freigabe SET '+aenderung+'=$1',[pruefwert()])
+    assert.equal((await a.anmelden()).headers.get('location'),a.weiter)
+    assert.equal((await u.pool.query('SELECT 1 FROM mitte.mobil_freigabe WHERE code IS NOT NULL')).rowCount,0)
+  }
+})
+
+test('Nur die ausdrücklich für dieses Ticket gestartete Passkey-Auswahl verbindet das iPhone',async t=>{
+  const u=await starten(t),b=u.browser(),geraet=passkeygeraet()
+  await b('/anmelden',u.kim)
+  await b('/zweiter-faktor',{code:'123456'})
+  assert.equal((await b('/api/passkeys/bestaetigen',{passwort:u.kim.passwort,code:'123456'},1)).status,204)
+  const erstellen=await (await b('/api/passkeys/vorbereiten',{},1)).json()
+  assert.equal((await b('/api/passkeys/einrichten',geraet.einrichten(erstellen),1)).status,200)
+  async function anmelden(a,daten,weiter=a.weiter) {
+    const optionen=await (await a.b('/api/passkeys/anmelden',daten,'ohne')).json()
+    return a.b('/zweiter-faktor',{passkey:JSON.stringify(geraet.verwenden(optionen)),weiter,iphone:'verbinden'})
+  }
+  const vorschlag=await beginn(u)
+  assert.equal((await anmelden(vorschlag,{})).headers.get('location'),vorschlag.weiter)
+  const fremd=await beginn(u),tausch=await beginn(u)
+  assert.equal((await anmelden(tausch,{iphone:tausch.weiter},fremd.weiter)).headers.get('location'),fremd.weiter)
+  assert.equal((await u.pool.query('SELECT 1 FROM mitte.mobil_freigabe WHERE code IS NOT NULL')).rowCount,0)
+  const a=await beginn(u)
+  await rueckkehr(u,a,await anmelden(a,{iphone:a.weiter}))
 })
 
 test('Rotierende Gerätezugänge sind vom Browser und von MCP getrennt. Wiederverwendung beendet das betroffene Gerät',async t=>{

@@ -35,19 +35,25 @@ const codefeld=(titel,meldung)=>`<label for="einmalcode">${titel}</label>
   <input id="einmalcode" name="code" type="text" inputmode="numeric" pattern="[0-9]{6}" data-grenze="6"
     autocomplete="one-time-code" data-1p-ignore required autofocus${meldung?' aria-invalid="true" aria-describedby="fehler"':''}>
   ${fehler(meldung)}`
-const formular=(ziel,inhalt,taste,mitBild=false)=>`<form method="post" action="${ziel}"${ziel==='/anmelden'?' id="anmeldung"':''}${mitBild?' enctype="multipart/form-data"':''}>${inhalt}<button type="submit" class="weiter">${taste}</button></form>`
+const formular=(ziel,inhalt,taste,mitBild=false,iphone='')=>`<form method="post" action="${ziel}"${ziel==='/anmelden'?' id="anmeldung"':''}${mitBild?' enctype="multipart/form-data"':''}>${inhalt}<button type="submit" class="weiter"${iphone?` name="iphone" value="${text(iphone)}"`:''}>${taste}</button></form>`
 const verborgen=(name,wert)=>`<input type="hidden" name="${name}" value="${text(wert)}">`
 const weiter=weg=>/^\/os\/[a-zA-Z0-9%_/-]*(?:\?[\w=&%/-]*)?$/.test(weg)?weg:'/os/'
 const anmeldung='<p class="wechsel"><a href="/anmelden">Zur Anmeldung</a></p>'
 
+function geraetehinweis(iphone) {
+  return `<p>MITTE darf auf diesem iPhone Inhalte und private Nachrichten bei ${text(iphone.ursprung)} lesen und schreiben.
+    Bestätige nur eine Anmeldung, die du selbst in der MITTE-App begonnen hast.
+    Unter „Sicherheit“ kannst du das iPhone wieder abmelden.</p>`
+}
 // Das Skript zeigt den Knopf nur in Browsern, die Passkeys unterstützen.
-const passkeyknopf=`<button type="button" id="passkey-anmelden" class="knopf" hidden>
+const passkeyknopf=iphone=>`<button type="button" id="passkey-anmelden" class="knopf" hidden${iphone?' data-iphone="ja"':''}>
   <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
     <circle cx="9" cy="7" r="4"/><path d="M2 20v-1a7 7 0 0 1 10-6.3"/><circle cx="18" cy="12" r="3.5"/><path d="M18 15.5V22m0-3h2"/>
-  </svg>Mit Passkey anmelden</button>
+  </svg>Mit Passkey anmelden${iphone?' und iPhone verbinden':''}</button>
   <div class="alternative">oder</div><script defer src="/os/passkey.js"></script>`
-function anmelden(ziel,mail='',meldung='',hinweis='') {
-  return seite('Anmelden',fehler(meldung)+(hinweis?`<p role="status">${text(hinweis)}</p>`:'')+passkeyknopf+formular('/anmelden',verborgen('weiter',weiter(ziel))+mailfeld(mail,false,true)+kennwort(false),'Weiter')+
+function anmelden(ziel,mail='',meldung='',hinweis='',iphone) {
+  return seite('Anmelden',fehler(meldung)+(hinweis?`<p role="status">${text(hinweis)}</p>`:'')+
+    (iphone?geraetehinweis(iphone):'')+passkeyknopf(iphone)+formular('/anmelden',verborgen('weiter',weiter(ziel))+mailfeld(mail,false,!iphone)+kennwort(false),'Weiter')+
     '<p class="wechsel"><a href="/registrieren">Für das Kernteam bewerben</a> · <a href="/passwort">Passwort vergessen?</a></p>')
 }
 
@@ -101,8 +107,12 @@ async function appcode(v,meldung='',testbetrieb=false) {
     <code>${text(schluessel)}</code></details>`:''
   const bild=v.faktor.uri?`<p>Scanne den QR-Code einmal mit deiner Authenticator-App.</p>
     <img class="qr" width="220" height="220" alt="QR-Code zum Einrichten der App" src="${await QRCode.toDataURL(v.faktor.uri,{width:440})}">`:''
+  const iphone=!v.tausch && v.iphone
+  if (iphone) v.freigabe=kennung()
   return seite(v.tausch?'Neue App bestätigen':'Zweiter Faktor',bild+manuell+
-    formular('/zweiter-faktor',codefeld('Code aus der App',meldung),v.tausch?'App aktivieren':'Anmelden')+
+    (iphone?`<p>Anmeldung als <strong>${text(v.k.mail)}</strong></p>`+geraetehinweis(iphone):'')+
+    formular('/zweiter-faktor',codefeld('Code aus der App',meldung),
+      v.tausch?'App aktivieren':iphone?'Anmelden und iPhone verbinden':'Anmelden',false,v.freigabe)+
     (v.tausch||schluessel?'':testbetrieb?'<a href="https://mitte.de/anmelden">Zugang auf mitte.de wiederherstellen</a>':'<p class="wechsel"><a href="/zweiter-faktor?hilfe=1">Kein Zugriff auf die App?</a></p>')+anmeldung)
 }
 
@@ -216,7 +226,7 @@ export function zugang(pool,anbieter,versand,ursprung,speicher,testbetrieb=false
       return nachweis
     })
   }
-  async function anmeldungBeginnen(mail,pw,ziel) {
+  async function anmeldungBeginnen(mail,pw,ziel,iphone) {
     begrenzen('login'+mail,10)
     pruefe(passwort.safeParse(pw).success,401)
     const {k,faktor}=await transaktion(pool,async db=>{
@@ -228,29 +238,31 @@ export function zugang(pool,anbieter,versand,ursprung,speicher,testbetrieb=false
       return {k,faktor:await anbieter.anmelden(k,pw)}
     })
     const nr=kennung()
-    offen.set(nr,{k,faktor,weiter:weiter(ziel),bis:Date.now()+300000,versuche:0})
+    offen.set(nr,{k,faktor,iphone,weiter:weiter(ziel),bis:Date.now()+300000,versuche:0})
     return {ziel:'/zweiter-faktor',vorstufe:nr}
   }
-  async function passkeyBeginnen(ip) {
+  async function passkeyBeginnen(ip,iphone,anfang) {
     begrenzen('passkey'+ip,90)
     const optionen=await passkeys.anmeldeabfrage()
     const nr=kennung()
-    offen.set(nr,{challenge:optionen.challenge,bis:Date.now()+300000})
+    offen.set(nr,{challenge:optionen.challenge,bis:Date.now()+300000,iphone,anfang:iphone?anfang:null})
     return {optionen,vorstufe:nr}
   }
-  async function passkeyAbschliessen(vorstufe,felder,keks,browser) {
+  async function passkeyAbschliessen(vorstufe,felder,keks,browser,mobil,anfang) {
     // Jede Abfrage gilt nur für einen Versuch, auch wenn dieser scheitert.
     const v=offen.get(vorstufe)
     offen.delete(vorstufe)
     let antwort
     try { antwort=JSON.parse(felder.passkey) } catch {}
     const p=v?.bis>Date.now()?await passkeys.anmeldungPruefen(antwort,v.challenge):null
-    const token=p && await sitzungAnlegen(p,keks,browser,db=>passkeys.verwenden(db,p))
-    if (token) return {ziel:weiter(felder.weiter),keks:token,vorstufe:''}
+    const iphone=v?.iphone && v.anfang===anfang && v.iphone.ziel===felder.weiter && felder.iphone==='verbinden'?v.iphone:null
+    const sitzung=p && await sitzungAnlegen(p,keks,browser,{ziel:weiter(felder.weiter),mobil,iphone,nachweis:db=>passkeys.verwenden(db,p)})
+    if (sitzung) return sitzung
     return {status:401,passkeyErledigt:true,html:anmelden(felder.weiter,'',
-      'Die Anmeldung mit Passkey hat nicht geklappt. Versuche es erneut oder melde dich mit Passwort und Code an.')}
+      'Die Anmeldung mit Passkey hat nicht geklappt. Versuche es erneut oder melde dich mit Passwort und Code an.',
+      '',await mobil?.anmeldeziel(felder.weiter,anfang))}
   }
-  async function sitzungAnlegen(k,keks,browser,nachweis=()=>true) {
+  async function sitzungAnlegen(k,keks,browser,{ziel,mobil,iphone,nachweis=()=>true}) {
     const token=kennung()
     return transaktion(pool,async db=>{
       const r=await db.query('SELECT 1 FROM mitte.konto WHERE id=$1 AND aktiv AND generation=$2 FOR UPDATE',[k.id,k.generation])
@@ -258,7 +270,8 @@ export function zugang(pool,anbieter,versand,ursprung,speicher,testbetrieb=false
       await db.query('DELETE FROM mitte.sitzung WHERE bis<=now() OR (kennung=$1 AND (testbetrieb IS NULL OR testbetrieb=$2))',[hash(keks),testbetrieb])
       await db.query(`INSERT INTO mitte.sitzung(kennung,konto,bis,geraet,aktiv_am,testbetrieb)
         VALUES($1,$2,now()+$3 * interval '1 second',$4,now(),$5)`,[hash(token),k.id,sitzungsdauer,geraet(browser),testbetrieb])
-      return token
+      if (mobil && iphone && iphone.ziel===ziel) ziel=await mobil.verbinden(db,iphone,hash(token))??ziel
+      return {ziel,keks:token,vorstufe:''}
     })
   }
   async function abschliessen(pfad,felder,nachweis) {
@@ -404,7 +417,7 @@ export function zugang(pool,anbieter,versand,ursprung,speicher,testbetrieb=false
           k.aktiv?'Sperren':'Wieder freigeben'))).join(''),profil.id)
   }
 
-  async function bearbeiten({url,profil,felder,keks,vorstufe,passkeyAbfrage,nachweis,ip,browser}) {
+  async function bearbeiten({url,profil,felder,keks,vorstufe,passkeyAbfrage,nachweis,ip,browser,mobil}) {
     const pfad=url.pathname
     if (pfad==='/abmelden' && felder) {
       await pool.query('DELETE FROM mitte.sitzung WHERE kennung=$1 AND (testbetrieb IS NULL OR testbetrieb=$2)',[hash(keks),testbetrieb])
@@ -415,19 +428,21 @@ export function zugang(pool,anbieter,versand,ursprung,speicher,testbetrieb=false
     if (pfad==='/verwaltung') return verwaltung(profil,felder)
     if (pfad==='/anmelden') {
       if (profil) return {ziel:'/os/'}
-      if (!felder) return anmelden(url.searchParams.get('weiter'),'','',url.searchParams.has('geloescht')?'Dein Konto wurde gelöscht.':'')
+      const ziel=felder?felder.weiter:url.searchParams.get('weiter')
+      const iphone=await mobil?.anmeldeziel(ziel,vorstufe)
+      if (!felder) return anmelden(ziel,'','',url.searchParams.has('geloescht')?'Dein Konto wurde gelöscht.':'',iphone)
       const mail=adresse.parse(felder.mail)
       begrenzen('ip'+ip,90)
       try {
-        return await versuchen(ip+'|'+mail,()=>anmeldungBeginnen(mail,felder.passwort,felder.weiter))
+        return await versuchen(ip+'|'+mail,()=>anmeldungBeginnen(mail,felder.passwort,ziel,iphone))
       } catch (e) {
         if (![401,429].includes(e.status)) throw e
         const grund=e.sekunden?'Bitte warte noch '+e.sekunden+(e.sekunden===1?' Sekunde.':' Sekunden.'):e.status===429?'Zu viele Versuche. Bitte warte zehn Minuten.':'Prüfe deine E-Mail-Adresse und dein Passwort.'
-        return {status:e.status,html:anmelden(felder.weiter,mail,grund)}
+        return {status:e.status,html:anmelden(ziel,mail,grund,'',iphone)}
       }
     }
     if (pfad==='/zweiter-faktor') {
-      if (felder?.passkey!==undefined) return passkeyAbschliessen(passkeyAbfrage,felder,keks,browser)
+      if (felder?.passkey!==undefined) return passkeyAbschliessen(passkeyAbfrage,felder,keks,browser,mobil,vorstufe)
       const v=offen.get(vorstufe)
       if (v?.challenge || (!v && offen.get(passkeyAbfrage)?.challenge)) return {ziel:'/anmelden'}
       const neustart=()=>{
@@ -474,8 +489,8 @@ export function zugang(pool,anbieter,versand,ursprung,speicher,testbetrieb=false
       }
       offen.delete(vorstufe)
       offen.delete(passkeyAbfrage)
-      const token=await sitzungAnlegen(v.k,keks,browser)
-      return token?{ziel:v.weiter,keks:token,vorstufe:''}:neustart()
+      const iphone=v.freigabe && felder.iphone===v.freigabe?v.iphone:null
+      return await sitzungAnlegen(v.k,keks,browser,{ziel:v.weiter,mobil,iphone})??neustart()
     }
     if (pfad==='/einladung/abschliessen' || pfad==='/passwort/abschliessen') {
       return abschliessen(pfad.split('/abschliessen')[0],felder,nachweis)

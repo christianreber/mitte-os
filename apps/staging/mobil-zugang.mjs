@@ -29,23 +29,51 @@ function schluessel() {
   return {access_token:neu(),refresh_token:neu(),expires_in:zugangsdauer,token_type:'Bearer'}
 }
 
-export function mobilZugang({pool,konto,ursprung,testbetrieb}) {
+export function mobilZugang({pool,konto,ursprung,testbetrieb,minimum}) {
   const callback='/api/v1/auth/callback'
   const redirect=ursprung+callback
+  const ruecksprung=(state,code)=>callback+'?'+new URLSearchParams({iss:ursprung,state,...(code?{code}:{error:'access_denied'})})
 
   // Vor dem Login enthält der Rückweg nur ein kurzlebiges Ticket. Browser und App
   // dürfen weder die Rücksprungadresse noch die Umgebung frei bestimmen.
-  async function beginnen({url,ip,weiter,zulaessig}) {
+  async function beginnen({url,ip,weiter,zulaessig,anmeldungMerken}) {
     konto.begrenzen('mobil-start:'+ip,90)
     const f=anfrage.parse(felder(url.searchParams))
     pruefe(f.redirect_uri===redirect)
     if (!zulaessig(f.build)) return
     const nummer=neu()
+    // Nur ein frischer Browser darf die Freigabe mit dem Anmelden verbinden.
+    // Eine bereits laufende Webanmeldung bleibt von diesem Einstieg unberührt.
+    const anfang=anmeldungMerken?randomBytes(32).toString('hex'):null
     await pool.query('DELETE FROM mitte.mobil_freigabe WHERE bis<=now()')
-    await pool.query(`INSERT INTO mitte.mobil_freigabe(anfrage,ursprung,nachweis,zustand,build,bis)
-      VALUES($1,$2,$3,$4,$5,now()+interval '10 minutes')`,
-    [hash(nummer),ursprung,f.code_challenge,f.state,f.build])
+    await pool.query(`INSERT INTO mitte.mobil_freigabe(anfrage,ursprung,nachweis,zustand,build,bis,formular)
+      VALUES($1,$2,$3,$4,$5,now()+interval '10 minutes',$6)`,
+    [hash(nummer),ursprung,f.code_challenge,f.state,f.build,anfang?hash(anfang):null])
+    if (anfang) anmeldungMerken(anfang)
     return weiter('/os/iphone/'+nummer)
+  }
+
+  // Ein weiter-Parameter allein ist keine Gerätefreigabe. Die Bindung gilt
+  // nur bis zur Erteilung des ersten Codes oder zur separaten Bestätigung.
+  async function anmeldeziel(ziel,anfang) {
+    if (!/^[a-f0-9]{64}$/.test(anfang) || typeof ziel!=='string' || !/^\/os\/iphone\/[\w-]{43}$/.test(ziel)) return
+    const anfrage=hash(ziel.slice('/os/iphone/'.length)),formular=hash(anfang)
+    const {rows:[f]}=await pool.query(`SELECT nachweis,zustand,build FROM mitte.mobil_freigabe
+      WHERE anfrage=$1 AND formular=$2 AND ursprung=$3 AND sitzung IS NULL AND code IS NULL AND bis>clock_timestamp()`,
+    [anfrage,formular,ursprung])
+    if (f && Number(f.build)>=minimum()) return {...f,ziel,anfrage,formular,ursprung}
+  }
+
+  // Im selben Vorgang wie die frische, geprüfte Browsersitzung. Bei einem
+  // zwischenzeitlich geänderten Ticket entscheidet wieder die bisherige Seite.
+  async function verbinden(db,f,sitzung) {
+    if (f.ursprung!==ursprung || Number(f.build)<minimum()) return
+    const code=neu()
+    const r=await db.query(`UPDATE mitte.mobil_freigabe SET sitzung=$1,code=$2,formular=NULL,bis=clock_timestamp()+interval '90 seconds'
+      WHERE anfrage=$3 AND formular=$4 AND ursprung=$5 AND nachweis=$6 AND zustand=$7 AND build=$8
+        AND sitzung IS NULL AND code IS NULL AND bis>clock_timestamp()`,
+    [sitzung,hash(code),f.anfrage,f.formular,ursprung,f.nachweis,f.zustand,f.build])
+    if (r.rowCount===1) return ruecksprung(f.zustand,code)
   }
 
   async function anzeigen({pfad,keks,weiter,html,zulaessig}) {
@@ -88,8 +116,7 @@ export function mobilZugang({pool,konto,ursprung,testbetrieb}) {
       return r.rows[0]
     })
     if (!zulaessig(a.build)) return
-    const parameter=new URLSearchParams({iss:ursprung,state:a.zustand,...(start?{code:start}:{error:'access_denied'})})
-    return weiter(callback+'?'+parameter)
+    return weiter(ruecksprung(a.zustand,start))
   }
 
   async function einloesen(f,build) {
@@ -190,5 +217,5 @@ export function mobilZugang({pool,konto,ursprung,testbetrieb}) {
     pruefe(r.rowCount===1,404)
   }
 
-  return {beginnen,anzeigen,bestaetigen,tauschen,widerrufen,anmelden,liste,entfernen}
+  return {beginnen,anmeldeziel,verbinden,anzeigen,bestaetigen,tauschen,widerrufen,anmelden,liste,entfernen}
 }

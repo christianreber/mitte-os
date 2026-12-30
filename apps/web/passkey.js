@@ -30,6 +30,7 @@ const passkeygeraet=(() => {
 ;(() => {
   const knopf=document.querySelector('#passkey-anmelden'),anmeldung=document.querySelector('#anmeldung')
   if (!knopf || !anmeldung || !passkeygeraet.verfuegbar) return
+  const iphone=knopf.dataset.iphone==='ja'?anmeldung.elements.weiter.value:null
   knopf.hidden=false
   const meldung=document.createElement('p')
   meldung.setAttribute('role','alert')
@@ -44,7 +45,8 @@ const passkeygeraet=(() => {
 
   // Vorschlag und Knopf teilen dieselbe Anfrage, auch bei einem sofortigen Klick.
   async function vorbereiten() {
-    const r=await fetch('/api/passkeys/anmelden',{method:'PUT'})
+    const r=await fetch('/api/passkeys/anmelden',{method:'PUT',...(iphone?{
+      headers:{'Content-Type':'application/json'},body:JSON.stringify({iphone})}:{})})
     if (r.status===429) throw Object.assign(new Error(),{text:await r.text()})
     if (!r.ok) throw new Error()
     return r.json()
@@ -53,8 +55,9 @@ const passkeygeraet=(() => {
     const form=document.createElement('form')
     form.method='post'
     form.action='/zweiter-faktor'
-    const ziel=anmeldung.elements.weiter.value
-    for (const [name,wert] of [['passkey',JSON.stringify(passkey)],['weiter',ziel]]) {
+    const felder=[['passkey',JSON.stringify(passkey)],['weiter',iphone||anmeldung.elements.weiter.value]]
+    if (iphone) felder.push(['iphone','verbinden'])
+    for (const [name,wert] of felder) {
       const feld=document.createElement('input')
       feld.type='hidden'
       feld.name=name
@@ -74,7 +77,7 @@ const passkeygeraet=(() => {
   }
   async function starten(anlass) {
     const vorschlag=anlass!=='knopf'
-    if (gesendet || (vorschlag && (lauf || !auswahl || document.hidden))) return
+    if (gesendet || (vorschlag && (iphone || lauf || !auswahl || document.hidden))) return
     stoppen()
     const vorgang=lauf=new AbortController()
     const {signal}=vorgang
@@ -131,6 +134,8 @@ const passkeygeraet=(() => {
 
   // Der Browser bietet gespeicherte Passkeys zusammen mit dem Login an.
   ;(async()=>{
+    // Eine Gerätefreigabe setzt die ausdrückliche Auswahl des Knopfs voraus.
+    if (iphone) return
     // In der Mac-App belegt schon der automatische Vorschlag den Systemdialog.
     // Dort startet nur der ausdrückliche Klick die Passkey-Auswahl.
     if (navigator.userAgent.includes('Electron/') && navigator.userAgent.includes('Macintosh')) return
