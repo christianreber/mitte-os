@@ -10,6 +10,10 @@ final class AblaufTests: XCTestCase {
         let nachricht = "22222222-2222-4333-8444-555555555555"
         let offen: [String: Any] = ["id": aufgabe, "titel": "Probelauf", "nummer": 108,
             "person": "Kim", "erstelltVon": "Kim", "status": "offen", "fassung": 1, "kommentare": []]
+        var naechste = offen
+        naechste["id"] = "33333333-2222-4333-8444-555555555555"
+        naechste["titel"] = "Nächste Aufgabe"
+        naechste["nummer"] = 95
         var aktiv = offen
         aktiv["status"] = "arbeit"
         aktiv["fassung"] = 2
@@ -17,6 +21,7 @@ final class AblaufTests: XCTestCase {
                        "ziel": "nachrichten?nachricht=" + nachricht]
         let home: [String: Any] = ["aufgaben": [offen], "hinweise": [hinweis], "termine": [],
                                    "abstimmungen": [], "ungelesen": 0]
+        let mitglieder = (1...24).map { ["id": String($0), "name": "Testperson " + String($0)] }
         let antworten: [String: Any] = [
             "version": ["minimumBuild": sperre ? 200 : 1, "latestBuild": sperre ? 200 : 3,
                         "latestVersion": "1.0.0", "updateUrl": "https://apps.apple.com/de/app/id12345678"],
@@ -24,7 +29,9 @@ final class AblaufTests: XCTestCase {
             "GET me": ["id": 1, "name": "Kim", "aktionen": ["tasks", "messages"]],
             "danach GET me": ["id": 1, "name": "Robin", "aktionen": ["tasks", "messages"]],
             "GET home": home,
-            "GET tasks": ["eintraege": [offen]],
+            "GET members?limit=100": ["eintraege": mitglieder],
+            "GET tasks": ["eintraege": [offen], "cursor": "seite-2"],
+            "GET tasks?cursor=seite-2": ["eintraege": [offen, naechste]],
             "GET projects?limit=100": ["eintraege": []],
             "GET tasks/" + aufgabe: offen,
             "PUT tasks/" + aufgabe + "/status": ["erwartet": ["fassung": 1, "status": "arbeit"],
@@ -90,6 +97,43 @@ final class AblaufTests: XCTestCase {
         feld.typeText("probe\n")
         tippen(app.buttons["suchtreffer-tasks-11111111-2222-4333-8444-555555555555"])
         XCTAssertTrue(app.buttons["aufgabenstatus"].waitForExistence(timeout: 12))
+    }
+
+    func testAufgabenLadenOhneSchwebendenKnopfUndBleibenBeimSeitenzugGeschlossen() throws {
+        let app = try starten()
+        tippen(app.buttons["Aufgaben"])
+        let erste = app.buttons["aufgabe-MIT-108"]
+        XCTAssertTrue(erste.wait(for: \.isHittable, toEqual: true, timeout: 12))
+        XCTAssertFalse(app.buttons["Weitere laden"].exists)
+        XCTAssertTrue(app.buttons["aufgabe-MIT-95"].waitForExistence(timeout: 12))
+        XCTAssertEqual(app.buttons.matching(identifier: "aufgabe-MIT-108").count, 1)
+        let fenster = app.windows.firstMatch
+        let ursprung = fenster.coordinate(withNormalizedOffset: .zero)
+        let y = erste.frame.midY - fenster.frame.minY
+        let von = ursprung.withOffset(CGVector(dx: 18, dy: y))
+        let nach = ursprung.withOffset(CGVector(dx: 255, dy: y))
+        von.press(forDuration: 0.05, thenDragTo: nach)
+        tippen(app.buttons["seitenmenue-schliessen"])
+        XCTAssertTrue(erste.wait(for: \.isHittable, toEqual: true, timeout: 8))
+        XCTAssertFalse(app.buttons["aufgabenstatus"].exists)
+        tippen(erste)
+        XCTAssertTrue(app.buttons["aufgabenstatus"].waitForExistence(timeout: 12))
+    }
+
+    func testMitgliederScrollenUndPosteingangOeffnen() throws {
+        let app = try starten()
+        tippen(app.buttons["seitenmenue"])
+        tippen(app.buttons["menue-mitglieder"])
+        let erste = app.buttons["eintrag-mitglieder-1"]
+        XCTAssertTrue(erste.wait(for: \.isHittable, toEqual: true, timeout: 12))
+        let letzte = app.buttons["eintrag-mitglieder-24"]
+        for _ in 0..<8 where !letzte.isHittable { app.swipeUp() }
+        tippen(letzte)
+        XCTAssertTrue(app.staticTexts["Testperson 24"].waitForExistence(timeout: 10))
+        tippen(app.buttons["Diskussionen"])
+        tippen(app.buttons["posteingang"])
+        tippen(app.buttons["hinweis-oeffnen-post"])
+        XCTAssertTrue(app.staticTexts["Bis morgen"].waitForExistence(timeout: 12))
     }
 
     func testRueckkehrLaedtDasProfilNeu() throws {

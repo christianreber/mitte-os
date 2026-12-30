@@ -1,10 +1,14 @@
 # MITTE OS auf dem iPhone
 
-Die native SwiftUI-App für Mitglieder ab iOS 18 verwendet das helle Morgenlicht, fünf wählbare App-Symbole und ab iOS 26 die Systemleiste mit Liquid Glass. Auf breiten Bildschirmen stehen Liste und Details nebeneinander.
+Die native SwiftUI-App für Mitglieder ab iOS 18 verwendet das helle Morgenlicht, fünf wählbare App-Symbole und ab iOS 26 die Systemleiste mit Liquid Glass. Auf dem aufgeklappten iPhone Duo lassen sich Posteingang und Aufgaben getrennt scrollen. Die übrigen Listen nutzen bis zur Auswahl eines Eintrags die ganze Ansicht. Danach steht das Detail bei ausreichendem Platz neben der Liste. Das Seitenmenü öffnet sich über das Profilbild oder vom linken Rand der Hauptansicht. Unter **Mehr** findest du unter anderem Abstimmungen, Teams und Roadmap.
 
-**Release 1.0.0, Projektbuild 4** verwendet ausschließlich `https://mitte.de` mit `MITTE_NETZ=JA`. Die App enthält keine Testdaten und akzeptiert keinen anderen Server. **Bei MITTE anmelden** öffnet nach der Versionsprüfung den privaten Systemdialog im aktuellen Fenster. Schließt er sich vorzeitig, erscheint ein Hinweis. **Erneut anmelden** startet einen eigenen Versuch. Nach der Gerätefreigabe prüft die App den Zugang zum Arbeitsbereich. Gespeicherte Sitzungen prüft sie beim Start erneut. Bei fehlender Verbindung bleiben die Inhalte während der Anmeldeprüfung gesperrt. **Abmelden** entfernt auch lokale Entwürfe.
+**Release 1.0.0, Projektbuild 5** verwendet ausschließlich `https://mitte.de` mit `MITTE_NETZ=JA`. Die App enthält keine Testdaten und akzeptiert keinen anderen Server. **Bei MITTE anmelden** öffnet nach der Versionsprüfung den privaten Systemdialog im aktuellen Fenster. Schließt er sich vorzeitig, erscheint ein Hinweis. **Erneut anmelden** startet einen eigenen Versuch. Nach der Gerätefreigabe prüft die App den Zugang zum Arbeitsbereich. Gespeicherte Sitzungen prüft sie beim Start erneut. Bei fehlender Verbindung bleiben die Inhalte während der Anmeldeprüfung gesperrt. **Abmelden** entfernt auch lokale Entwürfe.
 
 **Einwilligung im Web (Entwurf MIT-154).** Die Gerätefreigabe bleibt unabhängig von der [persönlichen Einwilligung](../../dokumentation/iphone-daten.md). Fehlt die aktuelle Einwilligung oder wurde sie widerrufen, sperrt die App den Arbeitsbereich bei der nächsten Antwort mit `412 CONSENT_REQUIRED`. Bereits geladene Inhalte werden ausgeblendet. In MITTE OS im Browser kannst du die Einwilligung erteilen oder unter **Sicherheit** widerrufen. Auf dem iPhone bleiben **Erneut prüfen** und **Abmelden** verfügbar. Bei der Rückkehr aus dem Hintergrund prüft die App den Zugang erneut.
+
+## Änderungen in Build 5
+
+Diskussionen, Aufgaben, Suchergebnisse und Termine laden beim Erreichen des Listenendes automatisch nach. Bei einem Fehler kannst du es an Ort und Stelle erneut versuchen. Der Posteingang gruppiert Hinweise zum selben Thema. Die optionalen Angaben für Titel und Antwortzahlen benötigen den erweiterten Mobilzugang. Beim bisherigen Dienst nutzt die App die Daten der Startseite. Ein kurzer App-Wechsel unterbricht die Anmeldung nicht. Der App-Umschalter verdeckt private Inhalte und die App prüft die Sitzung nach der Rückkehr aus dem Hintergrund.
 
 ## Lokal prüfen
 
@@ -61,7 +65,7 @@ Das [Uploadwerkzeug](werkzeuge/testflight.py) verwendet für `hochladen` die Var
 
 ### Exportangabe für TestFlight
 
-Für MITTE OS 1.0.0 (3) hat der Inhaber die Exportfrage in App Store Connect beantwortet. Die [Statusabfrage](https://github.com/christianreber/mitte-os/actions/runs/52840574368) bestätigt `usesNonExemptEncryption=false`. Ab Projektbuild 4 enthält die [Info.plist](Info.plist) die entsprechende [Apple-Angabe](https://developer.apple.com/documentation/bundleresources/information-property-list/itsappusesnonexemptencryption) als `ITSAppUsesNonExemptEncryption` mit `<false/>`. Die Angabe umfasst auch ausgenommene Verschlüsselung. HTTPS, Schlüsselbund und die Verschlüsselung von Videoanrufen bleiben aktiv.
+Für MITTE OS 1.0.0 (3) hat der Inhaber die Exportfrage in App Store Connect beantwortet. Die [Statusabfrage](https://github.com/christianreber/mitte-os/actions/runs/52840574368) bestätigt `usesNonExemptEncryption=false`. Ab Projektbuild 5 enthält die [Info.plist](Info.plist) die entsprechende [Apple-Angabe](https://developer.apple.com/documentation/bundleresources/information-property-list/itsappusesnonexemptencryption) als `ITSAppUsesNonExemptEncryption` mit `<false/>`. Die Angabe umfasst auch ausgenommene Verschlüsselung. HTTPS, Schlüsselbund und die Verschlüsselung von Videoanrufen bleiben aktiv.
 
 Die App verwendet Apple-Systemfunktionen für Anmeldung und Schlüsselbund sowie CryptoKit für PKCE und Wiederholungsprüfungen. [LiveKit 2.21.0](https://github.com/livekit/client-sdk-swift/blob/2.21.0/Package.swift) bindet WebRTC 150.7871.10 und LiveKitFFI 0.13.4 ein. Die App aktiviert keine optionale Ende-zu-Ende-Verschlüsselung für Anrufe. Bei Änderungen der Verschlüsselung, der Pakete oder der Vertriebsgebiete die Einstufung erneut prüfen. Der [Vertragstest](../../tests/ios-vertrag.test.mjs) erkennt Änderungen an den direkten Swift-Paketen.
 

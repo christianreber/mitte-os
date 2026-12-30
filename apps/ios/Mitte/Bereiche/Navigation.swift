@@ -104,12 +104,14 @@ struct BereichNavigation<Inhalt: View>: View {
                 .environment(\.seitenmass, Seitenmass(breite: links, flach: flach))
                 .environment(\.spaltenauswahl, auswahl(plan))
                 .frame(width: links)
+                .contentShape(Rectangle())
                 if plan.geteilt {
-                    Color.feineLinie.frame(width: 1).accessibilityHidden(true)
+                    Color.feineLinie.frame(width: 1).allowsHitTesting(false).accessibilityHidden(true)
                     let rechts = max(0, geo.size.width - links - 1)
                     zweiteSpalte(plan, weg: angezeigt)
                         .environment(\.seitenmass, Seitenmass(breite: rechts, flach: flach))
                         .frame(width: rechts)
+                        .contentShape(Rectangle())
                 }
             }
             .frame(width: geo.size.width, height: geo.size.height)
@@ -156,60 +158,6 @@ struct BereichNavigation<Inhalt: View>: View {
                     }
             }
             .id(ziel)
-        } else {
-            Auswahlhinweis(bereich: plan.liste.last?.bereich ?? bereich)
-        }
-    }
-}
-
-private struct Auswahlhinweis: View {
-    let bereich: Bereich
-    @Environment(\.seitenmass) private var masse
-    @Environment(\.colorSchemeContrast) private var kontrast
-
-    private var titel: String {
-        switch bereich {
-        case .diskussionen: "Diskussion auswählen"
-        case .aufgaben, .mithelfen, .roadmap: "Aufgabe auswählen"
-        case .nachrichten: "Gespräch auswählen"
-        case .termine: "Termin auswählen"
-        case .abstimmungen: "Abstimmung auswählen"
-        case .entscheidungen: "Entscheidung auswählen"
-        case .projekte: "Projekt auswählen"
-        case .dokumentation: "Artikel auswählen"
-        case .teams: "Team auswählen"
-        case .mitglieder, .online, .profil: "Mitglied auswählen"
-        case .hinweise: "Hinweis auswählen"
-        case .suche: "Suchergebnis auswählen"
-        case .start: "Eintrag auswählen"
-        }
-    }
-
-    var body: some View {
-        VStack(spacing: 14) {
-            Image(systemName: bereich.symbol).font(.title2)
-                .frame(width: 56, height: 56)
-                .background(Color.feineLinie, in: Circle()).accessibilityHidden(true)
-            Text(titel)
-                .font(.system(.title2, design: .serif, weight: .medium))
-                .multilineTextAlignment(.center)
-                .accessibilityAddTraits(.isHeader)
-        }
-        .padding(.horizontal, 22)
-        .padding(.bottom, masse.flach ? 20 : 80)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background {
-            GeometryReader { geo in
-                Image("Morgenlicht").resizable().scaledToFill()
-                    .frame(width: geo.size.width, height: geo.size.height)
-                    .clipped()
-                    .opacity(0.9)
-                    .mask(LinearGradient(stops: [
-                        .init(color: .clear, location: kontrast == .increased ? 0.69 : 0.50),
-                        .init(color: .black, location: 0.93)
-                    ], startPoint: .top, endPoint: .bottom))
-                    .accessibilityHidden(true)
-            }
         }
     }
 }

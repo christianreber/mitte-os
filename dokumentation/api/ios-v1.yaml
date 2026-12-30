@@ -713,6 +713,9 @@
                 "art": {"type":"string"},
                 "ziel": {"type":"string"},
                 "betreff": {"type":"string"},
+                "titel": {"type":"string","description":"Sichtbarer Thementitel, bei Aufgaben einschließlich Nummer."},
+                "neueAntworten": {"type":"integer","minimum":0,"description":"Noch ungelesene fremde Antworten der Diskussion ohne gelöschte Beiträge."},
+                "vorstellung": {"type":"boolean","description":"Die Diskussion ist eine Vorstellung."},
                 "zeit": {"type":"integer","format":"int64"}
               },
               "required": ["id","art","ziel","betreff","zeit"]

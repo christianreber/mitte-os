@@ -4,6 +4,7 @@ struct Seitenmenue: View {
     @EnvironmentObject private var modell: MitteModell
     @Binding var einstellungen: Bool
     @State private var beenden = false
+    @State private var mehr = false
 
     var body: some View {
         ScrollView {
@@ -16,7 +17,7 @@ struct Seitenmenue: View {
                     }.accessibilityLabel("Einstellungen").accessibilityIdentifier("einstellungen")
                     Button { modell.menue = false } label: {
                         Image(systemName: "xmark").frame(width: 44, height: 44).background(.regularMaterial, in: Circle())
-                    }.accessibilityLabel("Schließen")
+                    }.accessibilityLabel("Schließen").accessibilityIdentifier("seitenmenue-schliessen")
                 }
                 Button { aufrufen(.profil) } label: {
                     VStack(alignment: .leading, spacing: 5) {
@@ -25,13 +26,18 @@ struct Seitenmenue: View {
                             .font(.subheadline).foregroundStyle(.secondary)
                     }
                 }
-                eintrag(.online)
-                gruppe([.termine, .abstimmungen, .entscheidungen, .projekte, .dokumentation])
-                gruppe([.mitglieder, .teams, .mithelfen, .roadmap])
-                Divider()
-                Button { modell.menue = false; einstellungen = true } label: {
-                    Label("Einstellungen", systemImage: "gearshape").frame(minHeight: 44)
+                gruppe([.termine, .projekte, .mitglieder])
+                DisclosureGroup(isExpanded: $mehr) {
+                    gruppe([.online, .teams, .abstimmungen, .entscheidungen, .dokumentation, .mithelfen, .roadmap])
+                        .padding(.leading, 14)
+                } label: {
+                    HStack(spacing: 15) {
+                        Image(systemName: "ellipsis.circle").frame(width: 28)
+                        Text("Mehr")
+                    }.frame(minHeight: 44)
                 }
+                .tint(.primary)
+                Divider()
                 Button { beenden = true } label: {
                     Label("Abmelden", systemImage: "rectangle.portrait.and.arrow.right")
                         .foregroundStyle(Color.akzent).frame(minHeight: 44)
@@ -55,9 +61,11 @@ struct Seitenmenue: View {
                         .opacity(0.69).accessibilityHidden(true)
                 }
                 .frame(height: 182)
+                .accessibilityHidden(true)
                 .allowsHitTesting(false)
             }
         }
+        .contentShape(Rectangle())
         .accessibilityAction(.escape) { modell.menue = false }
     }
 
@@ -78,6 +86,7 @@ struct Seitenmenue: View {
                 Spacer()
             }.frame(minHeight: 46).multilineTextAlignment(.leading).contentShape(Rectangle())
         }
+        .accessibilityIdentifier("menue-" + bereich.rawValue)
     }
 
     private func gruppe(_ liste: [Bereich]) -> some View {

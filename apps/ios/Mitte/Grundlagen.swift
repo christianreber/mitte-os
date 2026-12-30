@@ -185,9 +185,9 @@ struct Spaltenplan {
         let grenze = breit ? weg.firstIndex(where: { $0.istEintrag }) ?? weg.count : weg.count
         liste = Array(weg.prefix(grenze))
         detail = Array(weg.dropFirst(grenze))
-        // Die Startseite nutzt die freie Fläche für einen zweispaltigen Überblick.
-        let uebersicht = liste.last?.bereich ?? bereich
-        geteilt = breit && (uebersicht != .start || !detail.isEmpty)
+        // Ohne Auswahl gehört der Platz der Übersicht. Erst beim Öffnen
+        // eines Eintrags entsteht eine eigenständige Detailspalte.
+        geteilt = !detail.isEmpty
         let ideal = min((breite * 0.41).rounded(), 420 * faktor)
         listenbreite = geteilt ? min(max(mindestliste, ideal), breite - mindestdetail - 1) : max(0, breite)
     }

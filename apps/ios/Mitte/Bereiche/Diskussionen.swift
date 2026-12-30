@@ -22,24 +22,21 @@ struct FragenListe: View {
     }
 
     var body: some View {
-        DienstAnsicht(pfad, seiten: true) { liste in
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 0) {
-                    SeitenTitel(umfragen ? "Abstimmungen" : "Diskussionen") { neu = true }
-                        .padding(.bottom, 16)
-                    if !umfragen {
-                        if masse.eng || schrift >= .xLarge { ansicht.pickerStyle(.menu) }
-                        else { ansicht.pickerStyle(.segmented) }
-                    }
-                    if liste.eintraege.isEmpty { Leer(text: "Keine passenden Beiträge") }
-                    ForEach(liste.eintraege, id: \.id) { frage in
-                        BereichLink(value: Ziel(.diskussionen, frage.id)) {
-                            FragenVorschau(frage: frage, gross: frage.id == liste.eintraege.first?.id)
-                        }.buttonStyle(.plain)
-                        Divider()
-                    }
-                }
-                .seitenrand()
+        Seitenliste(pfad: pfad) {
+            SeitenTitel(umfragen ? "Abstimmungen" : "Diskussionen") { neu = true }
+                .padding(.bottom, 16)
+            if !umfragen {
+                if masse.eng || schrift >= .xLarge { ansicht.pickerStyle(.menu) }
+                else { ansicht.pickerStyle(.segmented) }
+            }
+        } inhalt: { fragen in
+            if fragen.isEmpty { Leer(text: "Keine passenden Beiträge") }
+            let erste = fragen.first?.id
+            ForEach(fragen, id: \.id) { frage in
+                BereichLink(value: Ziel(.diskussionen, frage.id)) {
+                    FragenVorschau(frage: frage, gross: frage.id == erste)
+                }.buttonStyle(.plain)
+                Divider()
             }
         }
         .blattAktiv(neu)
@@ -97,7 +94,7 @@ struct Verfasser: View {
             PersonenBild(name: person, groesse: 28)
             zeile {
                 Text(person).font(.subheadline.weight(.medium)).frame(maxWidth: .infinity, alignment: .leading)
-                Text(datum, style: .relative).font(.caption).foregroundStyle(.secondary)
+                Zeitabstand(datum: datum).font(.caption).foregroundStyle(.secondary)
             }
         }
     }

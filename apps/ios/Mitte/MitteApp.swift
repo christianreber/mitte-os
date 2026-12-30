@@ -18,13 +18,9 @@ struct MitteApp: App {
 
     var body: some Scene {
         WindowGroup {
-            ZStack {
-                Einstieg().accessibilityHidden(szene != .active || rueckkehr.verdeckt)
-                if szene != .active || rueckkehr.verdeckt {
-                    Color.papier.ignoresSafeArea()
-                    Wortmarke()
-                }
-            }
+            Einstieg()
+            .accessibilityHidden(szene != .active || rueckkehr.verdeckt)
+            .allowsHitTesting(!rueckkehr.verdeckt)
             .environmentObject(modell)
             .preferredColorScheme(.light)
             .tint(.akzent)
@@ -33,20 +29,27 @@ struct MitteApp: App {
             .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { aktivitaet in
                 if let url = aktivitaet.webpageURL { modell.oeffnen(url) }
             }
-            .onChange(of: szene) { _, neu in
-                let lauf = rueckkehr.wechsel(neu, pruefungNoetig: [.bereit, .gesperrt, .einwilligung, .stoerung].contains(modell.phase))
-                if rueckkehr.verdeckt { schutz.zeigen() } else { schutz.ausblenden() }
-                if let lauf {
-                    Task {
-                        await modell.pruefen(unterSichtschutz: true)
-                        rueckkehr.fertig(lauf)
-                        if !rueckkehr.verdeckt { schutz.ausblenden() }
-                    }
-                }
+            .onChange(of: szene) { _, neu in wechsel(neu) }
+            .onChange(of: modell.phase) { _, neu in
+                // Die Anmeldung kann auch hinter einem Systemdialog fertig werden.
+                if neu == .bereit && szene != .active { wechsel(szene) }
             }
             .alert("MITTE", isPresented: Binding(get: { modell.hinweis != nil }, set: { if !$0 { modell.hinweis = nil } })) {
                 Button("OK") { modell.hinweis = nil }
             } message: { Text(modell.hinweis ?? "") }
+        }
+    }
+
+    private func wechsel(_ phase: ScenePhase) {
+        let pruefen = [.bereit, .gesperrt, .einwilligung, .stoerung].contains(modell.phase)
+        let lauf = rueckkehr.wechsel(phase, pruefungNoetig: pruefen)
+        schutz.aktualisieren(rueckkehr)
+        if let lauf {
+            Task {
+                await modell.pruefen(unterSichtschutz: true)
+                rueckkehr.fertig(lauf)
+                schutz.aktualisieren(rueckkehr)
+            }
         }
     }
 }
@@ -85,23 +88,19 @@ private struct Einstieg: View {
                 }
             case .auswahl, .gesperrt, .einwilligung, .stoerung:
                 GeometryReader { geo in
-                    let quer = geo.size.width >= 650 && !schrift.isAccessibilitySize
-                    let anordnung = quer ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
+                    let flach = geo.size.height < 440
+                    let hoehe = flach ? 134 : min(460, geo.size.height * (schrift.isAccessibilitySize ? 0.30 : 0.53))
                     ScrollView {
-                        anordnung {
-                            wortbild
-                                .frame(width: quer ? geo.size.width * 0.45 : nil,
-                                       height: quer ? max(260, geo.size.height) : min(400, max(180, geo.size.height * 0.45)))
-                            VStack(spacing: 18) { inhalt }
+                        VStack(spacing: 0) {
+                            wortbild.frame(height: hoehe)
+                            VStack(spacing: 16) { inhalt }
                                 .multilineTextAlignment(.center)
                                 .controlSize(.large).buttonBorderShape(.capsule)
-                                .padding(.horizontal, 24)
-                                .padding(.top, quer && modell.phase == .auswahl ? 64 : 30)
-                                .padding(.bottom, 30)
+                                .padding(.horizontal, 28)
+                                .padding(.vertical, flach ? 12 : 26)
                                 .frame(maxWidth: 450)
-                                .frame(maxWidth: .infinity)
                         }
-                        .frame(maxWidth: .infinity, minHeight: geo.size.height)
+                        .frame(maxWidth: .infinity, minHeight: geo.size.height, alignment: .top)
                     }
                     .scrollBounceBehavior(.basedOnSize)
                     .overlay(alignment: .topTrailing) {
@@ -140,23 +139,26 @@ private struct Einstieg: View {
                 Image("Morgenlicht").resizable().scaledToFill()
                     .frame(width: breite, height: hoehe).clipped()
                     .mask(LinearGradient(stops: [
-                        .init(color: .clear, location: 0), .init(color: .black.opacity(0.35), location: 0.31),
-                        .init(color: .black, location: 0.61), .init(color: .black, location: 0.78),
+                        .init(color: .clear, location: 0.04), .init(color: .black.opacity(0.18), location: 0.27),
+                        .init(color: .black, location: 0.55), .init(color: .black, location: 0.75),
                         .init(color: .clear, location: 1)
                     ], startPoint: .top, endPoint: .bottom))
-                Wortmarke(breite: min(212, breite * 0.54)).offset(y: -hoehe * 0.15)
+                    .accessibilityHidden(true)
+                Wortmarke(breite: min(250, breite * 0.48, hoehe * 0.92))
+                    .offset(y: -hoehe * 0.22)
             }
+            .allowsHitTesting(false)
         }
     }
 
     @ViewBuilder private var inhalt: some View {
         switch modell.phase {
         case .auswahl:
-            titel("Willkommen bei MITTE")
+            titel("Willkommen")
             if let hinweis = modell.anmeldehinweis {
                 Text(hinweis).accessibilityIdentifier("anmeldehinweis")
             } else {
-                Text("Melde dich mit deinem Konto auf mitte.de an, um deinen Arbeitsbereich zu öffnen.")
+                Text("Melde dich mit deinem Konto auf mitte.de an.")
                     .foregroundStyle(.secondary)
             }
             Button {
@@ -211,25 +213,27 @@ private struct Einstieg: View {
 struct Arbeitsbereich: View {
     @EnvironmentObject var modell: MitteModell
     @Environment(\.accessibilityReduceMotion) var ohneBewegung
-    @GestureState private var gezogen: CGFloat = 0
+    @State private var gezogen: CGFloat = 0
     @State private var einstellungen = false
 
     var body: some View {
         GeometryReader { geo in
             let breite = min(370, geo.size.width * 0.84)
             let x = min(breite, max(0, (modell.menue ? breite : 0) + gezogen))
+            let zug = Seitenzug(offen: modell.menue, amAnfang: (modell.wege[modell.tab] ?? []).isEmpty)
+            let bewegung: Animation? = ohneBewegung ? nil : .snappy(duration: 0.24)
             ZStack(alignment: .leading) {
+                // Die Liste bleibt am selben Ort. Dadurch ändern sich auf dem
+                // Duo weder die sicheren Ränder noch der verfügbare Spaltenplatz.
                 hauptinhalt
                     .accessibilityHidden(modell.menue)
-                    .overlay {
-                        if x > 0 {
-                            Color.black.opacity(0.21 * x / max(breite, 1))
-                                .ignoresSafeArea()
-                                .onTapGesture { modell.menue = false }
-                                .accessibilityHidden(true)
-                        }
-                    }
-                    .offset(x: x)
+                    .allowsHitTesting(!modell.menue && gezogen == 0)
+                Color.black.opacity(0.21 * x / max(breite, 1))
+                    .ignoresSafeArea()
+                    .contentShape(Rectangle())
+                    .onTapGesture { modell.menue = false }
+                    .allowsHitTesting(modell.menue)
+                    .accessibilityHidden(true)
                 Seitenmenue(einstellungen: $einstellungen)
                     .frame(width: breite)
                     .background(Color.papier.ignoresSafeArea())
@@ -237,19 +241,14 @@ struct Arbeitsbereich: View {
                     .accessibilityHidden(!modell.menue)
                     .allowsHitTesting(modell.menue)
             }
-            .animation(ohneBewegung ? nil : .snappy(duration: 0.26), value: modell.menue)
-            .simultaneousGesture(DragGesture(minimumDistance: 13).updating($gezogen) { wert, strecke, _ in
-                guard modell.menue || (wert.startLocation.x < 28 && (modell.wege[modell.tab] ?? []).isEmpty),
-                      abs(wert.translation.width) > abs(wert.translation.height) else { return }
-                strecke = wert.translation.width
-            }.onEnded { wert in
-                guard modell.menue || (wert.startLocation.x < 28 && (modell.wege[modell.tab] ?? []).isEmpty),
-                      abs(wert.translation.width) > abs(wert.translation.height) else { return }
-                let schritt = wert.predictedEndTranslation.width
-                withAnimation(ohneBewegung ? nil : .snappy(duration: 0.22)) {
-                    modell.menue = modell.menue ? schritt > -breite / 3 : schritt > breite / 3
+            .animation(bewegung, value: modell.menue)
+            .gesture(MenueGeste(zug: zug, bewegen: { gezogen = $0 }, beenden: { strecke, tempo in
+                withAnimation(bewegung) {
+                    gezogen = 0
+                    modell.menue = zug.endetOffen(strecke: strecke, tempo: tempo, breite: breite)
                 }
-            })
+            }))
+            .onChange(of: geo.size.width) { gezogen = 0 }
         }
         .sheet(isPresented: $einstellungen) { Einstellungen(angemeldet: true) }
         .modifier(AnrufEmpfang())
@@ -289,17 +288,26 @@ struct Arbeitsbereich: View {
                     }
                     ToolbarItem(placement: .principal) { Wortmarke() }
                     ToolbarItem(placement: .topBarTrailing) {
+                        let anzahl = Postthema.liste(modell.start).count
                         Button {
                             // Die Glocke gehört zum Hauptstapel, auch bei geöffnetem Detail.
                             modell.wege[bereich] = [Ziel(.hinweise)]
                         } label: {
                             Image(systemName: "bell").foregroundStyle(.primary)
                                 .overlay(alignment: .topTrailing) {
-                                    if !modell.start["hinweise"].liste.isEmpty {
-                                        Circle().fill(Color.akzent).frame(width: 8, height: 8)
+                                    if anzahl > 0 {
+                                        Text(anzahl > 9 ? "9+" : String(anzahl))
+                                            .font(.caption2.weight(.semibold)).foregroundStyle(.white)
+                                            .padding(.horizontal, 3).frame(minWidth: 16, minHeight: 16)
+                                            .background(Color.akzent, in: Capsule())
+                                            .offset(x: 7, y: -5)
+                                            .allowsHitTesting(false)
                                     }
                                 }
-                        }.accessibilityLabel("Posteingang")
+                        }
+                        .accessibilityLabel("Posteingang")
+                        .accessibilityIdentifier("posteingang")
+                        .accessibilityValue(String(anzahl))
                     }
                 }
         }

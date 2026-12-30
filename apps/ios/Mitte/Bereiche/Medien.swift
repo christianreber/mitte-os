@@ -70,11 +70,18 @@ private struct Bestandteile {
     var text = ""
     var datei: Anhang?
 
-    static func aufteilen(_ text: String) -> [Bestandteile] {
+    private static let dateiverweis: NSRegularExpression? = {
         // Wie in apps/web/dateiarten.js sind optionale Markdown-Titel erlaubt.
         let titel = #"(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\((?:\\.|[^)\\])*\))"#
         let muster = #"!\[([^\]\n]*)\]\(\s*<?(bild|pdf|video|md):([a-f0-9]{16})>?(?:\s+\#(titel))?\s*\)"#
-        guard let regex = try? NSRegularExpression(pattern: muster) else { return [Bestandteile(text: text)] }
+        return try? NSRegularExpression(pattern: muster)
+    }()
+
+    static func aufteilen(_ text: String) -> [Bestandteile] {
+        guard text.contains("!["), let regex = dateiverweis else {
+            let inhalt = text.getrimmt
+            return inhalt.isEmpty ? [] : [Bestandteile(text: inhalt)]
+        }
         let quelle = text as NSString
         let treffer = regex.matches(in: text, range: NSRange(location: 0, length: quelle.length))
         var teile = [Bestandteile]()
@@ -146,7 +153,8 @@ struct BeitragsBild: View {
             if let bild {
                 if vorschau {
                     Color.clear.aspectRatio(2.16, contentMode: .fit)
-                        .overlay { Image(uiImage: bild).resizable().scaledToFill() }.clipped()
+                        .overlay { Image(uiImage: bild).resizable().scaledToFill().allowsHitTesting(false) }
+                        .clipped()
                 } else {
                     Image(uiImage: bild).resizable().scaledToFit()
                 }
@@ -157,6 +165,7 @@ struct BeitragsBild: View {
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: 16))
+        .contentShape(RoundedRectangle(cornerRadius: 16))
         .accessibilityLabel(beschriftung)
         .task(id: id) {
             bild = nil

@@ -141,6 +141,63 @@ final class MitteTests: XCTestCase {
         }
     }
 
+    func testPosteingangGruppiertNachThemaUndZaehltDoppelteErwaehnungEinmal() throws {
+        let id = "11111111-2222-4333-8444-555555555555"
+        let start: JSON = ["hinweise": [
+            ["id":"1", "zeit":1000, "art":"antwort", "ziel":.string("frage/" + id + "?kommentar=2")],
+            ["id":"2", "zeit":2000, "art":"entscheidung", "ziel":.string("entscheidung/" + id), "titel":"Beschluss"],
+            ["id":"3", "zeit":3000, "art":"erwaehnung", "ziel":.string("frage/" + id + "?kommentar=3")],
+            ["id":"4", "zeit":4000, "art":"erwaehnung", "ziel":.string("frage/" + id + "?kommentar=3"),
+             "titel":"Ausflug", "neueAntworten":5]
+        ]]
+        let themen = Postthema.liste(start)
+        XCTAssertEqual(themen.count, 2)
+        let erstes = try XCTUnwrap(themen.first)
+        XCTAssertEqual(erstes.ziel, Ziel(.diskussionen, id))
+        XCTAssertEqual(erstes.titel, "Ausflug")
+        XCTAssertEqual(erstes.info, "5 neue Antworten")
+        XCTAssertEqual(erstes.erwaehnungen, 1)
+        XCTAssertEqual(erstes.ids, ["4", "3", "1"])
+        XCTAssertEqual(erstes.zeit, Date(timeIntervalSince1970: 4))
+        XCTAssertEqual(themen.last?.titel, "Beschluss")
+        XCTAssertEqual(themen.last?.info, "Neue Entscheidung")
+    }
+
+    func testPosteingangMitBisherigemDienstOhneZusaetzlicheAbfragen() throws {
+        let id = "11111111-2222-4333-8444-555555555555"
+        let start: JSON = [
+            "aufgaben": [["id":.string(id), "nummer":7, "titel":"Raum buchen"]],
+            "abstimmungen": [["id":.string(id), "titel":"Zeitpunkt"]],
+            "hinweise": [
+                ["id":"1", "art":"zuweisung", "ziel":.string("aufgabe/" + id)],
+                ["id":"2", "art":"antwort", "ziel":.string("aufgabe/" + id + "?kommentar=1")],
+                ["id":"3", "art":"antwort", "ziel":.string("frage/" + id + "?kommentar=2")],
+                ["id":"4", "art":"antwort", "ziel":.string("frage/" + id + "?kommentar=4")]
+            ]
+        ]
+        let themen = Postthema.liste(start)
+        let aufgabe = try XCTUnwrap(themen.first { $0.ziel?.bereich == .aufgaben })
+        XCTAssertEqual(aufgabe.titel, "MIT-07 · Raum buchen")
+        XCTAssertEqual(aufgabe.info, "Dir zugewiesen · 1 neuer Kommentar")
+        let frage = try XCTUnwrap(themen.first { $0.ziel?.bereich == .diskussionen })
+        XCTAssertEqual(frage.titel, "Zeitpunkt")
+        XCTAssertEqual(frage.info, "2 neue Antworten")
+        XCTAssertNil(frage.zeit)
+    }
+
+    func testZeitabstandEntsprichtDerWebApp() {
+        let jetzt = Date(timeIntervalSince1970: 1_767_268_800)
+        let faelle: [(Int, String)] = [(-60, "Gerade eben"), (59, "Gerade eben"), (60, "Vor 1 Min."),
+            (3599, "Vor 59 Min."), (3600, "Vor 1 Std."), (86399, "Vor 23 Std."), (86400, "Gestern"),
+            (172800, "Vor 2 Tagen"), (604799, "Vor 6 Tagen")]
+        for (sekunden, text) in faelle {
+            let datum = jetzt.addingTimeInterval(-Double(sekunden))
+            XCTAssertEqual(Zeitabstand.text(datum, jetzt: jetzt), text)
+        }
+        let alt = jetzt.addingTimeInterval(-604800)
+        XCTAssertTrue(Zeitabstand.text(alt, jetzt: jetzt).contains("2025"))
+    }
+
     func testAppLinks() {
         let id = UUID().uuidString.lowercased()
         XCTAssertEqual(Ziel.web(URL(string: Dienstziel.ursprung + "/os/aufgabe/" + id)!), Ziel(.aufgaben, id))
@@ -479,6 +536,7 @@ private final class Pruefverbindung: AppVerbindung {
     var fehler: DienstFehler?
     var vorAntwort: (@MainActor () async -> Void)?
     var aufrufe: [String] = []
+    var gelesen: [String] = []
     var startAntwort: JSON = ["aufgaben":[], "hinweise":[], "termine":[], "abstimmungen":[], "ungelesen":0]
 
     func sitzungVorhanden() throws -> Bool { angemeldet }
@@ -509,8 +567,62 @@ private final class Pruefverbindung: AppVerbindung {
         switch pfad {
         case "me": antwort = ["id":.int(konto), "name":"Mitglied", "aktionen":["tasks"]]
         case "home": antwort = startAntwort
+        case "home/read":
+            guard methode == "PUT", let id = daten?["id"].text, !id.isEmpty else { throw DienstFehler(status: 400) }
+            gelesen.append(id)
+            antwort = [:]
         default: throw DienstFehler(status: 404)
         }
         return try JSONEncoder().encode(antwort)
+    }
+}
+
+extension MitteTests {
+    @MainActor
+    func testHinweisgruppeLaedtNurDenPosteingangEinmalNeu() async {
+        let dienst = Pruefverbindung()
+        dienst.angemeldet = true
+        let modell = MitteModell(build: 120) { _ in dienst }
+        await modell.vorbereiten()
+        let vorher = modell.aktualisierung
+        dienst.aufrufe = []
+        await modell.hinweiseGelesen(["1", "2"], konto: "fremd")
+        XCTAssertTrue(dienst.aufrufe.isEmpty)
+        await modell.hinweiseGelesen(["1", "2"], konto: modell.ich.id)
+        XCTAssertEqual(dienst.gelesen, ["1", "2"])
+        XCTAssertEqual(dienst.aufrufe, ["home/read", "home/read", "home"])
+        XCTAssertEqual(modell.aktualisierung, vorher)
+        XCTAssertTrue(modell.startAktuell)
+    }
+
+    @MainActor
+    func testPausenpruefungLaesstKeinenDoppeltenStartabrufZu() async {
+        let dienst = Pruefverbindung()
+        dienst.angemeldet = true
+        let modell = MitteModell(build: 120) { _ in dienst }
+        await modell.vorbereiten()
+        dienst.aufrufe = []
+        dienst.vorAntwort = { await modell.neuLaden() }
+        await modell.pruefen(unterSichtschutz: true)
+        XCTAssertEqual(dienst.aufrufe, ["app-config/ios", "me", "home"])
+        XCTAssertTrue(modell.startAktuell)
+        XCTAssertEqual(modell.phase, .bereit)
+    }
+
+    @MainActor
+    func testAbgebrocheneAntwortUeberschreibtDenStartNicht() async {
+        let dienst = Pruefverbindung()
+        dienst.angemeldet = true
+        let modell = MitteModell(build: 120) { _ in dienst }
+        await modell.vorbereiten()
+        dienst.startAntwort["ungelesen"] = 3
+        dienst.vorAntwort = { withUnsafeCurrentTask { $0?.cancel() } }
+        let abruf = Task { await modell.neuLaden() }
+        await abruf.value
+        XCTAssertTrue(abruf.isCancelled)
+        XCTAssertEqual(modell.start["ungelesen"], 0)
+        XCTAssertNil(modell.hinweis)
+        await modell.neuLaden()
+        XCTAssertEqual(modell.start["ungelesen"], 3)
     }
 }

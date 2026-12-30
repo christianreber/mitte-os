@@ -92,6 +92,43 @@ function suchen(parameter,daten) {
     t=>t.art+'/'+t.id)
 }
 
+// Dieselbe sichtbare Fassung wie im Arbeitsbereich. Keine Texte aus früheren
+// Mailvorschauen und kein zusätzlicher Abruf der Diskussionen für den Posteingang.
+function posteingang({profil,daten}) {
+  const liste=[]
+  const themen=new Map()
+  for (const h of profil.hinweise) {
+    if (!lesestand.istNeuHinweis(profil,h)) continue
+    const thema=lesestand.postThema(h.ziel)
+    if (!themen.has(thema)) {
+      const [art,id]=thema.split('/')
+      let titel,neueAntworten,vorstellung,kommentare
+      if (art==='aufgabe') {
+        const a=daten.aufgaben.find(a=>a.id===id)
+        if (a) {
+          titel='MIT-'+String(a.nummer).padStart(2,'0')+' · '+a.titel
+          kommentare=a.kommentare
+        }
+      } else if (art==='frage' || art==='entscheidung') {
+        const f=daten.fragen.find(f=>f.id===id)
+        if (f && art==='frage') {
+          titel=f.titel
+          vorstellung=!!f.vorstellung
+          kommentare=f.beitraege
+          const ab=profil.persoenlich.gelesen?.[id]??0
+          neueAntworten=kommentare.filter((b,i)=>i>=ab && !b.geloescht && b.person!==profil.name).length
+        } else if (f) titel=f.verlauf.at(-1)?.ergebnis
+      }
+      themen.set(thema,{titel,neueAntworten,vorstellung,kommentare})
+    }
+    const {titel,neueAntworten,vorstellung,kommentare}=themen.get(thema)
+    if (kommentare?.[lesestand.kommentarNummer(h)-1]?.geloescht) continue
+    liste.push({id:String(h.id),art:h.art,ziel:h.ziel,betreff:h.betreff,zeit:h.zeit,titel,neueAntworten,vorstellung})
+    if (liste.length===10) break
+  }
+  return liste
+}
+
 async function start(stand,termine) {
   const {daten,profil,fassungen}=stand
   const jetzt=Date.now()
@@ -99,10 +136,9 @@ async function start(stand,termine) {
   const demnaechst=plan.filter(t=>!t.abgesagt && t.zeit+t.dauer*60000>jetzt).sort((a,b)=>a.zeit-b.zeit)
   const offen=daten.aufgaben.filter(a=>a.person===profil.name && aktiveAufgabe(a))
   const aktiv=daten.fragen.filter(f=>f.umfrage && !abgeschlossen(f.verlauf.at(-1)) && (!f.umfrage.frist || f.umfrage.frist>jetzt))
-  const hinweise=profil.hinweise.filter(h=>lesestand.istNeuHinweis(profil,h)).slice(0,10)
   return {aufgaben:offen.slice(0,10).map(a=>aufgabe(a,fassungen)),termine:demnaechst.slice(0,1).map(termin),
     abstimmungen:aktiv.slice(0,5).map(f=>frage(f,stand)),ungelesen:ungelesen(stand).size,
-    hinweise:hinweise.map(({id,art,ziel,betreff,zeit})=>({id:String(id),art,ziel,betreff,zeit}))}
+    hinweise:posteingang(stand)}
 }
 
 const bereiche={

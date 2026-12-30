@@ -65,17 +65,14 @@ struct Termine: View {
     @State private var erstellen = false
     var body: some View {
         if modell.ich["aktionen"].liste.contains("events") {
-            DienstAnsicht("events", seiten: true) { liste in
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 14) {
-                        SeitenTitel("Termine") { erstellen = true }
-                        if liste.eintraege.isEmpty { Leer(text: "Noch keine Einladungen", symbol: "calendar") }
-                        ForEach(liste.eintraege, id: \.id) { termin in
-                            BereichLink(value: Ziel(.termine, termin.id)) { TerminZeile(termin: termin) }
-                                .buttonStyle(.plain)
-                            Divider()
-                        }
-                    }.seitenrand().padding(.bottom)
+            Seitenliste(pfad: "events", abstand: 14) {
+                SeitenTitel("Termine") { erstellen = true }
+            } inhalt: { termine in
+                if termine.isEmpty { Leer(text: "Noch keine Einladungen", symbol: "calendar") }
+                ForEach(termine, id: \.id) { termin in
+                    BereichLink(value: Ziel(.termine, termin.id)) { TerminZeile(termin: termin) }
+                        .buttonStyle(.plain)
+                    Divider()
                 }
             }
             .blattAktiv(erstellen)

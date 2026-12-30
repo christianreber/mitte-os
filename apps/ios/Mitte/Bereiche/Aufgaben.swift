@@ -102,7 +102,7 @@ struct AufgabenListe: View {
     @EnvironmentObject private var modell: MitteModell
     @State private var meine = false
     @State private var neu = false
-    @State private var projekte: [JSON] = []
+    @State private var projekte: (fuer: Listenabfrage, seit: Date, nachID: [String: JSON])?
     @State private var projekt = ""
 
     init(bereich: Bereich, meine: Bool = false, projekt: String = "") {
@@ -112,35 +112,42 @@ struct AufgabenListe: View {
     }
 
     var body: some View {
+        let abfrage = Listenabfrage(pfad: "projects", konto: modell.ich.id, aktualisierung: modell.aktualisierung,
+                                    aktionen: modell.ich["aktionen"].liste.map(\.text))
         Group {
             if bereich == .roadmap {
                 Roadmap(projekt: projekt)
             } else {
-                DienstAnsicht(pfad, seiten: true) { liste in
-                    ScrollView {
-                        LazyVStack(alignment: .leading, spacing: 0) {
-                            if bereich == .mithelfen {
-                                SeitenTitel(bereich.titel)
-                                HinweisFeld(text: "Such dir eine Aufgabe aus und schreib im Kommentar, was du übernehmen möchtest.")
-                                    .padding(.vertical, 16)
-                            } else {
-                                SeitenTitel(bereich.titel) { neu = true }
-                                filter.padding(.vertical, 16)
-                            }
-                            if liste.eintraege.isEmpty { Leer(text: "Keine passenden Aufgaben") }
-                            ForEach(liste.eintraege, id: \.id) { aufgabe in
-                                AufgabenZeile(aufgabe: aufgabe, projekt: projektname(aufgabe))
-                            }
-                        }
-                        .seitenrand()
+                Seitenliste(pfad: pfad) {
+                    if bereich == .mithelfen {
+                        SeitenTitel(bereich.titel)
+                        HinweisFeld(text: "Such dir eine Aufgabe aus und schreib im Kommentar, was du übernehmen möchtest.")
+                            .padding(.vertical, 16)
+                    } else {
+                        SeitenTitel(bereich.titel) { neu = true }
+                        filter.padding(.vertical, 16)
+                    }
+                } inhalt: { aufgaben in
+                    if aufgaben.isEmpty { Leer(text: "Keine passenden Aufgaben") }
+                    ForEach(aufgaben, id: \.id) { aufgabe in
+                        AufgabenZeile(aufgabe: aufgabe, projekt: projektname(aufgabe))
                     }
                 }
             }
         }
-        .task {
+        .task(id: abfrage.aktionen) {
             guard bereich != .roadmap else { return }
-            do { projekte = try await modell.auswahl("projects") }
-            catch { if !Task.isCancelled { modell.melden(error) } }
+            if let projekte, projekte.fuer == abfrage, projekte.seit.timeIntervalSinceNow > -30 { return }
+            if projekte?.fuer.gleicherFilter(wie: abfrage) == false { projekte = nil }
+            do {
+                let liste = try await modell.auswahl(abfrage.pfad)
+                try Task.checkCancellation()
+                projekte = (abfrage, .now, Dictionary(uniqueKeysWithValues: liste.map { ($0.id, $0) }))
+            } catch {
+                guard !Task.isCancelled else { return }
+                projekte = nil
+                modell.melden(error)
+            }
         }
         .blattAktiv(neu)
         .sheet(isPresented: $neu) { AufgabenFormular(projekt: projekt) }
@@ -149,7 +156,7 @@ struct AufgabenListe: View {
     private var pfad: String { bereich == .mithelfen ? "tasks?hilfe=1" : (meine ? "tasks?mine=1" : "tasks") }
 
     private func projektname(_ aufgabe: JSON) -> String {
-        guard let p = projekte.first(where: { $0.id == aufgabe["projekt"].text }) else { return "" }
+        guard let p = projekte?.nachID[aufgabe["projekt"].text] else { return "" }
         let release = p["releases"].liste.first { $0.id == aufgabe["release"].text }
         return [p.titel, release?["version"].text ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
     }
@@ -168,7 +175,7 @@ struct AufgabenListe: View {
 
     private var filter: some View {
         HStack {
-            if masse.breite < 330 || schrift >= .xxLarge {
+            if masse.eng || schrift >= .xLarge {
                 aufgabenwahl.pickerStyle(.menu)
                 Spacer(minLength: 4)
             } else {
@@ -243,7 +250,7 @@ private struct Roadmap: View {
                 .font(.subheadline.weight(.medium))
         }
         .padding(16).background(.background, in: RoundedRectangle(cornerRadius: 19))
-        .overlay { RoundedRectangle(cornerRadius: 19).stroke(Color.feineLinie) }
+        .overlay { RoundedRectangle(cornerRadius: 19).stroke(Color.feineLinie).allowsHitTesting(false) }
     }
 
     private func laden() async {

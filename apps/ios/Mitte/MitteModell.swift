@@ -1,6 +1,14 @@
 import SwiftUI
 import AuthenticationServices
 
+// Auch umfangreiche Listen und Kommentare außerhalb des MainActors auswerten.
+private actor AntwortLeser {
+    func lesen(_ daten: Data) throws -> JSON {
+        try Task.checkCancellation()
+        return try JSONDecoder().decode(JSON.self, from: daten)
+    }
+}
+
 @MainActor
 final class MitteModell: ObservableObject {
     enum Phase: Equatable { case auswahl, pruefung, anmeldung, bereit, gesperrt, einwilligung, stoerung }
@@ -8,6 +16,9 @@ final class MitteModell: ObservableObject {
     @Published private(set) var anmeldehinweis: String?
     @Published private(set) var version: Versionen?
     @Published private(set) var start: JSON = .null
+    private(set) var startAktuell = false
+    private var startLauf = UUID()
+    private let leser = AntwortLeser()
     @Published private(set) var ich: JSON = .null
     @Published var aktualisierung = 0
     @Published var hinweis: String?
@@ -126,15 +137,20 @@ final class MitteModell: ObservableObject {
             guard alt == stand else { return }
             let id = konto["id"].zahl
             guard id > 0, kontoID == nil || kontoID == id else { throw DienstFehler(status: 401) }
+            let abruf = UUID()
+            startLauf = abruf
             let inhalt = try await laden("home")
             guard alt == stand else { return }
             guard !konto["name"].text.isEmpty, case .array = konto["aktionen"] else {
                 throw DienstFehler(status: 503)
             }
             kontoID = id
-            ich = konto
-            start = inhalt
-            phase = .bereit
+            if ich != konto { ich = konto }
+            // Bei einem gleichzeitigen Schreibvorgang die neu geprüften Daten
+            // zeigen und die Startseite anschließend noch einmal abgleichen.
+            startAktuell = startLauf == abruf
+            if start != inhalt { start = inhalt }
+            if phase != .bereit { phase = .bereit }
             if unterSichtschutz { aktualisierung += 1 }
             updateHinweis = art == .empfohlen && zurueckgestellt != v.latestBuild
             if let ziel = wartendesZiel { wartendesZiel = nil; zeige(ziel) }
@@ -181,6 +197,8 @@ final class MitteModell: ObservableObject {
         if wartendesZiel == nil { wartendesZiel = wege[tab]?.last }
         phase = zustand
         Medienablage.leeren()
+        startLauf = UUID()
+        startAktuell = false
         start = .null
         ich = .null
         wege = [:]
@@ -223,8 +241,19 @@ final class MitteModell: ObservableObject {
     }
 
     func laden(_ pfad: String) async throws -> JSON {
+        let alt = stand
+        try Task.checkCancellation()
         let d = try await anfordern(pfad, "GET", nil, nil)
-        let inhalt = try JSONDecoder().decode(JSON.self, from: d)
+        guard alt == stand else { throw CancellationError() }
+        let inhalt: JSON
+        do {
+            inhalt = try await leser.lesen(d)
+        } catch {
+            guard alt == stand, !Task.isCancelled else { throw CancellationError() }
+            throw error
+        }
+        try Task.checkCancellation()
+        guard alt == stand else { throw CancellationError() }
         if pfad == "home" {
             guard case .array = inhalt["aufgaben"], case .array = inhalt["hinweise"],
                   case .array = inhalt["termine"], case .array = inhalt["abstimmungen"],
@@ -243,7 +272,11 @@ final class MitteModell: ObservableObject {
             let d = try await anfordern(pfad, methode, daten, vorgang.schluessel)
             let ergebnis: JSON = d.isEmpty ? .null : try JSONDecoder().decode(JSON.self, from: d)
             vorgaenge.bestaetigen(vorgang)
-            aktualisierung += 1
+            startLauf = UUID()
+            startAktuell = false
+            // Zusammengehörige Hinweise werden einzeln quittiert. Die Gruppe
+            // lädt den Posteingang anschließend einmal neu.
+            if pfad != "home/read" || methode != "PUT" { aktualisierung += 1 }
             return ergebnis
         } catch let fehler as DienstFehler {
             if fehler.status < 500 && fehler.status != 408 { vorgaenge.bestaetigen(vorgang) }
@@ -252,7 +285,18 @@ final class MitteModell: ObservableObject {
     }
 
     func neuLaden() async {
-        do { start = try await laden("home") } catch { melden(error) }
+        // Die Wiederaufnahme prüft und lädt den Startinhalt bereits selbst.
+        guard phase == .bereit, prueflauf == nil else { return }
+        let abruf = UUID()
+        startLauf = abruf
+        do {
+            let inhalt = try await laden("home")
+            guard startLauf == abruf, phase == .bereit else { return }
+            startAktuell = true
+            if start != inhalt { start = inhalt }
+        } catch {
+            if startLauf == abruf { melden(error) }
+        }
     }
 
     func datei(_ pfad: String) async throws -> Data {

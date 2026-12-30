@@ -56,6 +56,23 @@ final class SpaltenTests: XCTestCase {
         }
     }
 
+    func testDuoZeigtDieZweiteSpalteErstNachAuswahl() {
+        for bereich in [Bereich.diskussionen, .aufgaben, .nachrichten, .suche, .mitglieder, .hinweise] {
+            let liste = [Ziel(bereich)]
+            let auswahl = Ziel([Bereich.suche, .hinweise].contains(bereich) ? .aufgaben : bereich, "1")
+            for breite: CGFloat in [678, 860, 951, 1024] {
+                let leer = Spaltenplan(bereich: .start, weg: liste, breite: breite, schriftfaktor: 1, barrierefrei: false)
+                XCTAssertEqual(leer.listenbreite, breite)
+                XCTAssertFalse(leer.geteilt)
+                let offen = Spaltenplan(bereich: .start, weg: liste + [auswahl], breite: breite,
+                                       schriftfaktor: 1, barrierefrei: false)
+                XCTAssertTrue(offen.geteilt)
+                XCTAssertEqual(offen.liste, liste)
+                XCTAssertEqual(offen.detail, [auswahl])
+            }
+        }
+    }
+
     func testStartUebersichtUndGrosseSchrift() {
         func plan(_ bereich: Bereich, _ faktor: CGFloat, _ gross: Bool) -> Spaltenplan {
             Spaltenplan(bereich: bereich, weg: [], breite: 750, schriftfaktor: faktor, barrierefrei: gross)
@@ -63,9 +80,34 @@ final class SpaltenTests: XCTestCase {
         XCTAssertTrue(plan(.start, 1, false).breit)
         XCTAssertFalse(plan(.start, 1, false).geteilt)
         for tab in Bereich.tabs.dropFirst() {
-            XCTAssertTrue(plan(tab, 1, false).geteilt)
+            XCTAssertTrue(plan(tab, 1, false).breit)
+            XCTAssertFalse(plan(tab, 1, false).geteilt)
+            XCTAssertEqual(plan(tab, 1, false).listenbreite, 750)
+            XCTAssertFalse(plan(tab, 1.3, false).breit)
+            XCTAssertFalse(plan(tab, 1, true).breit)
             XCTAssertFalse(plan(tab, 1.3, false).geteilt)
             XCTAssertFalse(plan(tab, 1, true).geteilt)
         }
+    }
+}
+
+extension SpaltenTests {
+    func testSeitenzugGibtVertikalesScrollenUndZurueckgesteFrei() {
+        let zu = Seitenzug(offen: false, amAnfang: true)
+        XCTAssertTrue(zu.nimmtAn(x: 18))
+        XCTAssertFalse(zu.nimmtAn(x: 70))
+        XCTAssertFalse(Seitenzug(offen: false, amAnfang: false).nimmtAn(x: 5))
+        XCTAssertFalse(zu.beginnt(CGPoint(x: -200, y: 0)))
+        XCTAssertFalse(zu.beginnt(CGPoint(x: 80, y: 75)))
+        XCTAssertTrue(zu.beginnt(CGPoint(x: 200, y: 15)))
+        XCTAssertFalse(zu.endetOffen(strecke: 9, tempo: 1800, breite: 320))
+        XCTAssertFalse(zu.endetOffen(strecke: 68, tempo: 12, breite: 320))
+        XCTAssertTrue(zu.endetOffen(strecke: 170, tempo: 0, breite: 320))
+        XCTAssertTrue(zu.endetOffen(strecke: 65, tempo: 750, breite: 370))
+        let offen = Seitenzug(offen: true, amAnfang: false)
+        XCTAssertTrue(offen.nimmtAn(x: 220))
+        XCTAssertTrue(offen.beginnt(CGPoint(x: -180, y: 40)))
+        XCTAssertTrue(offen.endetOffen(strecke: 0, tempo: 0, breite: 320))
+        XCTAssertFalse(offen.endetOffen(strecke: -185, tempo: 0, breite: 320))
     }
 }

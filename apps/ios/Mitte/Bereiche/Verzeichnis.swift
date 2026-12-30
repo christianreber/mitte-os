@@ -14,7 +14,7 @@ struct Suche: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            if !masse.flach && (!aktiv || !schrift.isAccessibilitySize) { SeitenTitel("Suche") }
+            if !masse.flach && (!aktiv || !schrift.isAccessibilitySize) { SeitenTitel("Suche").seitenrand() }
             HStack(spacing: 10) {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
                 TextField("MITTE OS durchsuchen", text: $eingabe)
@@ -32,6 +32,7 @@ struct Suche: View {
                 }
             }
             .padding(.horizontal, 15).frame(minHeight: 48).background(Color.primary.opacity(0.06), in: Capsule())
+            .seitenrand()
             if begriff.isEmpty || begriff.utf16.count > 160 {
                 ScrollView {
                     if begriff.isEmpty {
@@ -40,28 +41,26 @@ struct Suche: View {
                         Leer(text: "Bitte nutze höchstens 160 Zeichen.")
                     }
                 }
+                .seitenrand()
                 .scrollDismissesKeyboard(.immediately)
             } else {
-                DienstAnsicht("search?q=" + begriff.urlTeil, seiten: true) { treffer in
-                    ScrollView {
-                        LazyVStack(alignment: .leading, spacing: 0) {
-                            if treffer.eintraege.isEmpty { Leer(text: "Keine Treffer für „\(begriff)“") }
-                            ForEach(Array(treffer.eintraege.enumerated()), id: \.offset) { _, e in
-                                if let bereich = zuordnung[e["art"].text] {
-                                    BereichLink(value: Ziel(bereich, e.id)) {
-                                        Suchtreffer(bereich: bereich, eintrag: e, begriff: begriff)
-                                    }.buttonStyle(.plain)
-                                    .accessibilityIdentifier("suchtreffer-" + e["art"].text + "-" + e.id)
-                                    Divider()
-                                }
-                            }
+                Seitenliste(pfad: "search?q=" + begriff.urlTeil) {
+                    EmptyView()
+                } inhalt: { treffer in
+                    if treffer.isEmpty { Leer(text: "Keine Treffer für „\(begriff)“") }
+                    ForEach(treffer, id: \.listenID) { e in
+                        if let bereich = zuordnung[e["art"].text] {
+                            BereichLink(value: Ziel(bereich, e.id)) {
+                                Suchtreffer(bereich: bereich, eintrag: e, begriff: begriff)
+                            }.buttonStyle(.plain)
+                            .accessibilityIdentifier("suchtreffer-" + e["art"].text + "-" + e.id)
+                            Divider()
                         }
                     }
-                    .scrollDismissesKeyboard(.immediately)
                 }
+                .scrollDismissesKeyboard(.immediately)
             }
         }
-        .seitenrand()
         .onChange(of: spalten?.eintrag) { if spalten?.eintrag != nil { aktiv = false } }
         .task(id: eingabe) {
             do {
@@ -169,6 +168,7 @@ struct Verzeichnis: View {
                             zeile(eintrag)
                         }
                         .buttonStyle(.plain)
+                        .accessibilityIdentifier("eintrag-" + ziel.bereich.rawValue + "-" + eintrag.id)
                         Divider()
                     }
                 }

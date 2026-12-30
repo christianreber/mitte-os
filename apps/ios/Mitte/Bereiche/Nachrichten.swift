@@ -214,7 +214,7 @@ private struct NachrichtZeile: View {
                 zeile {
                     Text(chat.name).font(.body.weight(.semibold)).lineLimit(schrift.isAccessibilitySize ? nil : 2)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    Text(letzte.zeitpunkt, style: .relative).font(.caption).foregroundStyle(.secondary)
+                    Zeitabstand(datum: letzte.zeitpunkt).font(.caption).foregroundStyle(.secondary)
                 }
                 HStack {
                     let prefix = letzte["von"].text == modell.ich.name ? "Du · " : ""
