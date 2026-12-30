@@ -264,11 +264,18 @@ private struct Sprechblase: View {
 
 struct BotLiestMit: View {
     let namen: [String]
+    // Einzelne Schritte statt einer langen Verkettung, die der Compiler nicht rechtzeitig prüft.
+    private var hinweis: String {
+        let liste: String = namen.formatted(.list(type: .and))
+        let verb: String = namen.count == 1 ? "liest" : "lesen"
+        let erster: String = namen.first ?? ""
+        return "\(liste) \(verb) mit. Neue Beiträge gehen an einen externen KI-Dienst. „@\(erster) stopp“ beendet das."
+    }
+
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
             BotMarke()
-            Text(namen.formatted(.list(type: .and)) + (namen.count == 1 ? " liest" : " lesen")
-                + " mit. Neue Beiträge gehen an einen externen KI-Dienst. „@" + (namen.first ?? "") + " stopp“ beendet das.")
+            Text(hinweis)
                 .font(.footnote).foregroundStyle(.secondary)
         }
         .accessibilityElement(children: .combine)

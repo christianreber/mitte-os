@@ -210,7 +210,9 @@ struct FragenDetail: View {
 
     private func zitat(_ nr: Int, _ liste: [JSON]) -> String? {
         guard nr > 0, nr <= liste.count, !liste[nr - 1]["geloescht"].bool else { return nil }
-        return liste[nr - 1]["person"].text + (liste[nr - 1]["bot"].bool ? " · Bot" : "") + "\n" + liste[nr - 1].inhalt
+        let quelle: JSON = liste[nr - 1]
+        let zeichen: String = quelle["bot"].bool ? " · Bot" : ""
+        return "\(quelle["person"].text)\(zeichen)\n\(quelle.inhalt)"
     }
 
     private func reaktionen(_ frage: JSON, _ beitrag: JSON, _ nr: Int) -> some View {
