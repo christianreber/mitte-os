@@ -225,38 +225,27 @@ struct Arbeitsbereich: View {
             let zug = Seitenzug(offen: modell.menue, amAnfang: amAnfang)
             let bewegung: Animation? = ohneBewegung ? nil : .snappy(duration: 0.24)
             ZStack(alignment: .leading) {
-                // Die Liste bleibt am selben Ort. Dadurch ändern sich auf dem
-                // Duo weder die sicheren Ränder noch der verfügbare Spaltenplatz.
+                // Auch die nativen Tippflächen der Tab-Leiste und der
+                // Navigation müssen dem Menü vollständig Platz machen.
                 hauptinhalt
                     .onPreferenceChange(LinkerStapel.self) { menuerand = $0 }
+                    .allowsHitTesting(bewegungAmRand.horizontal != true)
                     .accessibilityHidden(modell.menue)
-                    .allowsHitTesting(!modell.menue && bewegungAmRand.horizontal != true)
-                    .overlay(alignment: .trailing) {
+                    .overlay {
                         if x > 0 {
                             Color.black.opacity(0.21 * x / max(breite, 1))
                                 .ignoresSafeArea()
-                                .allowsHitTesting(false).accessibilityHidden(true)
-                        }
-                        if modell.menue {
-                            // Nur der freie Streifen neben dem Menü soll es schließen.
-                            Color.clear
-                                .frame(width: max(0, geo.size.width - breite))
-                                .contentShape(Rectangle())
                                 .onTapGesture { modell.menue = false }
                                 .accessibilityHidden(true)
                         }
                     }
-                // Geschlossen bleibt kein verschobener ScrollView mit
-                // Bedienelementen außerhalb des Fensters zurück.
-                if modell.menue || x > 0 {
-                    Seitenmenue(einstellungen: $einstellungen)
-                        .frame(width: breite, height: geo.size.height)
-                        .background(Color.papier.ignoresSafeArea())
-                        .offset(x: x - breite)
-                        .accessibilityHidden(!modell.menue)
-                        .transition(.move(edge: .leading))
-                        .zIndex(1)
-                }
+                    .offset(x: x)
+                Seitenmenue(einstellungen: $einstellungen)
+                    .frame(width: breite)
+                    .background(Color.papier.ignoresSafeArea())
+                    .offset(x: x - breite)
+                    .accessibilityHidden(!modell.menue)
+                    .allowsHitTesting(modell.menue)
             }
             .animation(bewegung, value: modell.menue)
             // SwiftUI vermittelt den Zug parallel zu Listen, Tabs und Tasten.
