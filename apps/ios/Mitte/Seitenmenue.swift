@@ -18,7 +18,7 @@ struct Seitenmenue: View {
                         Image(systemName: "xmark").frame(width: 44, height: 44).background(.regularMaterial, in: Circle())
                     }.accessibilityLabel("Schließen")
                 }
-                Button { modell.zeige(Ziel(.profil)) } label: {
+                Button { aufrufen(.profil) } label: {
                     VStack(alignment: .leading, spacing: 5) {
                         Text(modell.ich.name).font(.system(.title, design: .serif, weight: .medium))
                         Text("Mein Profil")
@@ -48,22 +48,35 @@ struct Seitenmenue: View {
             .font(.body.weight(.medium)).buttonStyle(.plain)
             .padding(.horizontal, 24).padding(.vertical, 16)
             .background(alignment: .top) {
-                Image("Morgenlicht").resizable().scaledToFill().frame(height: 182).clipped()
-                    .mask(LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom))
-                    .opacity(0.69).accessibilityHidden(true)
+                GeometryReader { geo in
+                    Image("Morgenlicht").resizable().scaledToFill()
+                        .frame(width: geo.size.width, height: 182).clipped()
+                        .mask(LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom))
+                        .opacity(0.69).accessibilityHidden(true)
+                }
+                .frame(height: 182)
+                .allowsHitTesting(false)
             }
         }
         .accessibilityAction(.escape) { modell.menue = false }
     }
 
+    private func aufrufen(_ bereich: Bereich) {
+        guard modell.phase == .bereit else { return }
+        // Eine neue Rubrik gehört an die Stelle der Liste, auch wenn daneben
+        // noch ein Detail geöffnet ist.
+        modell.menue = false
+        modell.wege[modell.tab] = [Ziel(bereich)]
+    }
+
     private func eintrag(_ bereich: Bereich) -> some View {
-        Button { modell.zeige(Ziel(bereich)) } label: {
+        Button { aufrufen(bereich) } label: {
             HStack(spacing: 15) {
                 Image(systemName: bereich.symbol).frame(width: 28)
                     .foregroundStyle(bereich == .online ? Color.green : Color.primary)
                 Text(bereich.titel)
                 Spacer()
-            }.frame(minHeight: 46).contentShape(Rectangle())
+            }.frame(minHeight: 46).multilineTextAlignment(.leading).contentShape(Rectangle())
         }
     }
 
@@ -92,6 +105,7 @@ struct Einstellungen: View {
                         NavigationLink { Geraete() } label: {
                             Label("Angemeldete Geräte", systemImage: "iphone")
                         }
+                        .accessibilityIdentifier("geraete")
                     }
                 } footer: {
                     Text("MITTE \(modell.appVersion) · Build \(modell.build)")
@@ -111,6 +125,7 @@ private struct Geraete: View {
     @State private var liste = [JSON]()
     @State private var auswahl: JSON?
     @State private var laedt = false
+    @State private var fehler: String?
 
     var body: some View {
         List(liste, id: \.id) { geraet in
@@ -119,11 +134,24 @@ private struct Geraete: View {
                 if let datum = try? Date.ISO8601FormatStyle(includingFractionalSeconds: true).parse(geraet["lastSeen"].text) {
                     Text("Zuletzt aktiv am \(datum.formatted())").font(.footnote).foregroundStyle(.secondary)
                 }
-                Button("Sitzung beenden", role: .destructive) { auswahl = geraet }.disabled(laedt)
+                Button(role: .destructive) { auswahl = geraet } label: {
+                    Text("Sitzung beenden").frame(minHeight: 44)
+                }
+                .buttonStyle(.borderless)
+                .disabled(laedt)
             }.padding(.vertical, 5)
         }
-        .overlay { if laedt { ProgressView() } }
+        .overlay {
+            if laedt { ProgressView() }
+            else if let fehler {
+                Wiederholen(fehler: fehler) { await laden() }
+            } else if liste.isEmpty {
+                Leer(text: "Keine aktiven Sitzungen", symbol: "iphone")
+            }
+        }
+        .refreshable { await laden() }
         .navigationTitle("Angemeldete Geräte")
+        .navigationBarTitleDisplayMode(.inline)
         .confirmationDialog("Diese Sitzung wirklich beenden?", isPresented: Binding(get: { auswahl != nil },
             set: { if !$0 { auswahl = nil } }), titleVisibility: .visible, presenting: auswahl) { geraet in
             Button("Beenden", role: .destructive) {
@@ -140,11 +168,17 @@ private struct Geraete: View {
     }
 
     private func laden(widerruf: String? = nil) async {
+        guard !laedt else { return }
         laedt = true
+        fehler = nil
         defer { laedt = false }
         do {
             if let id = widerruf { try await modell.senden("auth/devices/\(id)/revoke", [:]) }
             liste = try await modell.laden("auth/devices")["devices"].liste
-        } catch { schliessen(); modell.melden(error) }
+        } catch {
+            guard !Task.isCancelled else { return }
+            liste = []
+            fehler = error.localizedDescription
+        }
     }
 }

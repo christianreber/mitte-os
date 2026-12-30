@@ -265,7 +265,7 @@ private struct Videobild: View {
 
 private struct Mediensteuerung: View {
     @ObservedObject var person: LocalParticipant
-    @State private var aktiv = false
+    @State private var schaltung: Task<Void, Never>?
     @State private var fehler = false
 
     var body: some View {
@@ -273,7 +273,8 @@ private struct Mediensteuerung: View {
             schalter(kamera: false, an: person.isMicrophoneEnabled())
             schalter(kamera: true, an: person.isCameraEnabled())
         }
-        .disabled(aktiv)
+        .disabled(schaltung != nil)
+        .onDisappear { schaltung?.cancel() }
         .alert("Zugriff nicht möglich", isPresented: $fehler) {
             Button("OK", role: .cancel) {}
         } message: { Text("Bitte prüfe die Kamera- und Mikrofonfreigabe in den iPhone-Einstellungen.") }
@@ -282,17 +283,19 @@ private struct Mediensteuerung: View {
     private func schalter(kamera: Bool, an: Bool) -> some View {
         let symbol = kamera ? "video" : "mic"
         return Button {
-            Task {
-                aktiv = true
-                defer { aktiv = false }
+            guard schaltung == nil else { return }
+            schaltung = Task {
+                defer { schaltung = nil }
                 if !an {
                     let erlaubt = await AVCaptureDevice.requestAccess(for: kamera ? .video : .audio)
+                    // Während des Systemdialogs kann das Gespräch bereits beendet worden sein.
+                    guard !Task.isCancelled else { return }
                     guard erlaubt else { fehler = true; return }
                 }
                 do {
                     if kamera { try await person.setCamera(enabled: !an) }
                     else { try await person.setMicrophone(enabled: !an) }
-                } catch { fehler = true }
+                } catch { if !Task.isCancelled { fehler = true } }
             }
         } label: {
             Image(systemName: symbol + (an ? ".fill" : ".slash.fill"))

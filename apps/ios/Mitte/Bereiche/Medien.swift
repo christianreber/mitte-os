@@ -48,6 +48,10 @@ struct Anhang: Identifiable {
         guard let groesse = info.fileSize, groesse > 0, groesse <= maxBytes else { throw DienstFehler(status: 413) }
         let datei = try Data(contentsOf: url)
         guard !datei.isEmpty, datei.count <= maxBytes else { throw DienstFehler(status: 413) }
+        if art == "md" {
+            guard let text = String(data: datei, encoding: .utf8), !text.getrimmt.isEmpty,
+                  !text.contains("\u{0}") else { throw DienstFehler(status: 400) }
+        }
         return erstellen(daten: datei, name: url.lastPathComponent, art: art, format: format)
     }
 
@@ -198,7 +202,8 @@ private struct Vorschau: View {
                 let inhalt = try await modell.bild(anhang.id)
                 try Task.checkCancellation()
                 if anhang.art == "video" {
-                    let endung = anhang.name.lowercased().hasSuffix(".mov") ? "mov" : "mp4"
+                    let name = anhang.name.lowercased()
+                    let endung = name.hasSuffix(".webm") ? "webm" : (name.hasSuffix(".mov") ? "mov" : "mp4")
                     let url = try Medienablage.video(inhalt, endung: endung)
                     temp = url
                     let asset = AVURLAsset(url: url)

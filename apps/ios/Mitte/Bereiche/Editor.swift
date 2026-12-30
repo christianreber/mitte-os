@@ -33,6 +33,15 @@ enum Beitragsart: String {
     case kommentar = "Kommentar"
     case antwort = "Antwort"
     case nachricht = "Nachricht"
+
+    // Eine alleinstehende Umfrage braucht wie im Web nur ihren Fragetext.
+    // Der Dienst erwartet bei Nachrichten, Kommentaren und Antworten immer Inhalt.
+    func inhalt(text: String, anhaenge: [Anhang], umfragetitel: String?) -> String {
+        let teile = [text.getrimmt] + anhaenge.map(\.verweis)
+        let wert = teile.filter { !$0.isEmpty }.joined(separator: "\n\n")
+        if wert.isEmpty && self != .frage && self != .umfrage { return umfragetitel?.getrimmt ?? "" }
+        return wert
+    }
 }
 
 struct BeitragEditor: View {
@@ -67,10 +76,14 @@ struct BeitragEditor: View {
         [art.rawValue, eintrag.id, String(nummer ?? 0), an.sorted().joined(separator: "\u{0}")].joined(separator: "/")
     }
     private var fragebogen: Bool { art == .umfrage || umfrage.aktiv }
+    private var inhalt: String {
+        art.inhalt(text: text, anhaenge: anhaenge, umfragetitel: fragebogen ? umfrage.titel : nil)
+    }
     private var gueltig: Bool {
-        guard !auftrag.aktiv && !dateiLaedt && text.count <= 99_000 else { return false }
-        if text.getrimmt.isEmpty && !(neu && fragebogen) { return false }
-        if neu && (titel.getrimmt.isEmpty || titel.count > 160) { return false }
+        let wert = inhalt
+        guard !auftrag.aktiv && !dateiLaedt && wert.utf16.count <= 100_000 else { return false }
+        if wert.isEmpty && !(neu && fragebogen) { return false }
+        if neu && !(1...160).contains(titel.getrimmt.utf16.count) { return false }
         if art == .nachricht && auswahl.isEmpty { return false }
         return !fragebogen || umfrage.gueltig(mitTitel: !neu)
     }
@@ -168,7 +181,8 @@ struct BeitragEditor: View {
             }
             .fileImporter(isPresented: $dateiOeffnen, allowedContentTypes: [.image, .pdf, .movie, .plainText, .data]) { ergebnis in
                 do { let url = try ergebnis.get(); aufnehmen(try Anhang.lesen(url)) }
-                catch { auftrag.fehler = "Wähle ein Bild, ein PDF, ein Video oder eine Markdown-Datei innerhalb der Grenzen." }
+                catch let fehler as CocoaError where fehler.code == .userCancelled { return }
+                catch { auftrag.fehler = "Wähle ein Bild, ein PDF, ein Video oder eine nicht leere Markdown-Datei in UTF-8 innerhalb der Größenlimits." }
             }
             .task(id: foto) { await fotoLaden() }
             .meldeFehler(auftrag)
@@ -260,9 +274,14 @@ struct BeitragEditor: View {
     }
 
     private func fotoLaden() async {
-        guard let foto else { return }
+        guard let foto else { dateiLaedt = false; return }
         dateiLaedt = true
-        defer { dateiLaedt = false }
+        defer {
+            if self.foto == foto {
+                dateiLaedt = false
+                self.foto = nil
+            }
+        }
         do {
             guard let daten = try await foto.loadTransferable(type: Data.self),
                   let bild = UIImage(data: daten), let jpeg = bild.jpegData(compressionQuality: 0.85),
@@ -273,9 +292,10 @@ struct BeitragEditor: View {
     }
 
     private func senden() async {
+        guard gueltig else { return }
         let grundlage = neuerStand ?? eintrag
         let pfad: String
-        var paket: JSON = ["inhalt": .string(([text.getrimmt] + anhaenge.map(\.verweis)).joined(separator: "\n\n"))]
+        var paket: JSON = ["inhalt": .string(inhalt)]
         if !anhaenge.isEmpty { paket["bilder"] = .array(anhaenge.map(\.bild)) }
         if fragebogen { paket["umfrage"] = umfrage.daten(mitTitel: !neu) }
         switch art {
@@ -376,10 +396,10 @@ struct UmfrageEntwurf: Equatable, Codable {
     var frist = Date.now.addingTimeInterval(86400 * 7)
 
     func gueltig(mitTitel: Bool) -> Bool {
-        if mitTitel && !(1...160).contains(titel.getrimmt.count) { return false }
+        if mitTitel && !(1...160).contains(titel.getrimmt.utf16.count) { return false }
         let normiert = optionen.map { $0.split(whereSeparator: \.isWhitespace).joined(separator: " ").lowercased() }
         guard (2...10).contains(optionen.count), Set(normiert).count == optionen.count,
-              optionen.allSatisfy({ (1...100).contains($0.getrimmt.count) }) else { return false }
+              optionen.allSatisfy({ (1...100).contains($0.getrimmt.utf16.count) }) else { return false }
         return !mitFrist || frist > Date()
     }
 

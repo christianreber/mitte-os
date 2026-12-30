@@ -23,17 +23,24 @@ struct Suche: View {
                     .textInputAutocapitalization(.never).autocorrectionDisabled().submitLabel(.search)
                     .onSubmit { begriff = eingabe.getrimmt; aktiv = false }
                 if !eingabe.isEmpty {
-                    Button("Löschen", systemImage: "xmark.circle.fill") { eingabe = ""; begriff = "" }
-                        .labelStyle(.iconOnly).foregroundStyle(.secondary)
+                    Button { eingabe = ""; begriff = "" } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundStyle(.secondary)
+                            .frame(width: 44, height: 44).contentShape(Rectangle())
+                    }
+                    .accessibilityLabel("Löschen")
                 }
             }
             .padding(.horizontal, 15).frame(minHeight: 48).background(Color.primary.opacity(0.06), in: Capsule())
-            if begriff.isEmpty {
-                Leer(text: "Suche nach einem Namen, einer Aufgabe oder einem Thema.", symbol: "text.magnifyingglass")
-                Spacer()
-            } else if begriff.count > 160 {
-                Leer(text: "Bitte nutze höchstens 160 Zeichen.")
-                Spacer()
+            if begriff.isEmpty || begriff.utf16.count > 160 {
+                ScrollView {
+                    if begriff.isEmpty {
+                        Leer(text: "Suche nach einem Namen, einer Aufgabe oder einem Thema.", symbol: "text.magnifyingglass")
+                    } else {
+                        Leer(text: "Bitte nutze höchstens 160 Zeichen.")
+                    }
+                }
+                .scrollDismissesKeyboard(.immediately)
             } else {
                 DienstAnsicht("search?q=" + begriff.urlTeil, seiten: true) { treffer in
                     ScrollView {
@@ -44,6 +51,7 @@ struct Suche: View {
                                     BereichLink(value: Ziel(bereich, e.id)) {
                                         Suchtreffer(bereich: bereich, eintrag: e, begriff: begriff)
                                     }.buttonStyle(.plain)
+                                    .accessibilityIdentifier("suchtreffer-" + e["art"].text + "-" + e.id)
                                     Divider()
                                 }
                             }
@@ -105,6 +113,8 @@ struct Verzeichnis: View {
     @State private var fehler: String?
     @State private var schreiben = false
     @State private var suche = ""
+    @FocusState private var filterAktiv: Bool
+    @Environment(\.spaltenauswahl) private var spalten
     @Environment(\.dynamicTypeSize) private var schrift
 
     private var mitglieder: Bool { [.mitglieder, .online, .profil].contains(ziel.bereich) }
@@ -138,9 +148,20 @@ struct Verzeichnis: View {
                     } else { Leer(text: "Dieser Eintrag ist nicht mehr verfügbar.") }
                 } else {
                     SeitenTitel(ziel.bereich.titel)
-                    if daten.count > 8 {
-                        TextField("Filtern", text: $suche)
-                            .padding(12).background(Color.feineLinie, in: RoundedRectangle(cornerRadius: 15))
+                    if daten.count > 8 || !suche.isEmpty {
+                        HStack(spacing: 0) {
+                            TextField("Filtern", text: $suche)
+                                .focused($filterAktiv)
+                                .autocorrectionDisabled().textInputAutocapitalization(.never)
+                            if !suche.isEmpty {
+                                Button { suche = "" } label: {
+                                    Image(systemName: "xmark.circle.fill").frame(width: 44, height: 44)
+                                }
+                                .accessibilityLabel("Filter löschen")
+                            }
+                        }
+                        .padding(.leading, 12).frame(minHeight: 48)
+                        .background(Color.feineLinie, in: RoundedRectangle(cornerRadius: 15))
                     }
                     if gefiltert.isEmpty { Leer(text: "Keine passenden Einträge") }
                     ForEach(gefiltert, id: \.id) { eintrag in
@@ -153,6 +174,8 @@ struct Verzeichnis: View {
                 }
             }.seitenrand()
         }
+        .scrollDismissesKeyboard(.immediately)
+        .onChange(of: spalten?.eintrag) { if spalten?.eintrag != nil { filterAktiv = false } }
         .task(id: ziel) { await laden() }
         .refreshable { await laden() }
     }

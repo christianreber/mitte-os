@@ -22,6 +22,40 @@ final class SpaltenTests: XCTestCase {
         }
     }
 
+    func testHinweiseOeffnenDenRichtigenEintrag() {
+        let id = "11111111-2222-4333-8444-555555555555"
+        let beispiele: [(String, Bereich)] = [
+            ("nachrichten?nachricht=" + id, .nachrichten),
+            ("wissen/" + id + "/kommentare?kommentar=2", .dokumentation),
+            ("frage/" + id + "/vorstellungen", .diskussionen),
+            ("aufgabe/" + id + "?kommentar=1", .aufgaben),
+            ("projekt/" + id, .projekte),
+            ("entscheidung/" + id, .entscheidungen),
+            ("termine/" + id, .termine)
+        ]
+        for (link, bereich) in beispiele {
+            let ziel = Ziel.hinweis(["ziel": .string(link)])
+            XCTAssertEqual(ziel, Ziel(bereich, id), link)
+        }
+        XCTAssertEqual(Ziel.hinweis(["art": "direkt"]), Ziel(.nachrichten))
+        XCTAssertEqual(Ziel.hinweis(["ziel": "nachrichten?nachricht=fehlt"]), Ziel(.nachrichten))
+        XCTAssertNil(Ziel.hinweis(["ziel": "wissen/kommentare"]))
+        XCTAssertNil(Ziel.hinweis(["ziel": .string("https://fremd.invalid/frage/" + id)]))
+    }
+
+    func testRoadmapUndPosteingangBleibenLinksBeiGeoeffnetemDetail() {
+        let aufgabe = Ziel(.aufgaben, "42")
+        for ziel in [Ziel(.roadmap, "7"), Ziel(.mithelfen), Ziel(.hinweise)] {
+            let pfad = [ziel, aufgabe]
+            let breit = Spaltenplan(bereich: .aufgaben, weg: pfad, breite: 678, schriftfaktor: 1, barrierefrei: false)
+            XCTAssertEqual(breit.liste, [ziel])
+            XCTAssertEqual(breit.detail, [aufgabe])
+            let schmal = Spaltenplan(bereich: .aufgaben, weg: pfad, breite: 320, schriftfaktor: 1, barrierefrei: false)
+            XCTAssertEqual(schmal.liste, pfad)
+            XCTAssertTrue(schmal.detail.isEmpty)
+        }
+    }
+
     func testStartUebersichtUndGrosseSchrift() {
         func plan(_ bereich: Bereich, _ faktor: CGFloat, _ gross: Bool) -> Spaltenplan {
             Spaltenplan(bereich: bereich, weg: [], breite: 750, schriftfaktor: faktor, barrierefrei: gross)

@@ -85,6 +85,7 @@ struct AufgabenZeile: View {
                 }
             }
             .padding(.vertical, kurz ? 11 : 14)
+            .frame(minHeight: 44)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -97,6 +98,7 @@ struct AufgabenListe: View {
     let bereich: Bereich
     @Environment(\.seitenmass) private var masse
     @Environment(\.dynamicTypeSize) private var schrift
+    @Environment(\.spaltenauswahl) private var spalten
     @EnvironmentObject private var modell: MitteModell
     @State private var meine = false
     @State private var neu = false
@@ -159,6 +161,11 @@ struct AufgabenListe: View {
         }
     }
 
+    private func weitereAnsicht(_ bereich: Bereich) {
+        if let spalten { spalten.oeffnen(Ziel(bereich)) }
+        else { modell.zeige(Ziel(bereich)) }
+    }
+
     private var filter: some View {
         HStack {
             if masse.breite < 330 || schrift >= .xxLarge {
@@ -168,8 +175,8 @@ struct AufgabenListe: View {
                 aufgabenwahl.pickerStyle(.segmented)
             }
             Menu {
-                Button("Roadmap", systemImage: "map") { modell.zeige(Ziel(.roadmap)) }
-                Button("Mithelfen", systemImage: "hand.raised") { modell.zeige(Ziel(.mithelfen)) }
+                Button("Roadmap", systemImage: "map") { weitereAnsicht(.roadmap) }
+                Button("Mithelfen", systemImage: "hand.raised") { weitereAnsicht(.mithelfen) }
             } label: {
                 Image(systemName: "ellipsis.circle").font(.title2).frame(width: 44, height: 44)
             }.accessibilityLabel("Weitere Ansichten")
@@ -411,6 +418,11 @@ private struct AufgabenFormular: View {
     }
 
     private var entwurf: String { "aufgabe/" + alt.id }
+    private var laengenfehler: String? {
+        if titel.getrimmt.utf16.count > 160 { return "Bitte kürze den Titel auf höchstens 160 Zeichen." }
+        if beschreibung.utf16.count > 100_000 { return "Die Beschreibung darf höchstens 100.000 Zeichen enthalten." }
+        return nil
+    }
     private var aenderungen: [String: JSON] {
         let alle: [String: JSON] = [
             "titel": .string(titel.getrimmt), "inhalt": .string(beschreibung),
@@ -429,6 +441,9 @@ private struct AufgabenFormular: View {
                     TextField("Aufgabentitel", text: $titel, axis: .vertical)
                         .accessibilityIdentifier("aufgabentitel")
                     TextField("Beschreibung", text: $beschreibung, axis: .vertical).lineLimit(4...12)
+                    if let laengenfehler {
+                        Text(laengenfehler).font(.footnote).foregroundStyle(Color.akzent)
+                    }
                 }
                 if alt["umfrage"] == .null { UmfrageFelder(entwurf: $umfrage, mitTitel: true) }
                 if let konfliktstand {
@@ -462,7 +477,7 @@ private struct AufgabenFormular: View {
                     Button("Speichern") { Task { await speichern() } }
                         .accessibilityIdentifier("aufgabe-speichern")
                         .disabled(!geladen || konfliktstand != nil || auftrag.aktiv || titel.getrimmt.isEmpty ||
-                                  titel.count > 160 || (status == .arbeit && person.isEmpty) || aenderungen.isEmpty ||
+                                  laengenfehler != nil || (status == .arbeit && person.isEmpty) || aenderungen.isEmpty ||
                                   (alt["umfrage"] == .null && umfrage.aktiv && !umfrage.gueltig(mitTitel: true)))
                 }
             }

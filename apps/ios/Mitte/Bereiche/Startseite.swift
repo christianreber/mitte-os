@@ -169,6 +169,33 @@ struct Posteingang: View {
     }
 }
 
+extension Ziel {
+    static func hinweis(_ daten: JSON) -> Ziel? {
+        let ersatz: Ziel? = daten["art"].text == "direkt" ? Ziel(.nachrichten) : nil
+        guard let link = URLComponents(string: daten["ziel"].text),
+              link.scheme == nil, link.host == nil else { return ersatz }
+        let teile = link.path.split(separator: "/")
+        if teile.first == "nachrichten" {
+            let wert = link.queryItems?.first(where: { $0.name == "nachricht" })?.value
+            let id = wert.flatMap { UUID(uuidString: $0) }?.uuidString.lowercased()
+            return Ziel(.nachrichten, id ?? "")
+        }
+        // „wissen/<id>/kommentare“ und „frage/<id>/vorstellungen“ führen
+        // zum zugehörigen Eintrag, auch wenn die Unterseite im Web geöffnet war.
+        guard let teil = teile.dropFirst().first, let uuid = UUID(uuidString: String(teil)) else { return ersatz }
+        let id = uuid.uuidString.lowercased()
+        switch teile.first {
+        case "frage": return Ziel(.diskussionen, id)
+        case "aufgabe": return Ziel(.aufgaben, id)
+        case "projekt": return Ziel(.projekte, id)
+        case "wissen": return Ziel(.dokumentation, id)
+        case "entscheidung": return Ziel(.entscheidungen, id)
+        case "termine": return Ziel(.termine, id)
+        default: return ersatz
+        }
+    }
+}
+
 private struct HinweisZeile: View {
     let hinweis: JSON
     @EnvironmentObject private var modell: MitteModell
@@ -176,20 +203,7 @@ private struct HinweisZeile: View {
     @Environment(\.seitenmass) private var masse
     @Environment(\.dynamicTypeSize) private var schrift
     @State private var liest = false
-    private var ziel: Ziel? {
-        let teile = hinweis["ziel"].text.prefix { $0 != "?" }.split(separator: "/")
-        let id = teile.last.map(String.init) ?? ""
-        switch teile.first {
-        case "frage": return Ziel(.diskussionen, id)
-        case "aufgabe": return Ziel(.aufgaben, id)
-        case "projekt": return Ziel(.projekte, id)
-        case "wissen": return Ziel(.dokumentation, id)
-        case "entscheidung": return Ziel(.entscheidungen, id)
-        case "nachrichten": return Ziel(.nachrichten)
-        case "termine": return Ziel(.termine, id)
-        default: return hinweis["art"].text == "direkt" ? Ziel(.nachrichten) : nil
-        }
-    }
+    private var ziel: Ziel? { Ziel.hinweis(hinweis) }
 
     var body: some View {
         HStack(spacing: 4) {
@@ -199,6 +213,7 @@ private struct HinweisZeile: View {
                     if let spalten, ziel.istEintrag { spalten.oeffnen(ziel) }
                     else { modell.zeige(ziel) }
                 } label: { inhalt }.buttonStyle(.plain)
+                    .accessibilityIdentifier("hinweis-oeffnen-" + hinweis.id)
             } else {
                 inhalt
             }

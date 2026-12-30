@@ -88,6 +88,8 @@ final class Verbindung: AppVerbindung {
 
     private func tauschen(_ parameter: JSON) async throws -> String {
         let daten = try await abruf("auth/token", "POST", daten: parameter)
+        // Zwischen Rückgabe des Abrufs und Speichern kann die Sitzung beendet worden sein.
+        guard !geschlossen, !Task.isCancelled else { throw CancellationError() }
         let token = try Tokenpaar(daten)
         do {
             try Schluesselbund.speichern(token.erneuerung)
@@ -129,13 +131,25 @@ final class Verbindung: AppVerbindung {
         return try await auftrag.value
     }
 
+    // Nach einer Ablehnung erst mit bestätigter Sitzung weiterarbeiten. Bei
+    // einem Netzausfall den Schlüssel für eine spätere Prüfung behalten.
+    static func nachAblehnung(_ erneuern: () async throws -> String) async throws -> String {
+        do {
+            return try await erneuern()
+        } catch let fehler as DienstFehler where fehler.status == 401 || fehler.code == "APP_UPDATE_REQUIRED" {
+            throw fehler
+        } catch {
+            throw DienstFehler(status: 503, code: "SITZUNG_UNGEKLAERT")
+        }
+    }
+
     func senden(_ pfad: String, _ methode: String, _ daten: JSON?, _ schluessel: String?) async throws -> Data {
         let token = try await aktuell()
         do {
             return try await abruf(pfad, methode, daten: daten, token: token, schluessel: schluessel)
         } catch let fehler as DienstFehler where fehler.status == 401 {
             if zugang == token { bis = .distantPast }
-            let neu = try await aktuell()
+            let neu = try await Self.nachAblehnung { try await aktuell() }
             return try await abruf(pfad, methode, daten: daten, token: neu, schluessel: schluessel)
         }
     }
@@ -154,9 +168,7 @@ final class Verbindung: AppVerbindung {
     func abmelden() async throws {
         abbrechen()
         guard freigegeben else { return }
-        let wert = try? Schluesselbund.lesen()
-        try Schluesselbund.entfernen()
-        guard let wert, Dienstziel.gueltigerSchluessel(wert) else { return }
+        guard let wert = try Schluesselbund.zurAbmeldung() else { return }
         let widerruf = Verbindung(build: build)
         defer { widerruf.abbrechen() }
         try await widerruf.widerrufen(wert)

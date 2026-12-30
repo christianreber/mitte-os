@@ -12,6 +12,8 @@ Die native SwiftUI-App für Mitglieder ab iOS 18 verwendet das helle Morgenlicht
 2. Einen iPhone-Simulator wählen. In Debug ist `MITTE_NETZ=NEIN` voreingestellt. Die Anmeldung bleibt deaktiviert. Einstellungen und Symbolvorschau sind zugänglich.
 3. **Product → Test** prüft unter anderem Rücksprung, Sitzungsentzug, Pflichtupdate und Wiederholung mit simulierten Antworten im Testziel. Die UI-Tests starten mit `-OhneNetz` und prüfen den Einstieg, die Symbolauswahl und große Schrift.
 
+Die [Ablauftests](MitteUITests/AblaufTests.swift) übergeben ihre erfundenen Antworten im Debug-Simulator direkt an die [Simulatorverbindung](Mitte/Simulatorverbindung.swift). Die Verbindung benötigt `MITTE_NETZ=NEIN` und `-OhneNetz`. Sie nutzt weder Browser noch Schlüsselbund oder Netzwerk. Der Test durchläuft den Einstieg nach abgebrochener Anmeldung, Aufgabenstatus, Kommentarentwurf, Nachrichtenhinweis, Diskussionen, Suche, Hintergrundwechsel, Geräteliste, Abmeldung und Pflichtupdate. Ein Schreibvorgang muss die erwarteten Felder und einen Wiederholungsschlüssel enthalten. Das Release-Archiv wird auf die Abwesenheit des Schalters geprüft. Die echte Systemanmeldung bleibt ein Test auf einem signierten Gerät.
+
 Im Hauptverzeichnis lassen sich die Prüfungen auch einzeln starten. Den Simulatornamen durch ein vorhandenes Gerät ersetzen.
 
 ```sh

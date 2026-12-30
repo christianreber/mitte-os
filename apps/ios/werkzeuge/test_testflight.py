@@ -34,6 +34,7 @@ class TestTestflight(unittest.TestCase):
         signatur = patch("testflight.subprocess.check_output", return_value=plistlib.dumps(rechte))
         self.signatur = signatur.start()
         self.addCleanup(signatur.stop)
+        self.programm = b"Mitte"
         self.testdaten = None
         self.abweichung = {}
         self.abbruch = False
@@ -63,6 +64,7 @@ class TestTestflight(unittest.TestCase):
         self.archiv = archiv
         app = archiv / "Products/Applications/Mitte.app"
         app.mkdir(parents=True)
+        (app / "Mitte").write_bytes(self.programm)
         werte = dict(arg.split("=", 1) for arg in befehl if "=" in arg)
         self.assertNotIn("PRODUCT_BUNDLE_IDENTIFIER", werte)
         self.assertEqual(werte["MITTE_NETZ"], "JA")
@@ -98,6 +100,13 @@ class TestTestflight(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, "Schlüssel"):
             testflight.starten(True)
         self.ausfuehren.assert_not_called()
+
+    def test_simulatorverbindung_sperrt_export(self):
+        self.programm += b"MITTE_UI_ANTWORTEN"
+        with self.assertRaisesRegex(SystemExit, "Simulatorverbindung"):
+            testflight.starten(True)
+        self.signatur.assert_not_called()
+        self.ausfuehren.assert_called_once()
 
     def test_verbliebene_testdaten_sperren_den_export(self):
         self.testdaten = b"{}"

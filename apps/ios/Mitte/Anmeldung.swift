@@ -47,6 +47,18 @@ enum Schluesselbund {
             throw DienstFehler(status: 500, code: "KEYCHAIN")
         }
     }
+
+    static func zurAbmeldung(lesen: () throws -> String? = Schluesselbund.lesen,
+                             loeschen: () throws -> Void = Schluesselbund.entfernen) throws -> String? {
+        let ergebnis = Result { try lesen() }
+        try loeschen()
+        // Auch nach einem Lesefehler lokal abmelden. Der Widerruf im Web bleibt dann offen.
+        guard case let .success(wert) = ergebnis,
+              wert.map(Dienstziel.gueltigerSchluessel) ?? true else {
+            throw DienstFehler(status: 503)
+        }
+        return wert
+    }
 }
 
 typealias Anmeldedialog = @MainActor (URL) async throws -> URL

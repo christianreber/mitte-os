@@ -3,7 +3,14 @@ import SwiftUI
 
 @main
 struct MitteApp: App {
-    @StateObject private var modell = MitteModell()
+    @StateObject private var modell = MitteApp.startmodell()
+
+    private static func startmodell() -> MitteModell {
+        #if DEBUG && targetEnvironment(simulator)
+        if let ablauf = Simulatorverbindung.ausTestlauf() { return ablauf }
+        #endif
+        return MitteModell()
+    }
     @Environment(\.scenePhase) private var szene
 
     @State private var rueckkehr = Wiederaufnahme()
@@ -166,7 +173,7 @@ private struct Einstieg: View {
                     .font(.headline).frame(maxWidth: .infinity, minHeight: 28)
             }
             .buttonStyle(.borderedProminent).accessibilityIdentifier("anmelden")
-            .disabled(!Dienstziel.freigegeben)
+            .disabled(!modell.anmeldungMoeglich)
         case .gesperrt:
             titel("Update erforderlich")
             Text("Aktualisiere MITTE, um deinen Arbeitsbereich wieder zu öffnen.")
@@ -282,7 +289,10 @@ struct Arbeitsbereich: View {
                     }
                     ToolbarItem(placement: .principal) { Wortmarke() }
                     ToolbarItem(placement: .topBarTrailing) {
-                        Button { modell.zeige(Ziel(.hinweise)) } label: {
+                        Button {
+                            // Die Glocke gehört zum Hauptstapel, auch bei geöffnetem Detail.
+                            modell.wege[bereich] = [Ziel(.hinweise)]
+                        } label: {
                             Image(systemName: "bell").foregroundStyle(.primary)
                                 .overlay(alignment: .topTrailing) {
                                     if !modell.start["hinweise"].liste.isEmpty {

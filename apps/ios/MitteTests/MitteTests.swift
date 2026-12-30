@@ -230,12 +230,17 @@ final class MitteTests: XCTestCase {
         let modell = MitteModell(build: 120) { _ in dienst }
         await modell.anmelden { url in
             modell.anmeldungAbbrechen()
+            // Ein hängendes Systemfenster hat noch keinen Abbruch zurückgemeldet.
+            XCTAssertEqual(modell.phase, .auswahl)
+            XCTAssertNotNil(modell.anmeldehinweis)
             return try freigabe(url)
         }
         XCTAssertEqual(modell.phase, .auswahl)
         XCTAssertNotNil(modell.anmeldehinweis)
         XCTAssertFalse(dienst.angemeldet)
         XCTAssertEqual(dienst.aufrufe, ["app-config/ios", "auth/authorize"])
+        await modell.anmelden(freigabe)
+        XCTAssertEqual(modell.phase, .bereit)
     }
 
     @MainActor
@@ -330,6 +335,84 @@ final class MitteTests: XCTestCase {
         XCTAssertEqual(modell.start, .null)
         XCTAssertFalse(dienst.angemeldet)
         XCTAssertNotNil(modell.hinweis)
+    }
+
+    @MainActor
+    func testZweiteRueckkehrPrueftDieBerechtigungErneut() async {
+        let dienst = Pruefverbindung()
+        dienst.angemeldet = true
+        let modell = MitteModell(build: 120) { _ in dienst }
+        await modell.vorbereiten()
+
+        // Die erste Versionsfreigabe liegt vor, während „me“ noch unterwegs ist.
+        let begonnen = expectation(description: "Profilabruf läuft")
+        var antwort: CheckedContinuation<Void, Never>?
+        dienst.vorAntwort = {
+            await withCheckedContinuation { fortsetzung in
+                antwort = fortsetzung
+                begonnen.fulfill()
+            }
+        }
+        let erste = Task { await modell.pruefen(unterSichtschutz: true) }
+        await fulfillment(of: [begonnen], timeout: 2)
+        dienst.minimum = 121
+        antwort?.resume()
+        await modell.pruefen(unterSichtschutz: true)
+        await erste.value
+        XCTAssertEqual(modell.phase, .gesperrt)
+        XCTAssertEqual(modell.ich, .null)
+        XCTAssertEqual(modell.start, .null)
+        XCTAssertEqual(dienst.aufrufe.last, "app-config/ios")
+    }
+
+    @MainActor
+    func testNetzausfallNachAbgelehntemTokenSchuetztInhalte() async throws {
+        let dienst = Pruefverbindung()
+        dienst.angemeldet = true
+        let modell = MitteModell(build: 120) { _ in dienst }
+        await modell.vorbereiten()
+        modell.entwuerfe["A"] = "Entwurf"
+        do {
+            _ = try await Verbindung.nachAblehnung { throw URLError(.notConnectedToInternet) }
+            XCTFail("Erneuerung ohne Verbindung")
+        } catch let fehler as DienstFehler {
+            dienst.fehler = fehler
+        }
+        await modell.neuLaden()
+        XCTAssertEqual(modell.phase, .stoerung)
+        XCTAssertEqual(modell.ich, .null)
+        XCTAssertEqual(modell.start, .null)
+        XCTAssertTrue(dienst.angemeldet)
+        dienst.fehler = nil
+        await modell.pruefen()
+        XCTAssertEqual(modell.phase, .bereit)
+        XCTAssertEqual(modell.entwuerfe["A"], "Entwurf")
+        for erwartet in [DienstFehler(status: 401), DienstFehler(status: 403, code: "APP_UPDATE_REQUIRED")] {
+            do {
+                _ = try await Verbindung.nachAblehnung { throw erwartet }
+                XCTFail("Zugang trotz Sperre")
+            } catch let fehler as DienstFehler {
+                XCTAssertEqual(fehler, erwartet)
+            }
+        }
+    }
+
+    func testAbmeldungUnterscheidetFehlendenSchluesselUndLesefehler() throws {
+        var entfernt = false
+        let loeschen = { entfernt = true }
+        XCTAssertNil(try Schluesselbund.zurAbmeldung(lesen: { nil }, loeschen: loeschen))
+        XCTAssertTrue(entfernt)
+        entfernt = false
+        let fehler = DienstFehler(status: 500, code: "KEYCHAIN")
+        XCTAssertThrowsError(try Schluesselbund.zurAbmeldung(lesen: { throw fehler }, loeschen: loeschen)) {
+            XCTAssertEqual(($0 as? DienstFehler)?.status, 503)
+        }
+        XCTAssertTrue(entfernt)
+        let wert = String(repeating: "a", count: 43)
+        XCTAssertEqual(try Schluesselbund.zurAbmeldung(lesen: { wert }, loeschen: loeschen), wert)
+        XCTAssertThrowsError(try Schluesselbund.zurAbmeldung(lesen: { wert }, loeschen: { throw fehler })) {
+            XCTAssertEqual($0 as? DienstFehler, fehler)
+        }
     }
 
     @MainActor

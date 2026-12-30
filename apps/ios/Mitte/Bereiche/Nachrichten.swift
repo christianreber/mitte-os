@@ -22,6 +22,7 @@ struct Nachrichten: View {
     @EnvironmentObject private var modell: MitteModell
     @Environment(\.scenePhase) private var phase
     @State private var schreiben = false
+    @State private var empfaenger = [String]()
     @State private var nachrichten: [JSON] = []
     @State private var cursor = ""
     @State private var geladen = false
@@ -48,7 +49,7 @@ struct Nachrichten: View {
                 Leer(text: "Dieses Gespräch ist nicht mehr verfügbar.")
             }
         }
-        .task { await laden() }
+        .task(id: id) { await laden() }
         .onChange(of: modell.aktualisierung) {
             // Der Lesestand wird je Gespräch gemeinsam nachgeführt. Er darf den
             // eigenen Ladevorgang nicht nach jeder Nachricht abbrechen.
@@ -64,14 +65,14 @@ struct Nachrichten: View {
         .refreshable { await laden() }
         .blattAktiv(schreiben)
         .sheet(isPresented: $schreiben) {
-            BeitragEditor(art: .nachricht, an: chat?.personen ?? [])
+            BeitragEditor(art: .nachricht, an: empfaenger)
         }
     }
 
     private var liste: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
-                SeitenTitel("Nachrichten") { schreiben = true }
+                SeitenTitel("Nachrichten") { empfaenger = []; schreiben = true }
                     .padding(.bottom, 14)
                 if chats.isEmpty { Leer(text: "Noch keine Nachrichten", symbol: "envelope") }
                 ForEach(chats) { gruppe in
@@ -117,15 +118,17 @@ struct Nachrichten: View {
         }
         .navigationTitle(chat.name)
         .safeAreaInset(edge: .bottom) {
-            SchreibKnopf(titel: "Nachricht schreiben") { schreiben = true }
+            SchreibKnopf(titel: "Nachricht schreiben") { empfaenger = chat.personen; schreiben = true }
         }
         .task(id: chat.id) {
+            person = nil
             guard chat.personen.count == 1, modell.anrufeErlaubt else { return }
-            person = try? await modell.auswahl("members").first { $0.name == chat.personen.first }
+            let ziel = try? await modell.auswahl("members").first { $0.name == chat.personen.first }
+            if !Task.isCancelled { person = ziel }
         }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                if let person { AnrufKnopf(person: person) }
+                if let person, chat.personen == [person.name] { AnrufKnopf(person: person) }
             }
         }
     }
@@ -140,7 +143,8 @@ struct Nachrichten: View {
             var position = weiter ? cursor : ""
             var bekannte = Set(liste.map(\.id))
             var besucht = Set<String>()
-            let minimum = nachrichten.count
+            // Neue Eingänge verschieben die Seiten. Bis zum ältesten schon geladenen Eintrag lesen.
+            let anker = nachrichten.last?.id
             repeat {
                 try Task.checkCancellation()
                 let weg = position.isEmpty ? "messages" : "messages?cursor=" + position.urlTeil
@@ -149,7 +153,13 @@ struct Nachrichten: View {
                 liste.append(contentsOf: daten.eintraege.filter { bekannte.insert($0.id).inserted })
                 position = daten["cursor"].text
             } while !weiter && !position.isEmpty && besucht.insert(position).inserted &&
-                        (liste.count < minimum || (!id.isEmpty && !bekannte.contains(id)))
+                        (anker.map { !bekannte.contains($0) } == true || (!id.isEmpty && !bekannte.contains(id)))
+            // Nur den neuen Teil ergänzen, nicht bei jedem Eingang eine weitere alte Seite behalten.
+            if !weiter, !cursor.isEmpty, id.isEmpty || nachrichten.contains(where: { $0.id == id }),
+               let anker, let ende = liste.firstIndex(where: { $0.id == anker }), ende + 1 < liste.count {
+                liste.removeSubrange((ende + 1)...)
+                position = cursor
+            }
             cursor = position
             nachrichten = liste
             fehler = nil
@@ -236,7 +246,7 @@ private struct Sprechblase: View {
             else if !eng { PersonenBild(name: nachricht["von"].text, groesse: 32) }
             VStack(alignment: .leading, spacing: 6) {
                 if !eigen { Text(nachricht["von"].text).font(.caption.weight(.semibold)) }
-                BeitragText(text: nachricht.inhalt)
+                if nachricht.inhalt != nachricht["umfrage"].titel { BeitragText(text: nachricht.inhalt) }
                 if !nachricht["umfrage"].objekt.isEmpty {
                     Abstimmung(id: nachricht.id, vorlage: nachricht["umfrage"], bereich: "nachrichten")
                         .foregroundStyle(Color.primary)

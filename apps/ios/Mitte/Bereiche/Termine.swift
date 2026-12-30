@@ -105,7 +105,7 @@ private struct TerminPlanen: View {
 
     private var entwurf: String { "termin/konto/" + modell.ich.id }
     private var ungueltig: Bool {
-        gaeste.isEmpty || !ortGueltig || !(1...160).contains(titel.getrimmt.count) ||
+        gaeste.isEmpty || !ortGueltig || !(1...160).contains(titel.getrimmt.utf16.count) ||
             Set(termine).count != termine.count || (termine.first ?? 0) <= Int(Date.now.timeIntervalSince1970 * 1000)
     }
 
@@ -115,22 +115,24 @@ private struct TerminPlanen: View {
 
     private var ortGueltig: Bool {
         if art == "livekit" { return true }
-        if art == "adresse" { return (1...160).contains(ort.getrimmt.count) }
-        guard let link = URL(string: ort.getrimmt), ort.getrimmt.count <= 1000 else { return false }
-        return link.scheme == "https" && link.host != nil && link.user == nil && link.password == nil
+        if art == "adresse" { return (1...160).contains(ort.getrimmt.utf16.count) }
+        guard let link = URL(string: ort.getrimmt), ort.getrimmt.utf16.count <= 1000,
+              !ort.getrimmt.contains(where: { $0.isWhitespace }) else { return false }
+        return link.scheme?.lowercased() == "https" && link.host != nil && link.user == nil && link.password == nil
     }
 
     var body: some View {
         NavigationStack {
             Group {
                 if let ausstehend {
-                    VStack(alignment: .leading, spacing: 18) {
-                        Text(ausstehend.titel).font(.headline)
-                        HinweisFeld(text: "Die Einladung ist noch nicht bestätigt. MITTE prüft zuerst, ob der Termin bereits gespeichert ist. Nur wenn er fehlt, wird dieselbe Einladung erneut gesendet.")
-                        Button("Prüfen und bei Bedarf wiederholen") { Task { await senden() } }
-                            .buttonStyle(.borderedProminent)
-                        Spacer()
-                    }.padding()
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 18) {
+                            Text(ausstehend.titel).font(.headline)
+                            HinweisFeld(text: "Die Einladung ist noch nicht bestätigt. MITTE prüft zuerst, ob der Termin bereits gespeichert ist. Nur wenn er fehlt, wird dieselbe Einladung erneut gesendet.")
+                            Button("Prüfen und bei Bedarf wiederholen") { Task { await senden() } }
+                                .buttonStyle(.borderedProminent)
+                        }.padding()
+                    }
                 } else { formular }
             }
             .navigationTitle("Termin planen")
@@ -161,6 +163,9 @@ private struct TerminPlanen: View {
         Form {
             Section {
                 TextField("Titel", text: $titel)
+                if titel.getrimmt.utf16.count > 160 {
+                    Text("Bitte kürze den Titel auf höchstens 160 Zeichen.").font(.footnote).foregroundStyle(Color.akzent)
+                }
                 Button { einladen = true } label: {
                     Label(gaeste.isEmpty ? "Mitglieder einladen" : gaeste.joined(separator: ", "), systemImage: "person.badge.plus")
                 }
@@ -172,6 +177,10 @@ private struct TerminPlanen: View {
                 if art != "livekit" {
                     TextField(art == "adresse" ? "Treffpunkt" : "https://…", text: $ort)
                         .keyboardType(art == "adresse" ? .default : .URL).textInputAutocapitalization(.never)
+                    if !ort.isEmpty && !ortGueltig {
+                        Text(art == "adresse" ? "Bitte gib einen Treffpunkt mit bis zu 160 Zeichen an." : "Bitte gib einen gültigen HTTPS-Link mit bis zu 1.000 Zeichen an.")
+                            .font(.footnote).foregroundStyle(Color.akzent)
+                    }
                 }
             }
             Section {
@@ -289,7 +298,7 @@ struct TerminDetail: View {
                     SeitenTitel(termin.titel)
                     Label("\(termin["dauer"].zahl) Minuten", systemImage: "clock")
                     if !termin["abgesagt"].bool, termin["ort"]["art"] == "link", let link = URL(string: termin["ort"]["wert"].text),
-                       link.scheme == "https", let host = link.host {
+                       link.scheme?.lowercased() == "https", let host = link.host {
                         Link(destination: link) { Label(host, systemImage: "link") }
                     } else {
                         Label(termin.terminOrt, systemImage: termin["ort"]["art"] == "livekit" ? "video" : "mappin")

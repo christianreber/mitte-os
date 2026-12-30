@@ -23,12 +23,14 @@ final class MitteModell: ObservableObject {
     private var wartendesZiel: Ziel?
     private var stand = UUID()
     private var prueflauf: Task<Void, Never>?
+    private var erneutPruefen = false
     private var geladen = false
     private var abmeldungOffen = false
     private var kontoID: Int?
     private var zurueckgestellt: Int?
     let appVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
     let build: Int
+    var anmeldungMoeglich: Bool { dienst.freigegeben }
 
     convenience init() {
         let nummer = Int(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "") ?? 0
@@ -64,10 +66,12 @@ final class MitteModell: ObservableObject {
 
     func anmeldungAbbrechen() {
         guard phase == .anmeldung else { return }
-        prueflauf?.cancel()
+        // Der Systemdialog muss die Abbruchanforderung nicht sofort beantworten.
+        schuetzen(.auswahl)
+        anmeldehinweis = "Die Anmeldung wurde nicht abgeschlossen."
     }
 
-    /// Beim Aufwachen wartet auch ein zweiter Auslöser auf dieselbe Prüfung.
+    /// Nach jedem Hintergrundwechsel muss ein aktueller Rechteabruf vorliegen.
     func pruefen(unterSichtschutz: Bool = false) async {
         await pruefen(dialog: nil, unterSichtschutz: unterSichtschutz)
     }
@@ -77,15 +81,23 @@ final class MitteModell: ObservableObject {
             hinweis = "Die Verbindung zu MITTE ist in dieser App-Version nicht freigegeben."
             return
         }
-        if let prueflauf { await prueflauf.value; return }
+        if let prueflauf {
+            if unterSichtschutz { erneutPruefen = true }
+            await prueflauf.value
+            return
+        }
         if abmeldungOffen { await abmelden(); return }
         let alt = stand
         let lauf = Task {
-            await pruefeSitzung(dialog: dialog, unterSichtschutz: unterSichtschutz, stand: alt)
+            guard stand == alt else { return }
+            repeat {
+                erneutPruefen = false
+                await pruefeSitzung(dialog: dialog, unterSichtschutz: unterSichtschutz, stand: alt)
+            } while stand == alt && erneutPruefen && phase == .bereit
+            if stand == alt { prueflauf = nil }
         }
         prueflauf = lauf
         await lauf.value
-        if stand == alt { prueflauf = nil }
     }
 
     private func pruefeSitzung(dialog: Anmeldedialog?, unterSichtschutz: Bool, stand alt: UUID) async {
@@ -194,6 +206,10 @@ final class MitteModell: ObservableObject {
                 }
                 if fehler.status == 412 {
                     schuetzen(.einwilligung)
+                    throw CancellationError()
+                }
+                if fehler.code == "SITZUNG_UNGEKLAERT" {
+                    schuetzen(.stoerung)
                     throw CancellationError()
                 }
                 if fehler.status == 401 {

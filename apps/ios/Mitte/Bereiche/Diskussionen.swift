@@ -110,7 +110,7 @@ struct Kommentar: View {
             Verfasser(person: kommentar["person"].text, datum: kommentar.zeitpunkt)
             if kommentar["geloescht"].bool {
                 Text("Beitrag gelöscht").foregroundStyle(.secondary)
-            } else {
+            } else if kommentar.inhalt != kommentar["umfrage"].titel {
                 BeitragText(text: kommentar.inhalt)
             }
         }
@@ -263,6 +263,7 @@ struct Abstimmung: View {
     @EnvironmentObject private var modell: MitteModell
     @StateObject private var auftrag = Schreibauftrag()
     @State private var entwurf: Set<Int>?
+    @State private var vorher: JSON = .null
     @State private var laden = UUID()
 
     var body: some View {
@@ -280,11 +281,13 @@ struct Abstimmung: View {
                     let werte = ergebnis["ergebnis"].liste
                     let stimmen = index < werte.count ? werte[index]["anzahl"].zahl : 0
                     Button {
+                        // Ein Abgleich während der Auswahl darf den Konfliktschutz nicht aufheben.
+                        if entwurf == nil { vorher = ergebnis["eigene"] }
                         var e = wahl
                         if e.contains(index) { e.remove(index) }
                         else if vorlage["mehrfach"].bool { e.insert(index) }
                         else { e = [index] }
-                        entwurf = e
+                        entwurf = e == bisher ? nil : e
                     } label: {
                         HStack {
                             Image(systemName: wahl.contains(index) ? "checkmark.circle.fill" : "circle")
@@ -310,9 +313,9 @@ struct Abstimmung: View {
                 if abgeschlossen || ergebnis["beendet"].bool {
                     Text("Abstimmung beendet").font(.subheadline)
                 } else {
-                    Button(wahl.isEmpty ? "Stimme zurückziehen" : "Abstimmen") {
+                    Button(wahl.isEmpty && !bisher.isEmpty ? "Stimme zurückziehen" : "Abstimmen") {
                         Task {
-                            let daten: JSON = ["auswahl": .array(wahl.sorted().map(JSON.int)), "vorher": ergebnis["eigene"]]
+                            let daten: JSON = ["auswahl": .array(wahl.sorted().map(JSON.int)), "vorher": vorher]
                             if await auftrag.senden(modell, pfad, daten, methode: "PUT") != nil { entwurf = nil }
                             if auftrag.konflikt { entwurf = nil; laden = UUID() }
                         }

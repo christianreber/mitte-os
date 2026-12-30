@@ -33,6 +33,8 @@ def pruefen(archiv, bundle):
         raise SystemExit("Das Archiv muss für das iPhone Duo mit dem iOS-SDK 27.1 oder neuer gebaut sein.")
     if info.get("MITTENetz") != "JA" or info.get("MITTEDienst") != HOST:
         raise SystemExit("Das Archiv muss die Anmeldung auf mitte.de verwenden.")
+    if b"MITTE_UI_ANTWORTEN" in (app / "Mitte").read_bytes():
+        raise SystemExit("Das Archiv enthält die isolierte Simulatorverbindung.")
     if any(app.rglob("Testdaten.json")) or any(app.rglob("Testbereich.swift")):
         raise SystemExit("Das App-Archiv enthält Testdaten.")
     if info.get("UIUserInterfaceStyle") != "Light":
