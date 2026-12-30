@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
 import {RoomServiceClient} from 'livekit-server-sdk'
 import {beiAnmeldung,fassung as teilnahmefassung} from '../apps/staging/teilnahme.mjs'
+import {botNachricht,botsAnlegen} from '../apps/staging/bots.mjs'
 import {pruefumgebung} from './pruefumgebung.mjs'
 import {registrierung} from './profil.mjs'
 import {iphone,iosTest} from './iphone.mjs'
@@ -461,4 +462,27 @@ test('Umfragen in Aufgaben, Kommentaren, Antworten und Nachrichten behalten ihre
   assert.equal((await lea.api('messages/'+m.id+'/read',{fassung:1},'PUT')).fassung,2)
   assert.equal((await kim.api(chat)).teilnahmen,1)
   assert.deepEqual((await noa.api('polls')).eintraege,[])
+})
+
+test('Das iPhone erkennt Bots, beauftragt sie und führt Gastantworten im selben Gespräch',async t=>{
+  const u=await umgebung(t),kim=await u.person('Kim'),lea=await u.person('Lea')
+  await botsAnlegen(u.pool)
+  const mitglieder=(await kim.api('members')).eintraege
+  assert.deepEqual(mitglieder.filter(m=>m.bot).map(m=>m.name),['mitgebaut'])
+  const bot=mitglieder.find(m=>m.bot).id
+  await kim.api('messages',{an:['Lea'],inhalt:'@mitgebaut los'})
+  const {rows:[s]}=await u.pool.query('SELECT bot,kreis FROM mitte.bot_sitzung')
+  assert.deepEqual(s,{bot,kreis:[kim.id,lea.id]})
+  await botNachricht(u.pool,bot,s.kreis,'Eins')
+  await botNachricht(u.pool,bot,s.kreis,'Zwei')
+  await u.pool.query('UPDATE mitte.stand SET version=version+1')
+  const lesen=async()=>(await lea.api('messages')).eintraege
+  const [zwei,eins,frage]=await lesen()
+  assert.deepEqual([zwei.bot,zwei.von,zwei.an,zwei.gelesen,frage.gelesen],['gast','mitgebaut',['Kim','Lea'],false,false])
+  await lea.api('messages/'+eins.id+'/read',{fassung:eins.fassung},'PUT')
+  assert.deepEqual((await lesen()).map(m=>m.gelesen),[false,true,false])
+  await lea.api('messages/'+zwei.id+'/read',{fassung:zwei.fassung},'PUT')
+  await lea.api('messages/'+frage.id+'/read',{fassung:frage.fassung},'PUT')
+  assert.deepEqual((await lesen()).map(m=>m.gelesen),[true,true,true])
+  assert.equal((await kim.roh('tasks',{titel:'Für den Bot',person:'mitgebaut'})).status,400)
 })

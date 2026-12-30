@@ -14,6 +14,8 @@ const ohneMcpKonto=`DROP TRIGGER mcp_konto_zuordnen ON mitte.mcp_verbindung; DRO
   ALTER TABLE mitte.mcp_verbindung DROP COLUMN konto, DROP COLUMN generation, DROP COLUMN geheimnis, ALTER COLUMN sitzung SET NOT NULL;
   ALTER TABLE mitte.mcp_verbraucht DROP COLUMN zeit`
 
+const ohneBots='DROP TABLE mitte.bot_ereignis,mitte.bot_sitzung; DROP FUNCTION mitte.bot_ohne_anmeldung() CASCADE; ALTER TABLE mitte.konto DROP COLUMN bot'
+
 async function umgebung(t) {
   const u=await pruefumgebung(t)
   for (const name of ['Lea','Jona','Nora']) {
@@ -24,9 +26,10 @@ async function umgebung(t) {
 
 test('Der Lesetest lässt offene Migrationen selbst mit gültiger Sicherung und Freigabe unangetastet',async t=>{
   const {pool}=await umgebung(t)
-  // Den lückenlosen Stand vor den beiden iPhone-Migrationen nachbilden.
-  const dateien=['011_mobil.sql','012_mobil_vorgaenge.sql']
+  // Den lückenlosen Stand vor den iPhone-Migrationen und den Bots nachbilden.
+  const dateien=['011_mobil.sql','012_mobil_vorgaenge.sql','013_bots.sql']
   await pool.query('DROP TABLE mitte.mobil_vorgang,mitte.mobil_freigabe,mitte.mobil_verbraucht,mitte.mobil_geraet')
+  await pool.query(ohneBots)
   await pool.query('DELETE FROM mitte.migration WHERE datei=ANY($1)',[dateien])
   const env={MITTE_SICHERUNG_TAG:'2026-01-01',MITTE_FREIGABE:dateien.join(',')}
   await assert.rejects(wartung(pool,env,true),/Sicherung/)
@@ -35,11 +38,11 @@ test('Der Lesetest lässt offene Migrationen selbst mit gültiger Sicherung und 
   await wartung(pool,env,false)
   assert.deepEqual(await migrationen(pool),dateien)
   const tabellen=async()=>(await pool.query(`SELECT to_regclass('mitte.mobil_geraet') AS geraet,
-    to_regclass('mitte.mobil_vorgang') AS vorgang`)).rows[0]
-  assert.deepEqual(await tabellen(),{geraet:null,vorgang:null})
+    to_regclass('mitte.mobil_vorgang') AS vorgang,to_regclass('mitte.bot_sitzung') AS bots`)).rows[0]
+  assert.deepEqual(await tabellen(),{geraet:null,vorgang:null,bots:null})
   await wartung(pool,env,true)
   assert.deepEqual(await migrationen(pool),[])
-  assert.deepEqual(await tabellen(),{geraet:'mitte.mobil_geraet',vorgang:'mitte.mobil_vorgang'})
+  assert.deepEqual(await tabellen(),{geraet:'mitte.mobil_geraet',vorgang:'mitte.mobil_vorgang',bots:'mitte.bot_sitzung'})
 })
 
 test('Migrationen sind wiederholbar, unbekannte Prüfsummen stoppen die Freigabe',async t=>{
@@ -145,6 +148,7 @@ test('Ein wieder vergebener Name öffnet weder alte Nachrichten noch deren Hinwe
 
 test('Schon vor der Umstellung geänderte Namen bleiben bei älteren Schreibzugriffen eindeutig',async t=>{
   const {pool,profil,versand}=await alsLea(t)
+  await pool.query(ohneBots)
   await pool.query(ohneMcpKonto)
   await pool.query(`ALTER TABLE mitte.konto DROP COLUMN teilnahme; DROP TABLE mitte.mobil_vorgang,mitte.mobil_freigabe,mitte.mobil_verbraucht,mitte.mobil_geraet,mitte.meldung,mitte.bewerbungsentwurf,mitte.aufnahme,mitte.termin; DROP TRIGGER namenswechsel ON mitte.konto;
     DROP FUNCTION mitte.namenswechsel();
@@ -162,7 +166,7 @@ test('Schon vor der Umstellung geänderte Namen bleiben bei älteren Schreibzugr
   const alt=await lesen()
   await pool.query("UPDATE mitte.konto SET name='Jona Neu' WHERE id=2")
   await pool.query("UPDATE mitte.konto SET name='Jona' WHERE id=3")
-  await migrationen(pool,{anwenden:true,erwartet:['003_namenswechsel.sql','004_umfragen.sql','005_termine.sql','006_bewerbungsentwurf.sql','007_geloeschte_kommentare.sql','008_mcp_konto.sql','009_aufnahmen.sql','010_meldungen.sql','011_mobil.sql','012_mobil_vorgaenge.sql']})
+  await migrationen(pool,{anwenden:true,erwartet:['003_namenswechsel.sql','004_umfragen.sql','005_termine.sql','006_bewerbungsentwurf.sql','007_geloeschte_kommentare.sql','008_mcp_konto.sql','009_aufnahmen.sql','010_meldungen.sql','011_mobil.sql','012_mobil_vorgaenge.sql','013_bots.sql']})
   const stand=await lesen()
   assert.ok(stand.version>alt.version)
   assert.equal(stand.fassungen['fragen/'+id],2)
@@ -322,6 +326,7 @@ test('Stundenlimit zählt versandfähige Aufträge und lässt andere Auslöser u
 
 test('Bisherige Datenbank bleibt vor der Freigabe mit dem neuen Dienst lesbar',async t=>{
   const {pool,versand}=await umgebung(t)
+  await pool.query(ohneBots)
   await pool.query(ohneMcpKonto)
   await pool.query(`ALTER TABLE mitte.konto DROP COLUMN teilnahme; DROP TABLE mitte.mobil_vorgang,mitte.mobil_freigabe,mitte.mobil_verbraucht,mitte.mobil_geraet,mitte.meldung,mitte.bewerbungsentwurf,mitte.aufnahme,mitte.termin; DROP TRIGGER namenswechsel ON mitte.konto;
     DROP FUNCTION mitte.namenswechsel();
@@ -335,7 +340,7 @@ test('Bisherige Datenbank bleibt vor der Freigabe mit dem neuen Dienst lesbar',a
   const p={id:1,name:'Lea',mail:'lea@example.org'}
   const vorher=await laden(pool,p,null,versand)
   const offen=await migrationen(pool)
-  assert.deepEqual(offen,['001_kontobezuege.sql','002_versand.sql','003_namenswechsel.sql','004_umfragen.sql','005_termine.sql','006_bewerbungsentwurf.sql','007_geloeschte_kommentare.sql','008_mcp_konto.sql','009_aufnahmen.sql','010_meldungen.sql','011_mobil.sql','012_mobil_vorgaenge.sql'])
+  assert.deepEqual(offen,['001_kontobezuege.sql','002_versand.sql','003_namenswechsel.sql','004_umfragen.sql','005_termine.sql','006_bewerbungsentwurf.sql','007_geloeschte_kommentare.sql','008_mcp_konto.sql','009_aufnahmen.sql','010_meldungen.sql','011_mobil.sql','012_mobil_vorgaenge.sql','013_bots.sql'])
   await assert.rejects(migrationen(pool,{anwenden:true,erwartet:[]}),/Freigabe/)
   await migrationen(pool,{anwenden:true,erwartet:offen})
   assert.deepEqual((await laden(pool,p,null,versand)).daten,vorher.daten)

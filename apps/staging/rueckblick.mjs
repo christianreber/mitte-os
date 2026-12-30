@@ -1,5 +1,6 @@
 import { oeffentlicheUpdates, versionsbeitraege } from '../web/neuerungen.js'
 import { rueckblickmail } from '../api/rueckblickmail.mjs'
+import { keinBot } from './bots.mjs'
 import { transaktion } from './daten.mjs'
 
 // Beide Rückblicke sind voreingestellt. Nur fehlende Felder erben den Standard.
@@ -7,7 +8,7 @@ import { transaktion } from './daten.mjs'
 // $1 benennt bei Planung und Zustellung dieselbe Auswahl (tag oder woche).
 const empfaenger=`SELECT k.id,k.name,k.mail,k.verwaltung,
     COALESCE(k.persoenlich#>'{mail,morgen}'='true'::jsonb,false) AS erweitert
-  FROM mitte.konto k WHERE k.aktiv AND k.uid IS NOT NULL
+  FROM mitte.konto k WHERE k.aktiv AND k.uid IS NOT NULL AND ${keinBot('k.')}
     AND jsonb_typeof(COALESCE(k.persoenlich,'{}'::jsonb))='object'
     AND jsonb_typeof(COALESCE(k.persoenlich->'mail','{}'::jsonb))='object'
     AND COALESCE(k.persoenlich->'mail'->$1::text,'true'::jsonb)='true'::jsonb`
@@ -87,7 +88,7 @@ async function abschnitte(pool,von,bis,wochenbrief,morgen=false) {
   }
   if (morgen) {
     const {rows:mitglieder}=await pool.query(`SELECT beigetreten AS zeit,name AS titel,'mitglieder/'||id AS ziel
-      FROM mitte.konto WHERE aktiv AND uid IS NOT NULL AND beigetreten >= $1 AND beigetreten < $2
+      FROM mitte.konto WHERE aktiv AND uid IS NOT NULL AND ${keinBot()} AND beigetreten >= $1 AND beigetreten < $2
       ORDER BY beigetreten DESC,id DESC`,[von,bis])
     aufnehmen(erweitert,'Neue Mitglieder',mitglieder,'mitglieder')
     aufnehmen(erweitert,'Neue Vorstellungen',vorstellungen,'fragen/vorstellungen')
@@ -104,7 +105,7 @@ async function abschnitte(pool,von,bis,wochenbrief,morgen=false) {
 async function gemeinschaft(pool,von,bis,vorstellungen) {
   const {rows}=await pool.query(`SELECT id,beigetreten >= $1 AND beigetreten < $2 AS neu,gesamt
     FROM (SELECT id,beigetreten,count(*) OVER ()::int AS gesamt FROM mitte.konto
-      WHERE aktiv AND uid IS NOT NULL AND (beigetreten < $2 OR beigetreten IS NULL)) k
+      WHERE aktiv AND uid IS NOT NULL AND ${keinBot()} AND (beigetreten < $2 OR beigetreten IS NULL)) k
     WHERE beigetreten >= $1 OR id=ANY($3::int[]) ORDER BY beigetreten DESC,id DESC`,
     [von,bis,vorstellungen.map(v=>v.konto)])
   if (!rows.length) return

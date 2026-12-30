@@ -92,8 +92,8 @@ const gemeinsam = (() => {
     fenster.className='profilvorschau'
     fenster.setAttribute('aria-labelledby','profilname')
     fenster.innerHTML=`<button type="button" aria-label="Profilvorschau schließen" autofocus>${icon('schliessen',18)}</button>
-      <h2 class="zeile mitgliedsname" id="profilname">${bild(konto.name)}<span>${text(konto.name)}</span></h2>
-      <p>${[konto.verwaltung?'Admin':'Mitglied',text(konto.ort||''),karmaAnzeige(karma(konto.name))].filter(Boolean).join(' · ')}</p>
+      <h2 class="zeile mitgliedsname" id="profilname">${bild(konto.name)}<span>${text(konto.name)}</span>${botmarke(konto.name)}</h2>
+      <p>${(konto.bot?['Automatisches Konto']:[konto.verwaltung?'Admin':'Mitglied',text(konto.ort||''),karmaAnzeige(karma(konto.name))]).filter(Boolean).join(' · ')}</p>
       ${konto.beitrag?`<p class="unterstuetzung">${text(konto.beitrag)}</p>`:''}
       <a class="textlink" href="${text(link.pathname)}">Vollständiges Profil öffnen →</a>`
     fenster.onclick=ereignis=>{
@@ -107,7 +107,50 @@ const gemeinsam = (() => {
     return true
   }
 
+  const botBereit = konto => profil().botsBereit?.includes(konto) ?? true
+  function botprofil(konto) {
+    const angaben = [['Rolle','Bot'],['Aufgabe',konto.beitrag ? beitraege.mitLinks(konto.beitrag) : ''],
+      ['Daten','Sobald du den Bot erwähnst oder ihm schreibst, gehen der gesamte Verlauf dieses Gesprächs und neue Nachrichten darin an Devin. Andere Gespräche bleiben privat.'],
+      ['Stand',botBereit(konto.konto) ? 'Eingerichtet' : 'Noch nicht eingerichtet']].filter(([,wert]) => wert)
+    return kopf(`<span class="zeile mitgliedsname">${bild(konto.name)}<span>${text(konto.name)}</span>${botzeichen}</span>`,
+      `<a class="zeile sekundaer" href="/os/${direkt(konto.name)}">${icon('post',16)}Nachricht schreiben</a>`) +
+      `<dl class="profilangaben">${angaben.map(([titel,wert]) => `<div><dt>${titel}</dt><dd>${wert}</dd></div>`).join('')}</dl>`
+  }
+
+  // Ein Vorgang gehört zu genau diesem Personenkreis. Der Status kommt mit dem normalen Abgleich.
+  const botstatus = {wartet:'Wird gestartet …',arbeitet:'Arbeitet …',rueckfrage:'Wartet auf eure Antwort',pausiert:'Pausiert',
+    fertig:'Fertig',fehler:'Fehler',beendet:'Liest nicht mehr mit'}
+  function botvorgaenge(g) {
+    const kreis = [profil().name,...g.an].map(name=>daten.konten.find(k=>k.name===name)?.konto).sort((a,b)=>a-b).join()
+    return (profil().botsitzungen||[]).filter(s=>s.kreis.join()===kreis)
+  }
+  function botleiste(g) {
+    return botvorgaenge(g).map(s=>{
+      const konto = daten.konten.find(k=>k.konto===s.bot)
+      if (!konto) return ''
+      const laeuft = s.aktiv && ['wartet','arbeitet'].includes(s.status)
+      const verweis = (adresse,titel) => /^https:\/\//.test(adresse) ? `<a class="textlink" href="${text(adresse)}" target="_blank" rel="noopener noreferrer">${titel}</a>` : ''
+      const links = [verweis(s.adresse,'Devin-Sitzung'),...(s.links||[]).map((l,i)=>verweis(l,'Pull Request'+(s.links.length>1?' '+(i+1):'')))].filter(Boolean)
+      return `<div class="botleiste" role="status" data-status="${text(s.status)}">
+        <span class="zeile"><strong>${text(konto.name)}</strong>${botzeichen}<span class="botstatus">${laeuft?'<span class="botpuls" aria-hidden="true"><i></i><i></i><i></i></span>':''}${text(botstatus[s.status]||'')}</span></span>
+        ${links.length?`<span class="zeile">${links.join('')}</span>`:''}
+        ${s.aktiv?`<small>Neue Nachrichten hier gehen auch an Devin. „@${text(konto.name)} stopp“ beendet das.</small>`:''}
+      </div>`
+    }).join('')
+  }
+  // Vor dem Senden steht fest, wer den Text erhält. Auch für Verweise und von Hand geschriebene Namen.
+  function bothinweis(inhalt,namen) {
+    const bots = daten.konten.filter(k=>k.bot && k.status==='aktiv')
+    const kleiner = inhalt.toLowerCase()
+    const gemeint = bots.filter(k=>namen.length===1 && namen[0]===k.name || kleiner.includes('@'+k.name.toLowerCase()))
+    if (!gemeint.length) return ''
+    const name = gemeint.map(k=>k.name).join(' und ')
+    if (gemeint.every(k=>!botBereit(k.konto))) return name+' ist noch nicht eingerichtet. Es wird nichts an Devin übertragen.'
+    return 'Beim Senden gehen der gesamte bisherige Verlauf dieses Gesprächs mit allen Namen und alle neuen Nachrichten an Devin, einen externen KI-Dienst.'
+  }
+
   function mitgliedsprofil(konto) {
+    if (konto.bot) return botprofil(konto)
     const angaben = [['Rolle', konto.verwaltung ? 'Admin' : 'Mitglied'], ['Karma', karmaAnzeige(karma(konto.name))], ['Ort', text(konto.ort || '')],
       ['Teams', teamlinks(konto.name)], ['Unterstützung', konto.beitrag ? beitraege.mitLinks(konto.beitrag) : '']].filter(([,wert]) => wert)
     const liste = eintraege => `<dl class="profilangaben">${eintraege.map(([titel,wert]) => `<div><dt>${titel}</dt><dd>${wert}</dd></div>`).join('')}</dl>`
@@ -143,11 +186,11 @@ const gemeinsam = (() => {
     const zeilen = namen.map(name => {
       const ich = name === profil().name
       const konto = konten.get(name)
-      const rolle = konto?.verwaltung ? 'Admin' : 'Mitglied'
+      const rolle = konto?.bot ? 'Bot' : konto?.verwaltung ? 'Admin' : 'Mitglied'
       const punkte = stand.get(name) || 0
-      const felder = [rolle, karmaAnzeige(punkte), text(konto?.ort || '–')]
+      const felder = [rolle, konto?.bot ? '–' : karmaAnzeige(punkte), text(konto?.ort || '–')]
       if (zuordnung) {
-        felder.push(teamlinks(name) || '<span class="leise">Kein Team</span>', konto?.beitrag ? beitraege.mitLinks(konto.beitrag) : '–')
+        felder.push(konto?.bot ? '–' : teamlinks(name) || '<span class="leise">Kein Team</span>', konto?.beitrag ? beitraege.mitLinks(konto.beitrag) : '–')
       }
       const anzeige = text(name) + (ich ? ' <span class="leise">(du)</span>' : '')
       const schreiben = !konto ? '' : ich ? (zuordnung ? profilBearbeiten(icon('stift',16),'schreiben') : '') : `<a class="schreiben" href="/os/${direkt(name)}" aria-label="Nachricht an ${text(name)}" title="Nachricht an ${text(name)}">${icon('post',16)}</a>`
@@ -313,7 +356,7 @@ const gemeinsam = (() => {
         autocomplete="off" spellcheck="false" value="${text(ansicht.suche)}"></div>
       <span role="status" class="leise"></span>
     </form>`
-    return kopf('Mitglieder', aktionen) + suche + personenliste(teamnamen(), true) +
+    return kopf('Mitglieder', aktionen) + suche + personenliste(teamnamen(true), true) +
       '<p class="leer" id="keine-mitglieder" hidden>Keine Mitglieder gefunden. Versuche einen anderen Namen oder Ort.</p>'
   }
 
@@ -344,7 +387,7 @@ const gemeinsam = (() => {
   }
 
   function gespraeche() {
-    return nachrichtenregeln.gespraeche(profil(), daten.nachrichten, teamnamen(), weg())
+    return nachrichtenregeln.gespraeche(profil(), daten.nachrichten, teamnamen(true), weg())
   }
   function offenesThema() {
     if (document.hidden || typeof seite !== 'string') return
@@ -365,12 +408,12 @@ const gemeinsam = (() => {
       .sort((a,b) => letzteZeit(b) - letzteZeit(a))
       .map(g => {
         const m = g.verlauf.at(-1)
-        const von = m.anruf ? '' : m.von === profil().name ? 'Du · ' : g.start ? m.von+' · ' : ''
+        const von = m.anruf ? '' : m.von === profil().name ? 'Du · ' : g.start || m.bot==='gast' ? m.von+' · ' : ''
         const bilder = g.start ? `<span class="teamfotos" role="img" aria-label="Gruppenchat">${g.an.slice(0,2).map(bild).join('')}</span>` : bild(g.name)
         const kurz = m.anruf ? anruftext(m) : beitraege.kurz(m.inhalt)
         return `<a class="reihe gespraech" href="/os/${g.ziel}">
           ${bilder}
-          <span class="beschreibung"><strong>${text(g.name)}</strong>
+          <span class="beschreibung"><strong>${text(g.name)}${g.start?'':botmarke(g.name)}</strong>
             <small>${text(von + (kurz.length > 180 ? kurz.slice(0,180) + '…' : kurz))}</small>
           </span>
           ${g.neu.length ? `<span class="ungelesen" aria-label="${g.neu.length} ungelesen">${g.neu.length}</span>` : ''}
@@ -389,7 +432,7 @@ const gemeinsam = (() => {
     const uhr = zeit.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})
     return `<div class="nachricht" data-verlauf-zeit="${Number(m.zeit)}" data-nachricht="${text(m.id||'')}">
       <div>
-        ${profilverweis(m.von,m.von === profil().name ? 'Du' : text(m.von))} <time datetime="${zeit.toISOString()}">${tag}${uhr}</time>${m.anruf?'':meldestelle.flagge('nachrichten',m.id,m.von)}
+        ${profilverweis(m.von,m.von === profil().name ? 'Du' : text(m.von))}${m.bot && !botmarke(m.von)?botzeichen:''} <time datetime="${zeit.toISOString()}">${tag}${uhr}</time>${m.anruf?'':meldestelle.flagge('nachrichten',m.id,m.von)}
         ${m.anruf ? `<p class="anrufvermerk">${icon('telefon',15)}${anruftext(m)}</p>${m.von===profil().name?'':rueckruf(m.von)}` :
           meldestelle.gesperrt('nachrichten',m.id)?meldestelle.stelle('nachrichten',m.id):
           m.umfrage && m.inhalt===m.umfrage.titel?'':beitraege.lesen(m.inhalt)}
@@ -404,7 +447,7 @@ const gemeinsam = (() => {
       <summary>${icon('team',16)} Gruppenchat · ${namen.length} Mitglieder ${icon('unten',13)}</summary>
       <div>${namen.map(name=>{
         const konto=mitgliedskonto(name)?.konto
-        const person=bild(name)+text(name)+(name===profil().name?' (du)':'')
+        const person=bild(name)+text(name)+botmarke(name)+(name===profil().name?' (du)':'')
         return konto?`<a href="/os/mitglieder/${konto}">${person}</a>`:`<span>${person}</span>`
       }).join('')}</div>
     </details>`
@@ -416,7 +459,7 @@ const gemeinsam = (() => {
     const g = liste.find(raum => raum.ziel === ziel)
     if (!g && id !== 'neu') return postfach(liste)
     const eingabe = nachrichtentwuerfe.get(schluessel(ziel)) || {}
-    if (!g && !teamnamen().some(n=>n!==profil().name)) return kopf('Neue Nachricht')+'<p class="leer">Sobald ein weiteres Mitglied dabei ist, kannst du ihm hier schreiben.</p>'
+    if (!g && !teamnamen(true).some(n=>n!==profil().name)) return kopf('Neue Nachricht')+'<p class="leer">Sobald ein weiteres Mitglied dabei ist, kannst du ihm hier schreiben.</p>'
     const an = g ? '' : `<div class="empfaenger">
       <label for="empfang">An</label>
       <div class="empfangswahl">
@@ -432,12 +475,14 @@ const gemeinsam = (() => {
       </div>
     </div><div class="gruppenhinweis" hidden>Im Gruppenchat sehen alle ausgewählten Personen die Antworten.</div>`
     const senden = `<button type="submit" class="primaer" aria-label="Senden" title="Senden (⌘ oder Strg + Eingabe)" ${eingabe.inhalt?.trim() && (g || eingabe.an?.length && !eingabe.suche?.trim())?'':'disabled'}>${icon('hoch',17)}</button>`
-    return kopf(g ? text(g.name) : 'Neue Nachricht', g ? (g.start ? '' : anrufe.taste(mitgliedskonto(g.name)?.konto,g.name)) : knopf('nachricht-abbrechen','Abbrechen','','weiter')) +
+    return kopf(g ? text(g.name)+(g.start?'':botmarke(g.name)) : 'Neue Nachricht', g ? (g.start ? '' : anrufe.taste(mitgliedskonto(g.name)?.konto,g.name)) : knopf('nachricht-abbrechen','Abbrechen','','weiter')) +
       `<div class="unterhaltung">
         ${g?.start ? gruppeZeigen(g) : ''}
         ${g ? `<div id="nachrichtenverlauf" role="log" aria-label="Verlauf" tabindex="0">${g.verlauf.map(nachricht).join('') || '<p class="leer">Schreibe die erste Nachricht.</p>'}${termine.verlauf('chat',g.verlauf.find(m=>m.id)?.id)}</div>` : ''}
+        ${g ? botleiste(g) : ''}
         <form id="direktnachricht" data-ziel="${ziel}">
           ${an}${beitraege.editor({bezeichnung:g ? 'Nachricht an '+g.name : 'Nachricht',platzhalter:'Nachricht schreiben …',wert:eingabe.inhalt,pflicht:true,senden})}
+          <small class="bothinweis" role="status"></small>
         </form>
         <small>${profil().testbetrieb && !profil().terminversand?'Die Beteiligten sehen die Nachricht auch auf mitte.de. Es wird keine E-Mail verschickt.':profil().staging?'Die Beteiligten können eine E-Mail mit Textvorschau erhalten.':'Lokaler Test'} Bitte keine vertraulichen Inhalte senden.</small>
       </div>`
@@ -451,7 +496,10 @@ const gemeinsam = (() => {
       void persoenlichSpeichern({art:'gruppe',start:g.start,anzahl:g.eingang})
       return
     }
-    g.neu.forEach(m => m.gelesen.push(profil().name))
+    if (g.neu.some(m=>m.bot==='gast')) void persoenlichSpeichern({art:'gruppe',start:g.gaststart,anzahl:g.gasteingang})
+    const direkte = g.neu.filter(m=>m.bot!=='gast')
+    if (!direkte.length) return
+    direkte.forEach(m => m.gelesen.push(profil().name))
     sichern()
     leiste()
   }
@@ -588,7 +636,13 @@ const gemeinsam = (() => {
       gelesen()
     }
     const auswahl = new Set(nachrichtentwuerfe.get(key)?.an || [])
+    const botzeile = formular.querySelector('.bothinweis')
+    function empfangZeigen() {
+      const neu = bothinweis(inhalt.value, an ? [...auswahl] : gespraeche().find(g=>g.ziel===ziel)?.an || [])
+      if (botzeile.textContent!==neu) botzeile.textContent = neu
+    }
     function merken() {
+      empfangZeigen()
       nachrichtentwuerfe.set(key, {an:[...auswahl],inhalt:inhalt.value,suche:an?.value})
       formular.querySelector('[type=submit]').disabled = (!inhalt.value.trim() && !umfrageanhaenge.holen(formular)) || (an && (!auswahl.size || !!an.value.trim()))
     }
@@ -597,10 +651,10 @@ const gemeinsam = (() => {
       function darstellen() {
         formular.querySelector('.gruppenhinweis').hidden=auswahl.size<2
         zeile.innerHTML = [...auswahl].map(name=>`<button type="button" data-name="${text(name)}" aria-label="${text(name)} entfernen">
-          ${bild(name)}<span>${text(name)}</span>${icon('schliessen',13)}</button>`).join('')
+          ${bild(name)}<span>${text(name)}</span>${botmarke(name)}${icon('schliessen',13)}</button>`).join('')
         an.placeholder=auswahl.size?'Person hinzufügen':'Mitglied suchen'
         an.setAttribute('aria-label',an.placeholder)
-        an.parentElement.hidden=!teamnamen().some(name=>name!==profil().name && !auswahl.has(name))
+        an.parentElement.hidden=!teamnamen(true).some(name=>name!==profil().name && !auswahl.has(name))
       }
       empfangSchliessen=empfangVerbinden(an,auswahl,name=>{
         auswahl.add(name)
@@ -619,6 +673,7 @@ const gemeinsam = (() => {
       darstellen()
       if (auswahl.size && !an.value) fokusBeiEinstieg(inhalt)
     }
+    empfangZeigen()
     formular.oninput = e => {
       if (e.target===inhalt || e.target===an) merken()
     }

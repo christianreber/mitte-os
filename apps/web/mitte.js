@@ -46,10 +46,12 @@ function mitgliedsbild(name,foto) {
   const initialen=name?.trim().split(/\s+/).slice(0,2).map(s=>Array.from(s)[0]).join('').toUpperCase()
   return `<span class="person" aria-hidden="true" data-profil="${person?.[0] || ''}">${text(initialen || '?')}</span>`
 }
+const botzeichen='<span class="botmarke">Bot</span>'
+const botmarke=name=>mitgliedskonto(name)?.bot?botzeichen:''
 // Ein gemeinsames Linkziel für Bild und Name, auch bei der Tastaturnavigation.
 function profilverweis(name,beschriftung=text(name),person=mitgliedskonto(name)) {
   const konto=person?.konto
-  const inhalt=mitgliedsbild(name,person?.foto)+'<span class="anzeigename">'+beschriftung+'</span>'
+  const inhalt=mitgliedsbild(name,person?.foto)+'<span class="anzeigename">'+beschriftung+'</span>'+(person?.bot?botzeichen:'')
   return konto?`<a class="profilverweis" href="/os/mitglieder/${text(konto)}">${inhalt}</a>`
     :`<span class="profilverweis">${inhalt}</span>`
 }

@@ -41,7 +41,7 @@ export function lesewerkzeuge(werkzeug,{v,quellen,umfragen,chatUmfragen,nurLesen
     const meine=daten.aufgaben.filter(a=>a.person===ich && !a.fertig && a.status!=='abgelehnt')
     return {ich:{name:ich,verwaltung:!!profil.verwaltung,teams:daten.teams.filter(t=>t.mitglieder.includes(ich)).map(t=>t.name)},adresse:v.ursprung+'/os/',
       anzahl:{aufgaben_offen:daten.aufgaben.filter(a=>!a.fertig && a.status!=='abgelehnt').length,projekte:daten.projekte.length,diskussionen_offen:offen.length,artikel:daten.dokumente.length,
-        mitglieder:daten.konten.filter(k=>k.status==='aktiv').length,feedback_offen:daten.feedback.filter(f=>!f.erledigt).length},
+        mitglieder:daten.konten.filter(k=>k.status==='aktiv' && !k.bot).length,feedback_offen:daten.feedback.filter(f=>!f.erledigt).length},
       meine_aufgaben:meine.slice(0,15).map(a=>zeile(alles,v.ursprung,'aufgaben',a)),
       ungelesene_nachrichten:gespraeche(alles,v.ursprung).filter(g=>g.ungelesen).map(({mit,ungelesen})=>({mit,ungelesen})),
       diskussionen:offen.slice(0,10).map(f=>zeile(alles,v.ursprung,'diskussionen',f)),

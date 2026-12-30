@@ -1,11 +1,12 @@
 import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3'
 import { createHash, randomUUID } from 'node:crypto'
 import { gzipSync, gunzipSync } from 'node:zlib'
+import { botBereit } from './bots.mjs'
 import { transaktion } from './daten.mjs'
 
 const pruefsumme=puffer=>createHash('sha256').update(puffer).digest('base64')
-// Ältere Sicherungen enthalten noch keine Bewerbungen oder Termine und bleiben einlesbar.
-const spaeter=['bewerbung','bewerbungsverlauf','termin','meldung']
+// Ältere Sicherungen enthalten noch keine Bewerbungen, Termine oder Bots und bleiben einlesbar.
+const spaeter=['bewerbung','bewerbungsverlauf','termin','meldung','bot_sitzung']
 const tabellen=['konto','eintrag','bild','hinweis',...spaeter]
 
 export function ziel(env) {
@@ -32,6 +33,8 @@ export function sichern(pool,speicher,schreiben) {
     const pfad='mitte/'+tag+'/'+randomUUID()+'/'
     const daten={format:1,tag,pruefsummen:{}}
     for (const t of tabellen) {
+      // Der Hauptdienst sichert auch vor der Erweiterung 013 weiter.
+      if (t==='bot_sitzung' && !await botBereit(db)) { daten[t]=[]; continue }
       // Ersetzte Profilfotos sind im Speicher bereits gelöscht.
       const abfrage=t==='bild'?`SELECT b.* FROM mitte.bild b JOIN mitte.eintrag e ON e.bereich=b.bereich AND e.id=b.eintrag
         WHERE b.bereich<>'profil' OR b.id=e.inhalt->>'foto' OR EXISTS (
@@ -98,6 +101,8 @@ export async function wiederherstellen(pool,lesen,speicher) {
       // Eine Probe darf keine alten Nachrichten versenden oder Zugänge freigeben.
       if (t==='hinweis') for (const h of daten.hinweis) if (h.status==='offen') h.status='gesperrt'
       if (t==='konto') for (const k of daten.konto) { k.aktiv=false; k.generation++ }
+      // Auch ein Bot nimmt nach der Wiederherstellung kein altes Gespräch von selbst auf.
+      if (t==='bot_sitzung') for (const s of daten.bot_sitzung) Object.assign(s,{aktiv:false,naechste:null,sperre:null,gesperrt_bis:null})
       await db.query('INSERT INTO mitte.'+t+' OVERRIDING SYSTEM VALUE SELECT * FROM jsonb_populate_recordset(NULL::mitte.'+t+',$1)',[JSON.stringify(daten[t])])
     }
     for (const [t,f] of [['konto','id'],['eintrag','erstellt'],['hinweis','id'],['bewerbung','id'],['bewerbungsverlauf','id']]) {

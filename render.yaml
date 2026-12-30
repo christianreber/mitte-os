@@ -52,6 +52,12 @@ services:
         sync: false
       - key: MITTE_AUFNAHME_SCHREIB_SCHLUESSEL
         sync: false
+      - key: DEVIN_API_KEY
+        sync: false
+      - key: DEVIN_ORG_ID
+        sync: false
+      - key: DEVIN_API_BASE_URL
+        sync: false
   # Die Testversion greift auf dieselben Daten zu. Gemeinsamer Postausgang und Sicherung bleiben bei main. Staging hat einen eigenen Versandzugang.
   - type: web
     name: mitte-os-testbetrieb

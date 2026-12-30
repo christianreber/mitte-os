@@ -1,3 +1,4 @@
+import {keinBot} from './bots.mjs'
 import { z } from 'zod'
 import { neuerTermin, terminAendern } from '../api/termine.mjs'
 import { transaktion, sitzungPruefen } from './daten.mjs'
@@ -53,7 +54,7 @@ export function terminverwaltung(pool,live=false) {
           pruefe(!(await db.query("SELECT 1 FROM mitte.meldung WHERE bereich='termine' AND eintrag=$1 AND stand='offen' AND verdeckt",[id])).rowCount,409)
           let kontext
           if (befehl?.gaeste && alt.von===profil.id) {
-            const {rows:mitglieder}=await db.query("SELECT id AS konto,name,'aktiv' AS status FROM mitte.konto WHERE aktiv AND uid IS NOT NULL")
+            const {rows:mitglieder}=await db.query("SELECT id AS konto,name,'aktiv' AS status FROM mitte.konto WHERE aktiv AND uid IS NOT NULL AND "+keinBot())
             const daten=alt.quelle?.art==='chat'?await bezug(db,alt.quelle,profil.id,mitglieder):{}
             kontext={profil,daten,mitglieder}
           }
@@ -64,7 +65,7 @@ export function terminverwaltung(pool,live=false) {
           return ohnePost(neu)
         }
         await sitzungPruefen(db,profil)
-        const {rows}=await db.query("SELECT id AS konto,name,'aktiv' AS status FROM mitte.konto WHERE aktiv AND uid IS NOT NULL")
+        const {rows}=await db.query("SELECT id AS konto,name,'aktiv' AS status FROM mitte.konto WHERE aktiv AND uid IS NOT NULL AND "+keinBot())
         const quelle=await bezug(db,befehl?.quelle,profil.id,rows)
         const neu=neuerTermin(befehl,profil,quelle,rows)
         if (live) neu.live=true

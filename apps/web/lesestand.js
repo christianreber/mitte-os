@@ -45,8 +45,10 @@ const nachrichtenregeln = (() => {
       if (name !== ich) raeume.set(JSON.stringify([name]), {name, an:[name], ziel:direkt(name), verlauf:[], neu:[]})
     }
     for (const m of nachrichten) {
-      const gruppe = Array.isArray(m.an)
-      const alle = gruppe ? [m.von,...m.an] : [m.von,m.an]
+      // Ein Bot antwortet als Gast. Die Nachricht nennt alle Beteiligten, der Kreis bleibt ohne den Bot.
+      const gast = m.bot==='gast'
+      const gruppe = Array.isArray(m.an) && !(gast && m.an.length===2)
+      const alle = gast ? [m.an].flat() : gruppe ? [m.von,...m.an] : [m.von,m.an]
       if (!alle.includes(ich)) continue
       const an = alle.filter(n=>n!==ich).sort()
       const key = JSON.stringify(an)
@@ -60,6 +62,13 @@ const nachrichtenregeln = (() => {
       if (gruppe && offen==='nachrichten/gruppe-'+m.id) g.ziel=offen
       g.verlauf.push(m)
       if (m.von===ich) continue
+      if (gast && !gruppe) {
+        // Direkte Gespräche zählen nur Gastantworten. Eigene Lesevermerke gehören den beiden Mitgliedern.
+        g.gaststart ??= m.id
+        g.gasteingang = (g.gasteingang||0)+1
+        if (g.gasteingang>(konto.persoenlich?.gruppen?.[g.gaststart]||0)) g.neu.push(m)
+        continue
+      }
       if (gruppe) g.eingang++
       const neu = gruppe ? g.eingang>(konto.persoenlich?.gruppen?.[g.start]||0) : !m.gelesen.includes(ich)
       if (neu) g.neu.push(m)

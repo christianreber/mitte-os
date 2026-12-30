@@ -7,6 +7,9 @@ import { sesVersand } from '../api/versand.mjs'
 import { dateiLesen, integrieren, stagingseite } from '../api/website.mjs'
 import { loeschlauf } from './kontoloeschung.mjs'
 import { dienst } from './dienst.mjs'
+import { devinUmgebung } from '../api/devin.mjs'
+import { botregister, botsAnlegen } from './bots.mjs'
+import { botdienst } from './botdienst.mjs'
 import { mobilKonfiguration } from './mobil.mjs'
 import { anbieter } from './supabase.mjs'
 import { guardDuty } from './virenpruefung.mjs'
@@ -88,6 +91,7 @@ try {
       ON CONFLICT DO NOTHING`,[verwaltung])
     const pruefung=await pool.query('SELECT 1 FROM mitte.konto WHERE mail=$1 AND verwaltung AND aktiv',[verwaltung])
     if (!pruefung.rowCount) throw new Error('Die Verwaltung stimmt nicht mit der Datenbank überein.')
+    await botsAnlegen(pool)
     if (speicher && env.MITTE_SICHERUNG_SPEICHER) beenden=tageslauf(pool,speicher,ziel(env))
     else console.warn('Datensicherung nicht eingerichtet')
   }
@@ -106,7 +110,11 @@ try {
   // Die Tabelle wird erst gebraucht, wenn die Zugänge hinterlegt sind.
   if (mitschnitte) await pool.query('SELECT bildspur,bereinigt_am FROM mitte.aufnahme LIMIT 0')
   const aufnahme=mitschnitte && {speicher:mitschnitte.speicher,dienst:aufnahmedienst(video,mitschnitte.ziel)}
-  const server=dienst({ios,aufnahme,pool,liveTermine,video,terminschluessel,weiterleitung:env.MITTE_WEITERLEITUNG,postschluessel:testbetrieb?undefined:env.MITTE_POST_GEHEIMNIS,anbieter:supabase,speicher,versand,testbetrieb,testversand,anschrift:env.MITTE_ANSCHRIFT,ursprung,links:'https://mitte.de',
+  // Ohne Schlüssel bleibt der Bot sichtbar und antwortet mit einem Hinweis. Den Grund nie samt Wert protokollieren.
+  const adapter=testbetrieb?null:botregister(devinUmgebung(env))
+  for (const a of adapter?.values()??[]) if (!a.isConfigured()) console.warn(a.titel+' ist nicht eingerichtet.',a.grund)
+  const bots=adapter && botdienst(pool,adapter)
+  const server=dienst({ios,bots,aufnahme,pool,liveTermine,video,terminschluessel,weiterleitung:env.MITTE_WEITERLEITUNG,postschluessel:testbetrieb?undefined:env.MITTE_POST_GEHEIMNIS,anbieter:supabase,speicher,versand,testbetrieb,testversand,anschrift:env.MITTE_ANSCHRIFT,ursprung,links:'https://mitte.de',
     // Der Browser sieht die eigene Domain, nicht die Adresse des Dienstes hinter Cloudflare.
     passkeys:{ursprung:testbetrieb?'https://staging.mitte.de':'https://mitte.de',domain:'mitte.de'}})
   const stoppen=!testbetrieb && supabase?rueckblickStarten(pool,versand,server.postausgang):null
@@ -117,6 +125,7 @@ try {
     loeschungen?.()
     server.close(async()=>{
       await stoppen?.()
+      await bots?.stoppen()
       await server.postausgang.warten()
       await server.aufnahmen?.warten()
       await pool.end()

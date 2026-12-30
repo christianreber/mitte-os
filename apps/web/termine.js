@@ -38,7 +38,7 @@ const termine=(()=>{
   const rahmen=(art='',quelle='')=>`<div data-termine="${art}" data-quelle="${text(quelle)}"></div>`
   let liste=[],konto,abfrage=0,uhr
   const stand=new WeakMap()
-  const mitglieder=()=>daten.konten.filter(p=>p.konto && p.status==='aktiv' && p.konto!==profil().id)
+  const mitglieder=()=>daten.konten.filter(p=>p.konto && p.status==='aktiv' && !p.bot && p.konto!==profil().id)
   function start() {
     return host()?rahmen('start'):''
   }

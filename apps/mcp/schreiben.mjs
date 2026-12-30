@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
+import { erwaehnteKonten } from '../api/benachrichtigungen.mjs'
 import { kontaktfelder } from '../api/kontakt.mjs'
 import { projektstatusGueltig } from '../api/projektstatus.mjs'
 import { aufgabenstatusGueltig } from '../api/aufgabenstatus.mjs'
@@ -288,13 +289,15 @@ export function schreibwerkzeuge(werkzeug,{v,umfragen,chatUmfragen}) {
     return Object.assign(f,{erledigt:w.erledigt})
   }))
 
-  werkzeug('nachricht_senden',{title:'Nachricht senden',description:'Sendet eine private Nachricht an ein Mitglied oder eine Gruppe im Namen der angemeldeten Person. Sie lässt sich nicht zurückholen. Eine Gruppe besteht aus genau den genannten Personen. Andere Namen beginnen ein neues Gespräch.',annotations:neu,
+  werkzeug('nachricht_senden',{title:'Nachricht senden',description:'Sendet eine private Nachricht an ein Mitglied oder eine Gruppe im Namen der angemeldeten Person. Sie lässt sich nicht zurückholen. Eine Gruppe besteht aus genau den genannten Personen. Andere Namen beginnen ein neues Gespräch. Bots lassen sich hier nicht beauftragen. Liest ein Bot im Gespräch mit, kann auch diese Nachricht an seinen Dienst gehen.',annotations:neu,
     inputSchema:z.object({an:z.string().min(1).describe('Name des Mitglieds, bei Gruppen alle anderen Namen, getrennt durch Kommas'),inhalt:text.default(''),dateien,...umfrageFeld(chatUmfragen)}).strict()},async w=>{
     const {text:inhalt,bilder}=await anhaengen(w.inhalt || w.umfrage?.titel || '',w.dateien), eigene=randomUUID(), zeit=Date.now()
     gefuellt(inhalt)
     const {ergebnis:an,...danach}=await v.schreiben(alles=>{
       const an=gegenueber(alles,w.an), gesperrt=[an].flat().filter(name=>!alles.daten.konten.some(k=>k.name===name && k.status==='aktiv'))
       if (an===alles.ich) throw new Hinweis('Du kannst dir nicht selbst schreiben.')
+      const bots=alles.daten.konten.filter(k=>k.bot), gemeint=erwaehnteKonten(inhalt,alles.daten.konten)
+      if (bots.some(k=>[an].flat().includes(k.name) || gemeint.has(k.konto))) throw new Hinweis('Bots beauftragt die Person selbst in MITTE OS. Es wurde nichts gesendet.')
       if (gesperrt.length) throw new Hinweis('Nachrichten gehen nur an aktive Mitglieder. Nicht aktiv: '+gesperrt.join(', ')+'.')
       return {eintraege:[['nachrichten',{id:eigene,von:alles.ich,an,inhalt,zeit,gelesen:[],...anhang(w)}]],ergebnis:an}
     },bilder)
@@ -310,10 +313,14 @@ export function schreibwerkzeuge(werkzeug,{v,umfragen,chatUmfragen}) {
       if (offen) await persoenlich(alles.profil,{art:'gruppe',start:gruppe[0].id,anzahl:gruppe.filter(n=>n.von!==alles.ich).length})
       return {markiert:offen,weiterhin_ungelesen:0}
     }
+    // Antworten eines Bots als Gast haben einen eigenen Zähler, wie in Gruppen.
+    const gaeste=eigeneNachrichten(alles).filter(n=>n.bot==='gast' && dieselbe(runde(n,alles.ich),mit))
+    const neueGaeste=gaeste.length-(gaeste.length && alles.profil.persoenlich?.gruppen?.[gaeste[0].id]||0)
+    if (neueGaeste>0) await persoenlich(alles.profil,{art:'gruppe',start:gaeste[0].id,anzahl:gaeste.length})
     const {ergebnis}=await v.schreiben(alles=>{
       const alle=ungelesen(alles).filter(n=>n.von===mit), jetzt=alle.slice(0,100)
       for (const n of jetzt) n.gelesen=[alles.ich]
-      return {eintraege:jetzt.map(n=>['nachrichten',n]),ergebnis:{markiert:jetzt.length,weiterhin_ungelesen:alle.length-jetzt.length}}
+      return {eintraege:jetzt.map(n=>['nachrichten',n]),ergebnis:{markiert:jetzt.length+Math.max(0,neueGaeste),weiterhin_ungelesen:alle.length-jetzt.length}}
     })
     return ergebnis
   })

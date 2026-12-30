@@ -6,7 +6,8 @@ import { readFile, readdir } from 'node:fs/promises'
 import { createHash, randomUUID } from 'node:crypto'
 import { Client, StreamableHTTPClientTransport, UnauthorizedError } from '@modelcontextprotocol/client'
 import { pruefumgebung } from './pruefumgebung.mjs'
-import { sitzungPruefen } from '../apps/staging/daten.mjs'
+import { laden, sitzungPruefen, speichern } from '../apps/staging/daten.mjs'
+import { botsAnlegen } from '../apps/staging/bots.mjs'
 import { mcpZugang } from '../apps/staging/mcp-zugang.mjs'
 import { beiAnmeldung, fassung } from '../apps/staging/teilnahme.mjs'
 
@@ -563,4 +564,27 @@ test('Im Testbetrieb sind auch mit Verwaltungsrechten keine Bewerbungen freigege
   const app=await u.verbinden({bewerbungen:'ja'})
   assert.ok(!app.scope.includes('mitte.bewerbungen'))
   assert.ok(!(await app.c.listTools()).tools.some(w=>w.name.startsWith('bewerbung')))
+})
+
+test('Eine verbundene KI-App erkennt Bots, kann sie aber nicht beauftragen',async t=>{
+  const u=await starten(t)
+  await botsAnlegen(u.pool)
+  const app=await u.verbinden({schreiben:'ja',nachrichten:'ja'})
+  const liste=JSON.parse((await app.rufen('auflisten',{bereich:'mitglieder'})).content[0].text)
+  assert.match(JSON.stringify(liste),/"name":"mitgebaut"[^}]*"bot":true/)
+  for (const daten of [{an:'mitgebaut',inhalt:'Los'},{an:'Kai',inhalt:'@mitgebaut los'}]) {
+    const r=await app.rufen('nachricht_senden',daten)
+    assert.equal(r.isError,true)
+    assert.match(r.content[0].text,/Bots beauftragt die Person selbst/)
+  }
+  assert.ok(!(await app.rufen('nachricht_senden',{an:'Kai',inhalt:'Hallo Kai'})).isError)
+  assert.equal((await u.pool.query('SELECT 1 FROM mitte.bot_sitzung')).rowCount,0)
+  // Auch am Werkzeug vorbei bleibt der direkte Weg zu.
+  const {rows:[v]}=await u.pool.query('SELECT id,rechte FROM mitte.mcp_verbindung')
+  const profil={id:1,name:'Kim',mail:'kim@example.org',generation:0,verwaltung:false,freigabe:v.id,rechte:v.rechte}
+  const senden=(an,inhalt)=>speichern(u.pool,profil,{aenderungen:[{bereich:'nachrichten',fassung:0,wert:{id:randomUUID(),von:'Kim',an,inhalt,zeit:Date.now(),gelesen:[]}}],bilder:[]},u.speicher,u.versand)
+  await assert.rejects(senden('mitgebaut','Los'),{status:403})
+  await senden('Kai','@mitgebaut los')
+  assert.equal((await u.pool.query('SELECT 1 FROM mitte.bot_sitzung')).rowCount,0)
+  assert.equal((await laden(u.pool,profil,null,u.versand)).profil.botsitzungen,undefined)
 })

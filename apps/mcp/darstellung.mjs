@@ -89,7 +89,7 @@ export function zeile(alles,ursprung,bereich,e) {
   if (bereich==='diskussionen') return {...kopf,...bewertung(e,ich),...e.bearbeitet && {bearbeitet:true},zustand:zustand(e),ergebnis:beschluss(e)?.ergebnis,person:e.person,projekt,beitraege:loeschungen.vorhandene(e.beitraege).length,zeit:zeitpunkt(e.zeit),gemerkt:gemerkt(alles,e)||undefined}
   if (bereich==='artikel') return {...kopf,person:e.fassungen.at(-1).person,zeit:zeitpunkt(e.fassungen.at(-1).zeit),fassungen:e.fassungen.length}
   if (bereich==='teams') return {id:e.id,name:e.name,mitglieder:e.mitglieder,meins:e.mitglieder.includes(ich)}
-  if (bereich==='mitglieder') return {name:e.name,karma:karma(daten.fragen,e.name),ort:e.ort||undefined,beitrag:e.beitrag||undefined,verwaltung:e.verwaltung||undefined,
+  if (bereich==='mitglieder') return {name:e.name,karma:karma(daten.fragen,e.name),ort:e.ort||undefined,beitrag:e.beitrag||undefined,verwaltung:e.verwaltung||undefined,bot:!!e.bot||undefined,
     status:e.status==='aktiv'?undefined:e.status,teams:daten.teams.filter(t=>t.mitglieder.includes(e.name)).map(t=>t.name)}
   return {...kopf,art:e.art,erledigt:e.erledigt,person:e.person,zeit:zeitpunkt(e.zeit),kommentare:loeschungen.vorhandene(e.kommentare).length||undefined}
 }
@@ -113,7 +113,7 @@ export function abschnitt(liste,ab=1,ich,art,id) {
       teile.push({nummer:i+1,geloescht:true})
       continue
     }
-    teile.push({nummer:i+1,...umfrageVerweis(art,id??liste[i].id,liste[i],id?i+1:0),person:liste[i].person,zeit:zeitpunkt(liste[i].zeit),inhalt:liste[i].inhalt,
+    teile.push({nummer:i+1,...umfrageVerweis(art,id??liste[i].id,liste[i],id?i+1:0),person:liste[i].person,...liste[i].bot && {bot:true},zeit:zeitpunkt(liste[i].zeit),inhalt:liste[i].inhalt,
       ...liste[i].antwortAuf && {antwort_auf:liste[i].antwortAuf},...liste[i].bearbeitet && {bearbeitet:true},
       ...liste[i].zustimmung && bewertung(liste[i],ich),...liste[i].zustimmung?.length && {zustimmung:liste[i].zustimmung},...ich && liste[i].person===ich && {stand:stand(liste[i])}})
   }
@@ -156,22 +156,32 @@ export function ausfuehrlich(alles,ursprung,bereich,e,{beitraege_ab,zeichen_ab=0
 
 export const eigeneNachrichten=({daten,ich})=>daten.nachrichten.filter(n=>beteiligt(n,ich))
 // Ein Gespräch gehört genau diesem Personenkreis, unabhängig von Absender und Reihenfolge.
-export const runde=(n,ich)=>Array.isArray(n.an)?[n.von,...n.an].filter(name=>name!==ich).sort():n.von===ich?n.an:n.von
+// Ein Bot kann als Gast antworten. Dann zählen nur die genannten Beteiligten.
+export function runde(n,ich) {
+  if (!Array.isArray(n.an)) return n.von===ich?n.an:n.von
+  const andere=(n.bot==='gast'?n.an:[n.von,...n.an]).filter(name=>name!==ich).sort()
+  return andere.length>1?andere:andere[0]
+}
 export const dieselbe=(a,b)=>JSON.stringify(a)===JSON.stringify(b)
 export const ungelesen=({daten,ich})=>daten.nachrichten.filter(n=>n.an===ich && n.von!==ich && !n.gelesen.includes(ich))
 export function gespraeche(alles,ursprung) {
   const {ich}=alles, partner=new Map()
   for (const n of eigeneNachrichten(alles)) {
-    const mit=runde(n,ich), key=JSON.stringify(mit), gruppe=Array.isArray(mit)
+    const mit=runde(n,ich), key=JSON.stringify(mit), gruppe=Array.isArray(mit), gast=!gruppe && n.bot==='gast'
     const g=partner.get(key)||{mit,link:ursprung+'/os/nachrichten/'+(gruppe?'gruppe-'+n.id:'mitglied-'+encodeURIComponent(mit)),
       // Bei Gruppen merkt sich MITTE OS nur, wie viele Nachrichten jemand schon gesehen hat.
       nachrichten:0,ungelesen:gruppe?-(alles.profil.persoenlich?.gruppen?.[n.id]||0):0,zuletzt:0}
     g.nachrichten++
-    if (gruppe?n.von!==ich:n.an===ich && !n.gelesen.includes(ich)) g.ungelesen++
+    // In direkten Gesprächen zählt der Lesestand der Gastantworten ab der ersten eigenen Kennung.
+    if (gast) {
+      g.gast??={start:n.id,anzahl:0}
+      g.gast.anzahl++
+      if (g.gast.anzahl>(alles.profil.persoenlich?.gruppen?.[g.gast.start]||0)) g.ungelesen++
+    } else if (gruppe?n.von!==ich:n.an===ich && !n.gelesen.includes(ich)) g.ungelesen++
     g.zuletzt=Math.max(g.zuletzt,n.zeit)
     partner.set(key,g)
   }
-  return [...partner.values()].sort((a,b)=>b.zuletzt-a.zuletzt).map(g=>({...g,ungelesen:Math.max(0,g.ungelesen),zuletzt:zeitpunkt(g.zuletzt)}))
+  return [...partner.values()].sort((a,b)=>b.zuletzt-a.zuletzt).map(({gast,...g})=>({...g,ungelesen:Math.max(0,g.ungelesen),zuletzt:zeitpunkt(g.zuletzt)}))
 }
 
 export function durchsuchen(alles,ursprung,suche,auswahl) {

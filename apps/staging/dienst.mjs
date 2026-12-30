@@ -30,6 +30,7 @@ import { bewerbungspost } from './bewerbungspost.mjs'
 import { bewerbungsseite } from './bewerbungsseite.mjs'
 import { bewerbungen } from './bewerbungen.mjs'
 import { postausgang } from './postausgang.mjs'
+import { keinBot } from './bots.mjs'
 import { pruefe } from './regeln.mjs'
 import { seite, zugang } from './zugang.mjs'
 import { kontoloeschung } from './kontoloeschung.mjs'
@@ -78,7 +79,7 @@ export async function meldeschutzBereit(abruf=fetch) {
 }
 
 export function dienst({pool,weiterleitung,postschluessel,terminschluessel,anbieter,speicher,versand,anschrift,ursprung,links=ursprung,testbetrieb=false,testversand=false,video,lokaleVorschau=false,liveTermine=false,aufnahme,
-  ios,passkeys={ursprung,domain:new URL(ursprung).hostname}}) {
+  ios,bots,passkeys={ursprung,domain:new URL(ursprung).hostname}}) {
   // Gemeinsame Hinweise verschickt nur der Hauptdienst. Termine haben einen eigenen Ausgang.
   const vorschau=lokaleVorschau && !testbetrieb && /^http:\/\/127\.0\.0\.1:\d+$/.test(ursprung)
   const lokalpost=vorschau && testversand && typeof versand?.testpost==='function'
@@ -96,8 +97,8 @@ export function dienst({pool,weiterleitung,postschluessel,terminschluessel,anbie
   const empfang=termine && wartebereich(konferenz,termine.raum)
   const aufzeichnung=aufnahmen({pool,zugang:konferenz,termine,live,...aufnahme})
   const direkt=anrufe(konferenz,async nr=>(await pool.query(
-    'SELECT name FROM mitte.konto WHERE id=$1 AND aktiv AND uid IS NOT NULL',[nr])).rows[0],undefined,(von,an,zeit)=>anrufVermerken(pool,von,an,zeit))
-  const konto=zugang(pool,anbieter,versand,links,speicher,testbetrieb,passkeys)
+    'SELECT name FROM mitte.konto WHERE id=$1 AND aktiv AND uid IS NOT NULL AND '+keinBot(),[nr])).rows[0],undefined,(von,an,zeit)=>anrufVermerken(pool,von,an,zeit))
+  const konto=zugang(pool,anbieter,versand,links,speicher,testbetrieb,passkeys,bots)
   const mcpRoute=mcpZugang({pool,konto,testbetrieb,ursprung:passkeys.ursprung})
   const {loeschen}=kontoloeschung(pool,anbieter,speicher)
   const online=anwesenheit()
@@ -589,6 +590,7 @@ export function dienst({pool,weiterleitung,postschluessel,terminschluessel,anbie
             }
             if (stand && testbetrieb) stand.profil.testbetrieb=true
             if (stand && aufzeichnung) stand.profil.aufnahmen=true
+            if (stand && bots) stand.profil.botsBereit=stand.daten.konten.filter(k=>k.bot && bots.bereit(k.bot)).map(k=>k.konto)
             if (stand && (testbetrieb || live)) Object.assign(stand.profil,{terminversand:!!terminSenden && versand.produktiv(),konferenz:konferenz?'cloud':'fehlt'})
             return stand?json(stand):antwort(204)
           }
@@ -602,6 +604,7 @@ export function dienst({pool,weiterleitung,postschluessel,terminschluessel,anbie
           alteAuswahlEntfernen(paket)
           const stand=await speichern(pool,profil,paket,speicher,versand)
           void senden?.()
+          bots?.anstossen()
           return json(stand)
         }
         if (lesenAnfrage && /^\/api\/bilder\/[a-f0-9]{16}$/.test(pfad)) {
@@ -690,6 +693,11 @@ export function dienst({pool,weiterleitung,postschluessel,terminschluessel,anbie
     const uhr=setInterval(aufzeichnung.takt,5000).unref()
     server.once('close',()=>clearInterval(uhr))
   })
+  // Nur der Hauptdienst übergibt einen Botdienst. Staging teilt die Datenbank, ruft aber nie selbst bei Devin ab.
+  if (bots && !testbetrieb) {
+    server.on('listening',()=>bots.starten())
+    server.once('close',()=>void bots.stoppen())
+  }
   const schliessen=server.close.bind(server)
   server.close=fertig=>{
     direkt?.stoppen()

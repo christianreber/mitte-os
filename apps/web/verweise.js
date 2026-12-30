@@ -50,7 +50,7 @@ const verweise = (() => {
     const auswahl = (liste,anzahl) => liste.sort((a,b) => rang(a.titel)-rang(b.titel)).slice(0,anzahl)
       .map(e => ({...e, titel:e.titel.replace(/\s+/g,' ')}))
     const mitglieder = daten.konten.filter(k => k.status==='aktiv' && k.konto && k.name.toLowerCase().includes(suche))
-      .map(k => ({gruppe:'Mitglieder', ziel:'mitglieder/'+k.konto, titel:k.name, motiv:bild(k.name), art:''}))
+      .map(k => ({gruppe:'Mitglieder', ziel:'mitglieder/'+k.konto, titel:k.name, motiv:bild(k.name), art:'', bot:!!k.bot}))
     const seiten = Object.entries(seitenarten).flatMap(([bereich,{liste,titel,symbol,art}]) => liste()
       // Eine entschiedene Frage erscheint einmal, und zwar als Entscheidung.
       .filter(e => (bereich!=='frage' || !beschluss(e)) && (titel(e).toLowerCase().includes(suche) ||
@@ -171,7 +171,7 @@ const verweise = (() => {
     suche.liste.innerHTML = Object.entries(Object.groupBy(eintraege,e => e.gruppe)).map(([gruppe,liste]) =>
       `<div role="group" aria-label="${gruppe}"><div class="verweisgruppe" aria-hidden="true">${gruppe}</div>${liste.map(e =>
         `<div role="option" id="verweis-${nummern.get(e)}" data-nummer="${nummern.get(e)}" aria-selected="false">
-          <span class="verweismotiv" aria-hidden="true">${e.motiv}</span><span class="verweistitel">${text(e.titel)}</span>${e.art?`<small>${text(e.art)}</small>`:''}
+          <span class="verweismotiv" aria-hidden="true">${e.motiv}</span><span class="verweistitel">${text(e.titel)}</span>${e.bot?botzeichen:''}${e.art?`<small>${text(e.art)}</small>`:''}
         </div>`).join('')}</div>`).join('')
     ausrichten()
     markieren(Math.max(0,eintraege.findIndex(e => e.ziel===ziel)))

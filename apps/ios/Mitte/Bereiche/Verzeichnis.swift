@@ -162,7 +162,10 @@ struct Verzeichnis: View {
             if mitglieder { PersonenBild(name: e.name, foto: e["foto"].text) }
             else { Image(systemName: ziel.bereich.symbol).foregroundStyle(.secondary) }
             VStack(alignment: .leading, spacing: 4) {
-                Text(e.name.isEmpty ? e.titel : e.name).font(.body.weight(.medium))
+                HStack(spacing: 6) {
+                    Text(e.name.isEmpty ? e.titel : e.name).font(.body.weight(.medium))
+                    if e["bot"].bool { BotMarke() }
+                }
                 if mitglieder && !e["ort"].text.isEmpty { Text(e["ort"].text).font(.footnote).foregroundStyle(.secondary) }
                 if !e["person"].text.isEmpty { Text(e["person"].text).font(.footnote).foregroundStyle(.secondary) }
             }
@@ -178,6 +181,7 @@ struct Verzeichnis: View {
         if mitglieder {
             PersonenBild(name: eintrag.name, groesse: 76, foto: eintrag["foto"].text)
             SeitenTitel(eintrag.name)
+            if eintrag["bot"].bool { BotMarke() }
             if eintrag["online"].bool { Label("Gerade online", systemImage: "circle.fill").foregroundStyle(.green).font(.footnote) }
             if !eintrag["ort"].text.isEmpty { Label(eintrag["ort"].text, systemImage: "mappin") }
             if eintrag.id != modell.ich.id {
@@ -187,7 +191,7 @@ struct Verzeichnis: View {
                 aktionen {
                     Button("Nachricht", systemImage: "envelope") { schreiben = true }
                         .buttonStyle(.borderedProminent)
-                    if modell.anrufeErlaubt { AnrufKnopf(person: eintrag) }
+                    if modell.anrufeErlaubt && !eintrag["bot"].bool { AnrufKnopf(person: eintrag) }
                 }
                 .blattAktiv(schreiben)
                 .sheet(isPresented: $schreiben) { BeitragEditor(art: .nachricht, an: [eintrag.name]) }

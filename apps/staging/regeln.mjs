@@ -117,7 +117,8 @@ export function validieren(bereich,wert,alt,daten,profil) {
   if (['fragen','aufgaben','nachrichten'].includes(bereich)) umfragePruefen(e,alt,profil,bereich)
   const ich=profil.name
   const admin=profil.verwaltung
-  const bekannt=n=>daten.konten.some(k=>k.name===n)
+  // Bots übernehmen keine Aufgaben, Teams oder Projekte. Sie arbeiten nur in Gesprächen.
+  const bekannt=n=>daten.konten.some(k=>k.name===n && !k.bot)
   const team=daten.teams.find(t=>t.id===e.team)
   if (e.projekt) pruefe(daten.projekte.some(p=>p.id===e.projekt))
   if (e.frage) pruefe(daten.fragen.some(f=>f.id===e.frage))

@@ -509,7 +509,7 @@ private struct AufgabenFormular: View {
         do {
             meldung = ""
             projekte = try await modell.auswahl("projects")
-            mitglieder = try await modell.auswahl("members")
+            mitglieder = try await modell.auswahl("members").filter { !$0["bot"].bool }
             geladen = true
         } catch { if !Task.isCancelled { meldung = error.localizedDescription } }
     }

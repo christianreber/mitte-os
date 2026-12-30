@@ -9,7 +9,8 @@ private struct Unterhaltung: Identifiable {
 
     static func aus(_ nachrichten: [JSON], ich: String) -> [Unterhaltung] {
         let gruppen = Dictionary(grouping: nachrichten) { n in
-            let alle = n["an"].liste.map(\.text) + [n["von"].text]
+            // Ein Bot als Gast gehört nicht zum Personenkreis.
+            let alle = n["an"].liste.map(\.text) + (n["bot"].text == "gast" ? [] : [n["von"].text])
             return Set(alle).filter { $0 != ich }.sorted()
         }
         return gruppen.map { Unterhaltung(personen: $0.key, verlauf: $0.value) }
@@ -121,7 +122,7 @@ struct Nachrichten: View {
         }
         .task(id: chat.id) {
             guard chat.personen.count == 1, modell.anrufeErlaubt else { return }
-            person = try? await modell.auswahl("members").first { $0.name == chat.personen.first }
+            person = try? await modell.auswahl("members").first { $0.name == chat.personen.first && !$0["bot"].bool }
         }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -159,15 +160,19 @@ struct Nachrichten: View {
             guard !neu.isEmpty else { return }
             laeuft = true
             defer { laeuft = false }
-            for n in neu {
+            let direkt = chat?.personen.count == 1
+            var erledigt = Set<String>()
+            for n in neu where !erledigt.contains(n.id) {
                 guard !Task.isCancelled, durchlauf == lauf, phase == .active else { return }
                 let antwort = try await modell.senden("messages/\(n.id)/read", ["fassung": n["fassung"]], methode: "PUT")
                 guard !Task.isCancelled, durchlauf == lauf else { return }
                 if n["an"].liste.count > 1 {
                     // Der Server setzt für Gruppen den Lesestand bis zum jüngsten Eingang.
-                    let ids = Set(neu.map(\.id))
+                    // Im direkten Gespräch gilt er nur für die Antworten eines Bots als Gast.
+                    let ids = Set(neu.filter { !direkt || $0["bot"].text == "gast" }.map(\.id))
+                    erledigt.formUnion(ids)
                     for i in nachrichten.indices where ids.contains(nachrichten[i].id) { nachrichten[i]["gelesen"] = true }
-                    break
+                    continue
                 }
                 if let i = nachrichten.firstIndex(where: { $0.id == n.id }) {
                     nachrichten[i]["gelesen"] = true
@@ -235,7 +240,12 @@ private struct Sprechblase: View {
             if eigen { Spacer(minLength: eng ? 0 : 35) }
             else if !eng { PersonenBild(name: nachricht["von"].text, groesse: 32) }
             VStack(alignment: .leading, spacing: 6) {
-                if !eigen { Text(nachricht["von"].text).font(.caption.weight(.semibold)) }
+                if !eigen {
+                    HStack(spacing: 6) {
+                        Text(nachricht["von"].text).font(.caption.weight(.semibold))
+                        if !nachricht["bot"].text.isEmpty { BotMarke() }
+                    }
+                }
                 BeitragText(text: nachricht.inhalt)
                 if !nachricht["umfrage"].objekt.isEmpty {
                     Abstimmung(id: nachricht.id, vorlage: nachricht["umfrage"], bereich: "nachrichten")
@@ -249,5 +259,14 @@ private struct Sprechblase: View {
             .background(eigen ? Color.primary : Color.primary.opacity(0.065), in: RoundedRectangle(cornerRadius: 20))
             if !eigen { Spacer(minLength: eng ? 0 : 24) }
         }
+    }
+}
+
+struct BotMarke: View {
+    var body: some View {
+        Text("Bot").font(.caption2.weight(.semibold))
+            .padding(.horizontal, 6).padding(.vertical, 1)
+            .background(Color.accentColor.opacity(0.15), in: RoundedRectangle(cornerRadius: 5))
+            .accessibilityLabel("Automatisches Konto")
     }
 }

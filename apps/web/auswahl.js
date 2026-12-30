@@ -97,7 +97,7 @@ function namenssuche(namen,nachrichten,ich) {
 function empfangVerbinden(feld,auswahl,waehlen,merken) {
   const liste=document.getElementById('empfangsliste')
   const ich=profil().name
-  const suchen=namenssuche(teamnamen().filter(n=>n!==ich),daten.nachrichten,ich)
+  const suchen=namenssuche(teamnamen(true).filter(n=>n!==ich),daten.nachrichten,ich)
   let treffer,anzahl,geladen,index,ende
   function schliessen() {
     ende?.abort()
@@ -119,7 +119,7 @@ function empfangVerbinden(feld,auswahl,waehlen,merken) {
         html+='<div class="verweisgruppe" role="presentation">'+(geladen?'Mitglieder':'Letzte Kontakte')+'</div>'
       }
       html+='<div role="option" aria-selected="false" id="empfang-'+geladen+'" data-index="'+geladen+
-        '" aria-posinset="'+(geladen+1)+'" aria-setsize="'+treffer.length+'">'+bild(name)+'<strong>'+text(name)+'</strong></div>'
+        '" aria-posinset="'+(geladen+1)+'" aria-setsize="'+treffer.length+'">'+bild(name)+'<strong>'+text(name)+'</strong>'+botmarke(name)+'</div>'
       geladen++
     }
     liste.insertAdjacentHTML('beforeend',html)

@@ -31,7 +31,8 @@ const {profil, teamnamen, mitgliedskonto, kontaktliste, kontoSeite, profilVerbin
     stand.angemeldet=team.findIndex(p=>p.konto===ich.id && p.name===ich.name)
     if (stand.angemeldet<0) throw new Error('Das angemeldete Profil fehlt.')
   }
-  const teamnamen = () => team.filter(person => person.status === 'aktiv').map(person => person.name)
+  // Bots schreiben nur in Gesprächen. Für Aufgaben, Teams und Termine stehen sie nicht zur Wahl.
+  const teamnamen = (mitBots = false) => team.filter(person => person.status === 'aktiv' && (mitBots || !person.bot)).map(person => person.name)
   const mitgliedskonto = name => team.find(p => p.status === 'aktiv' && p.name === name)
   function profil() {
     return ich || {name:'Gast',verwaltung:false}

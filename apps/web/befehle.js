@@ -40,7 +40,7 @@ function palettenEintraege(wert='',auszuege) {
   }
   for (const [ziel,titel,texte] of dokumentation.suchbar()) inhalt(ziel,titel,'buch','Dokumentation',texte)
   for (const t of daten.teams) inhalt('teams/'+t.id,t.name,'teams','Team')
-  for (const n of teamnamen()) if (n!==profil().name) inhalt(gemeinsam.direkt(n),n,'post','Direktnachricht')
+  for (const n of teamnamen(true)) if (n!==profil().name) inhalt(gemeinsam.direkt(n),n,'post','Direktnachricht')
   beispiele.forEach((gruppe,g)=>gruppe.forEach(([titel,,entwurf],t)=>
     inhalt('entwurf/'+g+'/'+t,titel,'vorschau','Entwurf · '+kapitel[g],[titel,entwurf])))
   return liste.sort(suchrang)

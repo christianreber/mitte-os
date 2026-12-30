@@ -132,7 +132,7 @@ export async function lesenStand({url,live,pool,profil,versand,termine,online},r
   if (route==='search') return suchen(parameter,daten)
   if (route==='members') {
     const aktiv=new Set(online.liste())
-    return seite(parameter,daten.konten,({konto,name,ort,beitrag,foto})=>({id:konto,name,ort:ort??'',beitrag:beitrag??'',
+    return seite(parameter,daten.konten,({konto,name,ort,beitrag,foto,bot})=>({id:konto,name,bot:!!bot || undefined,ort:ort??'',beitrag:beitrag??'',
       online:aktiv.has(konto),foto:/^[a-f0-9]{16}$/.test(foto)?foto:undefined}))
   }
   if (route==='teams') return seite(parameter,daten.teams,({id,name,mitglieder})=>({id,name,mitglieder}))
@@ -141,7 +141,7 @@ export async function lesenStand({url,live,pool,profil,versand,termine,online},r
   if (route==='messages') {
     const neu=ungelesen(stand)
     return seite(parameter,daten.nachrichten.reverse(),m=>({id:m.id,fassung:fassungen['nachrichten/'+m.id],
-      von:m.von,an:empfaenger(m),inhalt:m.inhalt,zeit:m.zeit,gelesen:!neu.has(m.id),umfrage:vorgabe(m.umfrage)}))
+      von:m.von,an:empfaenger(m),inhalt:m.inhalt,zeit:m.zeit,bot:m.bot,gelesen:!neu.has(m.id),umfrage:vorgabe(m.umfrage)}))
   }
 
   daten.fragen.sort((a,b)=>b.zeit-a.zeit || a.id.localeCompare(b.id))

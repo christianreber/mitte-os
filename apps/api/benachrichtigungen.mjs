@@ -36,6 +36,12 @@ function erwaehnungen(inhalt,konten,namen,personen) {
   return treffer
 }
 
+// Dieselben Regeln wie für Hinweise. Zitate und Codebeispiele zählen nicht als Erwähnung.
+export function erwaehnteKonten(inhalt,mitglieder) {
+  const konten=new Map(mitglieder.map(k=>[k.name,k.konto]))
+  return erwaehnungen(inhalt,konten,[...konten.keys()].sort((a,b)=>b.length-a.length),new Map(mitglieder.map(k=>[k.konto,k.name])))
+}
+
 const index = liste => new Map(liste.map(e=>[e.id,e]))
 const veraendert = (alt,neu,felder) => !alt || felder.some(f=>alt[f]!==neu[f])
 

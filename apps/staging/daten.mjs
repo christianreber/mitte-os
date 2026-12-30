@@ -14,6 +14,7 @@ import { profilPasst } from '../api/profil.mjs'
 import { kontaktErgaenzen } from '../api/kontakt.mjs'
 import { formatPasst, medienart } from '../api/medien.mjs'
 import { benachrichtigungen, betreff } from '../api/benachrichtigungen.mjs'
+import { botsAnstossen, botsitzungenLesen, keinBot } from './bots.mjs'
 import { bereiche, paket, pruefe, validieren } from './regeln.mjs'
 
 export async function transaktion(pool,arbeit) {
@@ -33,7 +34,7 @@ const sichtbar='(empfang IS NULL OR autor=$1 OR empfang=$1 OR $1=ANY(weitere))'
 // Beide Dienste teilen die Datenbank. Die ältere Version akzeptiert in „inhalt“
 // nur bekannte Felder. Beiträge können ergänzt, aber nicht umsortiert werden.
 function aufteilen(e) {
-  const {hilfe,vorstellung,umfrage,anruf,...inhalt}=e
+  const {hilfe,vorstellung,umfrage,anruf,bot,...inhalt}=e
   const zusatz={}
   const gegenstimmen={}
   if (e.beitraege) {
@@ -46,6 +47,7 @@ function aufteilen(e) {
   if (hilfe) zusatz.hilfe=hilfe
   if (vorstellung) zusatz.vorstellung=true
   if (anruf) zusatz.anruf=anruf
+  if (bot) zusatz.bot=bot
   const feld=e.beitraege?'beitraege':'kommentare'
   if (e[feld]?.some(k=>k.bearbeitet || k.antwortAuf || k.ablehnung || k.umfrage || k.geloescht)) {
     inhalt[feld]=e[feld].map(({bearbeitet,antwortAuf,ablehnung,umfrage,geloescht,...k},i)=>{
@@ -68,6 +70,7 @@ function ergaenzen(inhalt,zusatz,gegenstimmen,geloescht) {
   if (zusatz?.hilfe) inhalt.hilfe=zusatz.hilfe
   if (zusatz?.vorstellung) inhalt.vorstellung=true
   if (zusatz?.anruf) inhalt.anruf=zusatz.anruf
+  if (zusatz?.bot) inhalt.bot=zusatz.bot
   if (zusatz?.startBearbeitet) inhalt.bearbeitet=true
   for (const i of zusatz?.bearbeitet??[]) beitraege[i].bearbeitet=true
   for (const [i,nummer] of zusatz?.antworten??[]) inhalt.beitraege[i].antwortAuf=nummer
@@ -94,7 +97,7 @@ export function namenAufloesen(e,bezuege,namen) {
 const mitNachrichten=profil=>!profil.freigabe || profil.rechte.includes('mitte.nachrichten')
 
 async function datenLesen(db,profil,auswahl) {
-  const {rows:personen}=await db.query(`SELECT k.id AS konto,k.name,k.ort,k.verwaltung,k.beitragskonto,
+  const {rows:personen}=await db.query(`SELECT k.id AS konto,k.name,k.ort,k.verwaltung,k.beitragskonto,to_jsonb(k)->>'bot' AS bot,
     CASE WHEN k.aktiv THEN 'aktiv' END AS status,
     p.inhalt->>'foto' AS foto,p.inhalt->>'beitrag' AS beitrag,NULLIF(p.inhalt->'kontakt','{}') AS kontakt FROM mitte.konto k
     LEFT JOIN mitte.eintrag p ON k.aktiv AND p.bereich='profil' AND p.autor=k.id
@@ -104,7 +107,7 @@ async function datenLesen(db,profil,auswahl) {
   const namen=new Map(personen.map(k=>[k.konto,k.name]))
   const konten=personen.filter(k=>k.status==='aktiv')
   pruefe(konten.some(k=>k.konto===profil.id),401)
-  for (const konto of konten) if (!konto.kontakt) delete konto.kontakt
+  for (const konto of konten) for (const feld of ['kontakt','bot']) if (!konto[feld]) delete konto[feld]
   const daten={fassung:1,konten}
   const fassungen={}
   const eigeneProjekte=[]
@@ -137,7 +140,7 @@ async function posteingangLesen(db,profil,version) {
   pruefe(konto,401)
   const {rows:[{persoenlich}]}=await db.query('SELECT persoenlich FROM mitte.konto WHERE id=$1',[profil.id])
   const {rows}=await db.query(`SELECT inhalt->>'id' AS id, inhalt->>'von' AS von,
-    inhalt->'an' AS an, inhalt->'gelesen' AS gelesen,to_jsonb(e)->'bezuege' AS bezuege FROM mitte.eintrag e
+    inhalt->'an' AS an, inhalt->'gelesen' AS gelesen,zusatz->>'bot' AS bot,to_jsonb(e)->'bezuege' AS bezuege FROM mitte.eintrag e
     WHERE bereich='nachrichten' AND $2 AND ${sichtbar} ORDER BY erstellt`,[profil.id,mitNachrichten(profil)])
   const namen=new Map(personen.map(k=>[k.id,k.name]))
   for (const m of rows) namenAufloesen(m,m.bezuege,namen)
@@ -167,6 +170,8 @@ export async function laden(pool,profil,seit,versand,nurPost=false,live=false,au
     const {id,name,mail,verwaltung}=profil
     const {rows:[konto]}=await db.query("SELECT mailvorschau,persoenlich,to_regclass('mitte.meldung') AS bereit FROM mitte.konto WHERE id=$1",[id])
     const schutz={}
+    // Links zu Devin bleiben in der Oberfläche. KI-Apps erhalten dafür keine zusätzlichen Rechte.
+    if (!profil.freigabe) schutz.botsitzungen=await botsitzungenLesen(db,id)
     if (konto.bereit && !profil.freigabe) {
       // Keine Meldetexte oder fremden privaten Ziele im Arbeitsbereich.
       const {rows:faelle}=await db.query(`SELECT m.bereich,m.eintrag,m.nr,m.verdeckt,m.gemeldet,m.von=$1 AS eigen,
@@ -262,6 +267,10 @@ async function eintragen(db,profil,aenderung,jetzt,stand,antwort) {
   const alt=liste[i]
   bisherigeZeiten(wert,alt)
   const e=validieren(bereich,wert,alt,jetzt,profil)
+  // Eine verbundene KI-App darf keinen Bot beauftragen, auch nicht mit dem Recht zum Schreiben.
+  if (bereich==='nachrichten' && !alt && profil.freigabe) {
+    pruefe(![].concat(e.an).some(n=>jetzt.konten.some(k=>k.name===n && k.bot)),403)
+  }
   if (alt) {
     // Auch ein altes Fenster oder eine KI-App darf eine laufende Prüfung nicht überschreiben.
     const {rows}=await db.query("SELECT nr FROM mitte.meldung WHERE bereich=$1 AND eintrag=$2 AND stand='offen' AND verdeckt",[bereich,e.id])
@@ -330,6 +339,7 @@ async function eintragen(db,profil,aenderung,jetzt,stand,antwort) {
     if (vorher.person!==profil.name) await db.query('INSERT INTO mitte.protokoll(konto,aktion,ziel) VALUES($1,$2,$3)',
       [profil.id,'Kommentar gelöscht',bereich+'/'+e.id+'?kommentar='+nr])
   }
+  if (bereich==='nachrichten' && !alt && !profil.freigabe) await botsAnstossen(db,profil,e,jetzt.konten)
   antwort.fassungen[key]=fassung+1
 }
 
@@ -533,9 +543,9 @@ export async function speichern(pool,profil,anfrage,speicher,versand,vorAenderun
           [b.id,b.bereich,b.eintrag,b.format,b.pfad])
       }
       const {rows:empfang}=await db.query(`SELECT id,mail,persoenlich->'abos' AS abos,persoenlich->'stumm' AS stumm,COALESCE(persoenlich->'mail','{}'::jsonb) AS einstellungen
-        FROM mitte.konto WHERE aktiv AND uid IS NOT NULL`)
+        FROM mitte.konto WHERE aktiv AND uid IS NOT NULL AND ${keinBot()}`)
       const nachId=new Map(empfang.map(k=>[k.id,k]))
-      const mitglieder=daten.konten.map(k=>({...k,abos:nachId.get(k.konto)?.abos,stumm:nachId.get(k.konto)?.stumm}))
+      const mitglieder=daten.konten.filter(k=>!k.bot).map(k=>({...k,abos:nachId.get(k.konto)?.abos,stumm:nachId.get(k.konto)?.stumm}))
       const hinweise=benachrichtigungen(daten,jetzt,profil,mitglieder)
       if (hinweise.length) {
         const {rows:[{mitplan}]}=await db.query("SELECT to_regclass('mitte.versand_pro_stunde') IS NOT NULL AS mitplan")

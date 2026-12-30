@@ -7,7 +7,9 @@ const person=z.string().min(1).max(48)
 export const nachricht=z.strictObject({
   id:z.uuid().optional(),umfrage:umfrage.optional(),an:z.union([person,z.array(person).min(2)]),von:person,
   zeit:z.number().int().positive().max(8640000000000000),
-  inhalt:z.string().min(1).max(100000),anruf:z.literal('verpasst').optional(),gelesen:z.array(person).max(1)
+  inhalt:z.string().min(1).max(100000),anruf:z.literal('verpasst').optional(),
+  // Als Gast antwortet ein Bot in einem Gespräch, ohne dessen Personenkreis zu ändern.
+  bot:z.enum(['gast','mitglied']).optional(),gelesen:z.array(person).max(1)
 })
 
 // Nur der Dienst legt diese Nachricht an. Ältere Fassungen und KI-Apps zeigen den Text.
@@ -19,7 +21,7 @@ export const beteiligt=(m,ich)=>m.von===ich || empfaenger(m).includes(ich)
 export function neueNachrichtGueltig(m,ich,konten) {
   const an=empfaenger(m)
   const aktiv=new Set(konten.filter(k=>k.status==='aktiv').map(k=>k.name))
-  return m.von===ich && !m.anruf && !m.gelesen.length && !!m.inhalt.trim() && (!!m.id || an.length===1) &&
+  return m.von===ich && !m.anruf && !m.bot && !m.gelesen.length && !!m.inhalt.trim() && (!!m.id || an.length===1) &&
     new Set(an).size===an.length && an.every(n=>n!==ich && aktiv.has(n))
 }
 

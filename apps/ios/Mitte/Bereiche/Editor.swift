@@ -164,7 +164,7 @@ struct BeitragEditor: View {
             .onChange(of: titel) { _, wert in if !erfolg { modell.entwuerfe[schluessel + "/titel"] = wert } }
             .interactiveDismissDisabled(auftrag.aktiv || !anhaenge.isEmpty)
             .sheet(isPresented: $personWaehlen) {
-                Personenwahl(auswahl: $auswahl, adressieren: art == .nachricht) { name in text += "@" + name + " " }
+                Personenwahl(auswahl: $auswahl, adressieren: art == .nachricht, mitBots: art == .nachricht) { name in text += "@" + name + " " }
             }
             .fileImporter(isPresented: $dateiOeffnen, allowedContentTypes: [.image, .pdf, .movie, .plainText, .data]) { ergebnis in
                 do { let url = try ergebnis.get(); aufnehmen(try Anhang.lesen(url)) }
@@ -315,6 +315,7 @@ struct BeitragEditor: View {
 struct Personenwahl: View {
     @Binding var auswahl: [String]
     var adressieren = true
+    var mitBots = false
     var erwaehnen: ((String) -> Void)? = nil
     @EnvironmentObject private var modell: MitteModell
     @Environment(\.dismiss) private var schliessen
@@ -341,7 +342,16 @@ struct Personenwahl: View {
                         } label: {
                             HStack {
                                 PersonenBild(name: person.name, foto: person["foto"].text)
-                                Text(person.name)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    HStack(spacing: 6) {
+                                        Text(person.name)
+                                        if person["bot"].bool { BotMarke() }
+                                    }
+                                    if person["bot"].bool {
+                                        Text("Gibt den gesamten Verlauf dieses Gesprächs an einen externen KI-Dienst weiter.")
+                                            .font(.caption).foregroundStyle(.secondary)
+                                    }
+                                }
                                 Spacer()
                                 if auswahl.contains(person.name) { Image(systemName: "checkmark") }
                             }
@@ -359,7 +369,7 @@ struct Personenwahl: View {
     private func laden() async {
         do {
             fehler = nil
-            personen = try await modell.auswahl("members").filter { $0.name != modell.ich.name }
+            personen = try await modell.auswahl("members").filter { $0.name != modell.ich.name && (mitBots || !$0["bot"].bool) }
             geladen = true
         } catch { if !Task.isCancelled { fehler = error.localizedDescription } }
     }
