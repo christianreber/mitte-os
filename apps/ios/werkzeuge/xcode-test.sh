@@ -3,8 +3,9 @@
 set -euo pipefail
 
 protokoll=$(mktemp)
+trap 'rm -f "$protokoll"' EXIT
 xcodebuild -project apps/ios/Mitte.xcodeproj -scheme Mitte \
-  -destination "platform=iOS Simulator,id=${IPHONE_ID:?}" \
+  -sdk iphonesimulator27.2 -destination "platform=iOS Simulator,id=${IPHONE_ID:?}" \
   -parallel-testing-enabled NO -configuration Debug \
   MITTE_NETZ=NEIN "$1" 2>&1 | tee "$protokoll" || {
   status=$?

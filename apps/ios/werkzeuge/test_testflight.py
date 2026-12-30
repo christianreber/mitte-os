@@ -70,9 +70,11 @@ class TestTestflight(unittest.TestCase):
         info = {
             "CFBundleIdentifier": werte["MITTE_APP_KENNUNG"],
             "DTPlatformName": "iphoneos",
+            "DTSDKName": "iphoneos27.2",
+            "MinimumOSVersion": "18.0",
             "MITTENetz": werte["MITTE_NETZ"],
             "MITTEDienst": werte["MITTE_DIENST"],
-            "CFBundleShortVersionString": "1.0.0", "CFBundleVersion": "2",
+            "CFBundleShortVersionString": "1.0.0", "CFBundleVersion": "3",
             "UIUserInterfaceStyle": "Light",
             "CFBundleIcons": {"CFBundlePrimaryIcon": {"CFBundleIconName": "AppIcon"},
                               "CFBundleAlternateIcons": {name: {} for name in testflight.ALTERNATIVEN}},
@@ -104,13 +106,28 @@ class TestTestflight(unittest.TestCase):
         self.ausfuehren.assert_called_once()
         self.assertFalse(self.archiv.parent.exists())
 
+    def test_duo_braucht_geraete_sdk_ab_27_1(self):
+        for sdk in ["iphoneos27.1", "iphoneos27.1.1", "iphoneos28.0"]:
+            with self.subTest(sdk=sdk):
+                self.abweichung = {"DTSDKName": sdk}
+                testflight.starten(False)
+        for sdk in ["", "iphoneos26.6", "iphoneos27.0", "iphoneos27.0.1", "iphonesimulator27.2", "iphoneos27.x"]:
+            with self.subTest(sdk=sdk):
+                self.ausfuehren.reset_mock()
+                os.environ["ASC_PRIVATE_KEY"] = SCHLUESSEL
+                self.abweichung = {"DTSDKName": sdk}
+                with self.assertRaisesRegex(SystemExit, "SDK 27.1"):
+                    testflight.starten(True)
+                self.ausfuehren.assert_called_once()
+                self.signatur.assert_not_called()
+
     def test_falsche_archivwerte_sperren_den_export(self):
         falsche_werte = {
             "CFBundleIdentifier": "invalid.andere.app",
             "DTPlatformName": "iphonesimulator",
             "MITTENetz": "NEIN",
             "UIUserInterfaceStyle": "Dark",
-            "CFBundleVersion": "1",
+            "CFBundleVersion": "2",
             "CFBundleIcons": {},
             "ITSAppUsesNonExemptEncryption": False,
             "MITTEDienst": "anderer-dienst.invalid",

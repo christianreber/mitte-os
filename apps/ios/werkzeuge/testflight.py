@@ -26,6 +26,11 @@ def pruefen(archiv, bundle):
     info = plistlib.loads((app / "Info.plist").read_bytes())
     if bundle != BUNDLE or info.get("CFBundleIdentifier") != bundle or info.get("DTPlatformName") != "iphoneos":
         raise SystemExit("Das Archiv passt nicht zur iPhone-App.")
+    # Das verknüpfte SDK bestimmt den Duo-Modus. Die Mindestversion von iOS bleibt davon unabhängig.
+    sdk = info.get("DTSDKName")
+    version = re.fullmatch(r"iphoneos([0-9]+)\.([0-9]+)(?:\.[0-9]+)?", sdk) if isinstance(sdk, str) else None
+    if not version or tuple(map(int, version.groups())) < (27, 1):
+        raise SystemExit("Das Archiv muss für das iPhone Duo mit dem iOS-SDK 27.1 oder neuer gebaut sein.")
     if info.get("MITTENetz") != "JA" or info.get("MITTEDienst") != HOST:
         raise SystemExit("Das Archiv muss die Anmeldung auf mitte.de verwenden.")
     if any(app.rglob("Testdaten.json")) or any(app.rglob("Testbereich.swift")):
@@ -35,11 +40,11 @@ def pruefen(archiv, bundle):
     symbole = info.get("CFBundleIcons", {})
     if not symbole.get("CFBundlePrimaryIcon") or set(symbole.get("CFBundleAlternateIcons", {})) != ALTERNATIVEN:
         raise SystemExit("Die fünf App-Symbole sind unvollständig.")
-    if not re.fullmatch(r"[1-9][0-9]*", info.get("CFBundleVersion", "")) or int(info["CFBundleVersion"]) < 2:
+    if not re.fullmatch(r"[1-9][0-9]*", info.get("CFBundleVersion", "")) or int(info["CFBundleVersion"]) < 3:
         raise SystemExit("Ungültige iPhone-Buildnummer.")
     if "ITSAppUsesNonExemptEncryption" in info or "ITSEncryptionExportComplianceCode" in info:
         raise SystemExit("Die Exportangaben werden separat in App Store Connect geprüft.")
-    print(f"iPhone-Archiv für mitte.de geprüft. Version {info['CFBundleShortVersionString']}, Build {info['CFBundleVersion']}.", flush=True)
+    print(f"iPhone-Archiv für mitte.de geprüft. Version {info['CFBundleShortVersionString']}, Build {info['CFBundleVersion']}, SDK {sdk}.", flush=True)
 
 
 def signatur_pruefen(archiv, team):

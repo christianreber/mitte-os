@@ -363,7 +363,7 @@
 				MITTE_APP_KENNUNG = "de.mitte.os.iphone";
 				PRODUCT_BUNDLE_IDENTIFIER = "$(MITTE_APP_KENNUNG)";
 				GENERATE_INFOPLIST_FILE = NO;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				MARKETING_VERSION = "1.0.0";
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @loader_path/Frameworks";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
@@ -389,7 +389,7 @@
 				MITTE_APP_KENNUNG = "de.mitte.os.iphone";
 				PRODUCT_BUNDLE_IDENTIFIER = "$(MITTE_APP_KENNUNG)";
 				GENERATE_INFOPLIST_FILE = NO;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				MARKETING_VERSION = "1.0.0";
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @loader_path/Frameworks";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
@@ -414,7 +414,7 @@
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PRODUCT_BUNDLE_IDENTIFIER = "de.mitte.os.iphone.MitteTests";
 				GENERATE_INFOPLIST_FILE = YES;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				MARKETING_VERSION = "1.0.0";
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @loader_path/Frameworks";
 				BUNDLE_LOADER = "$(TEST_HOST)";
@@ -428,7 +428,7 @@
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PRODUCT_BUNDLE_IDENTIFIER = "de.mitte.os.iphone.MitteTests";
 				GENERATE_INFOPLIST_FILE = YES;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				MARKETING_VERSION = "1.0.0";
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @loader_path/Frameworks";
 				BUNDLE_LOADER = "$(TEST_HOST)";
@@ -442,7 +442,7 @@
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PRODUCT_BUNDLE_IDENTIFIER = "de.mitte.os.iphone.MitteUITests";
 				GENERATE_INFOPLIST_FILE = YES;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				MARKETING_VERSION = "1.0.0";
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @loader_path/Frameworks";
 				TEST_TARGET_NAME = Mitte;
@@ -455,7 +455,7 @@
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PRODUCT_BUNDLE_IDENTIFIER = "de.mitte.os.iphone.MitteUITests";
 				GENERATE_INFOPLIST_FILE = YES;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				MARKETING_VERSION = "1.0.0";
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @loader_path/Frameworks";
 				TEST_TARGET_NAME = Mitte;

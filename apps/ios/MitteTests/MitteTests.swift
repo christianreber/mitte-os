@@ -1,3 +1,4 @@
+import AuthenticationServices
 import SwiftUI
 import XCTest
 @testable import Mitte
@@ -161,7 +162,7 @@ final class MitteTests: XCTestCase {
         XCTAssertEqual(modell.phase, .auswahl)
         XCTAssertTrue(dienst.aufrufe.isEmpty)
         XCTAssertTrue(modell.wege.isEmpty)
-        await modell.anmelden()
+        await modell.anmelden(freigabe)
         XCTAssertEqual(dienst.aufrufe, ["app-config/ios", "auth/authorize", "me", "home"])
         XCTAssertEqual(modell.phase, .bereit)
         XCTAssertEqual(modell.tab, .aufgaben)
@@ -180,16 +181,75 @@ final class MitteTests: XCTestCase {
         let modell = MitteModell(build: 120) { _ in dienst }
         dienst.freigegeben = false
         await modell.vorbereiten()
-        await modell.anmelden()
+        await modell.anmelden(freigabe)
         XCTAssertTrue(dienst.aufrufe.isEmpty)
         XCTAssertEqual(modell.phase, .auswahl)
         modell.hinweis = nil
         dienst.freigegeben = true
-        dienst.abbrechenBeiAnmeldung = true
-        await modell.anmelden()
+        await modell.anmelden { _ in throw CancellationError() }
         XCTAssertEqual(modell.phase, .auswahl)
+        XCTAssertNotNil(modell.anmeldehinweis)
         XCTAssertNil(modell.hinweis)
         XCTAssertEqual(dienst.aufrufe, ["app-config/ios", "auth/authorize"])
+    }
+
+    @MainActor
+    func testSystemdialogSchliesstSofortUndNeuerVersuchGelingt() async {
+        let dienst = Pruefverbindung()
+        let modell = MitteModell(build: 120) { _ in dienst }
+        var ersterRuecksprung: URL?
+        await modell.anmelden { url in
+            XCTAssertEqual(modell.phase, .anmeldung)
+            ersterRuecksprung = try freigabe(url)
+            throw ASWebAuthenticationSessionError(.canceledLogin)
+        }
+        XCTAssertEqual(modell.phase, .auswahl)
+        XCTAssertEqual(modell.anmeldehinweis, "Die Anmeldung wurde nicht abgeschlossen.")
+        XCTAssertEqual(dienst.aufrufe, ["app-config/ios", "auth/authorize"])
+        XCTAssertEqual(modell.ich, .null)
+        XCTAssertFalse(dienst.angemeldet)
+
+        await modell.anmelden { url in
+            XCTAssertNil(modell.anmeldehinweis)
+            XCTAssertNotEqual(try freigabe(url), ersterRuecksprung)
+            return try XCTUnwrap(ersterRuecksprung)
+        }
+        XCTAssertEqual(modell.phase, .auswahl)
+        XCTAssertNotNil(modell.anmeldehinweis)
+        XCTAssertFalse(dienst.angemeldet)
+
+        await modell.anmelden(freigabe)
+        XCTAssertEqual(modell.phase, .bereit)
+        XCTAssertNil(modell.anmeldehinweis)
+        XCTAssertEqual(dienst.aufrufe.suffix(4), ["app-config/ios", "auth/authorize", "me", "home"])
+    }
+
+    @MainActor
+    func testAnmeldungBeiOffenemDialogAbbrechen() async {
+        let dienst = Pruefverbindung()
+        let modell = MitteModell(build: 120) { _ in dienst }
+        await modell.anmelden { url in
+            modell.anmeldungAbbrechen()
+            return try freigabe(url)
+        }
+        XCTAssertEqual(modell.phase, .auswahl)
+        XCTAssertNotNil(modell.anmeldehinweis)
+        XCTAssertFalse(dienst.angemeldet)
+        XCTAssertEqual(dienst.aufrufe, ["app-config/ios", "auth/authorize"])
+    }
+
+    @MainActor
+    func testAbmeldungWaehrendDesDialogsVerwirftSpaeteFreigabe() async {
+        let dienst = Pruefverbindung()
+        let modell = MitteModell(build: 120) { _ in dienst }
+        await modell.anmelden { url in
+            await modell.abmelden()
+            return try freigabe(url)
+        }
+        XCTAssertEqual(modell.phase, .auswahl)
+        XCTAssertNil(modell.anmeldehinweis)
+        XCTAssertFalse(dienst.angemeldet)
+        XCTAssertEqual(dienst.aufrufe, ["app-config/ios", "auth/authorize", "auth/revoke"])
     }
 
     @MainActor
@@ -197,7 +257,7 @@ final class MitteTests: XCTestCase {
         let dienst = Pruefverbindung()
         let modell = MitteModell(build: 120) { _ in dienst }
         dienst.fehler = DienstFehler(status: 412, code: "CONSENT_REQUIRED")
-        await modell.anmelden()
+        await modell.anmelden(freigabe)
         XCTAssertEqual(modell.phase, .einwilligung)
         XCTAssertEqual(dienst.aufrufe, ["app-config/ios", "auth/authorize", "me"])
         XCTAssertTrue(dienst.angemeldet)
@@ -319,11 +379,18 @@ final class MitteTests: XCTestCase {
 }
 
 @MainActor
+private func freigabe(_ anfrage: URL) throws -> URL {
+    let werte = URLComponents(url: anfrage, resolvingAgainstBaseURL: false)?.queryItems
+    let state = try XCTUnwrap(werte?.first { $0.name == "state" }?.value)
+    let code = String(repeating: "a", count: 43)
+    return try XCTUnwrap(URL(string: Anmeldung.rueckweg + "?iss=https%3A%2F%2Fmitte.de&state=" + state + "&code=" + code))
+}
+
+@MainActor
 private final class Pruefverbindung: AppVerbindung {
     var freigegeben = true
     var angemeldet = false
     var offline = false
-    var abbrechenBeiAnmeldung = false
     var minimum = 120
     var konto = 1
     var fehler: DienstFehler?
@@ -338,9 +405,9 @@ private final class Pruefverbindung: AppVerbindung {
         return Versionen(minimumBuild: minimum, latestBuild: 140, latestVersion: "1.4.0",
                          updateUrl: URL(string: "https://apps.apple.com/de/app/id123456")!)
     }
-    func anmelden() async throws {
+    func anmelden(_ dialog: Anmeldedialog) async throws {
         aufrufe.append("auth/authorize")
-        if abbrechenBeiAnmeldung { throw CancellationError() }
+        _ = try await Anmeldung.starten(build: 120, dialog: dialog)
         angemeldet = true
     }
     func abbrechen() {}

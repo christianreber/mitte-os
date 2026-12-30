@@ -6,7 +6,7 @@ final class SpaltenTests: XCTestCase {
         let liste = Ziel(.aufgaben, "meine")
         let detail = Ziel(.aufgaben, "42")
         let pfad = [liste, detail, Ziel(.projekte, "17")]
-        for breite in [320, 375, 402, 490, 600, 632, 633, 680, 720, 790, 920, 1024, 420] {
+        for breite in [320, 375, 402, 466, 490, 600, 632, 633, 678, 680, 720, 790, 920, 932, 1024, 466, 420] {
             let plan = Spaltenplan(bereich: .start, weg: pfad, breite: CGFloat(breite), schriftfaktor: 1, barrierefrei: false)
             XCTAssertEqual(plan.liste + plan.detail, pfad)
             if breite >= 633 {

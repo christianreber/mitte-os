@@ -12,7 +12,7 @@ protocol AppVerbindung: AnyObject {
     var freigegeben: Bool { get }
     func sitzungVorhanden() throws -> Bool
     func konfiguration() async throws -> Versionen
-    func anmelden() async throws
+    func anmelden(_ dialog: Anmeldedialog) async throws
     func senden(_ pfad: String, _ methode: String, _ daten: JSON?, _ schluessel: String?) async throws -> Data
     func abbrechen()
     func abmelden() async throws
@@ -46,7 +46,6 @@ final class Verbindung: AppVerbindung {
     private var erneuerung: Task<String,Error>?
     private var geschlossen = false
     private let netz: URLSession
-    private let anmeldung = Anmeldung()
 
     init(build: Int) {
         self.build = build
@@ -108,9 +107,9 @@ final class Verbindung: AppVerbindung {
         return true
     }
 
-    func anmelden() async throws {
+    func anmelden(_ dialog: Anmeldedialog) async throws {
         guard freigegeben, !geschlossen else { throw CancellationError() }
-        let parameter = try await anmeldung.starten(build: build)
+        let parameter = try await Anmeldung.starten(build: build, dialog: dialog)
         _ = try await tauschen(parameter)
     }
 
@@ -143,7 +142,6 @@ final class Verbindung: AppVerbindung {
 
     func abbrechen() {
         geschlossen = true
-        anmeldung.abbrechen()
         erneuerung?.cancel()
         zugang = nil
         netz.invalidateAndCancel()

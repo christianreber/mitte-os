@@ -1,7 +1,6 @@
-import AuthenticationServices
+import Foundation
 import CryptoKit
 import Security
-import UIKit
 
 private extension Data {
     var urlKodiert: String {
@@ -50,19 +49,14 @@ enum Schluesselbund {
     }
 }
 
+typealias Anmeldedialog = @MainActor (URL) async throws -> URL
+
 @MainActor
-final class Anmeldung: NSObject, ASWebAuthenticationPresentationContextProviding {
-    private var dialog: ASWebAuthenticationSession?
-    private var fenster: UIWindow?
-    private var lauf: UUID?
-    private var rueckgabe: CheckedContinuation<URL, Error>?
-    static let rueckweg = Dienstziel.ursprung + "/api/v1/auth/callback"
+enum Anmeldung {
+    static let pfad = "/api/v1/auth/callback"
+    static let rueckweg = Dienstziel.ursprung + pfad
 
-    func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
-        fenster ?? UIWindow()
-    }
-
-    private func zufall() throws -> String {
+    private static func zufall() throws -> String {
         var bytes = [UInt8](repeating: 0, count: 32)
         guard SecRandomCopyBytes(kSecRandomDefault, 32, &bytes) == errSecSuccess else {
             throw DienstFehler(status: 500, code: "ANMELDUNG")
@@ -102,61 +96,15 @@ final class Anmeldung: NSObject, ASWebAuthenticationPresentationContextProviding
         return url
     }
 
-    func starten(build: Int) async throws -> JSON {
+    static func starten(build: Int, dialog: Anmeldedialog) async throws -> JSON {
+        try Task.checkCancellation()
         let state = try zufall()
         let pruefwert = try zufall()
-        let url = try Self.adresse(build: build, state: state, pruefwert: pruefwert)
-        guard Dienstziel.freigegeben, lauf == nil,
-              let anker = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene })
-                .first(where: { $0.activationState == .foregroundActive && $0.keyWindow != nil })?.keyWindow else {
-            throw DienstFehler(status: 500, code: "ANMELDUNG")
-        }
-        let nummer = UUID()
-        let antwort: URL = try await withTaskCancellationHandler {
-            try Task.checkCancellation()
-            return try await withCheckedThrowingContinuation { fortsetzung in
-                lauf = nummer
-                rueckgabe = fortsetzung
-                fenster = anker
-                let sitzung = ASWebAuthenticationSession(url: url,
-                    callback: .https(host: Dienstziel.host, path: "/api/v1/auth/callback")) { [weak self] url, fehler in
-                    Task { @MainActor in
-                        if let url { self?.abschliessen(nummer, .success(url)) }
-                        else { self?.abschliessen(nummer, .failure(fehler ?? CancellationError())) }
-                    }
-                }
-                sitzung.prefersEphemeralWebBrowserSession = true
-                sitzung.presentationContextProvider = self
-                dialog = sitzung
-                if !sitzung.start() {
-                    abschliessen(nummer, .failure(DienstFehler(status: 500, code: "ANMELDUNG")))
-                }
-            }
-        } onCancel: { [weak self] in
-            Task { @MainActor in
-                if self?.lauf == nummer { self?.abbrechen() }
-            }
-        }
+        let url = try adresse(build: build, state: state, pruefwert: pruefwert)
+        let antwort = try await dialog(url)
         try Task.checkCancellation()
-        let wert = try Self.code(antwort, state: state)
+        let wert = try code(antwort, state: state)
         return ["grant_type":"authorization_code","client_id":"mitte-ios","code":.string(wert),
-                "redirect_uri":.string(Self.rueckweg),"code_verifier":.string(pruefwert)]
-    }
-
-    // Ein abgebrochener Dialog kann noch eine verspätete Rückmeldung liefern.
-    private func abschliessen(_ nummer: UUID, _ ergebnis: Result<URL, Error>) {
-        guard lauf == nummer, let fortsetzung = rueckgabe else { return }
-        lauf = nil
-        rueckgabe = nil
-        dialog = nil
-        fenster = nil
-        fortsetzung.resume(with: ergebnis)
-    }
-
-    func abbrechen() {
-        guard let lauf else { return }
-        let sitzung = dialog
-        abschliessen(lauf, .failure(CancellationError()))
-        sitzung?.cancel()
+                "redirect_uri":.string(rueckweg),"code_verifier":.string(pruefwert)]
     }
 }

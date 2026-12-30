@@ -1,3 +1,4 @@
+import AuthenticationServices
 import SwiftUI
 
 @main
@@ -57,6 +58,7 @@ struct Wortmarke: View {
 }
 
 private struct Einstieg: View {
+    @Environment(\.webAuthenticationSession) private var systemanmeldung
     @EnvironmentObject private var modell: MitteModell
     @Environment(\.dynamicTypeSize) private var schrift
     @State private var einstellungen = false
@@ -70,6 +72,9 @@ private struct Einstieg: View {
                 VStack(spacing: 28) {
                     Wortmarke()
                     ProgressView(modell.phase == .anmeldung ? "Anmelden …" : "Version prüfen …")
+                    if modell.phase == .anmeldung {
+                        Button("Abbrechen") { modell.anmeldungAbbrechen() }
+                    }
                 }
             case .auswahl, .gesperrt, .einwilligung, .stoerung:
                 GeometryReader { geo in
@@ -84,27 +89,40 @@ private struct Einstieg: View {
                                 .multilineTextAlignment(.center)
                                 .controlSize(.large).buttonBorderShape(.capsule)
                                 .padding(.horizontal, 24)
-                                .padding(.vertical, 30)
+                                .padding(.top, quer && modell.phase == .auswahl ? 64 : 30)
+                                .padding(.bottom, 30)
                                 .frame(maxWidth: 450)
                                 .frame(maxWidth: .infinity)
                         }
                         .frame(maxWidth: .infinity, minHeight: geo.size.height)
                     }
                     .scrollBounceBehavior(.basedOnSize)
-                }
-                .overlay(alignment: .topTrailing) {
-                    if modell.phase == .auswahl {
-                        Button { einstellungen = true } label: {
-                            Image(systemName: "gearshape").frame(width: 44, height: 44)
-                                .foregroundStyle(.primary).background(.regularMaterial, in: Circle())
+                    .overlay(alignment: .topTrailing) {
+                        if modell.phase == .auswahl {
+                            Button { einstellungen = true } label: {
+                                Image(systemName: "gearshape").frame(width: 44, height: 44)
+                                    .foregroundStyle(.primary).background(.regularMaterial, in: Circle())
+                            }
+                            .accessibilityLabel("Einstellungen").accessibilityIdentifier("einstellungen")
+                            .padding(12)
+                            .padding(.trailing, abstandZurKamera(geo))
                         }
-                        .accessibilityLabel("Einstellungen").accessibilityIdentifier("einstellungen")
-                        .padding(12)
                     }
                 }
                 .sheet(isPresented: $einstellungen) { Einstellungen(angemeldet: false) }
             }
         }
+    }
+
+    // Das Hintergrundbild füllt das Fenster. Nur der Knopf weicht der Kamera aus.
+    private func abstandZurKamera(_ geo: GeometryProxy) -> CGFloat {
+        if #available(iOS 27.1, *) {
+            let ecke = CGRect(x: geo.size.width - 68, y: 0, width: 68, height: 68)
+            let links = geo.reservedRegions(kind: .occlusion).map(\.frame)
+                .filter { $0.intersects(ecke) }.map(\.minX).min()
+            if let links { return geo.size.width - links }
+        }
+        return 0
     }
 
     private var wortbild: some View {
@@ -128,12 +146,23 @@ private struct Einstieg: View {
         switch modell.phase {
         case .auswahl:
             titel("Willkommen bei MITTE")
-            Text("Melde dich mit deinem Konto auf mitte.de an, um deinen Arbeitsbereich zu öffnen.")
-                .foregroundStyle(.secondary)
+            if let hinweis = modell.anmeldehinweis {
+                Text(hinweis).accessibilityIdentifier("anmeldehinweis")
+            } else {
+                Text("Melde dich mit deinem Konto auf mitte.de an, um deinen Arbeitsbereich zu öffnen.")
+                    .foregroundStyle(.secondary)
+            }
             Button {
-                Task { await modell.anmelden() }
+                Task { [systemanmeldung] in
+                    await modell.anmelden { url in
+                        guard UIApplication.shared.applicationState == .active else { throw CancellationError() }
+                        return try await systemanmeldung.authenticate(using: url,
+                            callback: .https(host: Dienstziel.host, path: Anmeldung.pfad),
+                            preferredBrowserSession: .ephemeral, additionalHeaderFields: [:])
+                    }
+                }
             } label: {
-                Label("Bei MITTE anmelden", systemImage: "person.crop.circle")
+                Label(modell.anmeldehinweis == nil ? "Bei MITTE anmelden" : "Erneut anmelden", systemImage: "person.crop.circle")
                     .font(.headline).frame(maxWidth: .infinity, minHeight: 28)
             }
             .buttonStyle(.borderedProminent).accessibilityIdentifier("anmelden")

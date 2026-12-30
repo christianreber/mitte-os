@@ -1,4 +1,5 @@
 import XCTest
+import UIKit
 
 final class MitteUITests: XCTestCase {
     @MainActor
@@ -16,6 +17,24 @@ final class MitteUITests: XCTestCase {
     }
 
     @MainActor
+    private func pruefeBildschirmflaeche(_ app: XCUIApplication) {
+        // Bildschirm und App-Fenster getrennt messen. Im Kompatibilitätsmodus
+        // können App und Fenster dieselbe Größe melden, aber schwarze Ränder bleiben.
+        let fenster = app.windows.firstMatch
+        let bildschirm = XCUIScreen.main.screenshot().image
+        let inhalt = fenster.screenshot().image
+        XCTAssertEqual(inhalt.size.width * inhalt.scale, bildschirm.size.width * bildschirm.scale,
+                       accuracy: 3, "Das App-Fenster nutzt nicht die gesamte Breite.")
+        XCTAssertEqual(inhalt.size.height * inhalt.scale, bildschirm.size.height * bildschirm.scale,
+                       accuracy: 3, "Das App-Fenster nutzt nicht die gesamte Höhe.")
+
+        // Der Abstand zum Rand hängt von der sicheren Fläche und der Ausrichtung ab.
+        let rahmen = fenster.frame
+        let einstellungen = app.buttons["einstellungen"].frame
+        XCTAssertGreaterThan(einstellungen.midX, rahmen.minX + rahmen.width * 0.8)
+    }
+
+    @MainActor
     func testAnmeldungOhneNetz() {
         let app = starten()
         let login = app.buttons["anmelden"]
@@ -24,11 +43,13 @@ final class MitteUITests: XCTestCase {
         XCTAssertFalse(app.buttons["testdaten"].exists)
         XCTAssertFalse(app.buttons["seitenmenue"].exists)
         XCTAssertFalse(app.tabBars.firstMatch.exists)
+        pruefeBildschirmflaeche(app)
         XCUIDevice.shared.orientation = .landscapeLeft
         defer { XCUIDevice.shared.orientation = .portrait }
         XCTAssertTrue(app.buttons["einstellungen"].wait(for: \.isHittable, toEqual: true, timeout: 12))
         XCTAssertTrue(login.exists)
         XCTAssertFalse(login.isEnabled)
+        pruefeBildschirmflaeche(app)
     }
 
     @MainActor

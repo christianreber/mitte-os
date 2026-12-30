@@ -5,6 +5,7 @@ import AuthenticationServices
 final class MitteModell: ObservableObject {
     enum Phase: Equatable { case auswahl, pruefung, anmeldung, bereit, gesperrt, einwilligung, stoerung }
     @Published private(set) var phase: Phase = .auswahl
+    @Published private(set) var anmeldehinweis: String?
     @Published private(set) var version: Versionen?
     @Published private(set) var start: JSON = .null
     @Published private(set) var ich: JSON = .null
@@ -55,17 +56,23 @@ final class MitteModell: ObservableObject {
     }
 
     /// Nur die bewusste Auswahl des Mitglieds öffnet die Systemanmeldung.
-    func anmelden() async {
+    func anmelden(_ dialog: @escaping Anmeldedialog) async {
         guard phase == .auswahl else { return }
-        await pruefen(interaktiv: true)
+        anmeldehinweis = nil
+        await pruefen(dialog: dialog)
+    }
+
+    func anmeldungAbbrechen() {
+        guard phase == .anmeldung else { return }
+        prueflauf?.cancel()
     }
 
     /// Beim Aufwachen wartet auch ein zweiter Auslöser auf dieselbe Prüfung.
     func pruefen(unterSichtschutz: Bool = false) async {
-        await pruefen(interaktiv: false, unterSichtschutz: unterSichtschutz)
+        await pruefen(dialog: nil, unterSichtschutz: unterSichtschutz)
     }
 
-    private func pruefen(interaktiv: Bool, unterSichtschutz: Bool = false) async {
+    private func pruefen(dialog: Anmeldedialog?, unterSichtschutz: Bool = false) async {
         guard dienst.freigegeben else {
             hinweis = "Die Verbindung zu MITTE ist in dieser App-Version nicht freigegeben."
             return
@@ -74,14 +81,14 @@ final class MitteModell: ObservableObject {
         if abmeldungOffen { await abmelden(); return }
         let alt = stand
         let lauf = Task {
-            await pruefeSitzung(interaktiv: interaktiv, unterSichtschutz: unterSichtschutz, stand: alt)
+            await pruefeSitzung(dialog: dialog, unterSichtschutz: unterSichtschutz, stand: alt)
         }
         prueflauf = lauf
         await lauf.value
         if stand == alt { prueflauf = nil }
     }
 
-    private func pruefeSitzung(interaktiv: Bool, unterSichtschutz: Bool, stand alt: UUID) async {
+    private func pruefeSitzung(dialog: Anmeldedialog?, unterSichtschutz: Bool, stand alt: UUID) async {
         guard alt == stand else { return }
         let vorherGesperrt = phase == .gesperrt
         if !unterSichtschutz || phase != .bereit { phase = .pruefung }
@@ -92,13 +99,13 @@ final class MitteModell: ObservableObject {
             version = v
             if art == .erforderlich { schuetzen(.gesperrt); return }
             if try !dienst.sitzungVorhanden() {
-                guard interaktiv else {
+                guard let dialog else {
                     if kontoID != nil { await abmelden() }
                     else { phase = .auswahl }
                     return
                 }
                 phase = .anmeldung
-                try await dienst.anmelden()
+                try await dienst.anmelden(dialog)
                 guard alt == stand else { return }
                 phase = .pruefung
             }
@@ -124,8 +131,16 @@ final class MitteModell: ObservableObject {
             let fehler = error as? DienstFehler
             if fehler?.code == "APP_UPDATE_REQUIRED" { schuetzen(.gesperrt) }
             else if phase == .anmeldung {
+                // Auch iOS kann den Dialog beenden, bevor ein Fenster sichtbar wird.
+                if error is CancellationError || (error as? ASWebAuthenticationSessionError)?.code == .canceledLogin ||
+                    (error as? URLError)?.code == .cancelled {
+                    anmeldehinweis = "Die Anmeldung wurde nicht abgeschlossen."
+                } else if error is ASWebAuthenticationSessionError {
+                    anmeldehinweis = "Das Anmeldefenster konnte nicht geöffnet werden."
+                } else {
+                    anmeldehinweis = fehler?.localizedDescription ?? "Die Anmeldung ist fehlgeschlagen. Prüfe deine Verbindung."
+                }
                 phase = .auswahl
-                melden(error)
             } else if fehler?.status == 401 {
                 await abmelden()
                 melden(error)
@@ -142,7 +157,9 @@ final class MitteModell: ObservableObject {
 
     private func schuetzen(_ zustand: Phase) {
         stand = UUID()
+        if phase == .anmeldung { prueflauf?.cancel() }
         prueflauf = nil
+        anmeldehinweis = nil
         menue = false
         updateHinweis = false
         hinweis = nil

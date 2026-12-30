@@ -2,13 +2,13 @@
 
 Die native SwiftUI-App für Mitglieder ab iOS 18 verwendet das helle Morgenlicht, fünf wählbare App-Symbole und ab iOS 26 die Systemleiste mit Liquid Glass. Auf breiten Bildschirmen stehen Liste und Details nebeneinander.
 
-**Release 1.0.0, Projektbuild 2** verwendet ausschließlich `https://mitte.de` mit `MITTE_NETZ=JA`. Die App enthält keine Testdaten und akzeptiert keinen anderen Server. **Bei MITTE anmelden** startet nach der Versionsprüfung die Systemanmeldung. Nach der Gerätefreigabe prüft die App den Zugang zum Arbeitsbereich. Gespeicherte Sitzungen prüft sie beim Start erneut. Bei fehlender Verbindung bleiben die Inhalte während der Anmeldeprüfung gesperrt. **Abmelden** entfernt auch lokale Entwürfe.
+**Release 1.0.0, Projektbuild 3** verwendet ausschließlich `https://mitte.de` mit `MITTE_NETZ=JA`. Die App enthält keine Testdaten und akzeptiert keinen anderen Server. **Bei MITTE anmelden** öffnet nach der Versionsprüfung den privaten Systemdialog im aktuellen Fenster. Schließt er sich vorzeitig, erscheint ein Hinweis. **Erneut anmelden** startet einen eigenen Versuch. Nach der Gerätefreigabe prüft die App den Zugang zum Arbeitsbereich. Gespeicherte Sitzungen prüft sie beim Start erneut. Bei fehlender Verbindung bleiben die Inhalte während der Anmeldeprüfung gesperrt. **Abmelden** entfernt auch lokale Entwürfe.
 
 **Einwilligung im Web (Entwurf MIT-154).** Die Gerätefreigabe bleibt unabhängig von der [persönlichen Einwilligung](../../dokumentation/iphone-daten.md). Fehlt die aktuelle Einwilligung oder wurde sie widerrufen, sperrt die App den Arbeitsbereich bei der nächsten Antwort mit `412 CONSENT_REQUIRED`. Bereits geladene Inhalte werden ausgeblendet. In MITTE OS im Browser kannst du die Einwilligung erteilen oder unter **Sicherheit** widerrufen. Auf dem iPhone bleiben **Erneut prüfen** und **Abmelden** verfügbar. Bei der Rückkehr aus dem Hintergrund prüft die App den Zugang erneut.
 
 ## Lokal prüfen
 
-1. `Mitte.xcodeproj` mit Xcode 26 oder neuer auf dem Mac öffnen. Das Scheme heißt **Mitte**. Swift Package Manager benötigt für den ersten Abruf des LiveKit-SDK 2.21.0 und seiner Abhängigkeiten Internetzugang.
+1. `Mitte.xcodeproj` mit Xcode 27.2 auf dem Mac öffnen. Das Scheme heißt **Mitte**. Swift Package Manager benötigt für den ersten Abruf des LiveKit-SDK 2.21.0 und seiner Abhängigkeiten Internetzugang.
 2. Einen iPhone-Simulator wählen. In Debug ist `MITTE_NETZ=NEIN` voreingestellt. Die Anmeldung bleibt deaktiviert. Einstellungen und Symbolvorschau sind zugänglich.
 3. **Product → Test** prüft unter anderem Rücksprung, Sitzungsentzug, Pflichtupdate und Wiederholung mit simulierten Antworten im Testziel. Die UI-Tests starten mit `-OhneNetz` und prüfen den Einstieg, die Symbolauswahl und große Schrift.
 
@@ -18,11 +18,13 @@ Im Hauptverzeichnis lassen sich die Prüfungen auch einzeln starten. Den Simulat
 node --test tests/ios-vertrag.test.mjs tests/iphone-pruefdienst.test.mjs
 xcrun simctl list devices available
 xcodebuild -project apps/ios/Mitte.xcodeproj -scheme Mitte \
-  -destination 'platform=iOS Simulator,name=iPhone 17' \
+  -destination 'platform=iOS Simulator,name=iPhone Duo,OS=27.2' \
   -configuration Debug -parallel-testing-enabled NO MITTE_NETZ=NEIN test
 ```
 
-Der [Workflow](../../.github/workflows/iphone.yml) bevorzugt einen verfügbaren iPhone-Duo-Simulator und wählt sonst ein iPhone mit iOS 26. Er baut und testet ohne Veröffentlichung. Die [OpenAPI-Datei](../../dokumentation/api/ios-v1.yaml) verwendet die JSON-Schreibweise von YAML 1.2. Nach Änderungen erzeugt `node apps/ios/werkzeuge/client.mjs` den Swift-Anfragecode neu. Mit `--pruefen` wird nur verglichen. Pfade, Methoden, Anmeldung, Nutzdatenpflicht und Wiederholungsschlüssel werden generiert. Für die fachlichen Inhalte verwenden die Ansichten einen gemeinsamen JSON-Typ. Der Server validiert jedes Kommando.
+Der [Workflow](../../.github/workflows/iphone.yml) verwendet Xcode 27.2 und verlangt den iPhone-Duo-Simulator mit iOS 27.2. Er vergleicht die Fläche des App-Fensters im Hoch- und Querformat mit der Bildschirmfläche. Für das [Vollbild auf dem Duo](https://developer.apple.com/iphone-duo/prepare/) muss das Release-Archiv mit dem iOS-SDK 27.1 oder neuer gebaut sein. Die Mindestversion bleibt iOS 18. Die Prüfung veröffentlicht nichts.
+
+Die [OpenAPI-Datei](../../dokumentation/api/ios-v1.yaml) verwendet die JSON-Schreibweise von YAML 1.2. Nach Änderungen erzeugt `node apps/ios/werkzeuge/client.mjs` den Swift-Anfragecode neu. Mit `--pruefen` wird nur verglichen. Pfade, Methoden, Anmeldung, Nutzdatenpflicht und Wiederholungsschlüssel werden generiert. Für die fachlichen Inhalte verwenden die Ansichten einen gemeinsamen JSON-Typ. Der Server validiert jedes Kommando.
 
 ## Aufbau und Prüfumfang
 
@@ -51,12 +53,13 @@ Der [Workflow](../../.github/workflows/iphone.yml) bevorzugt einen verfügbaren 
 
 Der [iPhone-Workflow](../../.github/workflows/iphone.yml) prüft Simulator und unsigniertes Release-Archiv ohne Upload. Lokal prüft `python3 apps/ios/werkzeuge/testflight.py pruefen` unter anderem Kennung, Buildnummer, Ziel, Symbole, Darstellung und das Fehlen der früheren Testdateien.
 
-**Die getrennte interne TestFlight-Steuerung muss vor dem nächsten Upload auf den Build mit Anmeldung umgestellt werden.** Die bisherigen Prüfungen für lokale Testdaten passen nicht mehr. Vor einer gesonderten Uploadfreigabe den geprüften Commit, Signierungsrechte, Exportangaben und die automatische Verteilung an interne Gruppen prüfen.
+Auch die [geschützte TestFlight-Steuerung](https://github.com/christianreber/mitte-os/tree/testflight-steuerung) benötigt Xcode 27.2 und die freigegebene Prüfsumme des iPhone-Workflows. Beim Export aus einem unsignierten Archiv müssen beide Domainrechte vor der automatischen Signierung hinterlegt und geprüft werden. Vor einer gesonderten Uploadfreigabe den geprüften Commit, Signierungsrechte, Exportangaben und die automatische Verteilung an interne Gruppen prüfen.
 
 Das [Uploadwerkzeug](werkzeuge/testflight.py) verwendet für `hochladen` die Variablen `APPLE_TEAM_ID`, `APPLE_BUNDLE_ID` und automatische Signierung. Lokal kann Xcode das eingerichtete Teamkonto verwenden. In CI sind zusätzlich `ASC_KEY_ID`, `ASC_ISSUER_ID` und das Geheimnis `ASC_PRIVATE_KEY` nötig. Vor dem lokalen Export prüft das Werkzeug die signierte App-Kennung und die beiden Domainrechte. Der Export ist auf interne Tests begrenzt. Xcode darf die Buildnummer ändern. Nach der Verarbeitung die tatsächliche Nummer in App Store Connect mit der Serverregel abgleichen. Backendfreigabe, TestFlight-Verteilung und App-Store-Veröffentlichung erfolgen getrennt.
 
 ## Noch auf Geräten und vor Veröffentlichung prüfen
 
+- Auf dem iPhone Duo das äußere und das aufgeklappte Display prüfen. Der Hintergrund soll bis zum Rand reichen und die Einstellungen müssen erreichbar bleiben. Während einer Anmeldung das Gerät aufklappen, die Anmeldung abbrechen und mit **Erneut anmelden** abschließen.
 - Auf kleinen und großen iPhones VoiceOver, Schriftgröße, Zurückgeste, Sichtschutz im App-Umschalter, Passkey, zweiten Faktor, Schlüsselbund, Entzug im Web und Verbindungsabbruch prüfen.
 - LiveKit mit zwei Geräten prüfen, einschließlich Kamera, Ton, Aufnahmehinweis, unberechtigtem Beitritt und Wechsel in den Hintergrund. Anrufe werden nur im aktiven Arbeitsbereich signalisiert.
 - Vor externer Verteilung Datenflüsse, Datenschutzangaben, Melden und Blockieren, Kontolöschung, Berechtigungstexte und Apple-Prüfkonto abnehmen. Verwaltung, Bewerbungen, Einwilligung zu politischen Meinungen und MCP-Verbindungen verbleiben im Web. Push bei geschlossener App und Offline-Synchronisation sind ausgenommen.
