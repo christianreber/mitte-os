@@ -36,7 +36,9 @@ jobs:
   archiv:
     needs: pruefen
     if: needs.pruefen.outputs.art == 'bauen' && github.triggering_actor == 'christianreber'
-    runs-on: macos-26
+    runs-on: xcode-27
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     timeout-minutes: 40
     outputs:
       versuch: ${{ steps.lauf.outputs.versuch }}
@@ -48,6 +50,8 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ github.sha }}
+      - name: Lokale Vorzeichnung ohne Apple-Schlüssel prüfen
+        run: python3 -B -m unittest test_freigabe.Archiv.test_vorzeichnung_auf_macos
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: quelle
@@ -71,7 +75,9 @@ jobs:
     needs: [pruefen, archiv]
     if: >-
       needs.pruefen.outputs.art == 'bauen' && github.repository_id == '1506219760' && github.repository == 'christianreber/mitte-os' && github.actor_id == '108807' && github.triggering_actor == 'christianreber' && github.ref_type == 'tag' && github.ref_protected && github.event.created && !github.event.deleted && !github.event.forced
-    runs-on: macos-26
+    runs-on: xcode-27
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     timeout-minutes: 25
     environment: testflight-intern
     permissions:

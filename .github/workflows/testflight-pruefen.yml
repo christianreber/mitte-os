@@ -1,0 +1,50 @@
+name: TestFlight-Steuerung ohne Apple-Zugang prüfen
+on:
+  pull_request:
+    branches: [testflight-steuerung]
+
+permissions:
+  contents: read
+
+jobs:
+  pruefen:
+    runs-on: xcode-27
+    timeout-minutes: 35
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Aufträge, Berechtigungen und lokale Signatur prüfen
+        run: |
+          python3 -B -m unittest test_freigabe
+          node --test steuerung.test.mjs
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: quelle
+          ref: ios-app
+          persist-credentials: false
+          sparse-checkout: |
+            apps/ios
+            .github/workflows
+      - name: Prüfworkflow mit der hinterlegten Prüfsumme abgleichen
+        run: |
+          python3 -B - <<'PY'
+          import hashlib, pathlib, freigabe
+          datei = pathlib.Path("quelle") / freigabe.PRUEFUNG
+          if hashlib.sha256(datei.read_bytes()).hexdigest() != freigabe.PRUEFSUMME:
+              raise SystemExit("Prüfsumme der iPhone-Prüfung stimmt nicht überein.")
+          PY
+      - name: Archiv ohne Export oder Upload aufbauen, auspacken und lokal vorzeichnen
+        run: |
+          python3 -I archiv.py bauen
+          python3 -B - <<'PY'
+          import archiv, tempfile
+          from pathlib import Path
+          with tempfile.TemporaryDirectory() as tmp:
+              ordner = Path(tmp)
+              ziel = ordner / archiv.ARCHIV
+              archiv.auspacken(archiv.PAKET, ziel)
+              archiv.vorzeichnen(archiv.pruefen(ziel), "TESTTEAM01", ordner)
+          PY

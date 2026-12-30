@@ -1,9 +1,10 @@
-"""Lokale Negativtests ohne Apple, GitHub, Xcode oder echte Zugangsdaten."""
+"""Lokale Negativtests ohne Apple, GitHub oder echte Zugangsdaten."""
 
 import hashlib
 import io
 import os
 import plistlib
+import sys
 import tarfile
 import tempfile
 import unittest
@@ -77,6 +78,33 @@ class Rechte(unittest.TestCase):
 
 
 class Archiv(unittest.TestCase):
+    @unittest.skipUnless(sys.platform == "darwin", "Benötigt Xcode und codesign")
+    def test_vorzeichnung_auf_macos(self):
+        # Echte iPhone-Binärdatei ohne Projekt, Konten, Netz oder Export.
+        with tempfile.TemporaryDirectory() as tmp:
+            ordner = Path(tmp)
+            app = ordner / "Mitte.app"
+            app.mkdir()
+            (app / "Info.plist").write_bytes(plistlib.dumps({
+                "CFBundleIdentifier": archiv.KENNUNG, "CFBundleExecutable": "Mitte",
+                "CFBundlePackageType": "APPL", "CFBundleVersion": "3", "DTPlatformName": "iphoneos",
+            }))
+            archiv.subprocess.run(["/usr/bin/xcrun", "--sdk", "iphoneos", "clang",
+                                   "-target", "arm64-apple-ios18.0", "-x", "c", "-", "-o", str(app / "Mitte")],
+                                  input=b"int main(void) { return 0; }", check=True, timeout=90)
+            archiv.vorzeichnen(app, "TESTTEAM01", ordner)
+
+    def test_geaenderte_quellrechte_stoppen_den_build(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {}, clear=True), \
+                patch.object(archiv, "QUELLRECHTE", Path(tmp) / "Mitte.entitlements"), \
+                patch.object(archiv.subprocess, "run") as prozess:
+            archiv.QUELLRECHTE.write_bytes(plistlib.dumps({
+                "com.apple.developer.associated-domains": ["applinks:$(MITTE_DIENST)"],
+            }))
+            with self.assertRaises(SystemExit):
+                archiv.bauen()
+            prozess.assert_not_called()
+
     def test_pfade_und_verweise(self):
         for pfad, art in [("Mitte.xcarchive/../fremd", tarfile.REGTYPE), ("/absolut", tarfile.REGTYPE),
                           ("Mitte.xcarchive/link", tarfile.SYMTYPE), ("Mitte.xcarchive/hart", tarfile.LNKTYPE)]:
@@ -98,11 +126,17 @@ class Archiv(unittest.TestCase):
             (wurzel / "Info.plist").write_bytes(plistlib.dumps({"ApplicationProperties": {
                 "ApplicationPath": "Applications/Mitte.app", "CFBundleIdentifier": archiv.KENNUNG}}))
             info = dict(CFBundleIdentifier=archiv.KENNUNG, CFBundleExecutable="Mitte", DTPlatformName="iphoneos",
-                        MITTENetz="JA", MITTEDienst=archiv.HOST, UIUserInterfaceStyle="Light", CFBundleVersion="2",
+                        MITTENetz="JA", MITTEDienst=archiv.HOST, UIUserInterfaceStyle="Light", CFBundleVersion="3",
+                        DTSDKName="iphoneos27.2",
                         CFBundleIcons={"CFBundlePrimaryIcon": {"CFBundleIconName": "AppIcon"},
                                        "CFBundleAlternateIcons": dict.fromkeys(
                                            ["GipfelMitSchrift", "Abendrot", "Lichtkante", "Gipfel"], {})})
-            for aenderung in [dict(MITTENetz="NEIN"), dict(CFBundleIcons={}), dict(CFBundleVersion="1"),
+            for sdk in ["iphoneos27.1", "iphoneos27.2", "iphoneos27.10.1", "iphoneos28.0"]:
+                (app / "Info.plist").write_bytes(plistlib.dumps({**info, "DTSDKName": sdk}))
+                archiv.pruefen(wurzel)
+            for aenderung in [dict(MITTENetz="NEIN"), dict(CFBundleIcons={}), dict(CFBundleVersion="2"),
+                              dict(DTSDKName="iphoneos26.5"), dict(DTSDKName="iphoneos27.0"), dict(DTSDKName=""),
+                              dict(DTSDKName="iphonesimulator27.2"), dict(DTSDKName="iphoneos27.2beta"),
                               dict(UIUserInterfaceStyle="Dark"), dict(MITTEDienst="live.invalid"),
                               dict(CFBundleIdentifier="de.fremd"), dict(ITSAppUsesNonExemptEncryption=False)]:
                 (app / "Info.plist").write_bytes(plistlib.dumps({**info, **aenderung}))
@@ -126,8 +160,24 @@ class Archiv(unittest.TestCase):
             env = dict(APPLE_BUNDLE_ID=archiv.KENNUNG, APPLE_TEAM_ID="TESTTEAM01",
                        ASC_KEY_ID="TESTKEY001", ASC_ISSUER_ID="00000000-0000-0000-0000-000000000001",
                        ASC_PRIVATE_KEY=muster)
+            domains = "com.apple.developer.associated-domains"
+            team = "com.apple.developer.team-identifier"
+            rechte = {domains: ["applinks:mitte.de", "webcredentials:mitte.de"],
+                      "application-identifier": "TESTTEAM01.de.mitte.os.iphone", team: "TESTTEAM01"}
+            ausgelesen = rechte.copy()
             def pruefe_export(befehl, **optionen):
                 self.assertNotIn("ASC_PRIVATE_KEY", os.environ)
+                if befehl[0] == "/usr/bin/codesign":
+                    self.assertEqual(Path(befehl[-1]), ziel / "Products/Applications/Mitte.app")
+                    if "--sign" in befehl:
+                        self.assertEqual(befehl[befehl.index("--sign")+1], "-")
+                        self.assertIn("--timestamp=none", befehl)
+                        datei = Path(befehl[befehl.index("--entitlements")+1])
+                        self.assertEqual(plistlib.loads(datei.read_bytes()), rechte)
+                        self.ordner = datei.parent
+                    self.assertFalse(list(self.ordner.glob("*.p8")))
+                    return archiv.subprocess.CompletedProcess(befehl, 0, stdout=plistlib.dumps(ausgelesen))
+                self.assertEqual(befehl[0], "/usr/bin/xcodebuild")
                 self.assertIn("-exportArchive", befehl)
                 self.assertNotIn("-project", befehl)
                 datei = Path(befehl[befehl.index("-authenticationKeyPath")+1])
@@ -137,10 +187,22 @@ class Archiv(unittest.TestCase):
                 self.assertEqual(werte["destination"], "upload")
                 self.datei = datei
                 return archiv.subprocess.CompletedProcess(befehl, 0)
+            for falsch in [{team: "FREMD00000"}, {"application-identifier": "TESTTEAM01.fremd"},
+                           {domains: ["applinks:mitte.de"]}, {domains: ["webcredentials:mitte.de"]},
+                           {domains: [*rechte[domains], "applinks:fremd.invalid"]}, {"get-task-allow": True}]:
+                with self.subTest(falsch=falsch), patch.dict(ausgelesen, falsch), \
+                        patch.dict(os.environ, env, clear=True), patch.object(archiv, "ARCHIV", ziel), \
+                        patch.object(archiv.subprocess, "run", side_effect=pruefe_export) as prozess, \
+                        self.assertRaises(SystemExit):
+                    archiv.signieren()
+                self.assertEqual([aufruf.args[0][1] for aufruf in prozess.call_args_list],
+                                 ["--force", "--verify", "-d"])
             with patch.dict(os.environ, env, clear=True), patch.object(archiv, "ARCHIV", ziel), \
-                    patch.object(archiv.subprocess, "run", side_effect=pruefe_export):
+                    patch.object(archiv.subprocess, "run", side_effect=pruefe_export) as prozess:
                 with patch("sys.stdout", io.StringIO()):
                     archiv.signieren()
+                self.assertEqual([aufruf.args[0][1] for aufruf in prozess.call_args_list],
+                                 ["--force", "--verify", "-d", "-exportArchive"])
             self.assertFalse(self.datei.exists())
 
 

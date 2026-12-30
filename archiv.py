@@ -16,6 +16,7 @@ KENNUNG = "de.mitte.os.iphone"
 ARCHIV = Path("Mitte.xcarchive")
 PAKET = Path("iphone.tar.gz")
 HOST = "mitte.de"
+QUELLRECHTE = Path("quelle/apps/ios/Mitte.entitlements")
 
 
 def fordere(ok):
@@ -23,13 +24,19 @@ def fordere(ok):
         raise SystemExit("Unzulässiges Archiv oder unerwartete TestFlight-Konfiguration.")
 
 
+def domainrechte(host):
+    return {"com.apple.developer.associated-domains": [f"applinks:{host}", f"webcredentials:{host}"]}
+
+
 def bauen():
     fordere("ASC_PRIVATE_KEY" not in os.environ)
+    fordere(plistlib.loads(QUELLRECHTE.read_bytes()) == domainrechte("$(MITTE_DIENST)"))
     subprocess.run(["/usr/bin/xcodebuild", "-quiet", "-project", "quelle/apps/ios/Mitte.xcodeproj",
                     "-scheme", "Mitte", "-configuration", "Release", "-destination", "generic/platform=iOS",
                     "-archivePath", str(ARCHIV.absolute()), f"MITTE_APP_KENNUNG={KENNUNG}",
                     "MITTE_NETZ=JA", f"MITTE_DIENST={HOST}", "CODE_SIGNING_ALLOWED=NO",
                     "CODE_SIGNING_REQUIRED=NO", "archive"], check=True)
+    pruefen(ARCHIV)
     with tarfile.open(PAKET, "x:gz", dereference=False) as ziel:
         ziel.add(ARCHIV, arcname=ARCHIV.name)
 
@@ -78,12 +85,32 @@ def pruefen(archiv):
                        "UIUserInterfaceStyle": "Light"}.items():
         fordere(info.get(name) == wert)
     fordere(not any(p.name.lower() in ("testdaten.json", "testbereich.swift") for p in app.rglob("*")))
-    fordere(re.fullmatch(r"[1-9][0-9]{0,9}", info.get("CFBundleVersion", "")) and int(info["CFBundleVersion"]) >= 2)
+    sdk = re.fullmatch(r"iphoneos([0-9]+)\.([0-9]+)(?:\.[0-9]+)?", info.get("DTSDKName", ""))
+    if not sdk or (int(sdk[1]), int(sdk[2])) < (27, 1):
+        raise SystemExit("Für iPhone Duo muss das Archiv mit dem iOS 27.1 SDK oder neuer erstellt werden.")
+    fordere(re.fullmatch(r"[1-9][0-9]{0,9}", info.get("CFBundleVersion", "")) and int(info["CFBundleVersion"]) >= 3)
     symbole = info.get("CFBundleIcons", {})
     fordere(symbole.get("CFBundlePrimaryIcon") and
             set(symbole.get("CFBundleAlternateIcons", {})) == {"GipfelMitSchrift", "Abendrot", "Lichtkante", "Gipfel"})
     # Eine künftige Verschlüsselungserklärung erfordert eine eigene fachliche Prüfung.
     fordere("ITSAppUsesNonExemptEncryption" not in info and "ITSEncryptionExportComplianceCode" not in info)
+    return app
+
+
+def vorzeichnen(app, team, ordner):
+    # Ohne Signatur fehlen Xcode beim Export die angeforderten Domainrechte.
+    # Auf dem Signierrechner nur die hier festgelegten Rechte einbetten.
+    rechte = {**domainrechte(HOST), "application-identifier": f"{team}.{KENNUNG}",
+              "com.apple.developer.team-identifier": team}
+    datei = ordner / "Mitte.entitlements"
+    datei.write_bytes(plistlib.dumps(rechte))
+    subprocess.run(["/usr/bin/codesign", "--force", "--sign", "-", "--timestamp=none",
+                    "--generate-entitlement-der", "--entitlements", str(datei), str(app)],
+                   capture_output=True, check=True, timeout=120)
+    subprocess.run(["/usr/bin/codesign", "--verify", str(app)], capture_output=True, check=True, timeout=120)
+    signatur = subprocess.run(["/usr/bin/codesign", "-d", "--entitlements", "-", str(app)],
+                              capture_output=True, check=True, timeout=30)
+    fordere(plistlib.loads(signatur.stdout) == rechte)
 
 
 def signieren():
@@ -94,9 +121,10 @@ def signieren():
             and re.fullmatch("[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}", issuer)
             and schluessel.startswith("-----BEGIN PRIVATE KEY-----")
             and schluessel.rstrip().endswith("-----END PRIVATE KEY-----"))
-    pruefen(ARCHIV)
+    app = pruefen(ARCHIV)
     with tempfile.TemporaryDirectory(prefix="mitte-signatur-") as tmp:
         ordner = Path(tmp)
+        vorzeichnen(app, team, ordner)
         datei = ordner / f"AuthKey_{key}.p8"
         with os.fdopen(os.open(datei, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600), "wb") as ausgabe:
             ausgabe.write(schluessel.encode())
