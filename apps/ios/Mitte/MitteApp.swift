@@ -233,16 +233,27 @@ struct Arbeitsbereich: View {
                     .allowsHitTesting(!modell.menue && gezogen == 0)
                 Color.black.opacity(0.21 * x / max(breite, 1))
                     .ignoresSafeArea()
-                    .contentShape(Rectangle())
-                    .onTapGesture { modell.menue = false }
-                    .allowsHitTesting(modell.menue)
-                    .accessibilityHidden(true)
-                Seitenmenue(einstellungen: $einstellungen)
-                    .frame(width: breite)
-                    .background(Color.papier.ignoresSafeArea())
-                    .offset(x: x - breite)
-                    .accessibilityHidden(!modell.menue)
-                    .allowsHitTesting(modell.menue)
+                    .allowsHitTesting(false).accessibilityHidden(true)
+                // Nur der freie Streifen neben dem Menü soll es schließen.
+                if modell.menue {
+                    Color.clear
+                        .frame(width: max(0, geo.size.width - breite))
+                        .contentShape(Rectangle())
+                        .onTapGesture { modell.menue = false }
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                        .accessibilityHidden(true)
+                }
+                // Geschlossen bleibt kein verschobener ScrollView mit
+                // Bedienelementen außerhalb des Fensters zurück.
+                if modell.menue || x > 0 {
+                    Seitenmenue(einstellungen: $einstellungen)
+                        .frame(width: breite, height: geo.size.height)
+                        .background(Color.papier.ignoresSafeArea())
+                        .offset(x: x - breite)
+                        .accessibilityHidden(!modell.menue)
+                        .transition(.move(edge: .leading))
+                        .zIndex(1)
+                }
             }
             .animation(bewegung, value: modell.menue)
             .gesture(MenueGeste(zug: zug, bewegen: { gezogen = $0 }, beenden: { strecke, tempo in

@@ -65,7 +65,6 @@ struct Seitenmenue: View {
                 .allowsHitTesting(false)
             }
         }
-        .contentShape(Rectangle())
         .accessibilityAction(.escape) { modell.menue = false }
     }
 
