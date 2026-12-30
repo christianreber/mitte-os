@@ -1037,6 +1037,7 @@
           "inhalt": {"type":"string"},
           "zeit": {"type":"integer","format":"int64"},
           "gelesen": {"type":"boolean"},
+          "bot": {"type":"string","enum":["gast","mitglied"],"description":"Nur bei Antworten eines Bots. Bei gast gehört der Absender nicht zum Personenkreis des Gesprächs."},
           "umfrage": {
             "type": "object",
             "properties": {
@@ -1089,6 +1090,7 @@
           "name": {"type":"string"},
           "ort": {"type":"string"},
           "online": {"type":"boolean"},
+          "bot": {"type":"boolean","description":"Automatisches Konto. Nicht für Aufgaben, Termine oder Anrufe anbieten."},
           "beitrag": {"type":"string"},
           "foto": {"type":"string","pattern":"^[a-f0-9]{16}$"}
         },

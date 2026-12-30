@@ -155,6 +155,10 @@ Mit Schreibrecht kannst du in `aufgabe_erstellen` und `aufgabe_bearbeiten` eine 
 
 Im [Entwurf für den Inhaltsschutz](../../dokumentation/inhaltsschutz.md) bleiben Meldungen, Entscheidungen und Einwilligungen der Bedienoberfläche vorbehalten. Der lokale und der webbasierte MCP-Zugang erhalten keine neuen Rechte oder Werkzeuge. Beide lesen beim nächsten Abruf den bereinigten Stand. Bereits übertragene Kopien in anderen Diensten bleiben dort bestehen. Eine Einwilligung in die interne Diskussion umfasst keine Weitergabe an einen externen KI-Anbieter.
 
+## Bots
+
+[Bots](../../dokumentation/bots.md) sind in Mitgliedern und Nachrichten mit `bot` gekennzeichnet. `nachricht_senden` lehnt Bots als Empfänger und Erwähnungen von Bots ab. Einen Auftrag erteilst du selbst in MITTE OS. Liest ein Bot in einem Gespräch bereits mit, geht eine über den **lokalen** MCP-Server gesendete Nachricht auch an seinen Anbieter. Nachrichten über den Webzugang lösen keine Übertragung aus. Der Bot erhält sie erst als Teil des Verlaufs, sobald wieder eine Person schreibt.
+
 ## Sicherheit
 
 - **Prüfe jede Änderung.** Sie ist sofort für andere sichtbar und kann E-Mails auslösen. Was einmal angelegt ist, lässt sich nicht löschen. Lass deinen Agenten deshalb vor jeder Änderung nachfragen und erteile keine dauerhafte Freigabe.
