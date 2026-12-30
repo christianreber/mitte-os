@@ -22,6 +22,7 @@ final class AblaufTests: XCTestCase {
                         "latestVersion": "1.0.0", "updateUrl": "https://apps.apple.com/de/app/id12345678"],
             "einmalAbbrechen": abbruch,
             "GET me": ["id": 1, "name": "Kim", "aktionen": ["tasks", "messages"]],
+            "danach GET me": ["id": 1, "name": "Robin", "aktionen": ["tasks", "messages"]],
             "GET home": home,
             "GET tasks": ["eintraege": [offen]],
             "GET projects?limit=100": ["eintraege": []],
@@ -91,14 +92,27 @@ final class AblaufTests: XCTestCase {
         XCTAssertTrue(app.buttons["aufgabenstatus"].waitForExistence(timeout: 12))
     }
 
-    func testWiederaufnahmeGeraeteUndAbmeldung() throws {
+    func testRueckkehrLaedtDasProfilNeu() throws {
         let app = try starten()
-        XCUIDevice.shared.press(.home)
-        // Je nach Auslastung kann iOS den Prozess vor der ersten Abfrage schon anhalten.
-        let hinten = app.wait(for: .runningBackground, timeout: 3) || app.wait(for: .runningBackgroundSuspended, timeout: 12)
-        XCTAssertTrue(hinten, "Unerwarteter App-Zustand: \(app.state.rawValue)")
+        func begruessung(_ name: String) -> XCUIElement {
+            app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", ", " + name + ".")).firstMatch
+        }
+        XCTAssertTrue(begruessung("Kim").waitForExistence(timeout: 12))
+
+        // Den Vordergrund auf dem Duo ausdrücklich wechseln. Ein simulierter Druck
+        // auf die Home-Taste allein lässt die App dort gelegentlich aktiv.
+        let einstellungen = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
+        einstellungen.activate()
+        XCTAssertTrue(einstellungen.wait(for: .runningForeground, timeout: 20))
         app.activate()
-        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 15))
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 20))
+        // Nur ein erneuter Abruf von „me“ liefert den geänderten Namen.
+        XCTAssertTrue(begruessung("Robin").waitForExistence(timeout: 15))
+        XCTAssertFalse(begruessung("Kim").exists)
+    }
+
+    func testGeraeteUndAbmeldung() throws {
+        let app = try starten()
         tippen(app.buttons["seitenmenue"])
         tippen(app.buttons["einstellungen"])
         tippen(app.descendants(matching: .any).matching(identifier: "geraete").firstMatch)

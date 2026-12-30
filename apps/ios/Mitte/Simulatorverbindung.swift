@@ -41,6 +41,7 @@ final class Simulatorverbindung: AppVerbindung {
             for (name, wert) in antwort["danach"].objekt { antworten[name] = wert }
             return try JSONEncoder().encode(antwort["ergebnis"])
         }
+        if let folge = antworten.removeValue(forKey: "danach " + weg) { antworten[weg] = folge }
         return try JSONEncoder().encode(antwort)
     }
 }
