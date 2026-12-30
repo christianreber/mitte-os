@@ -42,10 +42,11 @@ def pruefen(archiv, bundle):
     symbole = info.get("CFBundleIcons", {})
     if not symbole.get("CFBundlePrimaryIcon") or set(symbole.get("CFBundleAlternateIcons", {})) != ALTERNATIVEN:
         raise SystemExit("Die fünf App-Symbole sind unvollständig.")
-    if not re.fullmatch(r"[1-9][0-9]*", info.get("CFBundleVersion", "")) or int(info["CFBundleVersion"]) < 3:
+    if not re.fullmatch(r"[1-9][0-9]*", info.get("CFBundleVersion", "")) or int(info["CFBundleVersion"]) < 4:
         raise SystemExit("Ungültige iPhone-Buildnummer.")
-    if "ITSAppUsesNonExemptEncryption" in info or "ITSEncryptionExportComplianceCode" in info:
-        raise SystemExit("Die Exportangaben werden separat in App Store Connect geprüft.")
+    # App Store Connect bestätigt für 1.0.0 (3) den booleschen Wert false.
+    if info.get("ITSAppUsesNonExemptEncryption") is not False or "ITSEncryptionExportComplianceCode" in info:
+        raise SystemExit("Die Exportangabe fehlt oder weicht von der bestätigten Angabe ab.")
     print(f"iPhone-Archiv für mitte.de geprüft. Version {info['CFBundleShortVersionString']}, Build {info['CFBundleVersion']}, SDK {sdk}.", flush=True)
 
 

@@ -55,6 +55,14 @@ test('Alle iPhone-Operationen passieren den lokalen Worker ohne Browser-Cookies'
   }
 })
 
+test('Bei geänderten iPhone-Paketen die Exportangabe für TestFlight erneut prüfen',()=>{
+  const projekt=lesen('apps/ios/Mitte.xcodeproj/project.pbxproj')
+  // LiveKit 2.21.0 bindet WebRTC und LiveKitFFI jeweils mit einer festen Version ein.
+  const pakete=[...projekt.matchAll(/isa = (?:XCRemote|XCLocal)SwiftPackageReference;/g)]
+  assert.equal(pakete.length,1,'Neue oder entfernte Pakete können die Exportangabe ändern.')
+  assert.match(projekt,/repositoryURL = "https:\/\/github\.com\/livekit\/client-sdk-swift\.git";\s*requirement = \{\s*kind = exactVersion;\s*version = "?2\.21\.0"?;/)
+})
+
 test('Das iPhone-Archiv nutzt nur mitte.de und enthält keine lokalen Konten oder Demo-Dateien',()=>{
   const projekt=lesen('apps/ios/Mitte.xcodeproj/project.pbxproj')
   assert.equal(projekt.match(/MITTE_NETZ = NEIN;/g)?.length,1)

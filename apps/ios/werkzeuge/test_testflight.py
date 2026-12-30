@@ -76,12 +76,15 @@ class TestTestflight(unittest.TestCase):
             "MinimumOSVersion": "18.0",
             "MITTENetz": werte["MITTE_NETZ"],
             "MITTEDienst": werte["MITTE_DIENST"],
-            "CFBundleShortVersionString": "1.0.0", "CFBundleVersion": "3",
+            "CFBundleShortVersionString": "1.0.0", "CFBundleVersion": "4",
+            "ITSAppUsesNonExemptEncryption": False,
             "UIUserInterfaceStyle": "Light",
             "CFBundleIcons": {"CFBundlePrimaryIcon": {"CFBundleIconName": "AppIcon"},
                               "CFBundleAlternateIcons": {name: {} for name in testflight.ALTERNATIVEN}},
             **self.abweichung,
         }
+        if info["ITSAppUsesNonExemptEncryption"] is None:
+            del info["ITSAppUsesNonExemptEncryption"]
         (app / "Info.plist").write_bytes(plistlib.dumps(info))
         if self.testdaten is not None:
             (app / "Testdaten.json").write_bytes(self.testdaten)
@@ -130,15 +133,31 @@ class TestTestflight(unittest.TestCase):
                 self.ausfuehren.assert_called_once()
                 self.signatur.assert_not_called()
 
+    def test_bestaetigte_exportangabe_in_der_app(self):
+        info = plistlib.loads((testflight.PROJEKT / "Info.plist").read_bytes())
+        self.assertIs(info.get("ITSAppUsesNonExemptEncryption"), False)
+        self.assertNotIn("ITSEncryptionExportComplianceCode", info)
+
+    def test_exportangabe_muss_im_fertigen_archiv_eindeutig_sein(self):
+        for wert in [None, True, 0, "NO", "false"]:
+            with self.subTest(wert=wert):
+                self.ausfuehren.reset_mock()
+                os.environ["ASC_PRIVATE_KEY"] = SCHLUESSEL
+                self.abweichung = {"ITSAppUsesNonExemptEncryption": wert}
+                with self.assertRaisesRegex(SystemExit, "Exportangabe"):
+                    testflight.starten(True)
+                self.ausfuehren.assert_called_once()
+                self.signatur.assert_not_called()
+
     def test_falsche_archivwerte_sperren_den_export(self):
         falsche_werte = {
             "CFBundleIdentifier": "invalid.andere.app",
             "DTPlatformName": "iphonesimulator",
             "MITTENetz": "NEIN",
             "UIUserInterfaceStyle": "Dark",
-            "CFBundleVersion": "2",
+            "CFBundleVersion": "3",
             "CFBundleIcons": {},
-            "ITSAppUsesNonExemptEncryption": False,
+            "ITSEncryptionExportComplianceCode": "TEST",
             "MITTEDienst": "anderer-dienst.invalid",
         }
         for feld, wert in falsche_werte.items():
