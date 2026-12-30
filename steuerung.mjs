@@ -218,9 +218,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   try {
     const treffer = /^testflight-intern-auftrag-(.+)-[0-9a-f]{12}$/.exec(process.env.GITHUB_REF_NAME);
     fordere(treffer && process.env.GITHUB_TRIGGERING_ACTOR === 'christianreber' && !process.env.RUNNER_DEBUG);
-    await ausfuehren(treffer[1], verbindung());
+    // Nur die bereits gefilterten Statusangaben auch in GitHub Checks anzeigen.
+    await ausfuehren(treffer[1], verbindung(), text => console.log('::notice title=TestFlight::' + text));
   } catch (fehler) {
-    console.error(fehler instanceof Abbruch ? fehler.message : 'Apple-Antwort unvollständig. Status prüfen.');
+    console.error('::error title=TestFlight::' + (fehler instanceof Abbruch ? fehler.message : 'Apple-Antwort unvollständig. Status prüfen.'));
     process.exitCode = 1;
   }
 }

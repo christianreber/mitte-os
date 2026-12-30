@@ -12,8 +12,8 @@ REPO = "christianreber/mitte-os"
 INHABER = "christianreber"
 STEUERUNG = "testflight-steuerung"
 PRUEFUNG = ".github/workflows/iphone.yml"
-PRUEFSUMME = "557b91f7501576fb5b37835c89a66528ecd66e06543869e0cdfd78d7034a70aa"
-JOBS = {"iPhone-Archiv mit Testdaten", "iPhone mit lokalen Testdaten"}
+PRUEFSUMME = "5361221cb34980aecdcdc658eec2852127bb27c2378028878e95bd1207573b1b"
+JOBS = {"iPhone-Archiv mit Anmeldung prüfen", "iPhone-Oberfläche ohne Dienstzugriff"}
 PRAEFIX = "testflight-intern-auftrag-"
 AUFTRAG = (r"(bauen-[0-9a-f]{40}|status|gruppe-[a-z][a-z0-9]{0,19}|"
            r"zuordnen-[a-z][a-z0-9]{0,19}-[0-9]+(?:\.[0-9]+){0,2}-[0-9]+(?:\.[0-9]+){0,2}|"
@@ -76,14 +76,14 @@ def pruefungen(stand, lesen=github):
     fordere(jobs["total_count"] == 2 and len(jobs["jobs"]) == 2
             and {j["name"] for j in jobs["jobs"] if j["conclusion"] == "success"
                  and j["head_sha"] == stand} == JOBS, "Beide iPhone-Prüfungen sind erforderlich.")
-    return inhalt("apps/ios/Mitte/Testdaten.json")
+    return stand
 
 
 if __name__ == "__main__":
     befehl = auftrag(os.environ, json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes()))
     ergebnis = "art=verwalten"
     if befehl.startswith("bauen-"):
-        stand = befehl[6:]
-        ergebnis = f"art=bauen\nstand={stand}\ndaten={pruefungen(stand)}"
+        stand = pruefungen(befehl[6:])
+        ergebnis = f"art=bauen\nstand={stand}"
     with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as ausgabe:
         print(ergebnis, file=ausgabe)

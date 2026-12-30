@@ -15,7 +15,7 @@ from pathlib import Path, PurePosixPath
 KENNUNG = "de.mitte.os.iphone"
 ARCHIV = Path("Mitte.xcarchive")
 PAKET = Path("iphone.tar.gz")
-HOST = "testdaten.invalid"
+HOST = "mitte.de"
 
 
 def fordere(ok):
@@ -28,7 +28,7 @@ def bauen():
     subprocess.run(["/usr/bin/xcodebuild", "-quiet", "-project", "quelle/apps/ios/Mitte.xcodeproj",
                     "-scheme", "Mitte", "-configuration", "Release", "-destination", "generic/platform=iOS",
                     "-archivePath", str(ARCHIV.absolute()), f"MITTE_APP_KENNUNG={KENNUNG}",
-                    "MITTE_NETZ=NEIN", f"MITTE_DIENST={HOST}", "CODE_SIGNING_ALLOWED=NO",
+                    "MITTE_NETZ=JA", f"MITTE_DIENST={HOST}", "CODE_SIGNING_ALLOWED=NO",
                     "CODE_SIGNING_REQUIRED=NO", "archive"], check=True)
     with tarfile.open(PAKET, "x:gz", dereference=False) as ziel:
         ziel.add(ARCHIV, arcname=ARCHIV.name)
@@ -55,7 +55,16 @@ def auspacken(paket, ziel):
                 ort.chmod(0o700 if teil.mode & stat.S_IXUSR else 0o600)
 
 
-def pruefen(archiv, erwartete_daten):
+def uebertragung(paket, erwartet):
+    fordere(re.fullmatch(r"[a-f0-9]{64}", erwartet))
+    with paket.open("rb") as datei:
+        summe = hashlib.sha256()
+        for teil in iter(lambda: datei.read(1024 * 1024), b""):
+            summe.update(teil)
+        fordere(summe.hexdigest() == erwartet)
+
+
+def pruefen(archiv):
     apps = archiv / "Products/Applications"
     app = apps / "Mitte.app"
     fordere(list(apps.iterdir()) == [app] and (app / "Mitte").is_file())
@@ -65,9 +74,14 @@ def pruefen(archiv, erwartete_daten):
     fordere(kopf["ApplicationPath"] == "Applications/Mitte.app" and kopf["CFBundleIdentifier"] == KENNUNG)
     info = plistlib.loads((app / "Info.plist").read_bytes())
     for name, wert in {"CFBundleIdentifier": KENNUNG, "CFBundleExecutable": "Mitte",
-                       "DTPlatformName": "iphoneos", "MITTENetz": "NEIN", "MITTEDienst": HOST}.items():
+                       "DTPlatformName": "iphoneos", "MITTENetz": "JA", "MITTEDienst": HOST,
+                       "UIUserInterfaceStyle": "Light"}.items():
         fordere(info.get(name) == wert)
-    fordere(hashlib.sha256((app / "Testdaten.json").read_bytes()).hexdigest() == erwartete_daten)
+    fordere(not any(p.name.lower() in ("testdaten.json", "testbereich.swift") for p in app.rglob("*")))
+    fordere(re.fullmatch(r"[1-9][0-9]{0,9}", info.get("CFBundleVersion", "")) and int(info["CFBundleVersion"]) >= 2)
+    symbole = info.get("CFBundleIcons", {})
+    fordere(symbole.get("CFBundlePrimaryIcon") and
+            set(symbole.get("CFBundleAlternateIcons", {})) == {"GipfelMitSchrift", "Abendrot", "Lichtkante", "Gipfel"})
     # Eine künftige Verschlüsselungserklärung erfordert eine eigene fachliche Prüfung.
     fordere("ITSAppUsesNonExemptEncryption" not in info and "ITSEncryptionExportComplianceCode" not in info)
 
@@ -80,7 +94,7 @@ def signieren():
             and re.fullmatch("[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}", issuer)
             and schluessel.startswith("-----BEGIN PRIVATE KEY-----")
             and schluessel.rstrip().endswith("-----END PRIVATE KEY-----"))
-    pruefen(ARCHIV, os.environ["TESTDATEN_SHA256"])
+    pruefen(ARCHIV)
     with tempfile.TemporaryDirectory(prefix="mitte-signatur-") as tmp:
         ordner = Path(tmp)
         datei = ordner / f"AuthKey_{key}.p8"
@@ -108,8 +122,9 @@ if __name__ == "__main__":
     if sys.argv[1:] == ["bauen"]:
         bauen()
     elif sys.argv[1:] == ["pruefen"]:
+        uebertragung(Path("eingang") / PAKET, os.environ["ARCHIV_SHA256"])
         auspacken(Path("eingang") / PAKET, ARCHIV)
-        pruefen(ARCHIV, os.environ["TESTDATEN_SHA256"])
+        pruefen(ARCHIV)
     elif sys.argv[1:] == ["signieren"]:
         signieren()
     else:
