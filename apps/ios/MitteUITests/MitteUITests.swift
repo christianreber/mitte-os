@@ -28,10 +28,15 @@ final class MitteUITests: XCTestCase {
         XCTAssertEqual(inhalt.size.height * inhalt.scale, bildschirm.size.height * bildschirm.scale,
                        accuracy: 3, "Das App-Fenster nutzt nicht die gesamte Höhe.")
 
-        // Der Abstand zum Rand hängt von der sicheren Fläche und der Ausrichtung ab.
+        // Kamera und Statusanzeige können die Taste vom rechten Rand abrücken.
         let rahmen = fenster.frame
-        let einstellungen = app.buttons["einstellungen"].frame
-        XCTAssertGreaterThan(einstellungen.midX, rahmen.minX + rahmen.width * 0.8)
+        let taste = app.buttons["einstellungen"]
+        let position = taste.frame
+        XCTAssertTrue(rahmen.contains(position))
+        XCTAssertTrue(taste.isHittable)
+        XCTAssertGreaterThan(position.midX, rahmen.midX)
+        XCTAssertLessThan(position.midY, rahmen.midY)
+        XCTAssertFalse(position.intersects(app.buttons["anmelden"].frame))
     }
 
     @MainActor

@@ -58,7 +58,7 @@ jobs:
           package-manager-cache: false
       - name: API-Vertrag und erzeugten Client vergleichen
         run: node --test tests/ios-vertrag.test.mjs
-      - name: iPhone Duo mit iOS 27.2 starten
+      - name: iPhone Duo mit iOS 27.2 auswählen
         run: |
           set -euo pipefail
           xcodebuild -version | grep -Fx 'Xcode 27.2'
@@ -74,8 +74,10 @@ jobs:
           fi
           grep -F "id:$geraet" <<< "$ziele" | sed 's/^/::notice title=Simulator::/'
           echo "IPHONE_ID=$geraet" >> "$GITHUB_ENV"
-          xcrun simctl bootstatus "$geraet" -b
       - name: App und Testziele bauen
         run: bash apps/ios/werkzeuge/xcode-test.sh build-for-testing
       - name: Anmeldung, Layout und Symbolauswahl ohne Netz prüfen
-        run: bash apps/ios/werkzeuge/xcode-test.sh test-without-building
+        run: |
+          # Während der Übersetzung bleibt der Arbeitsspeicher für Xcode frei.
+          xcrun simctl bootstatus "$IPHONE_ID" -b
+          bash apps/ios/werkzeuge/xcode-test.sh test-without-building

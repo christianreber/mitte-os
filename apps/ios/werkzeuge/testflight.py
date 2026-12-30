@@ -49,8 +49,11 @@ def pruefen(archiv, bundle):
 
 def signatur_pruefen(archiv, team):
     app = archiv / "Products/Applications/Mitte.app"
-    daten = subprocess.check_output(["/usr/bin/codesign", "-d", "--entitlements", "-", str(app)])
-    rechte = plistlib.loads(daten)
+    daten = subprocess.check_output(["/usr/bin/codesign", "-d", "--entitlements", "-", "--xml", str(app)])
+    try:
+        rechte = plistlib.loads(daten)
+    except plistlib.InvalidFileException:
+        raise SystemExit("Die signierten Domainrechte konnten nicht gelesen werden.") from None
     if (rechte.get("application-identifier") != team + "." + BUNDLE or
             set(rechte.get("com.apple.developer.associated-domains", [])) !=
             {"applinks:" + HOST, "webcredentials:" + HOST}):

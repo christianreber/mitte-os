@@ -142,6 +142,14 @@ class TestTestflight(unittest.TestCase):
                 self.ausfuehren.assert_called_once()
                 self.assertFalse(self.archiv.parent.exists())
 
+    def test_unlesbare_domainrechte_sperren_export(self):
+        self.signatur.return_value = b"Keine Eigenschaftsliste"
+        with self.assertRaisesRegex(SystemExit, "Domainrechte"):
+            testflight.starten(True)
+        self.ausfuehren.assert_called_once()
+        self.assertIn("--xml", self.signatur.call_args.args[0])
+        self.assertFalse(self.archiv.parent.exists())
+
     def test_fehlende_signierte_domain_sperrt_export(self):
         self.signatur.return_value = plistlib.dumps({
             "application-identifier": CI["APPLE_TEAM_ID"] + "." + CI["APPLE_BUNDLE_ID"],
