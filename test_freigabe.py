@@ -129,21 +129,28 @@ class Archiv(unittest.TestCase):
             (wurzel / "Info.plist").write_bytes(plistlib.dumps({"ApplicationProperties": {
                 "ApplicationPath": "Applications/Mitte.app", "CFBundleIdentifier": archiv.KENNUNG}}))
             info = dict(CFBundleIdentifier=archiv.KENNUNG, CFBundleExecutable="Mitte", DTPlatformName="iphoneos",
-                        MITTENetz="JA", MITTEDienst=archiv.HOST, UIUserInterfaceStyle="Light", CFBundleVersion="3",
-                        DTSDKName="iphoneos27.2",
+                        MITTENetz="JA", MITTEDienst=archiv.HOST, UIUserInterfaceStyle="Light", CFBundleVersion="4",
+                        DTSDKName="iphoneos27.2", ITSAppUsesNonExemptEncryption=False,
                         CFBundleIcons={"CFBundlePrimaryIcon": {"CFBundleIconName": "AppIcon"},
                                        "CFBundleAlternateIcons": dict.fromkeys(
                                            ["GipfelMitSchrift", "Abendrot", "Lichtkante", "Gipfel"], {})})
             for sdk in ["iphoneos27.1", "iphoneos27.2", "iphoneos27.10.1", "iphoneos28.0"]:
                 (app / "Info.plist").write_bytes(plistlib.dumps({**info, "DTSDKName": sdk}))
                 archiv.pruefen(wurzel)
-            for aenderung in [dict(MITTENetz="NEIN"), dict(CFBundleIcons={}), dict(CFBundleVersion="2"),
+            for aenderung in [dict(MITTENetz="NEIN"), dict(CFBundleIcons={}), dict(CFBundleVersion="3"),
                               dict(DTSDKName="iphoneos26.5"), dict(DTSDKName="iphoneos27.0"), dict(DTSDKName=""),
                               dict(DTSDKName="iphonesimulator27.2"), dict(DTSDKName="iphoneos27.2beta"),
                               dict(UIUserInterfaceStyle="Dark"), dict(MITTEDienst="live.invalid"),
-                              dict(CFBundleIdentifier="de.fremd"), dict(ITSAppUsesNonExemptEncryption=False)]:
+                              dict(CFBundleIdentifier="de.fremd")]:
                 (app / "Info.plist").write_bytes(plistlib.dumps({**info, **aenderung}))
                 with self.assertRaises(SystemExit):
+                    archiv.pruefen(wurzel)
+            ohne_angabe = info.copy()
+            del ohne_angabe["ITSAppUsesNonExemptEncryption"]
+            for falsch in [ohne_angabe, dict(info, ITSEncryptionExportComplianceCode="TEST"),
+                           *(dict(info, ITSAppUsesNonExemptEncryption=wert) for wert in [True, 0, "NO", "false"])]:
+                (app / "Info.plist").write_bytes(plistlib.dumps(falsch))
+                with self.assertRaisesRegex(SystemExit, "Exportangabe"):
                     archiv.pruefen(wurzel)
             (app / "Info.plist").write_bytes(plistlib.dumps(info))
             (app / "Testdaten.json").write_bytes(b"{}")
