@@ -44,7 +44,7 @@ final class AblaufTests: XCTestCase {
                         "latestVersion": "1.0.0", "updateUrl": "https://apps.apple.com/de/app/id12345678"],
             "einmalAbbrechen": abbruch,
             "GET me": ["id": 1, "name": "Kim", "aktionen": aktionen],
-            "danach GET me": ["id": 1, "name": neuerName ? "Robin" : "Kim", "aktionen": aktionen],
+            "nach Rückkehr GET me": ["id": 1, "name": neuerName ? "Robin" : "Kim", "aktionen": aktionen],
             "GET home": home,
             "GET members?limit=100": ["eintraege": mitglieder],
             "GET tasks?mine=1": ["eintraege": [offen], "cursor": "seite-2"],
@@ -264,9 +264,10 @@ final class AblaufTests: XCTestCase {
     func testRueckkehrLaedtDasProfilNeu() throws {
         let app = try starten(neuerName: true)
         func begruessung(_ name: String) -> XCUIElement {
-            app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", ", " + name + ".")).firstMatch
+            app.staticTexts.matching(NSPredicate(format: "label ENDSWITH %@", ", " + name + ".")).firstMatch
         }
-        XCTAssertTrue(begruessung("Kim").waitForExistence(timeout: 12))
+        XCTAssertTrue(begruessung("Kim").waitForExistence(timeout: 12),
+                      "Begrüßung vor dem Wechsel fehlt. Sichtbare Texte: " + app.staticTexts.allElementsBoundByIndex.map(\.label).joined(separator: " · "))
 
         // Den Vordergrund auf dem Duo ausdrücklich wechseln. Ein simulierter Druck
         // auf die Home-Taste allein lässt die App dort gelegentlich aktiv.

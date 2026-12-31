@@ -21,7 +21,12 @@ final class Simulatorverbindung: AppVerbindung {
     private init(_ werte: [String: JSON]) { antworten = werte }
 
     func konfiguration() async throws -> Versionen {
-        try JSONDecoder().decode(Versionen.self, from: JSONEncoder().encode(antworten["version"]))
+        // Erst die erneute Sitzungsprüfung nach der Rückkehr stellt das
+        // geänderte Profil bereit. Ein periodischer Abruf ändert es nicht.
+        if angemeldet, let neu = antworten.removeValue(forKey: "nach Rückkehr GET me") {
+            antworten["GET me"] = neu
+        }
+        return try JSONDecoder().decode(Versionen.self, from: JSONEncoder().encode(antworten["version"]))
     }
 
     func sitzungVorhanden() throws -> Bool { angemeldet }

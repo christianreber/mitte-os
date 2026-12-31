@@ -21,6 +21,7 @@ struct Startseite: View {
                 (Text(begruessung + ", ") + Text(vorname + ".").italic())
                     .font(.system(masse.eng ? .title : .largeTitle, design: .serif))
                     .kerning(-0.85).accessibilityAddTraits(.isHeader)
+                    .accessibilityLabel(Text(verbatim: begruessung + ", " + vorname + "."))
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, masse.flach ? 6 : 16)
                 if modell.ich["verwaltung"].bool { BewerbungsLink() }
