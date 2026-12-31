@@ -38,7 +38,7 @@ const events=(()=>{
   const frame=(kind='',source='')=>`<div data-termine="${kind}" data-quelle="${text(source)}"></div>`
   let list=[],account,query=0,clock
   const state=new WeakMap()
-  const members=()=>data.konten.filter(p=>p.konto && p.status==='aktiv' && p.konto!==profile().id)
+  const members=()=>data.konten.filter(p=>p.konto && p.status==='aktiv' && !p.bot && p.konto!==profile().id)
   function start() {
     return host()?frame('start'):''
   }

@@ -61,6 +61,7 @@ struct PostEditor: View {
     @State private var project = ""
     @State private var projects: [JSON] = []
     @State private var projectFailure: String?
+    @State private var bots = [String]()
 
     private var fresh: Bool { kind == .question || kind == .poll }
     private var requestKey: String {
@@ -71,7 +72,7 @@ struct PostEditor: View {
         guard !job.active && !fileLoading && text.count <= 99_000 else { return false }
         if text.trimmed.isEmpty && !(fresh && hasPoll) { return false }
         if fresh && (title.trimmed.isEmpty || title.count > 160) { return false }
-        if kind == .message && selection.isEmpty { return false }
+        if kind == .message && (selection.isEmpty || onlyBot) { return false }
         return !hasPoll || poll.valid(withTitle: !fresh)
     }
 
@@ -79,6 +80,7 @@ struct PostEditor: View {
         NavigationStack {
             Form {
                 receiver
+                if commissioned || onlyBot || !entry["bots"].list.isEmpty { botNotice }
                 Section {
                     if fresh { TextField("Titel", text: $title, axis: .vertical).font(.headline) }
                     if preview {
@@ -151,6 +153,11 @@ struct PostEditor: View {
                 if !succeeded && model.phase == .ready { model.attachments[requestKey] = attachments }
             }
             .task { if fresh { await loadProjects() } }
+            .task {
+                if kind != .comment {
+                    bots = ((try? await model.selection("members")) ?? []).filter { $0["bot"].bool }.map(\.name)
+                }
+            }
             .onChange(of: selection) { _, value in
                 if recipients.isEmpty && !succeeded { model.drafts[requestKey + "/recipients"] = value.joined(separator: "\u{0}") }
             }
@@ -164,7 +171,7 @@ struct PostEditor: View {
             .onChange(of: title) { _, value in if !succeeded { model.drafts[requestKey + "/title"] = value } }
             .interactiveDismissDisabled(job.active || !attachments.isEmpty)
             .sheet(isPresented: $choosingPerson) {
-                PersonPicker(selection: $selection, addressing: kind == .message) { name in text += "@" + name + " " }
+                PersonPicker(selection: $selection, addressing: kind == .message, withBots: kind != .comment) { name in text += "@" + name + " " }
             }
             .fileImporter(isPresented: $openingFile, allowedContentTypes: [.image, .pdf, .movie, .plainText, .data]) { result in
                 do { let url = try result.get(); attach(try Attachment.read(url)) }
@@ -172,6 +179,33 @@ struct PostEditor: View {
             }
             .task(id: photo) { await loadPhoto() }
             .reportsFailure(job)
+        }
+    }
+
+    // Before sending it is clear that an external service receives the history.
+    private var commissioned: Bool {
+        let content = title + "\n" + text
+        return bots.contains { name in content.localizedCaseInsensitiveContains("@" + name) }
+    }
+    // Bots accept no direct messages.
+    private var onlyBot: Bool { kind == .message && selection.count == 1 && bots.contains(selection[0]) }
+    private var transfer: String {
+        if onlyBot { return "Bots arbeiten nur in Gruppengesprächen und Diskussionen. Füge mindestens eine weitere Person hinzu." }
+        if kind != .message {
+            return "Beim Senden gehen die ganze Diskussion mit allen Namen und alle neuen Beiträge an einen externen KI-Dienst. Die Antworten sehen alle Mitglieder."
+        }
+        if selection.count < 2 { return "Bots arbeiten nur in Gruppengesprächen und Diskussionen. Es geht nichts an einen KI-Dienst." }
+        return "Beim Senden gehen der gesamte bisherige Verlauf dieses Gesprächs mit allen Namen und alle neuen Nachrichten an einen externen KI-Dienst."
+    }
+
+    private var botNotice: some View {
+        Section {
+            if commissioned || onlyBot {
+                Text(transfer)
+                    .font(.footnote).foregroundStyle(.orange)
+            } else {
+                BotReadsAlong(names: entry["bots"].list.map(\.text))
+            }
         }
     }
 
@@ -315,6 +349,7 @@ struct PostEditor: View {
 struct PersonPicker: View {
     @Binding var selection: [String]
     var addressing = true
+    var withBots = false
     var mention: ((String) -> Void)? = nil
     @EnvironmentObject private var model: MitteModel
     @Environment(\.dismiss) private var close
@@ -341,7 +376,16 @@ struct PersonPicker: View {
                         } label: {
                             HStack {
                                 PersonImage(name: person.name, photo: person["foto"].text)
-                                Text(person.name)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    HStack(spacing: 6) {
+                                        Text(person.name)
+                                        if person["bot"].bool { BotBadge() }
+                                    }
+                                    if person["bot"].bool {
+                                        Text("Gibt den gesamten Verlauf an einen externen KI-Dienst weiter.")
+                                            .font(.caption).foregroundStyle(.secondary)
+                                    }
+                                }
                                 Spacer()
                                 if selection.contains(person.name) { Image(systemName: "checkmark") }
                             }
@@ -359,7 +403,7 @@ struct PersonPicker: View {
     private func load() async {
         do {
             failure = nil
-            people = try await model.selection("members").filter { $0.name != model.me.name }
+            people = try await model.selection("members").filter { $0.name != model.me.name && (withBots || !$0["bot"].bool) }
             loaded = true
         } catch { if !Task.isCancelled { failure = error.localizedDescription } }
     }

@@ -402,6 +402,7 @@ function questionEditor() {
       :{bezeichnung:'Hintergrund der Frage (optional)'}})}
     ${introduction || question?'':polls.editor(f,false,central)}
     ${introduction || question?'':'<small class="leise" data-diskussionspost role="status"></small>'}
+    ${question?'':`<small class="bothinweis" role="status">${text(shared.botNotice((f.titel??'')+'\n'+(f.grund??''),[],true))}</small>`}
     <div class="entwurfsfehler" role="alert" hidden></div>
     <div class="aktionen">
       <input type="file" accept=".json,application/json" hidden aria-label="Gesicherten Entwurf auswählen" data-entwurf>
@@ -419,6 +420,7 @@ function connectQuestion(form,draft) {
     mails.textContent=discussionMail(form.elements.projekt.value)
   }
   showRecipient()
+  if (!question) form.addEventListener('input',()=>shared.showBotNotice(form,form.elements.titel.value+'\n'+form.elements.grund.value))
   form.elements.projekt?.addEventListener('change',showRecipient)
   const selection=form.querySelector('[data-entwurf]')
   const old=question
