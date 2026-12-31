@@ -85,7 +85,7 @@ type FactsInput = {
 export function messageFacts({ message, me, delivery, reactions, nameOf }: FactsInput): [string, string][] {
   const day = new Date(message.zeit).toLocaleDateString('de-DE', { dateStyle: 'full' })
   const facts: [string, string][] = [
-    ['Von', message.von === me ? 'Dir' : message.von],
+    ['Von', message.von === me ? 'Dir' : message.bot ? `${message.von} (Bot)` : message.von],
     ['An', joinNames([message.an].flat().map(name => (name === me ? 'dich' : name)))],
     ['Gesendet', `${day} um ${clock(message.zeit)} Uhr`]
   ]

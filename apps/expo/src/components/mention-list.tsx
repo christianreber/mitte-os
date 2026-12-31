@@ -4,6 +4,7 @@ import type { Mention } from '@/domain/mentions'
 import { colors, radius, spacing, touchTarget } from '@/theme/tokens'
 
 import { Avatar } from './avatar'
+import { BotBadge } from './bot-badge'
 import { T } from './text'
 
 export const mentionOptionId = (account: number) => `mention-${account}`
@@ -24,6 +25,7 @@ export function MentionList({ members, active, onPick }: Props) {
         >
           <Avatar name={member.name} size={24} />
           <T numberOfLines={1}>{member.name}</T>
+          {member.bot && <BotBadge />}
         </Pressable>
       ))}
     </View>

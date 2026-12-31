@@ -1,4 +1,4 @@
-export type Mention = { account: number; name: string }
+export type Mention = { account: number; name: string; bot?: boolean }
 
 /** Nothing that belongs to an address, a link or a word may precede the @. */
 const openMention = /(?:^|[^\p{L}\p{N}_.+%/[-])@((?:[^\s@][^\n@]{0,79})?)$/u

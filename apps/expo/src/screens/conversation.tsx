@@ -3,6 +3,8 @@ import { router, useIsFocused } from 'expo-router'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { AppState, StyleSheet, View } from 'react-native'
 
+import { BotBadge } from '@/components/bot-badge'
+import { BotStatus, TransferNotice } from '@/components/bot-status'
 import { IconButton } from '@/components/button'
 import { ChatFrame } from '@/components/chat/chat-frame'
 import { ChatStatus } from '@/components/chat/chat-status'
@@ -18,9 +20,11 @@ import { markConversationRead, sendMessage } from '@/data/actions'
 import { toUploads, withAttachments } from '@/data/attachments'
 import { useChatLive, useTypingReport } from '@/data/chat'
 import { getDraft, setDraft, useDraft } from '@/data/drafts'
+import { useBots } from '@/data/use-bots'
 import { useConversations } from '@/data/use-conversations'
 import { useOnline } from '@/data/use-online'
 import { discard, retry, synchronize, useWorkspace } from '@/data/workspace'
+import { countPeople, sessionsOfCircle, transferNotice } from '@/domain/bots'
 import { chatNotice, deliveryOf, groupMessages } from '@/domain/chat'
 import { findConversation, groupName } from '@/domain/conversations'
 import type { Conversation } from '@/domain/conversations'
@@ -67,10 +71,15 @@ function OpenConversation({ room }: { room: Conversation }) {
   const byId = new Map(room.messages.map(message => [message.id, message]))
   const isHidden = (id: string) => !!profile.sperren?.includes(`nachrichten/${id}/0`)
   const active = data.konten.filter(member => member.status === 'aktiv' && member.konto)
+  const { bots, ready, sessions, isBot } = useBots()
+  // Bots only work in groups, so a direct conversation does not suggest them.
   const mentions = {
-    members: active.filter(member => member.konto !== profile.id).map(member => ({ account: member.konto!, name: member.name })), present: room.members
+    members: active.filter(member => member.konto !== profile.id && (group || !member.bot))
+      .map(member => ({ account: member.konto!, name: member.name, bot: !!member.bot })), present: room.members
   }
   const notice = chatNotice({ online, connection, inactive: room.members.filter(name => !active.some(member => member.name === name)) })
+
+  const circle = [profile.id, ...active.filter(member => room.members.includes(member.name)).map(member => member.konto)]
 
   const markRead = useEffectEvent(() => {
     if (focused && AppState.currentState === 'active') void markConversationRead(room)
@@ -125,11 +134,13 @@ function OpenConversation({ room }: { room: Conversation }) {
   const target = draft.replyTo ? byId.get(draft.replyTo) : undefined
   return (
     <ChatFrame
-      title={room.name} subtitle={group ? `${room.members.length + 1} Personen` : undefined} onBack={() => router.replace('/messages')}
+      title={room.name} subtitle={group ? countPeople(room.members, isBot) : undefined} onBack={() => router.replace('/messages')}
       list={<MessageList rows={rows} name={room.name} group={group} features={features} typing={typingNames} account={profile.id} {...handlers} />}
       composer={(
         <>
           <ChatStatus notice={notice} onAction={() => { reconnect(); void synchronize(true) }} />
+          <BotStatus sessions={group ? sessionsOfCircle(sessions, circle) : []} kind="Nachrichten" />
+          <TransferNotice text={transferNotice({ text: draft.text, bots, ready, place: { kind: 'chat', members: room.members } })} />
           <Composer
             ref={composer} disabled={notice?.locked} onEscape={cancelReply}
             mentions={mentions}
@@ -137,7 +148,10 @@ function OpenConversation({ room }: { room: Conversation }) {
             above={target && (
               <View style={styles.target}>
                 <View style={styles.quote}>
-                  <T variant="small" style={styles.name}>Antwort an {target.von === profile.name ? 'dich' : target.von}</T>
+                  <View style={styles.named}>
+                    <T variant="small" style={styles.name}>Antwort an {target.von === profile.name ? 'dich' : target.von}</T>
+                    {isBot(target.von) && <BotBadge />}
+                  </View>
                   <T variant="small" muted numberOfLines={1}>{plainText(target.inhalt) || 'Nachricht ansehen'}</T>
                 </View>
                 <IconButton label="Antwort abbrechen" icon="close" onPress={cancelReply} />
@@ -152,5 +166,6 @@ function OpenConversation({ room }: { room: Conversation }) {
 const styles = StyleSheet.create({
   target: { flexDirection: 'row', alignItems: 'center', padding: spacing.sm },
   quote: { flex: 1, minWidth: 0, borderLeftWidth: 3, borderLeftColor: colors.accent, paddingLeft: spacing.sm },
+  named: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   name: { fontWeight: '600' }
 })

@@ -14,8 +14,10 @@ import { T } from './text'
 type RowProps = {
   title: string; subtitle?: string; leading?: ReactNode; trailing?: ReactNode; href?: Href; onPress?: () => void
   strong?: boolean; selected?: boolean; lines?: number; compact?: boolean
+  /** Marks next to the title or in front of the subtitle, for example for bots. */
+  titleMark?: ReactNode; subtitleMark?: ReactNode
 }
-export function Row({ title, subtitle, leading, trailing, href, onPress, strong, selected, lines = 2, compact }: RowProps) {
+export function Row({ title, subtitle, leading, trailing, href, onPress, strong, selected, lines = 2, compact, titleMark, subtitleMark }: RowProps) {
   // A link passes only plain styles on to its child, so the states cannot come from a style function.
   const [hovered, setHovered] = useState(false)
   const [pressed, setPressed] = useState(false)
@@ -28,8 +30,11 @@ export function Row({ title, subtitle, leading, trailing, href, onPress, strong,
     >
       {leading}
       <View style={styles.texts}>
-        <T variant="label" numberOfLines={lines} style={strong && styles.strong}>{title}</T>
-        {!!subtitle && <T variant="small" muted numberOfLines={1}>{subtitle}</T>}
+        <View style={styles.marked}>
+          <T variant="label" numberOfLines={lines} style={[styles.shrink, strong && styles.strong]}>{title}</T>
+          {titleMark}
+        </View>
+        {!!subtitle && <View style={styles.marked}>{subtitleMark}<T variant="small" muted numberOfLines={1} style={styles.shrink}>{subtitle}</T></View>}
       </View>
       {trailing}
     </Pressable>
@@ -89,6 +94,8 @@ const styles = StyleSheet.create({
   selected: { backgroundColor: colors.field },
   texts: { flex: 1, minWidth: 0, gap: 1 },
   strong: { fontWeight: '700' },
+  marked: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  shrink: { flexShrink: 1, minWidth: 0 },
   section: { gap: spacing.sm },
   sectionHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', paddingHorizontal: spacing.xs },
   card: { backgroundColor: colors.card, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line, overflow: 'hidden' },

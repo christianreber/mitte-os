@@ -1,6 +1,8 @@
 import { Avatar } from '@/components/avatar'
 import { typingText } from '@/domain/chat'
 
+export const TypingDots = () => <span className="typing-dots" aria-hidden="true"><span /><span /><span /></span>
+
 /** The line keeps its height, so the history does not jump when somebody types. */
 export function Typing({ names }: { names: string[] }) {
   return (
@@ -8,7 +10,7 @@ export function Typing({ names }: { names: string[] }) {
       {names.length > 0 && (
         <>
           {names.slice(0, 3).map(name => <Avatar key={name} name={name} size={20} />)}
-          <span className="typing-dots" aria-hidden="true"><span /><span /><span /></span>
+          <TypingDots />
           <span>{typingText(names)}</span>
         </>
       )}

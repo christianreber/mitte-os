@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 
 import { Avatar } from '@/components/avatar'
+import { BotBadge } from '@/components/bot-badge'
 import { Field } from '@/components/form'
 import { Empty, Row } from '@/components/list'
 import { ListPage } from '@/components/page'
@@ -19,7 +20,7 @@ export function MembersScreen() {
     <ListPage
       title="Mitglieder" data={members} keyOf={member => String(member.konto)} empty={<Empty icon="members" text="Niemand gefunden." />}
       top={<View style={styles.search}><Field label="Mitglieder suchen" value={search} onChangeText={setSearch} autoCorrect={false} /></View>}
-      renderItem={({ item }) => <Row title={item.name} subtitle={item.ort} leading={<Avatar name={item.name} />} href={`/members/${item.konto}` as Href} />}
+      renderItem={({ item }) => <Row title={item.name} subtitle={item.bot ? 'Automatisches Konto' : item.ort} titleMark={!!item.bot && <BotBadge />} leading={<Avatar name={item.name} />} href={`/members/${item.konto}` as Href} />}
     />
   )
 }
