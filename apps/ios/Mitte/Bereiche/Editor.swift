@@ -27,19 +27,36 @@ struct SchreibKnopf: View {
     }
 }
 
+struct Entwurfswarnung: View {
+    @ObservedObject var ablage: Entwurfsablage
+    var body: some View {
+        if let meldung = ablage.meldung {
+            Label(meldung, systemImage: "exclamationmark.triangle")
+                .font(.footnote).foregroundStyle(Color.akzent)
+        }
+    }
+}
+
 enum Beitragsart: String {
+    case vorstellung = "Vorstellung teilen"
     case frage = "Neue Frage"
     case umfrage = "Neue Umfrage"
     case kommentar = "Kommentar"
     case antwort = "Antwort"
     case nachricht = "Nachricht"
 
+    func schluessel(id: String = "", nummer: Int? = nil, an: [String] = []) -> String {
+        // Ein Gruppenchat behält seinen Entwurf auch bei wechselnder Reihenfolge.
+        let gruppe = an.sorted().map { $0.urlTeil }.joined(separator: ",")
+        return [rawValue, id, String(nummer ?? 0), gruppe].joined(separator: "/")
+    }
+
     // Eine alleinstehende Umfrage braucht wie im Web nur ihren Fragetext.
     // Der Dienst erwartet bei Nachrichten, Kommentaren und Antworten immer Inhalt.
     func inhalt(text: String, anhaenge: [Anhang], umfragetitel: String?) -> String {
         let teile = [text.getrimmt] + anhaenge.map(\.verweis)
         let wert = teile.filter { !$0.isEmpty }.joined(separator: "\n\n")
-        if wert.isEmpty && self != .frage && self != .umfrage { return umfragetitel?.getrimmt ?? "" }
+        if wert.isEmpty && self != .frage && self != .umfrage && self != .vorstellung { return umfragetitel?.getrimmt ?? "" }
         return wert
     }
 }
@@ -63,6 +80,10 @@ struct BeitragEditor: View {
     @State private var umfrage = UmfrageEntwurf()
     @State private var vorschau = false
     @State private var neuerStand: JSON?
+    private enum Feld { case titel, text }
+    @FocusState private var fokus: Feld?
+    @State private var bereit = false
+    @State private var anhangFehlt = false
     @State private var erfolg = false
     @State private var dateiLaedt = false
     @Environment(\.verticalSizeClass) private var hoehe
@@ -71,17 +92,18 @@ struct BeitragEditor: View {
     @State private var projekte: [JSON] = []
     @State private var projektFehler: String?
 
-    private var neu: Bool { art == .frage || art == .umfrage }
+    private var neu: Bool { art == .frage || art == .umfrage || art == .vorstellung }
     private var schluessel: String {
-        [art.rawValue, eintrag.id, String(nummer ?? 0), an.sorted().joined(separator: "\u{0}")].joined(separator: "/")
+        art.schluessel(id: eintrag.id, nummer: nummer, an: an)
     }
-    private var fragebogen: Bool { art == .umfrage || umfrage.aktiv }
+    private var fragebogen: Bool { art == .umfrage || (art != .vorstellung && umfrage.aktiv) }
     private var inhalt: String {
         art.inhalt(text: text, anhaenge: anhaenge, umfragetitel: fragebogen ? umfrage.titel : nil)
     }
     private var gueltig: Bool {
         let wert = inhalt
-        guard !auftrag.aktiv && !dateiLaedt && wert.utf16.count <= 100_000 else { return false }
+        guard bereit, !erfolg, !auftrag.aktiv, !dateiLaedt, !anhangFehlt, wert.utf16.count <= 100_000 else { return false }
+        if art == .vorstellung && text.getrimmt.isEmpty { return false }
         if wert.isEmpty && !(neu && fragebogen) { return false }
         if neu && !(1...160).contains(titel.getrimmt.utf16.count) { return false }
         if art == .nachricht && auswahl.isEmpty { return false }
@@ -93,12 +115,17 @@ struct BeitragEditor: View {
             Form {
                 empfang
                 Section {
-                    if neu { TextField("Titel", text: $titel, axis: .vertical).font(.headline) }
+                    if neu {
+                        TextField("Titel", text: $titel)
+                            .font(.headline).focused($fokus, equals: .titel)
+                            .submitLabel(.next).onSubmit { fokus = .text }
+                    }
                     if vorschau {
                         BeitragText(text: text)
                     } else {
                         TextField("Text schreiben …", text: $text, axis: .vertical)
                             .lineLimit((hoehe == .compact ? 2 : 5)...16)
+                            .focused($fokus, equals: .text)
                             .accessibilityIdentifier("beitragstext")
                     }
                     werkzeuge
@@ -112,11 +139,23 @@ struct BeitragEditor: View {
                         }
                     }
                     if dateiLaedt { ProgressView("Datei wird gelesen") }
+                    if anhangFehlt {
+                        Text("Anhänge wurden beim Neustart entfernt. Füge sie erneut hinzu oder bestätige den Versand ohne Anhänge.")
+                        Button("Ohne die bisherigen Anhänge fortfahren") {
+                            anhangFehlt = false
+                            modell.entwuerfe[schluessel + "/anhaenge"] = nil
+                        }
+                    }
                 } footer: {
-                    Text("Markdown wird unterstützt. Pro Anhang bis 10 MB, für Markdown bis 1 MB, zusammen bis 25 MB.")
+                    Entwurfswarnung(ablage: modell.entwuerfe)
+                    if !anhaenge.isEmpty {
+                        Text("Anhänge bleiben bis zum Neustart in der App. Pro Datei bis 10 MB, für Markdown bis 1 MB, zusammen bis 25 MB.")
+                    }
                 }
-                if neu { projektBezug }
-                UmfrageFelder(entwurf: $umfrage, mitTitel: !neu, immer: art == .umfrage)
+                if neu && art != .vorstellung { projektBezug }
+                if art != .vorstellung {
+                    UmfrageFelder(entwurf: $umfrage, mitTitel: !neu, immer: art == .umfrage)
+                }
                 if let neuerStand {
                     Section("Zwischenzeitlich geändert") {
                         Text(neuerStand.titel).font(.headline)
@@ -125,7 +164,8 @@ struct BeitragEditor: View {
                     }
                 }
             }
-            .disabled(auftrag.aktiv)
+            .scrollDismissesKeyboard(.interactively)
+            .disabled(auftrag.aktiv || erfolg)
             .navigationTitle(art.rawValue)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -140,33 +180,28 @@ struct BeitragEditor: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Senden") { Task { await senden() } }
+                        .keyboardShortcut(.return, modifiers: .command)
                         .disabled(!gueltig)
                         .accessibilityIdentifier("beitrag-senden")
                 }
             }
-            .task {
-                anhaenge = modell.anhaenge[schluessel] ?? []
-                text = modell.entwuerfe[schluessel] ?? ""
-                titel = modell.entwuerfe[schluessel + "/titel"] ?? ""
-                if neu {
-                    projekt = modell.entwuerfe[schluessel + "/projekt"] ?? ""
-                }
-                if an.isEmpty, let gruppen = modell.entwuerfe[schluessel + "/an"] {
-                    auswahl = gruppen.split(separator: "\u{0}").map(String.init)
-                } else { auswahl = an }
-                if let alt = UmfrageEntwurf.aus(modell.entwuerfe[schluessel + "/umfrage"]) { umfrage = alt }
-            }
+            .onAppear { wiederherstellen() }
+            .onDisappear { modell.entwuerfe.sichern() }
             .confirmationDialog("Anhänge entfernen?", isPresented: $anhaengeVerwerfen, titleVisibility: .visible) {
                 Button("Mit Anhängen behalten") { schliessen() }
                 Button("Ohne Anhänge schließen", role: .destructive) {
                     modell.anhaenge[schluessel] = nil
+                    modell.entwuerfe[schluessel + "/anhaenge"] = nil
                     schliessen()
                 }
-            } message: { Text("Dein Text bleibt in dieser Sitzung als Entwurf erhalten.") }
+            } message: { Text("Dein Text bleibt als Entwurf erhalten. Anhänge sind nur bis zum nächsten App-Start verfügbar.") }
             .onChange(of: anhaenge.map(\.id)) {
-                if !erfolg && modell.phase == .bereit { modell.anhaenge[schluessel] = anhaenge }
+                guard !erfolg, modell.phase == .bereit else { return }
+                modell.anhaenge[schluessel] = anhaenge.isEmpty ? nil : anhaenge
+                modell.entwuerfe[schluessel + "/anhaenge"] = anhaenge.isEmpty ? nil : "1"
+                if !anhaenge.isEmpty { anhangFehlt = false }
             }
-            .task { if neu { await projekteLaden() } }
+            .task { if neu && art != .vorstellung { await projekteLaden() } }
             .onChange(of: auswahl) { _, wert in
                 if an.isEmpty && !erfolg { modell.entwuerfe[schluessel + "/an"] = wert.joined(separator: "\u{0}") }
             }
@@ -176,7 +211,9 @@ struct BeitragEditor: View {
             .onChange(of: umfrage) { _, wert in
                 if !erfolg { modell.entwuerfe[schluessel + "/umfrage"] = wert.gesichert }
             }
-            .onChange(of: text) { _, wert in if !erfolg { modell.entwuerfe[schluessel] = wert } }
+            .onChange(of: text) { _, wert in
+                if !erfolg { modell.entwuerfe[schluessel] = wert.isEmpty ? nil : wert }
+            }
             .onChange(of: titel) { _, wert in if !erfolg { modell.entwuerfe[schluessel + "/titel"] = wert } }
             .interactiveDismissDisabled(auftrag.aktiv || !anhaenge.isEmpty)
             .sheet(isPresented: $personWaehlen) {
@@ -190,6 +227,22 @@ struct BeitragEditor: View {
             .task(id: foto) { await fotoLaden() }
             .meldeFehler(auftrag)
         }
+    }
+
+    private func wiederherstellen() {
+        guard !bereit else { return }
+        anhaenge = modell.anhaenge[schluessel] ?? []
+        anhangFehlt = anhaenge.isEmpty && modell.entwuerfe[schluessel + "/anhaenge"] != nil
+        text = modell.entwuerfe[schluessel] ?? ""
+        let vorschlag = art == .vorstellung ? "Hallo, ich bin " + modell.ich.name : ""
+        titel = modell.entwuerfe[schluessel + "/titel"] ?? vorschlag
+        if neu && art != .vorstellung { projekt = modell.entwuerfe[schluessel + "/projekt"] ?? "" }
+        if an.isEmpty, let gruppen = modell.entwuerfe[schluessel + "/an"] {
+            auswahl = gruppen.split(separator: "\u{0}").map(String.init)
+        } else { auswahl = an }
+        if let alt = UmfrageEntwurf.aus(modell.entwuerfe[schluessel + "/umfrage"]) { umfrage = alt }
+        bereit = true
+        if art != .nachricht || !auswahl.isEmpty { fokus = neu && titel.isEmpty ? .titel : .text }
     }
 
     @ViewBuilder private var projektBezug: some View {
@@ -223,6 +276,11 @@ struct BeitragEditor: View {
                 } else { Text("An " + an.joined(separator: ", ")) }
             } footer: {
                 Text("Nur die Beteiligten sehen die Nachricht. Sie können eine E-Mail mit Textvorschau erhalten. Bitte keine vertraulichen Inhalte senden.")
+            }
+        } else if art == .vorstellung {
+            Section {
+                Label("Alle Mitglieder sehen deine Vorstellung.", systemImage: "person.2")
+                    .font(.subheadline).foregroundStyle(.secondary)
             }
         } else {
             Section {
@@ -302,8 +360,9 @@ struct BeitragEditor: View {
         if !anhaenge.isEmpty { paket["bilder"] = .array(anhaenge.map(\.bild)) }
         if fragebogen { paket["umfrage"] = umfrage.daten(mitTitel: !neu) }
         switch art {
-        case .frage, .umfrage:
+        case .frage, .umfrage, .vorstellung:
             pfad = "discussions"
+            if art == .vorstellung { paket["vorstellung"] = true }
             paket["titel"] = .string(titel.getrimmt)
             if !projekt.isEmpty { paket["projekt"] = .string(projekt) }
         case .antwort:
@@ -325,6 +384,8 @@ struct BeitragEditor: View {
             modell.entwuerfe[schluessel + "/projekt"] = nil
             modell.entwuerfe[schluessel + "/an"] = nil
             modell.entwuerfe[schluessel + "/umfrage"] = nil
+            modell.entwuerfe[schluessel + "/anhaenge"] = nil
+            modell.entwuerfe.sichern()
             schliessen()
             if neu { modell.zeige(Ziel(.diskussionen, daten.id)) }
             if art == .nachricht && an.isEmpty { modell.zeige(Ziel(.nachrichten, daten.id)) }

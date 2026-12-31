@@ -9,6 +9,7 @@ enum MobilAPI {
     }
     private static let routen = [
         "GET app-config/ios": Regel(sitzung: false, daten: false, schluessel: false),
+        "GET applications": Regel(sitzung: true, daten: false, schluessel: false),
         "GET auth/devices": Regel(sitzung: true, daten: false, schluessel: false),
         "GET calls": Regel(sitzung: true, daten: false, schluessel: false),
         "GET calls/{id}": Regel(sitzung: true, daten: false, schluessel: false),
@@ -19,6 +20,7 @@ enum MobilAPI {
         "GET events": Regel(sitzung: true, daten: false, schluessel: false),
         "GET events/{id}": Regel(sitzung: true, daten: false, schluessel: false),
         "GET events/{id}/calendar": Regel(sitzung: true, daten: false, schluessel: false),
+        "GET events/{id}/recordings": Regel(sitzung: true, daten: false, schluessel: false),
         "GET home": Regel(sitzung: true, daten: false, schluessel: false),
         "GET me": Regel(sitzung: true, daten: false, schluessel: false),
         "GET media/{id}": Regel(sitzung: true, daten: false, schluessel: false),
@@ -28,6 +30,7 @@ enum MobilAPI {
         "GET polls/{id}": Regel(sitzung: true, daten: false, schluessel: false),
         "GET projects": Regel(sitzung: true, daten: false, schluessel: false),
         "GET search": Regel(sitzung: true, daten: false, schluessel: false),
+        "GET sync": Regel(sitzung: true, daten: false, schluessel: false),
         "GET tasks": Regel(sitzung: true, daten: false, schluessel: false),
         "GET tasks/{id}": Regel(sitzung: true, daten: false, schluessel: false),
         "GET teams": Regel(sitzung: true, daten: false, schluessel: false),
@@ -44,12 +47,14 @@ enum MobilAPI {
         "POST messages": Regel(sitzung: true, daten: true, schluessel: true),
         "POST tasks": Regel(sitzung: true, daten: true, schluessel: true),
         "POST tasks/{id}/comments": Regel(sitzung: true, daten: true, schluessel: true),
+        "PUT applications": Regel(sitzung: true, daten: true, schluessel: false),
         "PUT discussions/{id}/preferences": Regel(sitzung: true, daten: true, schluessel: true),
         "PUT discussions/{id}/vote": Regel(sitzung: true, daten: true, schluessel: true),
         "PUT events/{id}": Regel(sitzung: true, daten: true, schluessel: false),
         "PUT home/read": Regel(sitzung: true, daten: true, schluessel: false),
         "PUT messages/{id}/read": Regel(sitzung: true, daten: true, schluessel: true),
         "PUT polls/{id}": Regel(sitzung: true, daten: true, schluessel: false),
+        "PUT push": Regel(sitzung: true, daten: true, schluessel: false),
         "PUT tasks/{id}": Regel(sitzung: true, daten: true, schluessel: true),
         "PUT tasks/{id}/status": Regel(sitzung: true, daten: true, schluessel: true),
     ]

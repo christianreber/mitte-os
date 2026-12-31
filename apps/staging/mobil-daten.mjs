@@ -1,5 +1,7 @@
+import {marken} from './mobil-abgleich.mjs'
 import {z} from 'zod'
 import {einlass} from '../api/konferenz.mjs'
+import {einladung} from '../api/einladung.mjs'
 import {mediumSenden} from '../api/medien.mjs'
 import {kalender} from '../api/termine.mjs'
 import {bildLesen,persoenlichSpeichern,sitzungPruefen,umfrageErgebnis} from './daten.mjs'
@@ -22,12 +24,36 @@ async function termineVerarbeiten(umgebung,id,teil) {
   pruefe(termine,404)
   if (method==='GET') {
     if (!id) {
-      const liste=await termine.liste(profil.id)
+      const ansicht=url.searchParams.get('ansicht')
+      pruefe([null,'naechste','aufnahmen','vergangen'].includes(ansicht) && url.searchParams.getAll('ansicht').length<=1)
+      let liste=await termine.liste(profil.id)
       const zeit=t=>t.zeit??t.zeiten[0]
-      return json(seite(url.searchParams,liste.sort((a,b)=>zeit(a)-zeit(b) || a.id.localeCompare(b.id)),termin))
+      const jetzt=Date.now()
+      const vorbei=t=>t.abgesagt || (t.zeit??Math.max(...t.zeiten))+t.dauer*60000<=jetzt
+      if (ansicht==='aufnahmen') {
+        pruefe(aufzeichnung,404)
+        liste=await aufzeichnung.abspielbareTermine(liste,profil.id)
+      } else if (ansicht) liste=liste.filter(t=>!!vorbei(t)===(ansicht==='vergangen'))
+      const richtung=ansicht==='vergangen' || ansicht==='aufnahmen'?-1:1
+      return json(seite(url.searchParams,liste.sort((a,b)=>richtung*(zeit(a)-zeit(b)) || a.id.localeCompare(b.id)),termin))
     }
     const t=await termine.holen(id,profil.id)
     if (!teil) return json(termin(t))
+    if (teil==='recordings') {
+      pruefe(aufzeichnung,404)
+      const parameter=url.searchParams
+      if (!parameter.size) {
+        const {aktiv,aufnahmen}=await aufzeichnung.zeigen(t,profil.id,false)
+        return json({aktiv,aufnahmen})
+      }
+      pruefe(parameter.size===1 && parameter.has('aufnahme'))
+      const aufnahme=z.uuid().parse(parameter.get('aufnahme'))
+      // Bei einem fehlenden oder ungültigen Bereich niemals auf die gesamte
+      // Datei zurückfallen. Jeder Abschnitt durchläuft die Web-Prüfungen.
+      const bereich=/^bytes=(\d{1,15})-(\d{1,15})$/.exec(umgebung.headers.range??'')
+      pruefe(bereich && +bereich[2]>=+bereich[1] && +bereich[2]-bereich[1]<2*1024*1024)
+      return aufzeichnung.senden(t,profil,aufnahme,umgebung.req,res)
+    }
     pruefe(teil==='calendar',404)
     pruefe(t.zeit,409)
     res.setHeader('Content-Disposition','attachment; filename="mitte.ics"')
@@ -95,11 +121,44 @@ export async function mobilDaten(umgebung) {
   const [,route,id,teil]=weg
   online.melden(profil.id)
   if (route==='me' && !id && method==='GET') {
-    const aktionen=['tasks','discussions','messages','polls']
+    const aktionen=['tasks','discussions','messages','polls','introductions']
+    if (umgebung.bewerbung && profil.verwaltung) aktionen.push('applications')
+    if (umgebung.aufzeichnung) aktionen.push('recordings')
     if (termine) aktionen.push('events')
     if (direkt) aktionen.push('calls')
     if (konferenz) aktionen.push('video')
-    return json({id:profil.id,name:profil.name,verwaltung:profil.verwaltung,aktionen})
+    const stand=(await marken(pool,[profil.id],umgebung.live,umgebung.bewerbung)).get(profil.id)
+    const [bilddaten,start]=await Promise.all([
+      pool.query("SELECT inhalt->>'foto' AS foto FROM mitte.eintrag WHERE bereich='profil' AND autor=$1",[profil.id]),
+      umgebung.url.searchParams.get('start')==='1'?lesenStand(umgebung,'home'):undefined
+    ])
+    const bild=bilddaten.rows[0]
+    return json({id:profil.id,name:profil.name,verwaltung:profil.verwaltung,aktionen,stand,start,push:!!umgebung.push,
+      foto:/^[a-f0-9]{16}$/.test(bild?.foto)?bild.foto:undefined})
+  }
+  if (route==='applications') {
+    const {bewerbung,links,url:{searchParams:p}}=umgebung
+    pruefe(!id && bewerbung,404)
+    if (method==='PUT') {
+      pruefe(!p.size)
+      return json(await bewerbung.mobilSchreiben(profil,await eingabe(umgebung,32768)))
+    }
+    pruefe(method==='GET',405)
+    if (p.has('count')) {
+      pruefe(p.size===1 && p.get('count')==='1')
+      return json(await bewerbung.mobilLesen(profil,'anzahl'))
+    }
+    if (p.has('id')) {
+      pruefe(p.size===1 && /^[1-9]\d{0,9}$/.test(p.get('id')))
+      const b=await bewerbung.mobilLesen(profil,p.get('id'))
+      if (b.zustand==='zugesagt' && !b.eingeladen) {
+        const {titel,text}=einladung(links,profil.name)
+        b.vorschau={titel,text}
+      }
+      return json(b)
+    }
+    for (const key of p.keys()) pruefe(['cursor','limit'].includes(key) && p.getAll(key).length===1)
+    return json(seite(p,await bewerbung.mobilLesen(profil,null)))
   }
   if (route==='media') {
     pruefe(method==='GET' && !teil && /^[a-f0-9]{16}$/.test(id),404)

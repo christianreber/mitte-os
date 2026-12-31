@@ -64,9 +64,61 @@
     "/me": {
       "get": {
         "operationId": "getMe",
-        "parameters": [{"$ref":"#/components/parameters/Build"}],
+        "parameters": [{"$ref":"#/components/parameters/Build"},{"in":"query","name":"start","schema":{"type":"string","enum":["1"]}}],
         "responses": {
           "200": {"description":"Erfolgreich","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Konto"}}}},
+          "default": {"$ref":"#/components/responses/Fehler"}
+        }
+      }
+    },
+    "/sync": {
+      "get": {
+        "operationId": "getSync",
+        "parameters": [{"$ref":"#/components/parameters/Build"},{"name":"stand","in":"query","schema":{"type":"string","format":"uuid"}}],
+        "responses": {
+          "200": {"description":"Aktueller Stand für diese Sitzung und Verfügbarkeit von Push","content":{"application/json":{"schema":{"type":"object","properties":{"stand":{"type":"string","format":"uuid"},"push":{"type":"boolean"}},"required":["stand","push"]}}}},
+          "default": {"$ref":"#/components/responses/Fehler"}
+        }
+      }
+    },
+    "/push": {
+      "put": {
+        "operationId": "putPush",
+        "parameters": [{"$ref":"#/components/parameters/Build"}],
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"oneOf":[
+          {"type":"object","properties":{"active":{"const":true},"token":{"type":"string","pattern":"^[a-f0-9]{32,256}$"}},"required":["active","token"],"additionalProperties":false},
+          {"type":"object","properties":{"active":{"const":false}},"required":["active"],"additionalProperties":false}
+        ]}}}},
+        "responses": {"204":{"description":"Einstellung für das aktuelle Gerät übernommen"},"default":{"$ref":"#/components/responses/Fehler"}}
+      }
+    },
+    "/applications": {
+      "get": {
+        "operationId": "getApplications",
+        "description": "Nur Verwaltung. Entweder offene Anzahl, Detail mit Verlauf und eventueller Einladungsvorschau oder Liste ohne E-Mail-Adressen. Offene Bewerbungen stehen zuerst.",
+        "parameters": [
+          {"$ref":"#/components/parameters/Build"},
+          {"name":"id","in":"query","schema":{"type":"integer","minimum":1,"maximum":2147483647}},
+          {"name":"count","in":"query","schema":{"const":"1"}},
+          {"name":"cursor","in":"query","schema":{"type":"string"}},
+          {"name":"limit","in":"query","schema":{"type":"integer","minimum":1,"maximum":100}}
+        ],
+        "responses": {
+          "200": {"description":"Erfolgreich","content":{"application/json":{"schema":{"oneOf":[
+            {"type":"object","properties":{"offen":{"type":"integer","minimum":0}},"required":["offen"]},
+            {"type":"object","properties":{"eintraege":{"type":"array","items":{"$ref":"#/components/schemas/Bewerbung"}},"cursor":{"type":"string"}},"required":["eintraege"]},
+            {"$ref":"#/components/schemas/Bewerbungsdetail"}
+          ]}}}},
+          "default": {"$ref":"#/components/responses/Fehler"}
+        }
+      },
+      "put": {
+        "operationId": "putApplications",
+        "description": "Nur Verwaltung. Der geprüfte Verlauf ist erforderlich. Nur einladung versendet eine E-Mail an die zuvor angezeigte Adresse und schließt die Entscheidung ab.",
+        "parameters": [{"$ref":"#/components/parameters/Build"}],
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Bewerbungsaktion"}}}},
+        "responses": {
+          "200": {"description":"Bestätigte Änderung","content":{"application/json":{"schema":{"type":"object","properties":{"id":{"type":"integer"}},"required":["id"]}}}},
           "default": {"$ref":"#/components/responses/Fehler"}
         }
       }
@@ -128,7 +180,7 @@
     "/discussions": {
       "get": {
         "operationId": "getDiscussions",
-        "parameters": [{"$ref":"#/components/parameters/Build"},{"name":"cursor","in":"query","required":false,"schema":{"type":"string"}},{"name":"limit","in":"query","required":false,"schema":{"type":"integer","minimum":1,"maximum":100}},{"name":"gemerkt","in":"query","required":false,"schema":{"type":"string","enum":["0","1"]}},{"name":"abgeschlossen","in":"query","required":false,"schema":{"type":"string","enum":["0","1"]}}],
+        "parameters": [{"$ref":"#/components/parameters/Build"},{"name":"cursor","in":"query","required":false,"schema":{"type":"string"}},{"name":"limit","in":"query","required":false,"schema":{"type":"integer","minimum":1,"maximum":100}},{"name":"gemerkt","in":"query","required":false,"schema":{"type":"string","enum":["0","1"]}},{"name":"abgeschlossen","in":"query","required":false,"schema":{"type":"string","enum":["0","1"]}},{"name":"vorstellung","in":"query","schema":{"type":"string","enum":["0","1"]}}],
         "responses": {
           "200": {
             "description": "Erfolgreich",
@@ -341,7 +393,7 @@
     "/events": {
       "get": {
         "operationId": "getEvents",
-        "parameters": [{"$ref":"#/components/parameters/Build"},{"name":"cursor","in":"query","required":false,"schema":{"type":"string"}},{"name":"limit","in":"query","required":false,"schema":{"type":"integer","minimum":1,"maximum":100}}],
+        "parameters": [{"$ref":"#/components/parameters/Build"},{"name":"cursor","in":"query","required":false,"schema":{"type":"string"}},{"name":"limit","in":"query","required":false,"schema":{"type":"integer","minimum":1,"maximum":100}},{"name":"ansicht","in":"query","schema":{"type":"string","enum":["naechste","aufnahmen","vergangen"]}}],
         "responses": {
           "200": {
             "description": "Erfolgreich",
@@ -476,6 +528,24 @@
         "parameters": [{"name":"id","in":"path","required":true,"schema":{"type":"string","pattern":"^[a-f0-9]{16}$"}},{"$ref":"#/components/parameters/Build"}],
         "responses": {
           "200": {"description":"Erfolgreich","content":{"application/octet-stream":{"schema":{"type":"string"}}}},
+          "default": {"$ref":"#/components/responses/Fehler"}
+        }
+      }
+    },
+    "/events/{id}/recordings": {
+      "get": {
+        "operationId": "getEventsIdRecordings",
+        "description": "Mit aufnahme und begrenztem Range-Header einen MP4-Abschnitt von höchstens 2 MiB laden. Ohne Parameter die sichtbaren Aufnahmen abrufen.",
+        "parameters": [
+          {"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},
+          {"$ref":"#/components/parameters/Build"},
+          {"name":"aufnahme","in":"query","schema":{"type":"string","format":"uuid"}},
+          {"name":"Range","in":"header","schema":{"type":"string","pattern":"^bytes=[0-9]+-[0-9]+$"}}
+        ],
+        "responses": {
+          "200": {"description":"Aufzeichnungen des Termins","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Aufzeichnungen"}}}},
+          "206": {"description":"Abschnitt der gewählten Aufzeichnung","content":{"video/mp4":{"schema":{"type":"string","format":"binary"}}}},
+          "416": {"description":"Ungültiger Bereich"},
           "default": {"$ref":"#/components/responses/Fehler"}
         }
       }
@@ -687,13 +757,64 @@
         },
         "required": ["devices"]
       },
+      "Bewerbung": {
+        "type":"object",
+        "properties":{
+          "id":{"type":"integer","minimum":1},
+          "name":{"type":"string"},
+          "eingang":{"type":"string","format":"date"},
+          "zustand":{"enum":["eingegangen","pruefung","rueckfrage","zugesagt","abgesagt"]},
+          "eingeladen":{"type":"boolean"},
+          "beigetreten":{"type":"boolean"}
+        },
+        "required":["id","name","eingang","zustand","eingeladen","beigetreten"]
+      },
+      "Bewerbungsdetail": {
+        "allOf":[{"$ref":"#/components/schemas/Bewerbung"},{
+          "type":"object",
+          "properties":{
+            "mail":{"type":"string","format":"email"},
+            "inhalt":{"type":"string"},
+            "stand":{"type":"integer","minimum":1},
+            "verlauf":{"type":"array","items":{"type":"object","properties":{"zeit":{"type":"integer","format":"int64"},"person":{"type":"string"},"aktion":{"type":"string"},"notiz":{"type":"string"}},"required":["zeit","person","aktion","notiz"]}},
+            "vorschau":{"type":"object","properties":{"titel":{"type":"string"},"text":{"type":"string"}},"required":["titel","text"]}
+          },
+          "required":["mail","inhalt","stand","verlauf"]
+        }]
+      },
+      "Bewerbungsaktion": {
+        "type":"object",
+        "properties":{"id":{"type":"integer","minimum":1,"maximum":2147483647},"stand":{"type":"integer","minimum":1}},
+        "required":["id","stand","aktion"],
+        "oneOf":[
+          {"properties":{"aktion":{"enum":["pruefung","oeffnen"]}}},
+          {"properties":{"aktion":{"const":"zusage"},"notiz":{"type":"string","maxLength":5000}}},
+          {"properties":{"aktion":{"const":"einladung"},"mail":{"type":"string","format":"email"}},"required":["mail"]}
+        ],
+        "unevaluatedProperties":false
+      },
+      "Aufzeichnungen": {
+        "type":"object",
+        "properties":{
+          "aktiv":{"oneOf":[{"type":"null"},{"type":"object","properties":{"id":{"type":"string","format":"uuid"},"status":{"type":"string"},"eigene":{"type":"boolean"}},"required":["id","status","eigene"]}]},
+          "aufnahmen":{"type":"array","items":{"type":"object","properties":{
+            "id":{"type":"string","format":"uuid"},"status":{"type":"string"},"beginn":{"type":"integer","format":"int64"},
+            "dauer":{"type":["integer","null"]},"groesse":{"type":"integer"},"abspielbar":{"type":"boolean"},"loeschbar":{"type":"boolean"}
+          },"required":["id","status","beginn","loeschbar"]}}
+        },
+        "required":["aktiv","aufnahmen"]
+      },
       "Konto": {
         "type": "object",
         "properties": {
           "id": {"type":"integer"},
           "name": {"type":"string"},
           "verwaltung": {"type":"boolean"},
-          "aktionen": {"type":"array","items":{"type":"string"}}
+          "start": {"$ref":"#/components/schemas/Start"},
+          "stand": {"type":"string","format":"uuid"},
+          "push": {"type":"boolean"},
+          "foto": {"type":"string","pattern":"^[a-f0-9]{16}$"},
+          "aktionen": {"type":"array","items":{"type":"string"},"description":"Verfügbare Funktionen einschließlich introductions, recordings und applications, letztere nur für die Verwaltung."}
         },
         "required": ["id","name","verwaltung","aktionen"],
         "example": {"id":1,"name":"Kim Beispiel","verwaltung":false,"aktionen":["tasks"]}
@@ -904,6 +1025,8 @@
       "Frage": {
         "type": "object",
         "properties": {
+          "vorstellung": {"type":"boolean"},
+          "foto": {"type":"string","pattern":"^[a-f0-9]{16}$","description":"Optionales Profilfoto zur Vorstellung."},
           "id": {"type":"string","format":"uuid"},
           "fassung": {"type":"integer"},
           "titel": {"type":"string"},
@@ -961,6 +1084,7 @@
       "NeueFrage": {
         "type": "object",
         "properties": {
+          "vorstellung": {"const":true,"description":"Vorstellungen benötigen Text und haben weder Projekt noch Umfrage."},
           "titel": {"type":"string"},
           "inhalt": {"type":"string"},
           "projekt": {"type":"string"},

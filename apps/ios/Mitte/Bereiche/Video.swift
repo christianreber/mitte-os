@@ -103,7 +103,9 @@ struct VideoRaum: View {
     @EnvironmentObject private var modell: MitteModell
     @Environment(\.dismiss) private var schliessen
     @Environment(\.scenePhase) private var szene
+    @Environment(\.accessibilityReduceMotion) private var bewegungReduziert
     @StateObject private var raum = Room()
+    @State private var fokus: ObjectIdentifier?
     @State private var verbunden = false
     @State private var klingelt = false
     @State private var beendet = false
@@ -119,9 +121,6 @@ struct VideoRaum: View {
                 ScrollView {
                     VStack(spacing: 14) {
                         Text(titel).font(.title2.bold()).multilineTextAlignment(.center)
-                        if raum.isRecording {
-                            Label("Aufzeichnung läuft", systemImage: "record.circle.fill").foregroundStyle(.red)
-                        }
                         if let fehler {
                             Text(fehler).multilineTextAlignment(.center)
                         } else if verbunden {
@@ -138,6 +137,13 @@ struct VideoRaum: View {
             }
             .padding(quer ? 10 : 16)
             .frame(width: geo.size.width, height: geo.size.height)
+        }
+        .safeAreaInset(edge: .top) {
+            if raum.isRecording {
+                Label("Aufzeichnung läuft", systemImage: "record.circle.fill")
+                    .foregroundStyle(.red).font(.subheadline.weight(.medium))
+                    .padding(.vertical, 6)
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.papier.ignoresSafeArea())
@@ -175,16 +181,36 @@ struct VideoRaum: View {
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
 
-    private func personen(quer: Bool, hoehe: CGFloat) -> some View {
+    @ViewBuilder private func personen(quer: Bool, hoehe: CGFloat) -> some View {
         let gaeste = raum.remoteParticipants.values.sorted { ($0.name ?? "") < ($1.name ?? "") }
         let breite: CGFloat = gaeste.count > 1 ? 145 : (quer ? 192 : 240)
         let bildhoehe: CGFloat = quer ? max(145, min(360, hoehe - 80)) : 260
-        return LazyVGrid(columns: [GridItem(.adaptive(minimum: breite))], spacing: 12) {
-            ForEach(gaeste, id: \.identity) { gast in
-                Videobild(person: gast, hoehe: bildhoehe)
+        if let fokus, let gast = gaeste.first(where: { ObjectIdentifier($0) == fokus }) {
+            bild(gast, hoehe: max(145, hoehe - (quer ? 90 : 160)), gross: true)
+        } else {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: breite))], spacing: 12) {
+                ForEach(gaeste, id: \.identity) { gast in
+                    bild(gast, hoehe: bildhoehe, gross: false)
+                }
+                Videobild(person: raum.localParticipant, eigen: true, hoehe: quer ? bildhoehe : 170)
             }
-            Videobild(person: raum.localParticipant, eigen: true, hoehe: quer ? bildhoehe : 170)
         }
+    }
+
+    private func bild(_ gast: Participant, hoehe: CGFloat, gross: Bool) -> some View {
+        Button {
+            withAnimation(bewegungReduziert ? nil : .snappy(duration: 0.25)) {
+                fokus = gross ? nil : ObjectIdentifier(gast)
+            }
+        } label: {
+            Videobild(person: gast, hoehe: hoehe)
+                .overlay(alignment: .topTrailing) {
+                    Image(systemName: gross ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
+                        .foregroundStyle(.white).padding(10).background(.black.opacity(0.55), in: Circle()).padding(8)
+                }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(gross ? "Alle Teilnehmenden anzeigen" : "Bild von \(gast.name ?? "Mitglied") vergrößern")
     }
 
     private func verbinden() async {
@@ -205,9 +231,11 @@ struct VideoRaum: View {
     }
 
     private func anrufPruefen() async {
+        var ausfaelle = 0
         while !Task.isCancelled && !beendet {
             do {
                 let ruf = try await modell.laden(pfad)
+                ausfaelle = 0
                 if ruf["status"] == "beendet" {
                     fehler = ruf["grund"] == "abgelehnt" ? "Der Anruf wurde abgelehnt." : "Der Anruf ist beendet."
                     auflegen()
@@ -215,10 +243,17 @@ struct VideoRaum: View {
                 }
                 klingelt = ruf["status"] == "klingelt"
             } catch {
-                if !Task.isCancelled {
-                    fehler = "Der Anruf ist nicht mehr erreichbar."
-                    auflegen()
+                guard !Task.isCancelled, !beendet else { return }
+                let status = (error as? DienstFehler)?.status ?? 0
+                // Ein Netzwechsel beim Aufklappen soll einen laufenden Anruf
+                // nicht beenden. Entzogene Rechte gelten weiterhin sofort.
+                if ausfaelle < 2 && (error is URLError || status >= 500) {
+                    ausfaelle += 1
+                    do { try await Task.sleep(for: .seconds(2)) } catch { return }
+                    continue
                 }
+                fehler = "Der Anruf ist nicht mehr erreichbar."
+                auflegen()
                 return
             }
             do { try await Task.sleep(for: .seconds(klingelt ? 2 : 15)) } catch { return }

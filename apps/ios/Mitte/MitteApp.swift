@@ -3,6 +3,7 @@ import SwiftUI
 
 @main
 struct MitteApp: App {
+    @UIApplicationDelegateAdaptor(PushEmpfang.self) private var empfang
     @StateObject private var modell = MitteApp.startmodell()
 
     private static func startmodell() -> MitteModell {
@@ -22,9 +23,10 @@ struct MitteApp: App {
             .accessibilityHidden(szene != .active || rueckkehr.verdeckt)
             .allowsHitTesting(!rueckkehr.verdeckt)
             .environmentObject(modell)
+            .environmentObject(empfang)
             .preferredColorScheme(.light)
             .tint(.akzent)
-            .task { await modell.vorbereiten() }
+            .task { empfang.verbinden(modell); await modell.vorbereiten() }
             .onOpenURL { modell.oeffnen($0) }
             .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { aktivitaet in
                 if let url = aktivitaet.webpageURL { modell.oeffnen(url) }
@@ -33,6 +35,7 @@ struct MitteApp: App {
             .onChange(of: modell.phase) { _, neu in
                 // Die Anmeldung kann auch hinter einem Systemdialog fertig werden.
                 if neu == .bereit && szene != .active { wechsel(szene) }
+                if neu == .bereit { Task { await empfang.abgleichen() } }
             }
             .alert("MITTE", isPresented: Binding(get: { modell.hinweis != nil }, set: { if !$0 { modell.hinweis = nil } })) {
                 Button("OK") { modell.hinweis = nil }
@@ -41,6 +44,7 @@ struct MitteApp: App {
     }
 
     private func wechsel(_ phase: ScenePhase) {
+        if phase != .active { modell.entwuerfe.sichern() }
         let pruefen = [.bereit, .gesperrt, .einwilligung, .stoerung].contains(modell.phase)
         let lauf = rueckkehr.wechsel(phase, pruefungNoetig: pruefen)
         schutz.aktualisieren(rueckkehr)
@@ -48,6 +52,7 @@ struct MitteApp: App {
             Task {
                 await modell.pruefen(unterSichtschutz: true)
                 rueckkehr.fertig(lauf)
+                Task { await empfang.abgleichen() }
                 schutz.aktualisieren(rueckkehr)
             }
         }
@@ -120,7 +125,7 @@ private struct Einstieg: View {
         }
     }
 
-    // Das Hintergrundbild füllt das Fenster. Nur der Knopf weicht der Kamera aus.
+    // Der Knopf weicht auch der seitlichen Kamera aus.
     private func abstandZurKamera(_ geo: GeometryProxy) -> CGFloat {
         if #available(iOS 27.1, *) {
             let ecke = CGRect(x: geo.size.width - 68, y: 0, width: 68, height: 68)
@@ -132,23 +137,7 @@ private struct Einstieg: View {
     }
 
     private var wortbild: some View {
-        GeometryReader { rahmen in
-            let breite = rahmen.size.width
-            let hoehe = rahmen.size.height
-            ZStack {
-                Image("Morgenlicht").resizable().scaledToFill()
-                    .frame(width: breite, height: hoehe).clipped()
-                    .mask(LinearGradient(stops: [
-                        .init(color: .clear, location: 0.04), .init(color: .black.opacity(0.18), location: 0.27),
-                        .init(color: .black, location: 0.55), .init(color: .black, location: 0.75),
-                        .init(color: .clear, location: 1)
-                    ], startPoint: .top, endPoint: .bottom))
-                    .accessibilityHidden(true)
-                Wortmarke(breite: min(250, breite * 0.48, hoehe * 0.92))
-                    .offset(y: -hoehe * 0.22)
-            }
-            .allowsHitTesting(false)
-        }
+        Wortmarke(breite: 196)
     }
 
     @ViewBuilder private var inhalt: some View {
@@ -210,60 +199,85 @@ private struct Einstieg: View {
     }
 }
 
+struct Begleitleiste {
+    let breite: CGFloat
+    var fest: Bool { breite > 0 }
+
+    init(fenster: CGFloat, gross: Bool, ausgeblendet: Bool, weg: [Ziel]) {
+        let platz = !gross && !ausgeblendet && fenster >= 650 && !weg.contains(where: \.istEintrag)
+        breite = platz ? min(300, max(224, (fenster * 0.30).rounded())) : 0
+    }
+}
+
 struct Arbeitsbereich: View {
     @EnvironmentObject var modell: MitteModell
     @Environment(\.accessibilityReduceMotion) var ohneBewegung
+    @Environment(\.dynamicTypeSize) var schrift
+    @Environment(\.scenePhase) var szene
     @State private var gezogen: CGFloat = 0
     @State private var menuerand: [Bereich: Bool] = [:]
     @State private var einstellungen = false
+    @State private var ausgeblendet = false
 
     var body: some View {
         GeometryReader { geo in
-            let breite = min(370, geo.size.width * 0.84)
-            let x = min(breite, max(0, (modell.menue ? breite : 0) + gezogen))
-            let amAnfang = menuerand[modell.tab] ?? (modell.wege[modell.tab] ?? []).isEmpty
-            let zug = Seitenzug(offen: modell.menue, amAnfang: amAnfang)
-            let bewegung: Animation? = ohneBewegung ? nil : .snappy(duration: 0.24)
+            let weg = modell.wege[modell.tab] ?? []
+            let leiste = Begleitleiste(fenster: geo.size.width, gross: schrift.isAccessibilitySize,
+                                       ausgeblendet: ausgeblendet, weg: weg)
+            let breite = leiste.fest ? leiste.breite : min(350, geo.size.width * 0.84)
+            let x = leiste.fest ? breite : min(breite, max(0, (modell.menue ? breite : 0) + gezogen))
+            let zug = Seitenzug(offen: modell.menue, amAnfang: menuerand[modell.tab] ?? weg.isEmpty)
+            let bewegung: Animation? = ohneBewegung ? nil : .snappy(duration: 0.26)
+            // Der TabView bleibt beim Falten derselbe. Nur die verfügbare Breite ändert sich.
             ZStack(alignment: .leading) {
-                // Auch die nativen Tippflächen der Tab-Leiste und der
-                // Navigation müssen dem Menü vollständig Platz machen.
-                hauptinhalt
+                hauptinhalt(fest: leiste.fest)
+                    .frame(width: max(0, geo.size.width - leiste.breite))
                     .onPreferenceChange(LinkerStapel.self) { menuerand = $0 }
-                    // Eine schon gedrückte Zeile darf dem Finger nicht als
-                    // aktive Taste folgen, wenn die ganze Liste mitwandert.
-                    .disabled(gezogen != 0 || modell.menue)
-                    .accessibilityHidden(modell.menue)
+                    .disabled(!leiste.fest && (gezogen != 0 || modell.menue))
+                    .accessibilityHidden(!leiste.fest && modell.menue)
                     .overlay {
-                        if x > 0 {
-                            Color.black.opacity(0.21 * x / max(breite, 1))
-                                .ignoresSafeArea()
-                                .onTapGesture { modell.menue = false }
+                        if !leiste.fest && x > 0 {
+                            Color.black.opacity(0.18 * x / max(breite, 1))
+                                .ignoresSafeArea().onTapGesture { modell.menue = false }
                                 .accessibilityHidden(true)
                         }
                     }
                     .offset(x: x)
-                if modell.menue || x > 0 {
-                    Seitenmenue(einstellungen: $einstellungen)
-                        .padding(.top, geo.size.height > geo.size.width ? max(0, 44 - geo.safeAreaInsets.top) : 0)
-                        .frame(width: breite)
-                        .background(Color.papier.ignoresSafeArea())
-                        .offset(x: x - breite)
-                        .accessibilityHidden(!modell.menue)
-                        .allowsHitTesting(modell.menue)
-                        .transition(.move(edge: .leading))
-                        .zIndex(1)
+                if leiste.fest || modell.menue || x > 0 {
+                    Seitenmenue(einstellungen: $einstellungen, fest: leiste.fest) {
+                        if leiste.fest { ausgeblendet = true }
+                        modell.menue = false
+                    }
+                    .padding(.top, geo.size.height > geo.size.width ? max(0, 44 - geo.safeAreaInsets.top) : 0)
+                    .frame(width: breite)
+                    .offset(x: x - breite)
+                    .accessibilityHidden(!leiste.fest && !modell.menue)
+                    .allowsHitTesting(leiste.fest || modell.menue)
+                    .transition(.move(edge: .leading))
+                    .zIndex(1)
                 }
             }
+            .frame(width: geo.size.width, height: geo.size.height, alignment: .leading)
             .animation(bewegung, value: modell.menue)
+            .animation(bewegung, value: ausgeblendet)
             .background {
-                MenueGeste(zug: zug, bewegen: { gezogen = $0 }, beenden: { strecke, tempo in
-                    withAnimation(bewegung) {
-                        gezogen = 0
-                        modell.menue = zug.endetOffen(strecke: strecke, tempo: tempo, breite: breite)
-                    }
-                })
+                if !leiste.fest {
+                    MenueGeste(zug: zug, bewegen: { gezogen = $0 }, beenden: { strecke, tempo in
+                        withAnimation(bewegung) {
+                            gezogen = 0
+                            modell.menue = zug.endetOffen(strecke: strecke, tempo: tempo, breite: breite)
+                        }
+                    })
+                }
             }
-            .onChange(of: geo.size.width) { gezogen = 0 }
+            .onChange(of: geo.size.width) { _, neu in
+                gezogen = 0
+                if neu < 650 { ausgeblendet = false }
+                if leiste.fest { modell.menue = false }
+            }
+            .onChange(of: leiste.fest) { _, fest in
+                if fest { gezogen = 0; modell.menue = false }
+            }
         }
         .sheet(isPresented: $einstellungen) { Einstellungen(angemeldet: true) }
         .modifier(AnrufEmpfang())
@@ -271,58 +285,47 @@ struct Arbeitsbereich: View {
             if let url = modell.version?.updateUrl { Link("Aktualisieren", destination: url) }
             Button("Später", role: .cancel) { modell.spaeter() }
         } message: { Text("Du kannst MITTE weiter nutzen und das Update später installieren.") }
-        .task {
-            while !Task.isCancelled {
-                do { try await Task.sleep(for: .seconds(60)) } catch { break }
-                await modell.neuLaden()
-            }
+        .task(id: szene == .active) {
+            if szene == .active { await modell.abgleichen() }
+        }
+        .task(id: modell.aktualisierung) {
+            if !modell.startAktuell { await modell.neuLaden() }
         }
     }
 
-    private var hauptinhalt: some View {
+    private func hauptinhalt(fest: Bool) -> some View {
         TabView(selection: $modell.tab) {
-            ForEach(Bereich.tabs.dropLast(), id: \.self) { bereich in
-                Tab(bereich.titel, systemImage: bereich.symbol, value: bereich) { stapel(bereich) }
-                    .badge(bereich == .nachrichten ? modell.start["ungelesen"].zahl : 0)
-            }
-            Tab("Suche", systemImage: "magnifyingglass", value: Bereich.suche, role: .search) {
-                stapel(.suche)
+            ForEach(Bereich.tabs) { bereich in
+                Tab(bereich.titel, systemImage: bereich.symbol, value: bereich) {
+                    stapel(bereich, fest: fest)
+                        .toolbar(fest ? .hidden : .visible, for: .tabBar)
+                }
+                .badge(bereich == .nachrichten ? modell.start["ungelesen"].zahl : 0)
             }
         }
     }
 
-    private func stapel(_ bereich: Bereich) -> some View {
+    private func stapel(_ bereich: Bereich, fest: Bool) -> some View {
         BereichNavigation(bereich: bereich) {
             BereichAnsicht(ziel: Ziel(bereich))
                 .toolbar {
-                    ToolbarItem(placement: .topBarLeading) {
-                        Button { modell.menueOeffnen() } label: {
-                            PersonenBild(name: modell.ich.name, groesse: 34, foto: modell.ich["foto"].text)
+                    if !fest {
+                        ToolbarItem(placement: .topBarLeading) {
+                            Button {
+                                if ausgeblendet && !schrift.isAccessibilitySize { ausgeblendet = false }
+                                else { modell.menueOeffnen() }
+                            } label: {
+                                PersonenBild(name: modell.ich.name, groesse: 34, foto: modell.ich["foto"].text)
+                            }
+                            .accessibilityLabel("Seitenmenü öffnen").accessibilityIdentifier("seitenmenue")
                         }
-                        .accessibilityLabel("Seitenmenü öffnen").accessibilityIdentifier("seitenmenue")
-                    }
-                    ToolbarItem(placement: .principal) { Wortmarke() }
-                    ToolbarItem(placement: .topBarTrailing) {
-                        let anzahl = Postthema.liste(modell.start).count
-                        Button {
-                            // Die Glocke gehört zum Hauptstapel, auch bei geöffnetem Detail.
-                            modell.wege[bereich] = [Ziel(.hinweise)]
-                        } label: {
-                            Image(systemName: "bell").foregroundStyle(.primary)
-                                .overlay(alignment: .topTrailing) {
-                                    if anzahl > 0 {
-                                        Text(anzahl > 9 ? "9+" : String(anzahl))
-                                            .font(.caption2.weight(.semibold)).foregroundStyle(.white)
-                                            .padding(.horizontal, 3).frame(minWidth: 16, minHeight: 16)
-                                            .background(Color.akzent, in: Capsule())
-                                            .offset(x: 7, y: -5)
-                                            .allowsHitTesting(false)
-                                    }
-                                }
+                        ToolbarItem(placement: .principal) { Wortmarke(breite: 92) }
+                        ToolbarItem(placement: .topBarTrailing) {
+                            Button { modell.wege[bereich] = [Ziel(.suche)] } label: {
+                                Image(systemName: "magnifyingglass").foregroundStyle(.primary)
+                            }
+                            .accessibilityLabel("Suche")
                         }
-                        .accessibilityLabel("Posteingang")
-                        .accessibilityIdentifier("posteingang")
-                        .accessibilityValue(String(anzahl))
                     }
                 }
         }

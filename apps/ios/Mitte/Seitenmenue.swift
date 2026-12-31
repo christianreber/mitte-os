@@ -3,107 +3,83 @@ import SwiftUI
 struct Seitenmenue: View {
     @EnvironmentObject private var modell: MitteModell
     @Binding var einstellungen: Bool
-    @State private var beenden = false
-    @State private var mehr = false
+    let fest: Bool
+    let schliessen: () -> Void
+    @Environment(\.dynamicTypeSize) private var schrift
 
     var body: some View {
         VStack(spacing: 0) {
-            // Der Kopf bleibt auch bei langer Liste und großer Schrift erreichbar.
-            HStack(spacing: 12) {
-                PersonenBild(name: modell.ich.name, groesse: 58, foto: modell.ich["foto"].text)
-                Spacer(minLength: 0)
-                Button { modell.menue = false; einstellungen = true } label: {
-                    Image(systemName: "gearshape")
-                        .frame(width: 48, height: 48).contentShape(Rectangle())
-                }.accessibilityLabel("Einstellungen").accessibilityIdentifier("einstellungen")
-                Button { modell.menue = false } label: {
-                    Image(systemName: "xmark")
-                        .frame(width: 48, height: 48)
+            HStack {
+                Wortmarke(breite: 93)
+                Spacer()
+                Button(action: schliessen) {
+                    Image(systemName: fest ? "sidebar.left" : "xmark")
+                        .frame(width: 44, height: 44)
                         .background(.regularMaterial, in: Circle())
-                        .contentShape(Rectangle())
                 }
-                .accessibilityLabel("Schließen")
+                .accessibilityLabel("Seitenmenü schließen")
                 .accessibilityIdentifier("seitenmenue-schliessen")
             }
-            .font(.body.weight(.medium)).buttonStyle(.plain)
-            .padding(.horizontal, 24).padding(.top, 16)
+            .padding(.horizontal, 18).padding(.vertical, 12)
             ScrollView {
-                VStack(alignment: .leading, spacing: 10) {
-                    Button { aufrufen(.profil) } label: {
-                        VStack(alignment: .leading, spacing: 5) {
-                            Text(modell.ich.name).font(.system(.title, design: .serif, weight: .medium))
-                            Text("Mein Profil")
-                                .font(.subheadline).foregroundStyle(.secondary)
+                VStack(spacing: 2) {
+                    ForEach(Bereich.tabs) { bereich in
+                        Button {
+                            if bereich == modell.tab { modell.wege[bereich] = [] }
+                            modell.tab = bereich
+                            modell.menue = false
+                        } label: {
+                            HStack(spacing: 12) {
+                                Image(systemName: bereich.symbol).frame(width: 24)
+                                Text(bereich == .aufgaben ? "Meine Aufgaben" : bereich.titel)
+                                Spacer(minLength: 0)
+                                if bereich == .nachrichten && modell.start["ungelesen"].zahl > 0 {
+                                    Text("\(modell.start["ungelesen"].zahl)").monospacedDigit()
+                                        .font(.subheadline).foregroundStyle(.secondary)
+                                }
+                            }
+                            .padding(.horizontal, 12).padding(.vertical, 8).frame(minHeight: 50)
+                            .background(Color.akzent.opacity(modell.tab == bereich ? 0.09 : 0), in: RoundedRectangle(cornerRadius: 16))
+                            .contentShape(Rectangle())
                         }
+                        .accessibilityLabel(bereich.titel)
+                        .accessibilityAddTraits(modell.tab == bereich ? .isSelected : [])
                     }
-                    gruppe([.termine, .projekte, .mitglieder])
-                    DisclosureGroup(isExpanded: $mehr) {
-                        gruppe([.online, .teams, .abstimmungen, .entscheidungen, .dokumentation, .mithelfen, .roadmap])
-                            .padding(.leading, 14)
-                    } label: {
-                        HStack(spacing: 15) {
-                            Image(systemName: "ellipsis.circle").frame(width: 28)
-                            Text("Mehr")
-                        }.frame(minHeight: 44)
-                    }
-                    .tint(.primary)
-                    Divider()
-                    Button { beenden = true } label: {
-                        Label("Abmelden", systemImage: "rectangle.portrait.and.arrow.right")
-                            .foregroundStyle(Color.akzent).frame(minHeight: 44)
-                    }
-                    .confirmationDialog("Auf diesem iPhone abmelden?", isPresented: $beenden, titleVisibility: .visible) {
-                        Button("Abmelden", role: .destructive) {
-                            Task { await modell.abmelden() }
-                        }
-                        Button("Abbrechen", role: .cancel) {}
-                    } message: { Text("Lokale Entwürfe werden entfernt.") }
-                    Text("MITTE \(modell.appVersion) · Build \(modell.build)")
-                        .font(.footnote).foregroundStyle(.secondary)
                 }
-                .font(.body.weight(.medium)).buttonStyle(.plain)
-                .padding(.horizontal, 24).padding(.vertical, 16)
+                .padding(.horizontal, 12).padding(.top, 14)
             }
-        }
-        .background(alignment: .top) {
-            GeometryReader { geo in
-                Image("Morgenlicht").resizable().scaledToFill()
-                    .frame(width: geo.size.width, height: 182).clipped()
-                    .mask(LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom))
-                    .opacity(0.69).accessibilityHidden(true)
+            .scrollBounceBehavior(.basedOnSize)
+            let unterkante = schrift.isAccessibilitySize
+                ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+            unterkante {
+                Button { oeffnen(.profil) } label: {
+                    PersonenBild(name: modell.ich.name, groesse: 44, foto: modell.ich["foto"].text)
+                }
+                .accessibilityLabel("Mein Profil")
+                Button { oeffnen(.suche) } label: {
+                    Label("Suche", systemImage: "magnifyingglass").font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .background(.regularMaterial, in: Capsule())
+                }
+                .accessibilityLabel("Suche")
+                Button { modell.menue = false; einstellungen = true } label: {
+                    Image(systemName: "gearshape").frame(width: 44, height: 44)
+                        .background(.regularMaterial, in: Circle())
+                }
+                .accessibilityLabel("Einstellungen").accessibilityIdentifier("einstellungen")
             }
-            .frame(height: 182)
-            .accessibilityHidden(true)
-            .allowsHitTesting(false)
+            .padding(12)
         }
-        .accessibilityAction(.escape) { modell.menue = false }
+        .buttonStyle(.plain)
+        .multilineTextAlignment(.leading)
+        .background(Color(red: 0.954, green: 0.943, blue: 0.924).ignoresSafeArea())
+        .accessibilityAction(.escape, schliessen)
     }
 
-    private func aufrufen(_ bereich: Bereich) {
-        guard modell.phase == .bereit else { return }
-        // Eine neue Rubrik gehört an die Stelle der Liste, auch wenn daneben
-        // noch ein Detail geöffnet ist.
+    private func oeffnen(_ bereich: Bereich) {
         modell.menue = false
         modell.wege[modell.tab] = [Ziel(bereich)]
-    }
-
-    private func eintrag(_ bereich: Bereich) -> some View {
-        Button { aufrufen(bereich) } label: {
-            HStack(spacing: 15) {
-                Image(systemName: bereich.symbol).frame(width: 28)
-                    .foregroundStyle(bereich == .online ? Color.green : Color.primary)
-                Text(bereich.titel)
-                Spacer()
-            }.frame(minHeight: 46).multilineTextAlignment(.leading).contentShape(Rectangle())
-        }
-        .accessibilityIdentifier("menue-" + bereich.rawValue)
-    }
-
-    private func gruppe(_ liste: [Bereich]) -> some View {
-        VStack(spacing: 2) {
-            Divider().padding(.bottom, 7)
-            ForEach(liste) { bereich in eintrag(bereich) }
-        }
     }
 }
 
@@ -111,6 +87,7 @@ struct Einstellungen: View {
     @EnvironmentObject private var modell: MitteModell
     @Environment(\.dismiss) private var schliessen
     let angemeldet: Bool
+    @State private var beenden = false
 
     var body: some View {
         NavigationStack {
@@ -125,6 +102,12 @@ struct Einstellungen: View {
                             Label("Angemeldete Geräte", systemImage: "iphone")
                         }
                         .accessibilityIdentifier("geraete")
+                        MitteilungsOption()
+                        Button("Abmelden", role: .destructive) { beenden = true }
+                            .confirmationDialog("Auf diesem iPhone abmelden?", isPresented: $beenden, titleVisibility: .visible) {
+                                Button("Abmelden", role: .destructive) { Task { await modell.abmelden() } }
+                                Button("Abbrechen", role: .cancel) {}
+                            } message: { Text("Lokale Entwürfe werden entfernt.") }
                     }
                 } footer: {
                     Text("MITTE \(modell.appVersion) · Build \(modell.build)")

@@ -107,6 +107,7 @@ export function dienst({pool,weiterleitung,postschluessel,terminschluessel,anbie
   const bewerbung=bewerbungen(pool,konto.einladen,post)
   const senden=testbetrieb?null:postausgang(pool,versand,links,speicher)
   const mobil=mobilRouter({ios,live,konto,pool,versand,senden,speicher,ursprung:passkeys.ursprung,
+    bewerbung:!testbetrieb && bewerbung,links,
     testbetrieb,termine,terminSenden,konferenz,aufzeichnung,direkt,empfang,online})
   const sicher=ursprung.startsWith('https://')
   const praefix=(sicher?'__Host-mitte-':'mitte-')+(testbetrieb?'test-':'')

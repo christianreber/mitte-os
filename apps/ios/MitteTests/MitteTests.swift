@@ -204,7 +204,11 @@ final class MitteTests: XCTestCase {
         XCTAssertEqual(Ziel.web(URL(string: Dienstziel.ursprung + "/os/konferenz/" + id)!), Ziel(.termine, id))
         XCTAssertEqual(Ziel.web(URL(string: Dienstziel.ursprung + "/os/nachrichten?nachricht=" + id)!), Ziel(.nachrichten, id))
         XCTAssertEqual(Ziel.web(URL(string: Dienstziel.ursprung + "/os/aufgaben/roadmap/" + id)!), Ziel(.roadmap, id))
-        XCTAssertNil(Ziel.web(URL(string: Dienstziel.ursprung + "/os/mitglieder/bewerbungen")!))
+        XCTAssertEqual(Ziel.web(URL(string: Dienstziel.ursprung + "/os/mitglieder/bewerbungen")!), Ziel(.bewerbungen))
+        XCTAssertEqual(Ziel.web(URL(string: Dienstziel.ursprung + "/os/mitglieder/bewerbungen/8")!), Ziel(.bewerbungen, "8"))
+        XCTAssertNil(Ziel.web(URL(string: Dienstziel.ursprung + "/os/mitglieder/bewerbungen/-1")!))
+        XCTAssertEqual(Ziel.web(URL(string: Dienstziel.ursprung + "/os/fragen/vorstellungen")!), Ziel(.diskussionen, "vorstellungen"))
+        XCTAssertEqual(Ziel.web(URL(string: Dienstziel.ursprung + "/os/frage/" + id + "/vorstellungen")!), Ziel(.diskussionen, id))
         XCTAssertNil(Ziel.web(URL(string: "https://example.org/os/aufgaben")!))
         XCTAssertNil(Ziel.web(URL(string: Dienstziel.ursprung + "/os/aufgabe/..%2Fme")!))
     }

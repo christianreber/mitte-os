@@ -394,6 +394,30 @@ struct AufgabenDetail: View {
     }
 }
 
+/// Nur lokal geänderte Felder übernehmen. Eine zwischenzeitliche Änderung im
+/// Web muss vor dem Speichern gegen die Originalfassung geprüft werden.
+struct Aufgabenentwurf: Equatable, Codable {
+    let fassung: JSON
+    let felder: [String: String]
+    let umfrage: UmfrageEntwurf?
+
+    init(aufgabe: JSON, felder: [String: String], umfrage: UmfrageEntwurf?, fassung: JSON? = nil) {
+        self.fassung = fassung ?? aufgabe["fassung"]
+        self.felder = aufgabe.id.isEmpty ? felder : felder.filter { $0.value != aufgabe[$0.key].text }
+        self.umfrage = umfrage
+    }
+
+    var gesichert: String? {
+        guard !felder.isEmpty || umfrage != nil, let daten = try? JSONEncoder().encode(self) else { return nil }
+        return String(decoding: daten, as: UTF8.self)
+    }
+
+    static func aus(_ entwurf: String?) -> Self? {
+        guard let entwurf else { return nil }
+        return try? JSONDecoder().decode(Self.self, from: Data(entwurf.utf8))
+    }
+}
+
 private struct AufgabenFormular: View {
     @EnvironmentObject private var modell: MitteModell
     @Environment(\.dismiss) private var schliessen
@@ -412,8 +436,15 @@ private struct AufgabenFormular: View {
     @State private var konfliktstand: JSON?
     @State private var umfrage = UmfrageEntwurf()
     @State private var meldung = ""
+    @State private var ursprung: JSON?
+    @State private var bereit = false
+    @State private var erfolg = false
+    private enum Feld { case titel, beschreibung }
+    @FocusState private var fokus: Feld?
+    private let entwurf: String
 
     init(aufgabe: JSON = .null, projekt: String = "", release: String = "", startStatus: Aufgabenstand? = nil) {
+        entwurf = aufgabe.id.isEmpty ? "aufgabe/neu/" + projekt.urlTeil + "/" + release.urlTeil : "aufgabe/" + aufgabe.id
         _alt = State(initialValue: aufgabe)
         _titel = State(initialValue: aufgabe.titel)
         _beschreibung = State(initialValue: aufgabe.inhalt)
@@ -424,7 +455,33 @@ private struct AufgabenFormular: View {
         _release = State(initialValue: aufgabe.id.isEmpty ? release : aufgabe["release"].text)
     }
 
-    private var entwurf: String { "aufgabe/" + alt.id }
+    private var eingabe: Aufgabenentwurf {
+        Aufgabenentwurf(aufgabe: alt, felder: [
+            "titel": titel, "inhalt": beschreibung, "person": person, "projekt": projekt,
+            "release": release, "status": status.rawValue, "prioritaet": prioritaet
+        ], umfrage: umfrage.aktiv ? umfrage : nil, fassung: ursprung)
+    }
+
+    private func wiederherstellen() {
+        guard !bereit else { return }
+        bereit = true
+        if let stand = Aufgabenentwurf.aus(modell.entwuerfe[entwurf]) {
+            if !alt.id.isEmpty, stand.fassung != alt["fassung"] {
+                ursprung = stand.fassung
+                konfliktstand = alt
+            }
+            titel = stand.felder["titel"] ?? titel
+            beschreibung = stand.felder["inhalt"] ?? beschreibung
+            person = stand.felder["person"] ?? person
+            projekt = stand.felder["projekt"] ?? projekt
+            release = stand.felder["release"] ?? release
+            prioritaet = stand.felder["prioritaet"] ?? prioritaet
+            if let wert = stand.felder["status"], let s = Aufgabenstand(rawValue: wert) { status = s }
+            if let wert = stand.umfrage, alt["umfrage"] == .null { umfrage = wert }
+        }
+        if alt.id.isEmpty { fokus = titel.isEmpty ? .titel : .beschreibung }
+    }
+
     private var laengenfehler: String? {
         if titel.getrimmt.utf16.count > 160 { return "Bitte kürze den Titel auf höchstens 160 Zeichen." }
         if beschreibung.utf16.count > 100_000 { return "Die Beschreibung darf höchstens 100.000 Zeichen enthalten." }
@@ -445,9 +502,14 @@ private struct AufgabenFormular: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("Aufgabentitel", text: $titel, axis: .vertical)
+                    TextField("Aufgabentitel", text: $titel)
+                        .focused($fokus, equals: .titel)
+                        .submitLabel(.next).onSubmit { fokus = .beschreibung }
                         .accessibilityIdentifier("aufgabentitel")
-                    TextField("Beschreibung", text: $beschreibung, axis: .vertical).lineLimit(4...12)
+                    TextField("Beschreibung", text: $beschreibung, axis: .vertical).lineLimit(3...12)
+                        .focused($fokus, equals: .beschreibung)
+                        .accessibilityIdentifier("aufgabenbeschreibung")
+                    Entwurfswarnung(ablage: modell.entwuerfe)
                     if let laengenfehler {
                         Text(laengenfehler).font(.footnote).foregroundStyle(Color.akzent)
                     }
@@ -467,23 +529,23 @@ private struct AufgabenFormular: View {
                     Wiederholen(fehler: meldung) { await laden() }
                 } else { ProgressView() }
             }
+            .disabled(auftrag.aktiv || erfolg)
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle(alt.id.isEmpty ? "Neue Aufgabe" : alt.aufgabennummer)
             .navigationBarTitleDisplayMode(.inline)
-            .task {
-                if let text = modell.entwuerfe[entwurf] { beschreibung = text }
-                if let text = modell.entwuerfe[entwurf + "/titel"] { titel = text }
-                if let alt = UmfrageEntwurf.aus(modell.entwuerfe[entwurf + "/umfrage"]) { umfrage = alt }
-                await laden()
+            .onAppear { wiederherstellen() }
+            .task { if !geladen { await laden() } }
+            .onChange(of: eingabe) { _, wert in
+                if bereit && !erfolg { modell.entwuerfe[entwurf] = wert.gesichert }
             }
-            .onChange(of: umfrage) { _, wert in modell.entwuerfe[entwurf + "/umfrage"] = wert.gesichert }
-            .onChange(of: beschreibung) { _, wert in modell.entwuerfe[entwurf] = wert }
-            .onChange(of: titel) { _, wert in modell.entwuerfe[entwurf + "/titel"] = wert }
+            .onDisappear { modell.entwuerfe.sichern() }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Schließen") { schliessen() }.disabled(auftrag.aktiv) }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Speichern") { Task { await speichern() } }
+                        .keyboardShortcut(.return, modifiers: .command)
                         .accessibilityIdentifier("aufgabe-speichern")
-                        .disabled(!geladen || konfliktstand != nil || auftrag.aktiv || titel.getrimmt.isEmpty ||
+                        .disabled(erfolg || !geladen || konfliktstand != nil || auftrag.aktiv || titel.getrimmt.isEmpty ||
                                   laengenfehler != nil || (status == .arbeit && person.isEmpty) || aenderungen.isEmpty ||
                                   (alt["umfrage"] == .null && umfrage.aktiv && !umfrage.gueltig(mitTitel: true)))
                 }
@@ -546,17 +608,19 @@ private struct AufgabenFormular: View {
         if felder["prioritaet"] == nil { prioritaet = neu["prioritaet"].text }
         if felder["status"] == nil { status = neu.zustand }
         alt = neu
+        ursprung = nil
         konfliktstand = nil
     }
 
     private func speichern() async {
+        guard !erfolg, !auftrag.aktiv, konfliktstand == nil else { return }
         var daten = aenderungen
         if !alt.id.isEmpty { daten["fassung"] = alt["fassung"] }
         let pfad = alt.id.isEmpty ? "tasks" : "tasks/" + alt.id
         if let neu = await auftrag.senden(modell, pfad, .object(daten), methode: alt.id.isEmpty ? "POST" : "PUT") {
+            erfolg = true
             modell.entwuerfe[entwurf] = nil
-            modell.entwuerfe[entwurf + "/titel"] = nil
-            modell.entwuerfe[entwurf + "/umfrage"] = nil
+            modell.entwuerfe.sichern()
             schliessen()
             if alt.id.isEmpty { modell.zeige(Ziel(.aufgaben, neu.id)) }
         } else if auftrag.konflikt && !alt.id.isEmpty {

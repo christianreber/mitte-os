@@ -8,16 +8,19 @@ struct BereichAnsicht: View {
             switch ziel.bereich {
             case .start:
                 Startseite()
+            case .bewerbungen:
+                Bewerbungen(id: ziel.id)
             case .hinweise:
                 Posteingang()
             case .aufgaben, .roadmap, .mithelfen:
                 if ziel.id.isEmpty || ziel.id == "meine" || ziel.bereich == .roadmap {
-                    AufgabenListe(bereich: ziel.bereich, meine: ziel.id == "meine",
+                    AufgabenListe(bereich: ziel.bereich, meine: ziel.bereich == .aufgaben,
                                   projekt: ziel.bereich == .roadmap ? ziel.id : "")
                 }
                 else { AufgabenDetail(id: ziel.id) }
             case .diskussionen, .abstimmungen:
-                if ziel.id.isEmpty { FragenListe(umfragen: ziel.bereich == .abstimmungen) }
+                if ziel.id == "vorstellungen" { VorstellungsListe() }
+                else if ziel.id.isEmpty { FragenListe(umfragen: ziel.bereich == .abstimmungen) }
                 else { FragenDetail(id: ziel.id) }
             case .nachrichten:
                 Nachrichten(id: ziel.id)
@@ -30,7 +33,7 @@ struct BereichAnsicht: View {
                 Verzeichnis(ziel: ziel)
             }
         }
-        .frame(maxWidth: ziel.bereich == .start ? 1080 : 780)
+        .frame(maxWidth: ziel.bereich == .start ? 740 : 780)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.papier.ignoresSafeArea().allowsHitTesting(false))
         .navigationBarTitleDisplayMode(.inline)

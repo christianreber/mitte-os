@@ -18,6 +18,8 @@ final class MitteModell: ObservableObject {
     @Published private(set) var start: JSON = .null
     private(set) var startAktuell = false
     private var startLauf = UUID()
+    private var abgleichLauf = UUID()
+    private var wartenderHinweis: String?
     private let leser = AntwortLeser()
     @Published private(set) var ich: JSON = .null
     @Published var aktualisierung = 0
@@ -26,7 +28,11 @@ final class MitteModell: ObservableObject {
     @Published var tab: Bereich = .start
     @Published var wege: [Bereich:[Ziel]] = [:]
     @Published var menue = false
-    var entwuerfe: [String:String] = [:]
+    let entwuerfe = Entwurfsablage()
+    @Published private(set) var abgleichAktiv = false
+    @Published private(set) var pushVerfuegbar = false
+    private let bilder = NSCache<NSString, NSData>()
+    private var bildAbrufe: [String: Task<Data, Error>] = [:]
     var anhaenge: [String:[Anhang]] = [:]
     private var vorgaenge = OffeneVorgaenge()
     private let verbinden: @MainActor (Int) -> AppVerbindung
@@ -133,19 +139,26 @@ final class MitteModell: ObservableObject {
                 phase = .pruefung
             }
             // Auch nach einer Pause die Identität und aktuellen Berechtigungen neu abrufen.
-            let konto = try await laden("me")
+            let abruf = UUID()
+            startLauf = abruf
+            var konto = try await laden(dienst.startpfad)
             guard alt == stand else { return }
             let id = konto["id"].zahl
             guard id > 0, kontoID == nil || kontoID == id else { throw DienstFehler(status: 401) }
-            let abruf = UUID()
-            startLauf = abruf
-            let inhalt = try await laden("home")
+            let inhalt: JSON
+            if konto["start"] == .null { inhalt = try await laden("home") }
+            else {
+                inhalt = try Self.startinhalt(konto["start"])
+                konto["start"] = .null
+            }
             guard alt == stand else { return }
             guard !konto["name"].text.isEmpty, case .array = konto["aktionen"] else {
                 throw DienstFehler(status: 503)
             }
             kontoID = id
+            entwuerfe.oeffnen(konto: id, dauerhaft: Dienstziel.freigegeben)
             if ich != konto { ich = konto }
+            pushVerfuegbar = konto["push"].bool
             // Bei einem gleichzeitigen Schreibvorgang die neu geprüften Daten
             // zeigen und die Startseite anschließend noch einmal abgleichen.
             startAktuell = startLauf == abruf
@@ -153,6 +166,10 @@ final class MitteModell: ObservableObject {
             if phase != .bereit { phase = .bereit }
             if unterSichtschutz { aktualisierung += 1 }
             updateHinweis = art == .empfohlen && zurueckgestellt != v.latestBuild
+            if let nr = wartenderHinweis, wartendesZiel == Ziel(.hinweise),
+               let hinweis = start["hinweise"].liste.first(where: { $0.id == nr }),
+               let ziel = Ziel.hinweis(hinweis) { wartendesZiel = ziel }
+            wartenderHinweis = nil
             if let ziel = wartendesZiel { wartendesZiel = nil; zeige(ziel) }
         } catch {
             guard alt == stand else { return }
@@ -191,6 +208,11 @@ final class MitteModell: ObservableObject {
         menue = false
         updateHinweis = false
         hinweis = nil
+        abgleichAktiv = false
+        pushVerfuegbar = false
+        bilder.removeAllObjects()
+        for abruf in bildAbrufe.values { abruf.cancel() }
+        bildAbrufe.removeAll()
         dienst.abbrechen()
         dienst = verbinden(build)
         // Verweise bleiben erhalten. Inhalte muss der Server nach der Prüfung erneut freigeben.
@@ -205,11 +227,14 @@ final class MitteModell: ObservableObject {
         tab = .start
     }
 
-    private func anfordern(_ pfad: String, _ methode: String, _ daten: JSON?, _ schluessel: String?) async throws -> Data {
+    private func anfordern(_ pfad: String, _ methode: String, _ daten: JSON?, _ schluessel: String?,
+                           ausschnitt: AufnahmeAusschnitt? = nil) async throws -> Data {
         guard phase == .bereit || phase == .pruefung else { throw CancellationError() }
         let alt = stand
         do {
-            let ergebnis = try await dienst.senden(pfad, methode, daten, schluessel)
+            let ergebnis: Data
+            if let ausschnitt { ergebnis = try await dienst.aufnahme(ausschnitt) }
+            else { ergebnis = try await dienst.senden(pfad, methode, daten, schluessel) }
             guard alt == stand else { throw CancellationError() }
             return ergebnis
         } catch {
@@ -254,12 +279,14 @@ final class MitteModell: ObservableObject {
         }
         try Task.checkCancellation()
         guard alt == stand else { throw CancellationError() }
-        if pfad == "home" {
-            guard case .array = inhalt["aufgaben"], case .array = inhalt["hinweise"],
-                  case .array = inhalt["termine"], case .array = inhalt["abstimmungen"],
-                  case let .int(ungelesen) = inhalt["ungelesen"], ungelesen >= 0 else {
-                throw DienstFehler(status: 503)
-            }
+        return pfad == "home" ? try Self.startinhalt(inhalt) : inhalt
+    }
+
+    private static func startinhalt(_ inhalt: JSON) throws -> JSON {
+        guard case .array = inhalt["aufgaben"], case .array = inhalt["hinweise"],
+              case .array = inhalt["termine"], case .array = inhalt["abstimmungen"],
+              case let .int(ungelesen) = inhalt["ungelesen"], ungelesen >= 0 else {
+            throw DienstFehler(status: 503)
         }
         return inhalt
     }
@@ -267,11 +294,11 @@ final class MitteModell: ObservableObject {
     @discardableResult
     func senden(_ pfad: String, _ daten: JSON, methode: String = "POST") async throws -> JSON {
         guard phase == .bereit else { throw CancellationError() }
-        let vorgang = try vorgaenge.beginnen(methode, pfad, daten)
+        let vorgang = try vorgaenge.beginnen(methode, pfad, daten, ablage: entwuerfe)
         do {
             let d = try await anfordern(pfad, methode, daten, vorgang.schluessel)
             let ergebnis: JSON = d.isEmpty ? .null : try JSONDecoder().decode(JSON.self, from: d)
-            vorgaenge.bestaetigen(vorgang)
+            vorgaenge.bestaetigen(vorgang, ablage: entwuerfe)
             startLauf = UUID()
             startAktuell = false
             // Zusammengehörige Hinweise werden einzeln quittiert. Die Gruppe
@@ -279,7 +306,7 @@ final class MitteModell: ObservableObject {
             if pfad != "home/read" || methode != "PUT" { aktualisierung += 1 }
             return ergebnis
         } catch let fehler as DienstFehler {
-            if fehler.status < 500 && fehler.status != 408 { vorgaenge.bestaetigen(vorgang) }
+            if fehler.status < 500 && fehler.status != 408 { vorgaenge.bestaetigen(vorgang, ablage: entwuerfe) }
             throw fehler
         }
     }
@@ -304,7 +331,25 @@ final class MitteModell: ObservableObject {
         return try await anfordern(pfad, "GET", nil, nil)
     }
 
-    func bild(_ id: String) async throws -> Data { try await datei("media/" + id) }
+    func bild(_ id: String) async throws -> Data {
+        guard phase == .bereit else { throw CancellationError() }
+        if let daten = bilder.object(forKey: id as NSString) { return daten as Data }
+        if let lauf = bildAbrufe[id] { return try await lauf.value }
+        let alt = stand
+        let lauf = Task { try await datei("media/" + id) }
+        bildAbrufe[id] = lauf
+        defer { if stand == alt { bildAbrufe[id] = nil } }
+        let daten = try await lauf.value
+        guard stand == alt else { throw CancellationError() }
+        bilder.totalCostLimit = 8 * 1024 * 1024
+        if daten.count < 512 * 1024 { bilder.setObject(daten as NSData, forKey: id as NSString, cost: daten.count) }
+        return daten
+    }
+
+    func aufnahme(_ ausschnitt: AufnahmeAusschnitt) async throws -> Data {
+        guard phase == .bereit else { throw CancellationError() }
+        return try await anfordern(ausschnitt.pfad, "GET", nil, nil, ausschnitt: ausschnitt)
+    }
 
     func abmelden() async {
         let alt = dienst
@@ -314,6 +359,8 @@ final class MitteModell: ObservableObject {
         anhaenge.removeAll()
         vorgaenge = OffeneVorgaenge()
         wartendesZiel = nil
+        wartenderHinweis = nil
+        PushEmpfang.abmelden()
         version = nil
         zurueckgestellt = nil
         let abmeldung = stand
@@ -336,10 +383,14 @@ final class MitteModell: ObservableObject {
     func zeige(_ ziel: Ziel) {
         guard phase == .bereit else { return }
         menue = false
-        if Bereich.tabs.contains(ziel.bereich) {
+        if ziel.bereich == .bewerbungen {
+            guard ich["verwaltung"].bool else { hinweis = DienstFehler(status: 403).localizedDescription; return }
+            tab = .start
+            wege[tab] = ziel.id.isEmpty ? [ziel] : [Ziel(.bewerbungen), ziel]
+        } else if Bereich.tabs.contains(ziel.bereich) {
             tab = ziel.bereich
             wege[tab] = ziel.id.isEmpty ? [] : [ziel]
-        } else { wege[tab, default: []].append(ziel) }
+        } else if wege[tab]?.last != ziel { wege[tab, default: []].append(ziel) }
     }
 
     func oeffnen(_ url: URL) {
@@ -347,7 +398,7 @@ final class MitteModell: ObservableObject {
         wartendesZiel = ziel
         if phase == .bereit || phase == .gesperrt || phase == .einwilligung {
             let alt = stand
-            Task { if alt == stand { await pruefen() } }
+            Task { if alt == stand, wartendesZiel != nil { await pruefen(unterSichtschutz: phase == .bereit) } }
         }
     }
 
@@ -355,5 +406,69 @@ final class MitteModell: ObservableObject {
         if fehler is CancellationError || (fehler as? ASWebAuthenticationSessionError)?.code == .canceledLogin ||
             (fehler as? URLError)?.code == .cancelled || phase == .gesperrt { return }
         hinweis = fehler.localizedDescription
+    }
+}
+
+extension MitteModell {
+    /// Nur im Vordergrund warten. Neue Anfragen verdrängen weder Formulare
+    /// noch eine jüngere, gerade bestätigte lokale Änderung.
+    func abgleichen() async {
+        let alt = stand
+        let lauf = UUID()
+        abgleichLauf = lauf
+        var pause = 1
+        defer { if abgleichLauf == lauf { abgleichAktiv = false } }
+        while phase == .bereit, alt == stand, abgleichLauf == lauf, !Task.isCancelled {
+            do {
+                if let prueflauf { await prueflauf.value; continue }
+                let marke = ich["stand"].text
+                if UUID(uuidString: marke) != nil {
+                    let meldung = try await laden("sync?stand=" + marke)
+                    try Task.checkCancellation()
+                    guard stand == alt, abgleichLauf == lauf else { return }
+                    guard UUID(uuidString: meldung["stand"].text) != nil else { throw DienstFehler(status: 503) }
+                    if !abgleichAktiv { abgleichAktiv = true }
+                    if pushVerfuegbar != meldung["push"].bool { pushVerfuegbar = meldung["push"].bool }
+                    if meldung["stand"].text == marke { pause = 1; continue }
+                } else {
+                    // Ältere Dienste kennen die Änderungsmarke noch nicht.
+                    try await Task.sleep(for: .seconds(30))
+                }
+                guard prueflauf == nil, alt == stand, ich["stand"].text == marke else { continue }
+                let vorher = startLauf
+                var konto = try await laden(dienst.startpfad)
+                guard konto.id == ich.id, !konto.name.isEmpty, case .array = konto["aktionen"] else {
+                    throw DienstFehler(status: 503)
+                }
+                let inhalt: JSON
+                if konto["start"] == .null { inhalt = try await laden("home") }
+                else { inhalt = try Self.startinhalt(konto["start"]); konto["start"] = .null }
+                guard vorher == startLauf, prueflauf == nil, alt == stand, abgleichLauf == lauf else { continue }
+                if konto != ich { ich = konto }
+                if start != inhalt { start = inhalt }
+                startAktuell = true
+                aktualisierung += 1
+                pause = 1
+            } catch {
+                guard !Task.isCancelled, alt == stand, abgleichLauf == lauf else { return }
+                if abgleichAktiv { abgleichAktiv = false }
+                // Ein kurzfristiger Netzausfall soll laufende Eingaben nicht unterbrechen.
+                do { try await Task.sleep(for: .seconds(pause)) } catch { return }
+                pause = min(pause * 2, 30)
+            }
+        }
+    }
+
+    func pushAnmelden(_ token: String?) async throws {
+        guard phase == .bereit, pushVerfuegbar else { throw DienstFehler(status: 503) }
+        var daten: JSON = ["active": .bool(token != nil)]
+        if let token { daten["token"] = .string(token) }
+        _ = try await anfordern("push", "PUT", daten, nil)
+    }
+
+    func mitteilungOeffnen(_ nr: String) {
+        guard let id = Int64(nr), id > 0, String(id) == nr else { return }
+        wartenderHinweis = nr
+        if let url = URL(string: Dienstziel.ursprung + "/os/posteingang") { oeffnen(url) }
     }
 }

@@ -31,6 +31,9 @@ struct Nachrichten: View {
     @State private var durchlauf = UUID()
     @State private var person: JSON?
     @State private var laeuft = false
+    @State private var amEnde = true
+    @State private var nachholen = false
+    @Environment(\.accessibilityReduceMotion) private var ohneBewegung
 
     private var chats: [Unterhaltung] { Unterhaltung.aus(nachrichten, ich: modell.ich.name) }
     private var chat: Unterhaltung? { chats.first { $0.verlauf.contains { $0.id == id } } }
@@ -39,7 +42,7 @@ struct Nachrichten: View {
         Group {
             if !geladen && fehler == nil {
                 ProgressView("Nachrichten laden …")
-            } else if let fehler {
+            } else if let fehler, !geladen {
                 Wiederholen(fehler: fehler) { await laden() }
             } else if id.isEmpty {
                 liste
@@ -49,17 +52,28 @@ struct Nachrichten: View {
                 Leer(text: "Dieses Gespräch ist nicht mehr verfügbar.")
             }
         }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if geladen, let fehler {
+                Button { Task { await laden() } } label: {
+                    Label(fehler + " · Erneut versuchen", systemImage: "arrow.clockwise")
+                        .font(.footnote).padding(10).background(.regularMaterial, in: Capsule())
+                }
+            }
+        }
         .task(id: id) { await laden() }
         .onChange(of: modell.aktualisierung) {
             // Der Lesestand wird je Gespräch gemeinsam nachgeführt. Er darf den
             // eigenen Ladevorgang nicht nach jeder Nachricht abbrechen.
-            if !laeuft { Task { await laden() } }
+            if laeuft { nachholen = true }
+            else { Task { await laden() } }
         }
         .task(id: phase) {
             guard phase == .active else { return }
             while !Task.isCancelled {
                 do { try await Task.sleep(for: .seconds(15)) } catch { return }
-                if !beschaeftigt && !schreiben && !laeuft && modell.phase == .bereit { await laden() }
+                if !modell.abgleichAktiv && !beschaeftigt && !schreiben && !laeuft && modell.phase == .bereit {
+                    await laden()
+                }
             }
         }
         .refreshable { await laden() }
@@ -110,15 +124,38 @@ struct Nachrichten: View {
                     }
                 }.padding(.horizontal, 18)
             }
+            .scrollDismissesKeyboard(.interactively)
             .defaultScrollAnchor(.bottom, for: .initialOffset)
+            .defaultScrollAnchor(amEnde ? .bottom : nil, for: .sizeChanges)
+            .onScrollGeometryChange(for: Bool.self) { scroll in
+                scroll.visibleRect.maxY >= scroll.contentSize.height - 44
+            } action: { _, unten in amEnde = unten }
             .onChange(of: chat.verlauf.first?.id) { _, aktuell in
-                guard let aktuell, chat.verlauf.first?["von"].text == modell.ich.name else { return }
-                leser.scrollTo(aktuell, anchor: .bottom)
+                guard let aktuell, amEnde || chat.verlauf.first?["von"].text == modell.ich.name else { return }
+                withAnimation(ohneBewegung ? nil : .snappy(duration: 0.22)) {
+                    leser.scrollTo(aktuell, anchor: .bottom)
+                }
+            }
+            .overlay(alignment: .bottomTrailing) {
+                if !amEnde, let aktuell = chat.verlauf.first?.id {
+                    Button {
+                        withAnimation(ohneBewegung ? nil : .snappy) { leser.scrollTo(aktuell, anchor: .bottom) }
+                    } label: {
+                        Image(systemName: "arrow.down").frame(width: 44, height: 44)
+                            .background(.regularMaterial, in: Circle())
+                    }
+                    .accessibilityLabel("Zur letzten Nachricht")
+                    .padding(.trailing, 16)
+                }
             }
         }
         .navigationTitle(chat.name)
         .safeAreaInset(edge: .bottom) {
-            SchreibKnopf(titel: "Nachricht schreiben") { empfaenger = chat.personen; schreiben = true }
+            ChatEingabe(an: chat.personen, ablage: modell.entwuerfe) {
+                empfaenger = chat.personen
+                schreiben = true
+            }
+            .id(chat.id)
         }
         .task(id: chat.id) {
             person = nil
@@ -168,7 +205,13 @@ struct Nachrichten: View {
             let neu = verlauf.filter { !$0["gelesen"].bool && $0["von"].text != modell.ich.name }
             guard !neu.isEmpty else { return }
             laeuft = true
-            defer { laeuft = false }
+            defer {
+                laeuft = false
+                if nachholen {
+                    nachholen = false
+                    if !Task.isCancelled, durchlauf == lauf { Task { await laden() } }
+                }
+            }
             for n in neu {
                 guard !Task.isCancelled, durchlauf == lauf, phase == .active else { return }
                 let antwort = try await modell.senden("messages/\(n.id)/read", ["fassung": n["fassung"]], methode: "PUT")
@@ -185,7 +228,112 @@ struct Nachrichten: View {
                 }
             }
             await modell.neuLaden()
-        } catch { if !Task.isCancelled && lauf == durchlauf { fehler = error.localizedDescription } }
+        } catch {
+            guard !Task.isCancelled, lauf == durchlauf, !(error is CancellationError) else { return }
+            if let dienst = error as? DienstFehler, [401, 403, 404].contains(dienst.status) {
+                nachrichten = []
+                cursor = ""
+                geladen = false
+            }
+            fehler = error.localizedDescription
+        }
+    }
+}
+
+/// Die kurze Antwort und der große Editor teilen denselben Entwurf.
+/// Beim Falten liest die neue Spalte direkt den letzten Tastendruck.
+private struct ChatEingabe: View {
+    let an: [String]
+    @ObservedObject var ablage: Entwurfsablage
+    let erweitern: () -> Void
+    @EnvironmentObject private var modell: MitteModell
+    @Environment(\.verticalSizeClass) private var hoehe
+    @StateObject private var auftrag = Schreibauftrag()
+    @FocusState private var fokus: Bool
+
+    private var name: String { Beitragsart.nachricht.schluessel(an: an) }
+    private var text: String { ablage[name] ?? "" }
+    private var erweitert: Bool {
+        ablage[name + "/anhaenge"] != nil || UmfrageEntwurf.aus(ablage[name + "/umfrage"])?.aktiv == true
+    }
+
+    var body: some View {
+        VStack(spacing: 5) {
+            Entwurfswarnung(ablage: ablage)
+            if fokus || !text.isEmpty {
+                Text("An " + an.joined(separator: ", ") + " · E-Mail-Vorschau möglich")
+                    .font(.caption).foregroundStyle(.secondary)
+                    .lineLimit(2).padding(.horizontal, 12)
+            }
+            if erweitert {
+                Button("Entwurf mit Anhang oder Umfrage öffnen", action: oeffnen)
+                    .font(.subheadline)
+            } else if text.getrimmt.utf16.count > 100_000 {
+                Text("Bitte kürze die Nachricht auf höchstens 100.000 Zeichen.")
+                    .font(.footnote).foregroundStyle(Color.akzent)
+            }
+            HStack(alignment: .bottom, spacing: 4) {
+                Button(action: oeffnen) {
+                    Image(systemName: "plus").font(.title3).frame(width: 44, height: 44)
+                }
+                .disabled(auftrag.aktiv)
+                .accessibilityLabel("Nachricht mit Anhängen oder Umfrage verfassen")
+                .accessibilityIdentifier("beitrag-verfassen")
+                TextField("Nachricht", text: Binding(
+                    get: { text },
+                    set: { ablage[name] = $0.isEmpty ? nil : $0 }
+                ), axis: .vertical)
+                .lineLimit(1...(hoehe == .compact ? 2 : 5))
+                .focused($fokus)
+                .padding(.vertical, 11)
+                .accessibilityIdentifier("nachricht-text")
+                Button {
+                    if erweitert { oeffnen() }
+                    else { Task { await senden() } }
+                } label: {
+                    Group {
+                        if auftrag.aktiv { ProgressView() }
+                        else {
+                            Image(systemName: erweitert ? "arrow.up.right.circle.fill" : "arrow.up.circle.fill")
+                                .font(.system(size: 33))
+                        }
+                    }
+                    .frame(width: 44, height: 44)
+                }
+                .accessibilityLabel(erweitert ? "Entwurf prüfen" : "Nachricht senden")
+                .accessibilityIdentifier("nachricht-senden")
+                .keyboardShortcut(.return, modifiers: .command)
+                .disabled(auftrag.aktiv || an.isEmpty || (!erweitert && !(1...100_000).contains(text.getrimmt.utf16.count)))
+            }
+            .padding(4)
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 26))
+            .overlay { RoundedRectangle(cornerRadius: 26).stroke(Color.feineLinie) }
+        }
+        .padding(.horizontal, 12)
+        .padding(.bottom, 6)
+        .onDisappear { ablage.sichern() }
+        .blattAktiv(auftrag.aktiv)
+        .meldeFehler(auftrag)
+    }
+
+    private func oeffnen() {
+        fokus = false
+        erweitern()
+    }
+
+    private func senden() async {
+        let inhalt = text
+        guard !auftrag.aktiv, !an.isEmpty, !erweitert, (1...100_000).contains(inhalt.getrimmt.utf16.count) else { return }
+        let paket: JSON = ["an": .array(an.map(JSON.string)), "inhalt": .string(inhalt.getrimmt)]
+        if await auftrag.senden(modell, "messages", paket) != nil {
+            // Der Fokus bleibt beim Versand erhalten. Bereits weitergetippten
+            // Text nie zusammen mit der bestätigten Nachricht löschen.
+            if text.hasPrefix(inhalt) {
+                let rest = String(text.dropFirst(inhalt.count))
+                ablage[name] = rest.isEmpty ? nil : rest
+            }
+            ablage.sichern()
+        }
     }
 }
 

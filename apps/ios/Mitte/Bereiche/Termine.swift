@@ -62,16 +62,38 @@ struct TerminZeile: View {
 
 struct Termine: View {
     @EnvironmentObject private var modell: MitteModell
+    @Environment(\.dynamicTypeSize) private var schrift
+    @Environment(\.seitenmass) private var masse
     @State private var erstellen = false
+    @State private var ansicht = "naechste"
+
+    private var aufnahmen: Bool { modell.ich["aktionen"].liste.contains("recordings") }
+    private var auswahl: some View {
+        Picker("Termine", selection: $ansicht) {
+            Text("Nächste").tag("naechste")
+            Text("Aufnahmen").tag("aufnahmen")
+            Text("Vergangen").tag("vergangen")
+        }
+    }
+
     var body: some View {
         if modell.ich["aktionen"].liste.contains("events") {
-            Seitenliste(pfad: "events", abstand: 14) {
+            Seitenliste(pfad: aufnahmen ? "events?ansicht=" + ansicht : "events", abstand: 14) {
                 SeitenTitel("Termine") { erstellen = true }
+                if aufnahmen {
+                    if masse.eng || schrift >= .xLarge { auswahl.pickerStyle(.menu) }
+                    else { auswahl.pickerStyle(.segmented) }
+                }
             } inhalt: { termine in
-                if termine.isEmpty { Leer(text: "Noch keine Einladungen", symbol: "calendar") }
+                if termine.isEmpty {
+                    if aufnahmen && ansicht == "aufnahmen" {
+                        Leer(text: "Noch keine abspielbaren Aufzeichnungen", symbol: "play.rectangle")
+                    } else { Leer(text: "Keine Termine", symbol: "calendar") }
+                }
                 ForEach(termine, id: \.id) { termin in
                     BereichLink(value: Ziel(.termine, termin.id)) { TerminZeile(termin: termin) }
                         .buttonStyle(.plain)
+                        .accessibilityIdentifier("termin-" + termin.id)
                     Divider()
                 }
             }
@@ -85,6 +107,16 @@ struct Termine: View {
 }
 
 private struct TerminPlanen: View {
+    private struct Eingaben: Codable, Equatable {
+        let titel: String
+        let gaeste: [String]
+        let zeiten: [Date]
+        let fest: Bool
+        let dauer: Int
+        let art: String
+        let ort: String
+    }
+
     @EnvironmentObject private var modell: MitteModell
     @Environment(\.dismiss) private var schliessen
     @StateObject private var auftrag = Schreibauftrag()
@@ -99,8 +131,13 @@ private struct TerminPlanen: View {
     @State private var ort = ""
     @State private var pruefen = false
     @State private var ausstehend: JSON?
+    @State private var vorbereitet = false
+    @State private var verwerfen = false
 
     private var entwurf: String { "termin/konto/" + modell.ich.id }
+    private var formularstand: Eingaben {
+        Eingaben(titel: titel, gaeste: gaeste, zeiten: zeiten, fest: fest, dauer: dauer, art: art, ort: ort)
+    }
     private var ungueltig: Bool {
         gaeste.isEmpty || !ortGueltig || !(1...160).contains(titel.getrimmt.utf16.count) ||
             Set(termine).count != termine.count || (termine.first ?? 0) <= Int(Date.now.timeIntervalSince1970 * 1000)
@@ -136,7 +173,7 @@ private struct TerminPlanen: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(ausstehend == nil ? "Abbrechen" : "Schließen") { schliessen() }
+                    Button("Schließen") { schliessen() }
                 }
                 if ausstehend == nil {
                     ToolbarItem(placement: .confirmationAction) {
@@ -149,9 +186,26 @@ private struct TerminPlanen: View {
             .sheet(isPresented: $einladen) { Personenwahl(auswahl: $gaeste) }
             .meldeFehler(auftrag)
             .onAppear {
+                guard !vorbereitet else { return }
+                vorbereitet = true
                 if let daten = modell.entwuerfe[entwurf] {
                     ausstehend = try? JSONDecoder().decode(JSON.self, from: Data(daten.utf8))
                 }
+                if let text = modell.entwuerfe[entwurf + "/formular"],
+                   let alt = try? JSONDecoder().decode(Eingaben.self, from: Data(text.utf8)),
+                   (1...12).contains(alt.zeiten.count) {
+                    titel = alt.titel
+                    gaeste = alt.gaeste
+                    zeiten = alt.zeiten
+                    fest = alt.fest
+                    dauer = alt.dauer
+                    art = alt.art == "livekit" && !modell.ich["aktionen"].liste.contains("video") ? "adresse" : alt.art
+                    ort = alt.ort
+                }
+            }
+            .onChange(of: formularstand) { _, daten in
+                guard vorbereitet, modell.phase == .bereit, let text = try? JSONEncoder().encode(daten) else { return }
+                modell.entwuerfe[entwurf + "/formular"] = String(decoding: text, as: UTF8.self)
             }
         }
     }
@@ -186,7 +240,7 @@ private struct TerminPlanen: View {
                     DatePicker(fest ? "Beginn" : "Option \(i + 1)", selection: Binding(
                         get: { zeiten.indices.contains(i) ? zeiten[i] : .now },
                         set: { if zeiten.indices.contains(i) { zeiten[i] = $0 } }
-                    ), in: Date.now...)
+                    ), in: min(Date.now, zeiten[i])...)
                 }
                 if !fest {
                     if zeiten.count < 12 {
@@ -198,10 +252,21 @@ private struct TerminPlanen: View {
                 }
                 Stepper("\(dauer) Minuten", value: $dauer, in: 5...480, step: 5)
             } footer: {
-                if Set(termine).count != termine.count { Text("Bitte wähle unterschiedliche Zeiten.") }
+                if (termine.first ?? 0) <= Int(Date.now.timeIntervalSince1970 * 1000) { Text("Bitte wähle eine Zeit in der Zukunft.") }
+                else if Set(termine).count != termine.count { Text("Bitte wähle unterschiedliche Zeiten.") }
                 else { Text("Alle Zeiten in deiner Zeitzone. Die eingeladenen Mitglieder erhalten eine Benachrichtigung.") }
             }
+            Section {
+                Button("Entwurf verwerfen", role: .destructive) { verwerfen = true }
+                    .confirmationDialog("Terminentwurf löschen?", isPresented: $verwerfen, titleVisibility: .visible) {
+                        Button("Verwerfen", role: .destructive) {
+                            modell.entwuerfe[entwurf + "/formular"] = nil
+                            schliessen()
+                        }
+                    }
+            }
         }
+        .scrollDismissesKeyboard(.interactively)
     }
 
     private func senden() async {
@@ -255,6 +320,7 @@ private struct TerminPlanen: View {
 
     private func oeffnen(_ termin: JSON) {
         modell.entwuerfe[entwurf] = nil
+        modell.entwuerfe[entwurf + "/formular"] = nil
         schliessen()
         modell.zeige(Ziel(.termine, termin.id))
     }
@@ -303,6 +369,9 @@ struct TerminDetail: View {
                     if termin["abgesagt"].bool { HinweisFeld(text: "Dieser Termin wurde abgesagt.") }
                     else if termin["zeit"].zahl > 0 { festerTermin(termin) }
                     else { vorschlaege(termin) }
+                    if termin["ort"]["art"] == "livekit" && termin["zeit"].zahl > 0 {
+                        Aufzeichnungen(termin: termin)
+                    }
                     if darfAbsagen(termin) {
                         Button("Termin absagen", role: .destructive) { absagen = true }
                             .disabled(auftrag.aktiv)
@@ -352,7 +421,7 @@ struct TerminDetail: View {
             } message: {
                 Text("Dieser Termin kann aufgezeichnet werden. Mit dem Beitritt stimmst du einer möglichen Aufnahme von Bild und Ton zu. Kamera und Mikrofon bleiben zunächst aus.")
             }
-            .blattAktiv(video)
+            .blattAktiv(video || beitreten || absagen || festlegen != nil)
             .fullScreenCover(isPresented: $video) { VideoRaum(pfad: pfad, titel: termin.titel, istTermin: true) }
         }
         .id(stand)

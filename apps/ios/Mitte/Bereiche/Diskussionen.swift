@@ -18,7 +18,7 @@ struct FragenListe: View {
 
     private var pfad: String {
         if umfragen { return "polls" }
-        return ["discussions?abgeschlossen=0", "discussions?gemerkt=1", "discussions?abgeschlossen=1"][filter]
+        return ["discussions?abgeschlossen=0", "discussions?gemerkt=1", "discussions?abgeschlossen=1"][filter] + "&vorstellung=0"
     }
 
     var body: some View {
@@ -26,6 +26,16 @@ struct FragenListe: View {
             SeitenTitel(umfragen ? "Abstimmungen" : "Diskussionen") { neu = true }
                 .padding(.bottom, 16)
             if !umfragen {
+                BereichLink(value: Ziel(.diskussionen, "vorstellungen")) {
+                    HStack {
+                        Label("Vorstellungen", systemImage: "hand.wave")
+                        Spacer()
+                        Image(systemName: "chevron.right").font(.footnote).foregroundStyle(.secondary)
+                    }
+                    .frame(minHeight: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .padding(.bottom, 8)
                 if masse.eng || schrift >= .xLarge { ansicht.pickerStyle(.menu) }
                 else { ansicht.pickerStyle(.segmented) }
             }
@@ -144,7 +154,7 @@ struct FragenDetail: View {
                 }
                 .seitenrand().padding(.vertical, 18)
             }
-            .navigationTitle(frage["abgeschlossen"].bool ? "Abgeschlossen" : "Diskussion")
+            .navigationTitle(frage["abgeschlossen"].bool ? "Abgeschlossen" : (frage["vorstellung"].bool ? "Vorstellung" : "Diskussion"))
             .toolbar { einstellungen(frage) }
             .safeAreaInset(edge: .bottom) {
                 if !frage["abgeschlossen"].bool {

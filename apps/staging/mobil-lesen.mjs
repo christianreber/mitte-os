@@ -33,12 +33,14 @@ function aufgabe({id,nummer,titel,inhalt,person,erstelltVon,projekt,release,prio
 
 const abgeschlossen=s=>!!(s?.abgeschlossen || s?.ergebnis)
 const aktiveAufgabe=a=>a.status==='offen' || a.status==='arbeit'
-function frage({id,titel,grund,person,zeit,projekt,verlauf,beitraege,umfrage,zustimmung,ablehnung},{profil,fassungen}) {
+function frage({id,titel,grund,person,zeit,projekt,vorstellung,verlauf,beitraege,umfrage,zustimmung,ablehnung},{profil,fassungen,daten}) {
   const p=profil.persoenlich
+  const foto=vorstellung?daten.konten.find(k=>k.name===person)?.foto:undefined
   const abo=!p.stumm?.includes(id) && (p.abos?.includes(id) || person===profil.name || beitraege.some(b=>b.person===profil.name))
   const stimmen=({zustimmung=[],ablehnung=[]})=>({punkte:zustimmung.length-ablehnung.length,
     stimme:zustimmung.includes(profil.name)?1:ablehnung.includes(profil.name)?-1:0})
-  return {id,fassung:fassungen['fragen/'+id],titel,inhalt:grund,person,zeit,projekt,
+  return {id,fassung:fassungen['fragen/'+id],titel,inhalt:grund,person,zeit,projekt,vorstellung,
+    foto:/^[a-f0-9]{16}$/.test(foto)?foto:undefined,
     gemerkt:!!p.gemerkt?.includes(id),abo,gelesen:p.gelesen?.[id]??0,abgeschlossen:abgeschlossen(verlauf.at(-1)),
     ...stimmen({zustimmung,ablehnung}),beitraege:beitraege.map(({person,inhalt,zeit,antwortAuf,geloescht,...rest})=>
       ({person,inhalt,zeit,antwortAuf,geloescht,...stimmen(rest),umfrage:vorgabe(rest.umfrage)})),
@@ -191,7 +193,10 @@ export async function lesenStand({url,live,pool,profil,versand,termine,online},r
   }
   const zustand=parameter.get('abgeschlossen')
   pruefe([null,'0','1'].includes(zustand))
+  const vorstellung=parameter.get('vorstellung')
+  pruefe(vorstellung===null || (route==='discussions' && parameter.getAll('vorstellung').length===1 && ['0','1'].includes(vorstellung)))
   const liste=daten.fragen.filter(f=>(route!=='polls' || f.umfrage) && (!filter('gemerkt') || persoenlich.gemerkt?.includes(f.id))
+    && (vorstellung===null || !!f.vorstellung===(vorstellung==='1'))
     && (zustand===null || abgeschlossen(f.verlauf.at(-1))===(zustand==='1')))
   return seite(parameter,liste,f=>frage(f,stand))
 }

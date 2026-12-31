@@ -10,12 +10,19 @@ private final class FesteAdresse: NSObject, URLSessionTaskDelegate {
 @MainActor
 protocol AppVerbindung: AnyObject {
     var freigegeben: Bool { get }
+    var startpfad: String { get }
     func sitzungVorhanden() throws -> Bool
     func konfiguration() async throws -> Versionen
     func anmelden(_ dialog: Anmeldedialog) async throws
     func senden(_ pfad: String, _ methode: String, _ daten: JSON?, _ schluessel: String?) async throws -> Data
+    func aufnahme(_ ausschnitt: AufnahmeAusschnitt) async throws -> Data
     func abbrechen()
     func abmelden() async throws
+}
+
+extension AppVerbindung {
+    var startpfad: String { "me" }
+    func aufnahme(_ ausschnitt: AufnahmeAusschnitt) async throws -> Data { throw DienstFehler(status: 404) }
 }
 
 /// Der Zugriffsschlüssel bleibt im Arbeitsspeicher. Nur der rotierende Schlüssel
@@ -40,6 +47,7 @@ struct Tokenpaar {
 @MainActor
 final class Verbindung: AppVerbindung {
     let build: Int
+    let startpfad = "me?start=1"
     var freigegeben: Bool { Dienstziel.freigegeben && build > 0 }
     private var zugang: String?
     private var bis = Date.distantPast
@@ -60,12 +68,13 @@ final class Verbindung: AppVerbindung {
     }
 
     private func abruf(_ pfad: String, _ methode: String, daten: JSON? = nil,
-                       token: String? = nil, schluessel: String? = nil) async throws -> Data {
+                       token: String? = nil, schluessel: String? = nil, ausschnitt: AufnahmeAusschnitt? = nil) async throws -> Data {
         guard freigegeben, !geschlossen else { throw CancellationError() }
         try Task.checkCancellation()
         var anfrage = try MobilAPI.anfrage(pfad, methode: methode, build: build, daten: daten,
                                            token: token, schluessel: schluessel)
         if pfad == "auth/revoke" { anfrage.timeoutInterval = 5 }
+        if let ausschnitt { anfrage.setValue(ausschnitt.bereich, forHTTPHeaderField: "Range") }
         let (inhalt, antwort) = try await netz.data(for: anfrage)
         try Task.checkCancellation()
         guard !geschlossen else { throw CancellationError() }
@@ -76,6 +85,7 @@ final class Verbindung: AppVerbindung {
             let fehler = try? JSONDecoder().decode(JSON.self, from: inhalt)
             throw DienstFehler(status: http.statusCode, code: fehler?["code"].text ?? "")
         }
+        if let ausschnitt { try ausschnitt.pruefen(http, anzahl: inhalt.count) }
         return inhalt
     }
 
@@ -144,13 +154,22 @@ final class Verbindung: AppVerbindung {
     }
 
     func senden(_ pfad: String, _ methode: String, _ daten: JSON?, _ schluessel: String?) async throws -> Data {
+        try await angemeldet(pfad, methode, daten, schluessel, nil)
+    }
+
+    func aufnahme(_ ausschnitt: AufnahmeAusschnitt) async throws -> Data {
+        try await angemeldet(ausschnitt.pfad, "GET", nil, nil, ausschnitt)
+    }
+
+    private func angemeldet(_ pfad: String, _ methode: String, _ daten: JSON?, _ schluessel: String?,
+                            _ ausschnitt: AufnahmeAusschnitt?) async throws -> Data {
         let token = try await aktuell()
         do {
-            return try await abruf(pfad, methode, daten: daten, token: token, schluessel: schluessel)
+            return try await abruf(pfad, methode, daten: daten, token: token, schluessel: schluessel, ausschnitt: ausschnitt)
         } catch let fehler as DienstFehler where fehler.status == 401 {
             if zugang == token { bis = .distantPast }
             let neu = try await Self.nachAblehnung { try await aktuell() }
-            return try await abruf(pfad, methode, daten: daten, token: neu, schluessel: schluessel)
+            return try await abruf(pfad, methode, daten: daten, token: neu, schluessel: schluessel, ausschnitt: ausschnitt)
         }
     }
 

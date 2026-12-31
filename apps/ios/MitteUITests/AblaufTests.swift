@@ -5,7 +5,11 @@ import UIKit
 /// Der Simulator prüft bei Schreibvorgängen auch die tatsächlich gesendeten Daten.
 @MainActor
 final class AblaufTests: XCTestCase {
-    private func starten(abbruch: Bool = false, sperre: Bool = false, langerEingang: Bool = false) throws -> XCUIApplication {
+    private let termin = "44444444-2222-4333-8444-555555555555"
+    private let aufnahme = "55555555-2222-4333-8444-555555555555"
+
+    private func starten(abbruch: Bool = false, sperre: Bool = false, langerEingang: Bool = false,
+                         neuerName: Bool = false) throws -> XCUIApplication {
         continueAfterFailure = false
         let aufgabe = "11111111-2222-4333-8444-555555555555"
         let nachricht = "22222222-2222-4333-8444-555555555555"
@@ -28,26 +32,40 @@ final class AblaufTests: XCTestCase {
         let home: [String: Any] = ["aufgaben": [offen], "hinweise": hinweise, "termine": [],
                                    "abstimmungen": [], "ungelesen": 0]
         let mitglieder = (1...24).map { ["id": String($0), "name": "Testperson " + String($0)] }
+        let treffer = (1...24).map { ["id": String($0), "art": "members", "titel": "Testperson " + String($0)] }
+        let aktionen = ["tasks", "messages", "introductions", "events", "recordings", "video"]
+        let beginn = Int(Date().timeIntervalSince1970 * 1000)
+        let video: [String: Any] = ["id": termin, "titel": "Willkommensrunde", "ort": ["art": "livekit"],
+                                   "dauer": 30, "zeit": beginn, "kreis": [1, 2], "von": 2]
+        let film: [String: Any] = ["id": aufnahme, "status": "fertig", "abspielbar": true,
+                                   "beginn": beginn - 300000, "dauer": 45, "groesse": 320000]
         let antworten: [String: Any] = [
             "version": ["minimumBuild": sperre ? 200 : 1, "latestBuild": sperre ? 200 : 3,
                         "latestVersion": "1.0.0", "updateUrl": "https://apps.apple.com/de/app/id12345678"],
             "einmalAbbrechen": abbruch,
-            "GET me": ["id": 1, "name": "Kim", "aktionen": ["tasks", "messages"]],
-            "danach GET me": ["id": 1, "name": "Robin", "aktionen": ["tasks", "messages"]],
+            "GET me": ["id": 1, "name": "Kim", "aktionen": aktionen],
+            "danach GET me": ["id": 1, "name": neuerName ? "Robin" : "Kim", "aktionen": aktionen],
             "GET home": home,
             "GET members?limit=100": ["eintraege": mitglieder],
-            "GET tasks": ["eintraege": [offen], "cursor": "seite-2"],
-            "GET tasks?cursor=seite-2": ["eintraege": [offen, naechste]],
+            "GET tasks?mine=1": ["eintraege": [offen], "cursor": "seite-2"],
+            "GET tasks?mine=1&cursor=seite-2": ["eintraege": [offen, naechste]],
             "GET projects?limit=100": ["eintraege": []],
             "GET tasks/" + aufgabe: offen,
             "GET tasks/" + zweiteID: naechste,
             "PUT tasks/" + aufgabe + "/status": ["erwartet": ["fassung": 1, "status": "arbeit"],
                 "ergebnis": ["id": aufgabe, "fassung": 2], "danach": ["GET tasks/" + aufgabe: aktiv]],
-            "GET discussions?abgeschlossen=0": ["eintraege": []],
+            "GET discussions?abgeschlossen=0&vorstellung=0": ["eintraege": []],
+            "GET discussions?vorstellung=1&abgeschlossen=0": ["eintraege": []],
+            "GET events?ansicht=naechste": ["eintraege": [video]],
+            "GET events/" + termin: video,
+            "GET events/" + termin + "/recordings": ["aufnahmen": [film]],
+            "GET search?q=testperson": ["eintraege": treffer],
             "GET search?q=probe": ["eintraege": [["art": "tasks", "id": aufgabe, "titel": "Probelauf"]]],
             "PUT home/read": ["erwartet": ["id": "post"], "ergebnis": [:]],
             "GET messages": ["eintraege": [["id": nachricht, "von": "Alex", "an": ["Kim"],
                           "gelesen": true, "inhalt": "Bis morgen", "zeit": 1700000000000]]],
+            "POST messages": ["erwartet": ["an": ["Alex"], "inhalt": "Bis dann"],
+                              "ergebnis": ["id": "66666666-2222-4333-8444-555555555555"]],
             "GET auth/devices": ["devices": [["id": "telefon", "current": true]]]
         ]
         let app = XCUIApplication()
@@ -60,7 +78,10 @@ final class AblaufTests: XCTestCase {
             XCTAssertFalse(app.buttons["seitenmenue"].exists)
             tippen(app.buttons["anmelden"])
         }
-        if !sperre { XCTAssertTrue(app.buttons["seitenmenue"].waitForExistence(timeout: 15)) }
+        if !sperre {
+            XCTAssertTrue(app.scrollViews["start-eingang"].waitForExistence(timeout: 15))
+            XCTAssertTrue(app.buttons["seitenmenue"].exists || app.buttons["seitenmenue-schliessen"].exists)
+        }
         return app
     }
 
@@ -111,6 +132,10 @@ final class AblaufTests: XCTestCase {
 
     func testAufgabenLadenOhneSchwebendenKnopfUndBleibenBeimSeitenzugGeschlossen() throws {
         let app = try starten()
+        if app.buttons["seitenmenue-schliessen"].exists {
+            tippen(app.buttons["seitenmenue-schliessen"])
+            XCTAssertTrue(app.buttons["seitenmenue"].waitForExistence(timeout: 12))
+        }
         tippen(app.buttons["Aufgaben"])
         let erste = app.buttons["aufgabe-MIT-108"]
         XCTAssertTrue(erste.wait(for: \.isHittable, toEqual: true, timeout: 12))
@@ -147,46 +172,97 @@ final class AblaufTests: XCTestCase {
 
     func testMitgliederScrollenUndPosteingangOeffnen() throws {
         let app = try starten()
-        tippen(app.buttons["seitenmenue"])
-        tippen(app.buttons["menue-mitglieder"])
-        let erste = app.buttons["eintrag-mitglieder-1"]
+        tippen(app.buttons["Nachrichten"])
+        tippen(app.buttons["Suche"])
+        let suche = app.textFields["suche-eingabe"]
+        tippen(suche)
+        suche.typeText("testperson\n")
+        let erste = app.buttons["suchtreffer-members-1"]
         XCTAssertTrue(erste.wait(for: \.isHittable, toEqual: true, timeout: 12))
-        let letzte = app.buttons["eintrag-mitglieder-24"]
-        for _ in 0..<8 where !letzte.isHittable { app.swipeUp() }
+        let letzte = app.buttons["suchtreffer-members-24"]
+        // Feste Fensterkoordinaten verwenden, weil die Liste frühere Treffer entlädt.
+        let fenster = app.windows.firstMatch
+        let x = erste.frame.midX - fenster.frame.minX
+        let y = erste.frame.midY - fenster.frame.minY
+        let ursprung = fenster.coordinate(withNormalizedOffset: .zero)
+        let punkt = ursprung.withOffset(CGVector(dx: x, dy: fenster.frame.height * 0.79))
+        let oben = ursprung.withOffset(CGVector(dx: x, dy: y))
+        for _ in 0..<8 where !letzte.isHittable { punkt.press(forDuration: 0.05, thenDragTo: oben) }
         tippen(letzte)
         XCTAssertTrue(app.staticTexts["Testperson 24"].waitForExistence(timeout: 10))
-        tippen(app.buttons["Diskussionen"])
+        tippen(app.buttons["Start"])
         tippen(app.buttons["posteingang"])
         tippen(app.buttons["hinweis-oeffnen-post"])
         XCTAssertTrue(app.staticTexts["Bis morgen"].waitForExistence(timeout: 12))
     }
 
-    func testStartScrolltAufBreitemBildschirmUnabhaengig() throws {
+    func testStartScrolltVomEingangBisZuDenAufzeichnungen() throws {
         XCUIDevice.shared.orientation = .landscapeLeft
         defer { XCUIDevice.shared.orientation = .portrait }
         let app = try starten(langerEingang: true)
-        let links = app.scrollViews["start-eingang"]
-        XCTAssertTrue(links.waitForExistence(timeout: 10))
-        let rechts = app.scrollViews["start-arbeit"]
-        if !rechts.exists {
-            // Der äußere Bildschirm und kleine Fenster bleiben einspaltig.
-            XCTAssertLessThan(links.frame.width, 633)
-            XCTAssertTrue(app.buttons["hinweis-oeffnen-10"].exists)
-            return
-        }
-        let aufgabe = app.buttons["kurzaufgabe-MIT-108"]
-        XCTAssertTrue(aufgabe.wait(for: \.isHittable, toEqual: true, timeout: 10))
-        XCTAssertLessThanOrEqual(links.frame.maxX, rechts.frame.minX + 1)
-        let vorher = aufgabe.frame.midY
-        let unterster = app.buttons["hinweis-oeffnen-1"]
-        XCTAssertFalse(unterster.isHittable)
-        for _ in 0..<4 where !unterster.isHittable { links.swipeUp() }
+        let eingang = app.scrollViews["start-eingang"]
+        XCTAssertTrue(app.buttons["hinweis-oeffnen-10"].wait(for: \.isHittable, toEqual: true, timeout: 10))
+        let menue = app.buttons["seitenmenue-schliessen"]
+        let vorher = menue.exists ? menue.frame : nil
+        let unterster = app.buttons["start-termine-"]
+        for _ in 0..<4 where !unterster.isHittable { eingang.swipeUp() }
         XCTAssertTrue(unterster.isHittable)
-        XCTAssertEqual(aufgabe.frame.midY, vorher, accuracy: 3)
+        if let vorher {
+            XCTAssertTrue(menue.isHittable)
+            XCTAssertEqual(menue.frame.midY, vorher.midY, accuracy: 3)
+            XCTAssertLessThanOrEqual(menue.frame.maxX, eingang.frame.minX)
+        }
+        tippen(unterster)
+        tippen(app.buttons["termin-" + termin])
+        XCTAssertTrue(app.buttons["Video beitreten"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["aufnahme-" + aufnahme].waitForExistence(timeout: 10))
+        // Kein Beitritt und kein Medienabruf im Simulator.
+    }
+
+    func testChatEntwurfWechseltZwischenTastaturUndEditor() throws {
+        let app = try starten()
+        tippen(app.buttons["hinweis-oeffnen-post"])
+        let feld = app.descendants(matching: .any).matching(identifier: "nachricht-text").firstMatch
+        tippen(feld)
+        feld.typeText("Bis dann")
+        tippen(app.buttons["beitrag-verfassen"])
+        let editor = app.descendants(matching: .any).matching(identifier: "beitragstext").firstMatch
+        let text = NSPredicate(format: "value == %@", "Bis dann")
+        let uebernommen = expectation(for: text, evaluatedWith: editor)
+        wait(for: [uebernommen], timeout: 12)
+        tippen(app.buttons["beitrag-schliessen"])
+        XCTAssertTrue(editor.waitForNonExistence(timeout: 10))
+        let zurueck = expectation(for: text, evaluatedWith: feld)
+        wait(for: [zurueck], timeout: 12)
+        tippen(app.buttons["nachricht-senden"])
+        let versandt = expectation(for: NSPredicate(format: "value != %@", "Bis dann"), evaluatedWith: feld)
+        wait(for: [versandt], timeout: 12)
+        XCTAssertFalse(app.buttons["nachricht-senden"].isEnabled)
+    }
+
+    func testVorstellungBehaeltEntwurfBeimDrehen() throws {
+        let app = try starten()
+        let ziel = app.buttons["start-diskussionen-vorstellungen"]
+        if !ziel.isHittable { app.scrollViews["start-eingang"].swipeUp() }
+        tippen(ziel)
+        tippen(app.buttons["vorstellung-neu"])
+        let feld = app.descendants(matching: .any).matching(identifier: "beitragstext").firstMatch
+        tippen(feld)
+        feld.typeText("Hallo zusammen")
+        XCUIDevice.shared.orientation = .landscapeLeft
+        defer { XCUIDevice.shared.orientation = .portrait }
+        let text = expectation(for: NSPredicate(format: "value == %@", "Hallo zusammen"), evaluatedWith: feld)
+        wait(for: [text], timeout: 12)
+        XCTAssertTrue(app.buttons["beitrag-senden"].isEnabled)
+        tippen(app.buttons["beitrag-schliessen"])
+        XCTAssertTrue(feld.waitForNonExistence(timeout: 10))
+        tippen(app.buttons["vorstellung-neu"])
+        let neu = expectation(for: NSPredicate(format: "value == %@", "Hallo zusammen"), evaluatedWith: feld)
+        wait(for: [neu], timeout: 12)
     }
 
     func testRueckkehrLaedtDasProfilNeu() throws {
-        let app = try starten()
+        let app = try starten(neuerName: true)
         func begruessung(_ name: String) -> XCUIElement {
             app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", ", " + name + ".")).firstMatch
         }
@@ -206,7 +282,7 @@ final class AblaufTests: XCTestCase {
 
     func testGeraeteUndAbmeldung() throws {
         let app = try starten()
-        tippen(app.buttons["seitenmenue"])
+        if !app.buttons["seitenmenue-schliessen"].exists { tippen(app.buttons["seitenmenue"]) }
         tippen(app.buttons["einstellungen"])
         tippen(app.descendants(matching: .any).matching(identifier: "geraete").firstMatch)
         tippen(app.buttons["Sitzung beenden"])

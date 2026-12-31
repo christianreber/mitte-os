@@ -1,5 +1,6 @@
 import {z} from 'zod'
 import {mobilZugang} from './mobil-zugang.mjs'
+import {abgleich} from './mobil-abgleich.mjs'
 import {mobilDaten} from './mobil-daten.mjs'
 import {pruefe} from './regeln.mjs'
 import {seite} from './zugang.mjs'
@@ -40,6 +41,7 @@ export function mobilRouter({ios,...umgebung}) {
     return konfig.minimumBuild
   }
   const zugang=mobilZugang({...umgebung,minimum})
+  const synchronisieren=abgleich(umgebung)
   async function bearbeiten(anfrage) {
     const {req,res,url,pfad,method,headers,lesen,json,antwort,html,ip}=anfrage
     res.setHeader('Referrer-Policy','no-referrer')
@@ -100,6 +102,17 @@ export function mobilRouter({ios,...umgebung}) {
     }
     pruefe(!pfad.startsWith('/api/v1/auth/'),404)
     pruefe(profil.mobil.eingewilligt,412)
+    if (pfad==='/api/v1/sync') {
+      pruefe(method==='GET',405)
+      return synchronisieren({url,res,profil,json,push:umgebung.push,erneuern:()=>zugang.anmelden(headers.authorization)})
+    }
+    if (pfad==='/api/v1/push') {
+      pruefe(method==='PUT',405)
+      pruefe(umgebung.push,404)
+      pruefe(headers['content-type']?.split(';')[0]==='application/json',415)
+      await umgebung.push.anmelden(profil,JSON.parse(await lesen(req,1024)))
+      return antwort(204)
+    }
     return mobilDaten({...umgebung,req,res,url,pfad,method,headers,lesen,lesenAnfrage:method==='GET',json,antwort,profil})
   }
   return Object.assign(bearbeiten,{anmeldeziel:zugang.anmeldeziel,verbinden:zugang.verbinden})

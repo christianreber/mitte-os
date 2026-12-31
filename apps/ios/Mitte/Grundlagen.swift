@@ -88,9 +88,9 @@ struct Versionen: Codable, Equatable {
 
 enum Bereich: String, CaseIterable, Identifiable {
     case start, diskussionen, aufgaben, nachrichten, suche, termine, abstimmungen, entscheidungen,
-         projekte, dokumentation, mitglieder, teams, mithelfen, roadmap, profil, online, hinweise
+         projekte, dokumentation, mitglieder, teams, mithelfen, roadmap, profil, online, hinweise, bewerbungen
     var id: String { rawValue }
-    static let tabs: [Bereich] = [.start, .diskussionen, .aufgaben, .nachrichten, .suche]
+    static let tabs: [Bereich] = [.start, .nachrichten, .diskussionen, .aufgaben]
     var titel: String {
         switch self {
         case .start: return "Start"
@@ -119,6 +119,7 @@ enum Bereich: String, CaseIterable, Identifiable {
         case .profil: return "person.crop.circle"
         case .online: return "circle.fill"
         case .hinweise: return "bell"
+        case .bewerbungen: return "person.badge.plus"
         }
     }
 }
@@ -137,8 +138,9 @@ struct Ziel: Hashable {
         let seiten: [String:Bereich] = ["/os/start": .start, "/os/fragen": .diskussionen,
             "/os/aufgaben": .aufgaben, "/os/aufgaben/roadmap": .roadmap, "/os/termine": .termine,
             "/os/wissen": .dokumentation, "/os/posteingang": .hinweise, "/os/entscheidungen": .entscheidungen,
-            "/os/projekte": .projekte, "/os/teams": .teams,
+            "/os/mitglieder/bewerbungen": .bewerbungen, "/os/projekte": .projekte, "/os/teams": .teams,
             "/os/abstimmungen": .abstimmungen, "/os/mitglieder": .mitglieder, "/os/nachrichten": .nachrichten]
+        if url.path == "/os/fragen/vorstellungen" { return Ziel(.diskussionen, "vorstellungen") }
         if url.path == "/os/nachrichten",
            let parameter = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems,
            let wert = parameter.first(where: { $0.name == "nachricht" })?.value,
@@ -147,6 +149,14 @@ struct Ziel: Hashable {
         }
         if let bereich = seiten[url.path] { return Ziel(bereich) }
         let teile = url.pathComponents
+        if teile.count == 5, Array(teile[1...3]) == ["os", "mitglieder", "bewerbungen"],
+           let nummer = Int32(teile[4]), nummer > 0, String(nummer) == teile[4] {
+            return Ziel(.bewerbungen, teile[4])
+        }
+        if teile.count == 5, teile[1] == "os", let id = UUID(uuidString: teile[3]) {
+            if teile[2] == "frage" && teile[4] == "vorstellungen" { return Ziel(.diskussionen, id.uuidString.lowercased()) }
+            if teile[2] == "wissen" && teile[4] == "kommentare" { return Ziel(.dokumentation, id.uuidString.lowercased()) }
+        }
         if teile.count == 5, Array(teile[1...3]) == ["os", "aufgaben", "roadmap"],
            let id = UUID(uuidString: teile[4]) { return Ziel(.roadmap, id.uuidString.lowercased()) }
         guard teile.count == 4, teile[1] == "os", let id = UUID(uuidString: teile[3]) else { return nil }
@@ -162,6 +172,7 @@ extension Ziel {
         switch bereich {
         case .start, .hinweise, .suche, .roadmap: return false
         case .profil: return true
+        case .diskussionen: return !id.isEmpty && id != "vorstellungen"
         case .aufgaben: return !id.isEmpty && id != "meine"
         default: return !id.isEmpty
         }
