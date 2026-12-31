@@ -83,6 +83,8 @@ struct Termine: View {
                 if aufnahmen {
                     if masse.eng || schrift >= .xLarge { auswahl.pickerStyle(.menu) }
                     else { auswahl.pickerStyle(.segmented) }
+                } else {
+                    MITTEWebLink("Termine und Aufnahmen im Web öffnen", pfad: "/os/termine")
                 }
             } inhalt: { termine in
                 if termine.isEmpty {
@@ -240,7 +242,7 @@ private struct TerminPlanen: View {
                     DatePicker(fest ? "Beginn" : "Option \(i + 1)", selection: Binding(
                         get: { zeiten.indices.contains(i) ? zeiten[i] : .now },
                         set: { if zeiten.indices.contains(i) { zeiten[i] = $0 } }
-                    ), in: min(Date.now, zeiten[i])...)
+                    ), in: min(Date.now, zeiten.indices.contains(i) ? zeiten[i] : .now)...)
                 }
                 if !fest {
                     if zeiten.count < 12 {

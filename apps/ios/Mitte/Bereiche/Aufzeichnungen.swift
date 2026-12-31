@@ -57,8 +57,9 @@ private final class AufnahmeLader: NSObject, @preconcurrency AVAssetResourceLoad
         self.modell = modell
     }
 
-    func vorbereiten() -> AVPlayer {
-        let quelle = AVURLAsset(url: URL(string: "mitte-video://lokal/" + aufnahme.id + ".mp4")!)
+    func vorbereiten() -> AVPlayer? {
+        guard let url = URL(string: "mitte-video://lokal/" + aufnahme.id + ".mp4") else { return nil }
+        let quelle = AVURLAsset(url: url)
         quelle.resourceLoader.setDelegate(self, queue: .main)
         let film = AVPlayerItem(asset: quelle)
         film.preferredForwardBufferDuration = 10
@@ -132,11 +133,11 @@ private struct Wiedergabe: View {
                     }
                 } else if let player, let film = player.currentItem {
                     VideoPlayer(player: player)
-                        .onReceive(film.publisher(for: \.status)) { status in
+                        .onReceive(film.publisher(for: \.status).receive(on: DispatchQueue.main)) { status in
                             if status == .failed { fehler = true; stoppen() }
                         }
                         .onReceive(NotificationCenter.default.publisher(for: AVPlayerItem.failedToPlayToEndTimeNotification,
-                                                                        object: film)) { _ in
+                                                                        object: film).receive(on: DispatchQueue.main)) { _ in
                             fehler = true
                             stoppen()
                         }
@@ -158,7 +159,7 @@ private struct Wiedergabe: View {
     private func starten() {
         guard player == nil, modell.phase == .bereit else { return }
         let quelle = AufnahmeLader(aufnahme, modell: modell)
-        let spieler = quelle.vorbereiten()
+        guard let spieler = quelle.vorbereiten() else { fehler = true; return }
         lader = quelle
         player = spieler
         fehler = false
@@ -210,6 +211,11 @@ struct Aufzeichnungen: View {
                                     .font(.subheadline).foregroundStyle(.secondary)
                             }
                         }
+                    }
+                    .onChange(of: liste) {
+                        if let auswahl, !liste.contains(where: {
+                            Aufnahme(termin: termin.id, daten: $0)?.id == auswahl.id
+                        }) { self.auswahl = nil }
                     }
                     .blattAktiv(auswahl != nil)
                     .fullScreenCover(item: $auswahl) { film in Wiedergabe(aufnahme: film, titel: termin.titel) }

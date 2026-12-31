@@ -7,9 +7,10 @@ final class AufnahmeTests: XCTestCase {
     let film: JSON = ["id":"abcdabcd-4321-4aba-8e42-0123456789ab", "groesse":7_000_000_000, "abspielbar":true, "status":"fertig"]
 
     func testNurFreigegebeneAufnahmen() {
-        for (schluessel, wert): (String, JSON) in [
+        let falsch: [(String, JSON)] = [
             ("id", "../me"), ("status", "pruefung"), ("groesse", 0), ("abspielbar", .null)
-        ] {
+        ]
+        for (schluessel, wert) in falsch {
             var a = film
             a[schluessel] = wert
             XCTAssertNil(Aufnahme(termin: termin, daten: a))
