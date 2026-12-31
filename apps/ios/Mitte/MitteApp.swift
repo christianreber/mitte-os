@@ -229,7 +229,9 @@ struct Arbeitsbereich: View {
                 // Navigation müssen dem Menü vollständig Platz machen.
                 hauptinhalt
                     .onPreferenceChange(LinkerStapel.self) { menuerand = $0 }
-                    .allowsHitTesting(bewegungAmRand.horizontal != true)
+                    // Eine schon gedrückte Zeile darf dem Finger nicht als
+                    // aktive Taste folgen, wenn die ganze Liste mitwandert.
+                    .disabled(bewegungAmRand.horizontal == true || modell.menue)
                     .accessibilityHidden(modell.menue)
                     .overlay {
                         if x > 0 {
@@ -241,6 +243,7 @@ struct Arbeitsbereich: View {
                     }
                     .offset(x: x)
                 Seitenmenue(einstellungen: $einstellungen)
+                    .padding(.top, geo.size.height > geo.size.width ? max(0, 44 - geo.safeAreaInsets.top) : 0)
                     .frame(width: breite)
                     .background(Color.papier.ignoresSafeArea())
                     .offset(x: x - breite)

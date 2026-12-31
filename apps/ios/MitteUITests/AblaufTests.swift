@@ -123,10 +123,12 @@ final class AblaufTests: XCTestCase {
         let von = ursprung.withOffset(CGVector(dx: 18, dy: y))
         let nach = ursprung.withOffset(CGVector(dx: 255, dy: y))
         von.press(forDuration: 0.05, thenDragTo: nach)
-        tippen(app.buttons["seitenmenue-schliessen"])
-        XCTAssertTrue(erste.wait(for: \.isHittable, toEqual: true, timeout: 8))
-        XCTAssertFalse(app.buttons["aufgabenstatus"].exists)
-        tippen(erste)
+        let schliessenImMenue = app.buttons["seitenmenue-schliessen"]
+        tippen(schliessenImMenue)
+        XCTAssertTrue(schliessenImMenue.waitForNonExistence(timeout: 12), "Menü blieb nach dem Schließen offen")
+        XCTAssertFalse(app.buttons["aufgabenstatus"].exists, "Der Seitenzug hat die Aufgabe geöffnet")
+        XCTAssertTrue(app.buttons["seitenmenue"].waitForExistence(timeout: 12), "Aufgabenliste nicht mehr im Vordergrund")
+        tippen(app.buttons["aufgabe-MIT-108"])
         XCTAssertTrue(app.buttons["aufgabenstatus"].waitForExistence(timeout: 12))
         let schliessen = app.buttons["detail-schliessen"]
         if schliessen.exists {

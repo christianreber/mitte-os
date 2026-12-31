@@ -138,6 +138,7 @@ struct BereichNavigation<Inhalt: View>: View {
     private func auswahl(_ plan: Spaltenplan) -> Spaltenauswahl? {
         guard plan.breit else { return nil }
         return Spaltenauswahl(eintrag: plan.detail.first) { ziel in
+            guard !modell.menue else { return }
             modell.wege[bereich] = plan.liste + [ziel]
         }
     }
@@ -146,7 +147,7 @@ struct BereichNavigation<Inhalt: View>: View {
     /// keinen jüngeren Pfad mit dem alten Stapel überschreiben.
     private func pfad(_ teil: [Ziel], ursprung: [Ziel], davor: [Ziel] = []) -> Binding<[Ziel]> {
         Binding(get: { teil }, set: { neuerWeg in
-            guard neuerWeg != teil, (modell.wege[bereich] ?? []) == ursprung else { return }
+            guard !modell.menue, neuerWeg != teil, (modell.wege[bereich] ?? []) == ursprung else { return }
             modell.wege[bereich] = davor + neuerWeg
         })
     }

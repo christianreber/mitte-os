@@ -59,9 +59,11 @@ final class MitteUITests: XCTestCase {
 
     @MainActor
     func testSymbolVorschauOhneSystemwechsel() {
+        XCUIDevice.shared.orientation = .portrait
         let app = starten()
         app.buttons["einstellungen"].tap()
         let symbole = app.descendants(matching: .any).matching(identifier: "symbol-auswahl").firstMatch
+        XCTAssertTrue(symbole.waitForExistence(timeout: 15), "Einstellungsblatt fehlt")
         XCTAssertTrue(symbole.wait(for: \.isHittable, toEqual: true, timeout: 15))
         XCTAssertFalse(app.staticTexts["Angemeldete Geräte"].exists)
         symbole.tap()
