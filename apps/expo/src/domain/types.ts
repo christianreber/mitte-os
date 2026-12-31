@@ -111,6 +111,8 @@ export type Member = {
   kontakt?: Record<string, string>
   /** Adapter of an automatic account, for example `devin`. */
   bot?: string
+  /** Karma from merged pull requests of a bot. Missing without any and on older servers. */
+  prKarma?: { punkte: number; anzahl: number }
 }
 
 export type BotStatus = 'wartet' | 'arbeitet' | 'rueckfrage' | 'pausiert' | 'fertig' | 'fehler' | 'beendet'

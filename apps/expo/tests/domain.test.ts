@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict'
+import { readdir, readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 
 import { countPeople, isBotName, isRunning, sessionLinks, sessionsOfCircle, sessionsOfDiscussion, transferNotice } from '../src/domain/bots.ts'
 import { chatNotice, countNew, deliveryOf, groupMessages, isLong, messageFacts, shorten, toggleReaction, typingText } from '../src/domain/chat.ts'
 import { buildConversations, findConversation } from '../src/domain/conversations.ts'
 import { addReply, filterDiscussions, newDiscussion, ownVote, voteOn } from '../src/domain/discussions.ts'
+import { karmaByName, pullRequestShare } from '../src/domain/karma.ts'
 import { resolveLink } from '../src/domain/links.ts'
 import { parseMarkdown, plainText, readableText } from '../src/domain/markdown.ts'
 import { insertMention, linkMentions, mentionAt, suggestMembers } from '../src/domain/mentions.ts'
@@ -274,4 +276,35 @@ test('Before sending, the notice names Devin, the place and a missing setup', ()
   assert.match(notice('@mitgebaut hilf', group, []), /noch nicht eingerichtet/)
   assert.equal(notice(' @mitgebaut  Stopp! '), '', 'ending a session transfers nothing new')
   assert.notEqual(notice('@mitgebaut stopp den Fehler'), '')
+})
+
+test('Karma adds the votes of others and merged pull requests', () => {
+  const discussion = {
+    ...newDiscussion({ id: 'a', titel: 'A', grund: '', projekt: '', person: 'Kai', zeit: start }), zustimmung: ['Kai', 'Lea'], ablehnung: ['Mira'],
+    beitraege: [
+      { person: 'Lea', inhalt: '', zeit: start, anzahl: 3, zustimmung: ['Kai'] },
+      { person: 'Kai', inhalt: '', zeit: start, ablehnung: ['Lea', 'Mira'] },
+      { person: 'Mira', inhalt: '', zeit: start, zustimmung: ['Mira'] }
+    ]
+  }
+  const member = (name: string, punkte?: number, anzahl = 1): Member =>
+    ({ konto: 1, name, status: 'aktiv', ...(punkte && { prKarma: { punkte, anzahl } }) })
+  const pointsOf = (members: Member[]) => ['Kai', 'Lea', 'Mira', 'Noa'].map(name => karmaByName([discussion], members).get(name) ?? 0)
+  assert.deepEqual(pointsOf([]), [-2, 4, 0, 0], 'older servers deliver no karma from pull requests')
+  assert.deepEqual(pointsOf([member('Kai', 14), member('Noa', 10), member('Lea')]), [12, 4, 0, 10])
+  assert.deepEqual([member('Lea'), member('Kai', 14), member('Kai', 40, 3)].map(pullRequestShare),
+    ['', 'davon 14 aus einem gemergten Pull Request', 'davon 40 aus 3 gemergten Pull Requests'])
+})
+
+test('An award reads well as a message and as a preview', () => {
+  const award = 'PR gemergt: [beispiel/kalender#7](https://github.com/beispiel/kalender/pull/7)\n\n**+14 Karma** für [@Max](/os/mitglieder/2): 10 für den Merge und 4 für 2 Stimmen zur Diskussion.'
+  assert.equal(plainText(award), 'PR gemergt: beispiel/kalender#7 +14 Karma für @Max: 10 für den Merge und 4 für 2 Stimmen zur Diskussion.')
+  assert.equal(parseMarkdown(award).length, 2)
+})
+
+test('The app avoids toSorted, which Hermes on phones does not know', async () => {
+  const source = new URL('../src/', import.meta.url)
+  const files = (await readdir(source, { recursive: true })).filter(name => /\.tsx?$/.test(name))
+  assert.ok(files.length > 50)
+  for (const name of files) assert.doesNotMatch(await readFile(new URL(name, source), 'utf8'), /\.toSorted\(/, name)
 })
