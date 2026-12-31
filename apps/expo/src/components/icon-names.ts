@@ -21,6 +21,8 @@ export const icons = {
   reply: { web: '', path: 'M9 14 4 9l5-5M4 9h10a6 6 0 0 1 6 6v4', ios: 'arrowshape.turn.up.left', android: 'reply' },
   react: { web: 'zustimmung', ios: 'face.smiling', android: 'add_reaction' },
   copy: { web: 'liste', ios: 'doc.on.doc', android: 'content_copy' },
+  info: { web: 'info', ios: 'info.circle', android: 'info' },
+  report: { web: '', path: 'M5 21V4c6-5 9 5 15 0v11c-6 5-9-5-15 0', ios: 'flag', android: 'flag' },
   image: { web: 'bild', ios: 'photo', android: 'image' },
   poll: { web: 'vergleich', ios: 'chart.bar', android: 'bar_chart' },
   document: { web: 'seite', ios: 'doc.text', android: 'description' },

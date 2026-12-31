@@ -1,7 +1,8 @@
-import { dayKey } from './time.ts'
+import { joinNames } from './conversations.ts'
+import { clock, dayKey } from './time.ts'
 import type { Message } from './types.ts'
 
-/** Same selection as the web chat, the server rejects anything else. */
+/** The service reads this list as well and rejects anything else. */
 export const reactionNames: Record<string, string> = {
   '👍': 'Daumen hoch', '❤️': 'Herz', '😂': 'Lachen', '😮': 'Überrascht', '😢': 'Traurig', '🙏': 'Danke'
 }
@@ -53,21 +54,66 @@ export function typingText(names: string[]): string {
   return `${names.length} Personen schreiben …`
 }
 
+export type ConnectionState = 'connected' | 'interrupted' | 'denied'
+export type ChatNotice = { text: string; action?: string; locked?: boolean }
+
+/** The most important reason why the conversation is not up to date or cannot be continued. */
+export function chatNotice({ online, connection, inactive }: { online: boolean; connection: ConnectionState; inactive: string[] }): ChatNotice | null {
+  if (!online) return { text: 'Du bist offline. Dein Entwurf bleibt erhalten.' }
+  if (connection === 'denied') return { text: 'Du hast keinen Zugriff mehr auf dieses Gespräch.', action: 'Erneut prüfen', locked: true }
+  if (connection === 'interrupted') return { text: 'Verbindung unterbrochen. Wird wiederhergestellt …', action: 'Jetzt versuchen' }
+  if (!inactive.length) return null
+  return {
+    text: `${joinNames(inactive)} ${inactive.length === 1 ? 'ist' : 'sind'} nicht mehr aktiv. Beginne für weitere Nachrichten ein neues Gespräch.`,
+    locked: true
+  }
+}
+
+/** Messages from others that arrived below the last one the reader has seen. */
+export function countNew(rows: { message: Message; own: boolean }[], lastSeen: string | null): number {
+  const index = rows.findIndex(row => row.message.id === lastSeen)
+  return index < 0 ? 0 : rows.slice(index + 1).filter(row => !row.own).length
+}
+
+export const endLabel = (fresh: number) =>
+  !fresh ? 'Zum Ende' : fresh === 1 ? '1 neue Nachricht' : `${fresh} neue Nachrichten`
+
+type FactsInput = {
+  message: Message; me: string; delivery?: Delivery; reactions: Reactions; nameOf: (account: number) => string
+}
+/** Label and value of every line in the details of a message. */
+export function messageFacts({ message, me, delivery, reactions, nameOf }: FactsInput): [string, string][] {
+  const day = new Date(message.zeit).toLocaleDateString('de-DE', { dateStyle: 'full' })
+  const facts: [string, string][] = [
+    ['Von', message.von === me ? 'Dir' : message.von],
+    ['An', joinNames([message.an].flat().map(name => (name === me ? 'dich' : name)))],
+    ['Gesendet', `${day} um ${clock(message.zeit)} Uhr`]
+  ]
+  if (delivery) {
+    const unread = delivery === 'sent' && !Array.isArray(message.an)
+    facts.push(['Status', unread ? 'Gesendet, noch nicht gelesen' : deliveryNames[delivery]])
+  }
+  if (reactions.length) facts.push(['Reaktionen', reactions.map(([emoji, accounts]) => `${emoji} ${joinNames(accounts.map(nameOf))}`).join('\n')])
+  return facts
+}
+
+export type Reactions = [string, number[]][]
 export type ChatLive = {
   stand: string
-  verlauf: string[]
-  reaktionen: Record<string, [string, number[]][]>
+  /** Changes with every new message and read receipt. */
+  verlauf: string
+  reaktionen: Record<string, Reactions>
   schreiben: number[]
 }
 
-export function toggleReaction(
-  current: [string, number[]][] | undefined, emoji: string, account: number, active: boolean
-): [string, number[]][] {
+/** Sets the wanted state, so repeating the call changes nothing. */
+export function toggleReaction(current: Reactions | undefined, emoji: string, account: number, active: boolean): Reactions {
   const list = (current ?? []).map(([sign, accounts]) =>
-    [sign, sign === emoji ? accounts.filter(id => id !== account) : accounts] as [string, number[]])
+    [sign, sign === emoji && !(active && accounts.includes(account)) ? accounts.filter(id => id !== account) : accounts] as [string, number[]])
   if (active) {
     const entry = list.find(([sign]) => sign === emoji)
-    if (entry) entry[1].push(account)
+    if (entry && !entry[1].includes(account)) entry[1].push(account)
+    else if (entry) return list
     else list.push([emoji, [account]])
   }
   return list.filter(([, accounts]) => accounts.length)

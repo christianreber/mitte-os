@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { deliveryOf, groupMessages, isLong, shorten, toggleReaction, typingText } from '../src/domain/chat.ts'
+import { chatNotice, countNew, deliveryOf, groupMessages, isLong, messageFacts, shorten, toggleReaction, typingText } from '../src/domain/chat.ts'
 import { buildConversations, findConversation } from '../src/domain/conversations.ts'
 import { addReply, filterDiscussions, newDiscussion, ownVote, voteOn } from '../src/domain/discussions.ts'
 import { resolveLink } from '../src/domain/links.ts'
-import { parseMarkdown, plainText } from '../src/domain/markdown.ts'
+import { parseMarkdown, plainText, readableText } from '../src/domain/markdown.ts'
+import { insertMention, linkMentions, mentionAt, suggestMembers } from '../src/domain/mentions.ts'
 import { createNewsTracker, openNotices } from '../src/domain/notifications.ts'
 import { applyOverlays, isCovered, mergeSnapshot } from '../src/domain/snapshot.ts'
 import { groupByStatus, newTask, withStatus } from '../src/domain/tasks.ts'
@@ -69,6 +70,7 @@ test('A reaction is set and withdrawn without touching the others', () => {
   assert.deepEqual(toggleReaction(before, '👍', 1, true), [['👍', [2, 1]]])
   assert.deepEqual(toggleReaction(before, '👍', 1, false), [['👍', [2]]])
   assert.deepEqual(toggleReaction([['👍', [1]]], '👍', 1, false), [])
+  assert.deepEqual(toggleReaction([['👍', [1, 2]]], '👍', 1, true), [['👍', [1, 2]]], 'repeating it changes nothing')
   assert.deepEqual(before, [['👍', [2]]])
 })
 
@@ -164,4 +166,59 @@ test('Dates read naturally', () => {
   assert.equal(dayLabel(start - 86400000, start), 'Gestern')
   assert.match(dayLabel(new Date(2025, 0, 2).getTime(), start), /2025/)
   assert.equal(relativeTime(start - 5 * 60000, start), 'Vor 5 Min.')
+})
+
+test('A mention is found in front of the cursor, but not in addresses or finished names', () => {
+  assert.deepEqual(mentionAt('Danke @Ma', 9), { start: 6, query: 'Ma' })
+  assert.deepEqual(mentionAt('@', 1), { start: 0, query: '' })
+  assert.deepEqual(mentionAt('Danke @Ma und mehr', 9), { start: 6, query: 'Ma' })
+  for (const text of ['kim@example', 'Danke', '@ Max', '[@Max']) assert.equal(mentionAt(text, text.length), null, text)
+  assert.equal(mentionAt('@Max Muster für', 15, [{ account: 2, name: 'Max Muster' }]), null)
+})
+
+test('Mentions suggest people of the conversation first and find every part of the name', () => {
+  const members = ['Anna Zöllner', 'Max Muster', 'Lea Probe'].map((name, index) => ({ account: index + 1, name }))
+  const names = (query: string) => suggestMembers(query, members, ['Max Muster']).map(member => member.name)
+  assert.deepEqual(names(''), ['Max Muster', 'Anna Zöllner', 'Lea Probe'])
+  assert.deepEqual(names('zoll'), ['Anna Zöllner'])
+  assert.deepEqual(names('mus ma'), ['Max Muster'])
+  assert.deepEqual(names('Max Muster kommt'), [])
+})
+
+test('A picked mention is shown as a name and saved as a link', () => {
+  const max = { account: 2, name: 'Max' }
+  const muster = { account: 3, name: 'Max Muster' }
+  assert.deepEqual(insertMention('Danke @Mu!', 9, 6, 'Max Muster'), { text: 'Danke @Max Muster !', cursor: 18 })
+  assert.deepEqual(insertMention('Hallo @M und', 8, 6, 'Max'), { text: 'Hallo @Max und', cursor: 11 })
+  assert.equal(linkMentions('@Max Muster, @Max und @Maxi', [max, muster]),
+    '[@Max Muster](/os/mitglieder/3), [@Max](/os/mitglieder/2) und @Maxi')
+  assert.equal(linkMentions('@Max', []), '@Max')
+  const text = linkMentions('Hallo @A_b [c]\n\nBis morgen', [{ account: 4, name: 'A_b [c]' }])
+  assert.equal(readableText(text), 'Hallo @A_b [c]\n\nBis morgen', 'the copied text looks like the message')
+})
+
+test('The notice names the most important problem of a conversation', () => {
+  const state = { online: true, connection: 'connected' as const, inactive: [] }
+  assert.equal(chatNotice(state), null)
+  assert.match(chatNotice({ ...state, online: false, connection: 'denied' })!.text, /offline/)
+  assert.deepEqual([chatNotice({ ...state, connection: 'denied' })!.locked, chatNotice({ ...state, connection: 'interrupted' })!.locked], [true, undefined])
+  assert.match(chatNotice({ ...state, inactive: ['Max', 'Lea'] })!.text, /^Max und Lea sind nicht mehr aktiv/)
+})
+
+test('New messages below the reading position are counted without the own ones', () => {
+  const rows = [['a', false], ['b', true], ['c', false], ['d', false]].map(([id, own]) => ({ message: message(id as string, 'Max', 'Kim'), own: own as boolean }))
+  assert.equal(countNew(rows, 'a'), 2)
+  assert.equal(countNew(rows, 'd'), 0)
+  assert.equal(countNew(rows, null), 0)
+})
+
+test('Details show the read state only in direct conversations', () => {
+  const nameOf = (account: number) => (account === 1 ? 'Du' : 'Max')
+  const facts = (to: string | string[]) => Object.fromEntries(messageFacts({
+    message: message('a', 'Kim', to), me: 'Kim', delivery: 'sent', reactions: [['👍', [1, 2]]], nameOf
+  }))
+  assert.equal(facts('Max').Status, 'Gesendet, noch nicht gelesen')
+  assert.equal(facts(['Max', 'Lea']).Status, 'Gesendet')
+  assert.equal(facts(['Max', 'Lea']).An, 'Max und Lea')
+  assert.equal(facts('Max').Reaktionen, '👍 Du und Max')
 })

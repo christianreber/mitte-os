@@ -123,6 +123,9 @@ function baseOf(section: Section, id: string): BaseEntry {
   return { value: (snapshot?.daten[section] as Entry[] | undefined)?.find(entry => entry.id === id), revision }
 }
 
+/** Reports name the revision that the person has seen. */
+export const revisionOf = (section: Section, id: string) => baseOf(section, id).revision
+
 type SaveOptions = {
   images?: Upload[]
   /** Chat messages stay visible after an error and can be sent again. */
@@ -175,8 +178,10 @@ async function transfer<S extends Section>(
       const overlay = pending.get(key)
       if (options.keepFailed && overlay) {
         pending.set(key, { ...overlay, state: 'failed', error: message })
-        if (options.images) uploads.set(key, options.images)
-      } else pending.delete(key)
+      } else {
+        pending.delete(key)
+        uploads.delete(key)
+      }
       publish()
     }
     return { ok: false, message }
@@ -192,6 +197,7 @@ async function transfer<S extends Section>(
     }
     const account = snapshot?.profil.id
     if (!account) return fail(connectionError)
+    if (options.images) uploads.set(key, options.images)
     pending.set(key, { section, value, revision: base.revision, state: 'sending' })
     publish()
     let response: Response
@@ -234,6 +240,12 @@ async function transfer<S extends Section>(
     return failed
   }
   return fail(conflictMessage)
+}
+
+/** The server only knows an image once its entry is saved. Until then it is shown from memory. */
+export function unsentImage(id: string): string | undefined {
+  const image = [...uploads.values()].flat().find(upload => upload.id === id)
+  return image && `data:${image.format};base64,${image.inhalt}`
 }
 
 export function retry(section: Section, id: string): Promise<SaveResult> {

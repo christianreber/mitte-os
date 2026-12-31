@@ -29,6 +29,7 @@ const problems=[]
 async function signedIn(name,viewport={width:1280,height:820}) {
   const context=await browser.newContext({viewport,locale:'de-DE',timezoneId:'Europe/Berlin',permissions:['clipboard-write','clipboard-read']})
   const page=await context.newPage()
+  page.setDefaultTimeout(15000)
   page.on('console',message=>{ if (message.type()==='error') problems.push(name+': '+message.text()) })
   page.on('pageerror',error=>problems.push(name+': '+error.message))
   await page.goto(origin+'/os/start')
@@ -119,15 +120,12 @@ try {
     await shot(kim,'messages')
   })
 
-  // Replies, reactions and typing need the chat service of pull request 112.
-  const chat=await kim.evaluate(async()=>(await (await fetch('/api/stand?abgleich=1')).json()).profil.chat===true)
-  if (!chat) console.log('– Replies, reactions and typing skipped, the service does not support them yet')
-  else await step('Replies, reactions and typing reach the other person',async()=>{
+  await step('Replies, reactions and typing reach the other person',async()=>{
     const history=max.getByRole('log')
     await kim.getByRole('textbox',{name:/^Nachricht an/}).pressSequentially('Moment')
-    await history.getByText('Kim schreibt …').waitFor()
+    await history.getByText('Kim Beispiel schreibt …').waitFor()
     await kim.getByRole('textbox',{name:/^Nachricht an/}).fill('')
-    await history.getByText('Kim schreibt …').waitFor({state:'detached'})
+    await history.getByText('Kim Beispiel schreibt …').waitFor({state:'detached'})
     await history.getByText('Um das nächste Treffen.').hover()
     await max.getByRole('button',{name:'Auf Nachricht von Kim Beispiel antworten'}).last().click()
     await max.getByRole('textbox',{name:/^Nachricht an/}).fill('Dann gern morgen.')
@@ -140,7 +138,7 @@ try {
     await history.getByRole('button',{name:'Daumen hoch: Kim Beispiel'}).waitFor()
     await kim.mouse.move(5,5)
     await shot(kim,'chat')
-    await kim.getByRole('button',{name:'Daumen hoch: Kim Beispiel'}).click()
+    await kim.getByRole('button',{name:'Daumen hoch: Du'}).click()
     await history.getByRole('button',{name:'Daumen hoch: Kim Beispiel'}).waitFor({state:'detached'})
   })
 

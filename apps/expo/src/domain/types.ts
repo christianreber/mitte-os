@@ -129,6 +129,8 @@ export type Profile = {
   /** Set by servers that support replies, reactions and typing in the chat. */
   chat?: boolean
   staging?: boolean
+  /** Entries under review as `section/id/number`. Missing when the service offers no reports. */
+  sperren?: string[]
   hinweise?: { id: string | number; art: string; ziel: string }[]
   persoenlich?: { stand?: number; gruppen?: Record<string, number>; gelesen?: Record<string, number> }
 }
