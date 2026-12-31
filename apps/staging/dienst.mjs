@@ -187,7 +187,7 @@ export function dienst({pool,weiterleitung,postschluessel,terminschluessel,anbie
       }
       if (pfad.startsWith('/api/v1/') || pfad.startsWith('/os/iphone/')) {
         pruefe(mobil && anbieter,404)
-        const anmeldungMerken=keks || vorstufe?null:kennung=>res.setHeader('Set-Cookie',cookie('anmeldung',kennung,600))
+        const anmeldungMerken=konto.webAnmeldungLaeuft(vorstufe)?null:kennung=>res.setHeader('Set-Cookie',cookie('anmeldung',kennung,600))
         return await mobil({req,res,url,pfad,method,headers,lesen,keks,ip,weiter,html,json,antwort,anmeldungMerken})
       }
       if (maschine || pfad.startsWith('/oauth/') || pfad.startsWith('/os/verbinden/') || pfad==='/os/verbindungen') {
@@ -245,7 +245,7 @@ export function dienst({pool,weiterleitung,postschluessel,terminschluessel,anbie
         // Automatische Passkey-Vorschläge senden kein Ziel. Nur der Knopf
         // für dieses iPhone fordert eine dafür gebundene Abfrage an.
         let iphone
-        if (mobil && !keks && vorstufe && headers['content-type']?.split(';')[0]==='application/json') {
+        if (mobil && vorstufe && headers['content-type']?.split(';')[0]==='application/json') {
           const inhalt=await lesen(req,1024)
           if (inhalt) {
             let daten
@@ -665,7 +665,7 @@ export function dienst({pool,weiterleitung,postschluessel,terminschluessel,anbie
       }
       if (felder && pfad==='/verwaltung') pruefe((await konto.sitzung(keks))?.verwaltung,403)
       const ergebnis=await konto.bearbeiten({url,profil,felder,keks,vorstufe,passkeyAbfrage:wert('passkey'),nachweis:wert('bestaetigung'),
-        ip,browser:headers['user-agent'],mobil:keks?null:mobil})
+        ip,browser:headers['user-agent'],mobil})
       if (profil && pfad==='/abmelden' && method==='POST') online.entfernen(profil.id)
       if (typeof ergebnis==='string') return html(ergebnis)
       const cookies=[]

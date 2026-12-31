@@ -5,7 +5,7 @@ import {pruefe} from './regeln.mjs'
 import {seite} from './zugang.mjs'
 
 const konfiguration='/api/v1/app-config/ios'
-const bestaetigung='/api/v1/auth/authorize'
+const anmeldestart='/api/v1/auth/authorize'
 const rueckweg='/api/v1/auth/callback'
 const widerruf='/api/v1/auth/revoke'
 const build=z.number().int().positive().max(2147483647)
@@ -26,7 +26,7 @@ export function mobilKonfiguration(wert,ursprung) {
 }
 
 export function istAppPfad(pfad) {
-  return pfad.startsWith('/api/v1/') && pfad!==bestaetigung && pfad!==rueckweg
+  return pfad.startsWith('/api/v1/') && pfad!==anmeldestart && pfad!==rueckweg
 }
 
 export function mobilRouter({ios,...umgebung}) {
@@ -42,9 +42,7 @@ export function mobilRouter({ios,...umgebung}) {
   const zugang=mobilZugang({...umgebung,minimum})
   async function bearbeiten(anfrage) {
     const {req,res,url,pfad,method,headers,lesen,json,antwort,html,ip}=anfrage
-    // Bei „no-referrer“ senden Browser das Bestätigungsformular mit Origin: null.
-    // Nur die Herkunft freigeben, nie den Weg mit der einmaligen Kennung.
-    res.setHeader('Referrer-Policy',pfad.startsWith('/os/iphone/')?'strict-origin':'no-referrer')
+    res.setHeader('Referrer-Policy','no-referrer')
     pruefe(['GET','POST','PUT'].includes(method),405)
 
     const grenze=minimum()
@@ -64,13 +62,9 @@ export function mobilRouter({ios,...umgebung}) {
         pruefe(method==='GET',405)
         return html(seite('Zurück zur App','<p>Öffne MITTE auf dem iPhone. Falls die Anmeldung nicht abgeschlossen wurde, starte sie dort erneut.</p>'))
       }
-      if (pfad===bestaetigung) {
-        if (method==='GET') return zugang.beginnen({...anfrage,zulaessig})
-        pruefe(method==='POST',405)
-        return zugang.bestaetigen({...anfrage,zulaessig})
-      }
+      pruefe(pfad===anmeldestart,404)
       pruefe(method==='GET',405)
-      return zugang.anzeigen({...anfrage,zulaessig})
+      return zugang.beginnen({...anfrage,zulaessig})
     }
 
     pruefe(!headers.cookie && !headers['x-mitte-profil'],403)

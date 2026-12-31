@@ -41,15 +41,14 @@ const weiter=weg=>/^\/os\/[a-zA-Z0-9%_/-]*(?:\?[\w=&%/-]*)?$/.test(weg)?weg:'/os
 const anmeldung='<p class="wechsel"><a href="/anmelden">Zur Anmeldung</a></p>'
 
 function geraetehinweis(iphone) {
-  return `<p>MITTE darf auf diesem iPhone Inhalte und private Nachrichten bei ${text(iphone.ursprung)} lesen und schreiben.
-    Bestätige nur eine Anmeldung, die du selbst in der MITTE-App begonnen hast.
-    Unter „Sicherheit“ kannst du das iPhone wieder abmelden.</p>`
+  return `<p>Du meldest dich in der MITTE-App für iPhone an. Sie kann dann Inhalte und private Nachrichten
+    bei ${text(iphone.ursprung)} lesen und schreiben. Fahre nur fort, wenn du die App selbst geöffnet hast.</p>`
 }
 // Das Skript zeigt den Knopf nur in Browsern, die Passkeys unterstützen.
 const passkeyknopf=iphone=>`<button type="button" id="passkey-anmelden" class="knopf" hidden${iphone?' data-iphone="ja"':''}>
   <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
     <circle cx="9" cy="7" r="4"/><path d="M2 20v-1a7 7 0 0 1 10-6.3"/><circle cx="18" cy="12" r="3.5"/><path d="M18 15.5V22m0-3h2"/>
-  </svg>Mit Passkey anmelden${iphone?' und iPhone verbinden':''}</button>
+  </svg>Mit Passkey anmelden</button>
   <div class="alternative">oder</div><script defer src="/os/passkey.js"></script>`
 function anmelden(ziel,mail='',meldung='',hinweis='',iphone) {
   return seite('Anmelden',fehler(meldung)+(hinweis?`<p role="status">${text(hinweis)}</p>`:'')+
@@ -112,7 +111,7 @@ async function appcode(v,meldung='',testbetrieb=false) {
   return seite(v.tausch?'Neue App bestätigen':'Zweiter Faktor',bild+manuell+
     (iphone?`<p>Anmeldung als <strong>${text(v.k.mail)}</strong></p>`+geraetehinweis(iphone):'')+
     formular('/zweiter-faktor',codefeld('Code aus der App',meldung),
-      v.tausch?'App aktivieren':iphone?'Anmelden und iPhone verbinden':'Anmelden',false,v.freigabe)+
+      v.tausch?'App aktivieren':'Anmelden',false,v.freigabe)+
     (v.tausch||schluessel?'':testbetrieb?'<a href="https://mitte.de/anmelden">Zugang auf mitte.de wiederherstellen</a>':'<p class="wechsel"><a href="/zweiter-faktor?hilfe=1">Kein Zugriff auf die App?</a></p>')+anmeldung)
 }
 
@@ -140,6 +139,10 @@ export async function sperren(db,id,aktiv) {
 
 export function zugang(pool,anbieter,versand,ursprung,speicher,testbetrieb=false,webauthn={ursprung,domain:new URL(ursprung).hostname}) {
   const offen=new Map()
+  function webAnmeldungLaeuft(vorstufe) {
+    const v=offen.get(vorstufe)
+    return v?.bis>Date.now() && !v.iphone
+  }
   const versuche=new Map()
   const versuchen=wartezeiten()
   function begrenzen(schluessel,maximum) {
@@ -256,6 +259,7 @@ export function zugang(pool,anbieter,versand,ursprung,speicher,testbetrieb=false
     try { antwort=JSON.parse(felder.passkey) } catch {}
     const p=v?.bis>Date.now()?await passkeys.anmeldungPruefen(antwort,v.challenge):null
     const iphone=v?.iphone && v.anfang===anfang && v.iphone.ziel===felder.weiter && felder.iphone==='verbinden'?v.iphone:null
+    if (v?.iphone || felder.iphone!==undefined || felder.weiter?.startsWith('/os/iphone/')) pruefe(iphone,401)
     const sitzung=p && await sitzungAnlegen(p,keks,browser,{ziel:weiter(felder.weiter),mobil,iphone,nachweis:db=>passkeys.verwenden(db,p)})
     if (sitzung) return sitzung
     return {status:401,passkeyErledigt:true,html:anmelden(felder.weiter,'',
@@ -264,14 +268,20 @@ export function zugang(pool,anbieter,versand,ursprung,speicher,testbetrieb=false
   }
   async function sitzungAnlegen(k,keks,browser,{ziel,mobil,iphone,nachweis=()=>true}) {
     const token=kennung()
+    // Eine bestehende Websitzung bleibt bei der bisherigen Person. Für den
+    // Rücksprung genügt in diesem Fall ein kurzlebiger Beleg ohne Cookie.
+    const getrennt=!!(iphone && keks)
     return transaktion(pool,async db=>{
       const r=await db.query('SELECT 1 FROM mitte.konto WHERE id=$1 AND aktiv AND generation=$2 FOR UPDATE',[k.id,k.generation])
       if (!r.rowCount || !await nachweis(db)) return null
-      await db.query('DELETE FROM mitte.sitzung WHERE bis<=now() OR (kennung=$1 AND (testbetrieb IS NULL OR testbetrieb=$2))',[hash(keks),testbetrieb])
+      await db.query('DELETE FROM mitte.sitzung WHERE bis<=now() OR (kennung=$1 AND (testbetrieb IS NULL OR testbetrieb=$2))',[getrennt?null:hash(keks),testbetrieb])
       await db.query(`INSERT INTO mitte.sitzung(kennung,konto,bis,geraet,aktiv_am,testbetrieb)
-        VALUES($1,$2,now()+$3 * interval '1 second',$4,now(),$5)`,[hash(token),k.id,sitzungsdauer,geraet(browser),testbetrieb])
-      if (mobil && iphone && iphone.ziel===ziel) ziel=await mobil.verbinden(db,iphone,hash(token))??ziel
-      return {ziel,keks:token,vorstufe:''}
+        VALUES($1,$2,now()+$3 * interval '1 second',$4,now(),$5)`,[hash(token),k.id,getrennt?90:sitzungsdauer,geraet(browser),testbetrieb])
+      if (iphone) {
+        pruefe(mobil && iphone.ziel===ziel,401)
+        ziel=await mobil.verbinden(db,iphone,hash(token))
+      }
+      return {ziel,keks:getrennt?undefined:token,vorstufe:'',passkeyErledigt:true}
     })
   }
   async function abschliessen(pfad,felder,nachweis) {
@@ -427,9 +437,10 @@ export function zugang(pool,anbieter,versand,ursprung,speicher,testbetrieb=false
     }
     if (pfad==='/verwaltung') return verwaltung(profil,felder)
     if (pfad==='/anmelden') {
-      if (profil) return {ziel:'/os/'}
       const ziel=felder?felder.weiter:url.searchParams.get('weiter')
       const iphone=await mobil?.anmeldeziel(ziel,vorstufe)
+      if (ziel?.startsWith('/os/iphone/')) pruefe(iphone,401)
+      if (profil && !iphone) return {ziel:'/os/'}
       if (!felder) return anmelden(ziel,'','',url.searchParams.has('geloescht')?'Dein Konto wurde gelöscht.':'',iphone)
       const mail=adresse.parse(felder.mail)
       begrenzen('ip'+ip,90)
@@ -481,6 +492,7 @@ export function zugang(pool,anbieter,versand,ursprung,speicher,testbetrieb=false
         offen.delete(vorstufe)
         return {keks:'',vorstufe:'',html:seite('Neue App aktiviert','<p>Melde dich erneut an und erstelle unter „Sicherheit“ neue Wiederherstellungscodes.</p>'+anmeldung)}
       }
+      if (v.iphone) pruefe(v.freigabe && felder.iphone===v.freigabe,403)
       const passt=/^[0-9]{6}$/.test(felder.code) && await v.faktor.bestaetigen(felder.code)
       if (!offen.has(vorstufe) || v.bis<=Date.now()) return neustart()
       if (!passt) {
@@ -489,8 +501,7 @@ export function zugang(pool,anbieter,versand,ursprung,speicher,testbetrieb=false
       }
       offen.delete(vorstufe)
       offen.delete(passkeyAbfrage)
-      const iphone=v.freigabe && felder.iphone===v.freigabe?v.iphone:null
-      return await sitzungAnlegen(v.k,keks,browser,{ziel:v.weiter,mobil,iphone})??neustart()
+      return await sitzungAnlegen(v.k,keks,browser,{ziel:v.weiter,mobil,iphone:v.iphone})??neustart()
     }
     if (pfad==='/einladung/abschliessen' || pfad==='/passwort/abschliessen') {
       return abschliessen(pfad.split('/abschliessen')[0],felder,nachweis)
@@ -544,5 +555,5 @@ export function zugang(pool,anbieter,versand,ursprung,speicher,testbetrieb=false
     }
     pruefe(false,404)
   }
-  return {begrenzen,hilfsdienst,tauschMerken,sitzung,sitzungen,beenden,verlaengern,bearbeiten,einladen,passkeyBeginnen,passkeys}
+  return {begrenzen,hilfsdienst,tauschMerken,sitzung,sitzungen,beenden,verlaengern,bearbeiten,einladen,passkeyBeginnen,passkeys,webAnmeldungLaeuft}
 }
