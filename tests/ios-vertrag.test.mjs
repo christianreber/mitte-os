@@ -75,13 +75,27 @@ test('Das iPhone-Archiv nutzt nur mitte.de und enthält keine lokalen Konten ode
     if (datei.endsWith('.swift')) assert.doesNotMatch(lesen('apps/ios/Mitte/'+datei),/demoStarten|istDemo|Beispieldaten|Testbereich|iphone-test\./)
   }
   assert.match(lesen('apps/ios/Info.plist'),/UIUserInterfaceStyle<\/key>\s*<string>Light<\/string>/)
-  for(const name of ['AppIcon','GipfelMitSchrift','Abendrot','Lichtkante','Gipfel']) {
+})
+
+test('Gipfel mit Schrift ist in Debug und Release das Standardsymbol, die vier übrigen Motive sind wählbar',()=>{
+  const projekt=lesen('apps/ios/Mitte.xcodeproj/project.pbxproj')
+  const standard='GipfelMitSchrift'
+  const alternativen=['Abendrot','Aussicht','Gipfel','Lichtkante']
+  const primaer=[...projekt.matchAll(/ASSETCATALOG_COMPILER_APPICON_NAME = (\w+);/g)]
+  assert.deepEqual(primaer.map(treffer=>treffer[1]),[standard,standard])
+  const auswahl=[...projekt.matchAll(/ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = \(([^)]+)\);/g)]
+  assert.equal(auswahl.length,2)
+  for(const [,werte] of auswahl) assert.deepEqual(werte.match(/\w+/g).sort(),alternativen)
+  for(const name of [standard,...alternativen]) {
     const katalog='apps/ios/Mitte/Medien.xcassets/'+name+'.appiconset/'
     const eintrag=JSON.parse(lesen(katalog+'Contents.json')).images.find(b=>b.size==='1024x1024')
     const bild=readFileSync(new URL('../'+katalog+eintrag.filename,import.meta.url))
     assert.equal(bild.readUInt32BE(16),1024)
     assert.equal(bild.readUInt32BE(20),1024)
     assert.equal(bild[25],2,'RGB ohne Alphakanal')
-    assert(projekt.includes(name))
+    const vorschau='apps/ios/Mitte/Medien.xcassets/Symbol'+name+'.imageset/'
+    const datei=JSON.parse(lesen(vorschau+'Contents.json')).images.find(b=>b.filename)
+    assert.equal(datei.filename,'Symbol'+name+'.png')
+    assert(readFileSync(new URL('../'+vorschau+datei.filename,import.meta.url)).length>0)
   }
 })

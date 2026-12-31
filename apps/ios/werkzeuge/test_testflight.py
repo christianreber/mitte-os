@@ -79,8 +79,8 @@ class TestTestflight(unittest.TestCase):
             "CFBundleShortVersionString": "1.0.0", "CFBundleVersion": "4",
             "ITSAppUsesNonExemptEncryption": False,
             "UIUserInterfaceStyle": "Light",
-            "CFBundleIcons": {"CFBundlePrimaryIcon": {"CFBundleIconName": "AppIcon"},
-                              "CFBundleAlternateIcons": {name: {} for name in testflight.ALTERNATIVEN}},
+            "CFBundleIcons": {"CFBundlePrimaryIcon": {"CFBundleIconName": "GipfelMitSchrift"},
+                              "CFBundleAlternateIcons": dict.fromkeys(["Abendrot", "Aussicht", "Gipfel", "Lichtkante"], {})},
             **self.abweichung,
         }
         if info["ITSAppUsesNonExemptEncryption"] is None:
@@ -148,6 +148,14 @@ class TestTestflight(unittest.TestCase):
                     testflight.starten(True)
                 self.ausfuehren.assert_called_once()
                 self.signatur.assert_not_called()
+
+    def test_falsches_standardsymbol_sperrt_den_export(self):
+        self.abweichung = {"CFBundleIcons": {
+            "CFBundlePrimaryIcon": {"CFBundleIconName": "Aussicht"},
+            "CFBundleAlternateIcons": dict.fromkeys(testflight.ALTERNATIVEN, {}),
+        }}
+        with self.assertRaisesRegex(SystemExit, "Standardsymbol"):
+            testflight.starten(False)
 
     def test_falsche_archivwerte_sperren_den_export(self):
         falsche_werte = {

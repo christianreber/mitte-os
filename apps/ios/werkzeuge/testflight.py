@@ -11,7 +11,7 @@ from pathlib import Path
 PROJEKT = Path(__file__).resolve().parents[1]
 HOST = "mitte.de"
 BUNDLE = "de.mitte.os.iphone"
-ALTERNATIVEN = {"GipfelMitSchrift", "Abendrot", "Lichtkante", "Gipfel"}
+ALTERNATIVEN = {"Aussicht", "Abendrot", "Lichtkante", "Gipfel"}
 
 
 def kennung(name, muster):
@@ -40,8 +40,10 @@ def pruefen(archiv, bundle):
     if info.get("UIUserInterfaceStyle") != "Light":
         raise SystemExit("Das Archiv muss die helle Darstellung verwenden.")
     symbole = info.get("CFBundleIcons", {})
-    if not symbole.get("CFBundlePrimaryIcon") or set(symbole.get("CFBundleAlternateIcons", {})) != ALTERNATIVEN:
-        raise SystemExit("Die fünf App-Symbole sind unvollständig.")
+    if symbole.get("CFBundlePrimaryIcon", {}).get("CFBundleIconName") != "GipfelMitSchrift":
+        raise SystemExit("Das Standardsymbol muss „Gipfel mit Schrift“ sein.")
+    if set(symbole.get("CFBundleAlternateIcons", {})) != ALTERNATIVEN:
+        raise SystemExit("Die vier alternativen App-Symbole sind unvollständig.")
     if not re.fullmatch(r"[1-9][0-9]*", info.get("CFBundleVersion", "")) or int(info["CFBundleVersion"]) < 4:
         raise SystemExit("Ungültige iPhone-Buildnummer.")
     # App Store Connect bestätigt für 1.0.0 (3) den booleschen Wert false.

@@ -1,6 +1,6 @@
 # MITTE OS auf dem iPhone
 
-Die native SwiftUI-App für Mitglieder ab iOS 18 verwendet eine helle Oberfläche, fünf wählbare App-Symbole und ab iOS 26 die Systemleiste mit Liquid Glass.
+Die native SwiftUI-App für Mitglieder ab iOS 18 verwendet eine helle Oberfläche, fünf wählbare App-Symbole und ab iOS 26 die Systemleiste mit Liquid Glass. Das Standardsymbol ist **Gipfel mit Schrift**. Unter **Einstellungen → App-Symbol** stehen auch Aussicht, Abendrot, Lichtkante und Gipfel zur Wahl.
 
 **Release 1.0.0, Projektbuild 6** verwendet ausschließlich `https://mitte.de` mit `MITTE_NETZ=JA`. Die App enthält keine Testdaten und akzeptiert keinen anderen Server. **Bei MITTE anmelden** öffnet nach der Versionsprüfung den privaten Systemdialog im aktuellen Fenster. Schließt er sich vorzeitig, erscheint ein Hinweis. **Erneut anmelden** startet einen eigenen Versuch. Nach der Gerätefreigabe prüft die App den Zugang zum Arbeitsbereich. Gespeicherte Sitzungen prüft sie beim Start erneut. Bei fehlender Verbindung bleiben die Inhalte während der Anmeldeprüfung gesperrt. **Abmelden** entfernt auch lokale Entwürfe.
 

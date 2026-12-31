@@ -71,14 +71,19 @@ final class MitteUITests: XCTestCase {
         XCTAssertTrue(abendrot.waitForExistence(timeout: 10))
         for _ in 0..<3 where !abendrot.isHittable { app.swipeUp() }
         XCTAssertTrue(abendrot.isHittable)
+        let standard = app.buttons["app-symbol-GipfelMitSchrift"]
+        XCTAssertTrue(standard.isSelected)
+        let uebernehmen = app.buttons["app-symbol-uebernehmen"]
+        if uebernehmen.exists { XCTAssertFalse(uebernehmen.isEnabled) }
         abendrot.tap()
         XCTAssertTrue(abendrot.wait(for: \.isSelected, toEqual: true, timeout: 5))
-        for motiv in ["GipfelMitSchrift", "Lichtkante", "Gipfel", "Aussicht"] {
+        for motiv in ["Lichtkante", "Gipfel", "Aussicht"] {
             XCTAssertTrue(app.buttons["app-symbol-" + motiv].exists)
         }
         let aussicht = app.buttons["app-symbol-Aussicht"]
         aussicht.tap()
         XCTAssertTrue(aussicht.wait(for: \.isSelected, toEqual: true, timeout: 5))
+        if uebernehmen.exists { XCTAssertTrue(uebernehmen.isEnabled) }
     }
 
     @MainActor

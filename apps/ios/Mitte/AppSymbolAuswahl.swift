@@ -10,8 +10,14 @@ private enum AppMotiv: String, CaseIterable {
     case aussicht = "Aussicht"
 
     var titel: String { self == .gipfelMitSchrift ? "Gipfel mit Schrift" : rawValue }
-    // nil stellt das Standardsymbol aus AppIcon wieder her.
-    var alternative: String? { self == .aussicht ? nil : rawValue }
+    static let standard: AppMotiv = .gipfelMitSchrift
+
+    // Bei nil verwendet iOS das primäre Symbol aus dem Asset-Katalog.
+    var alternative: String? { self == .standard ? nil : rawValue }
+
+    @MainActor static var installiert: AppMotiv {
+        UIApplication.shared.alternateIconName.flatMap { AppMotiv(rawValue: $0) } ?? .standard
+    }
 
     var bild: some View {
         GeometryReader { rahmen in
@@ -25,13 +31,13 @@ private enum AppMotiv: String, CaseIterable {
 }
 
 struct AppSymbolAuswahl: View {
-    @State private var installiert = UIApplication.shared.alternateIconName
+    @State private var installiert = AppMotiv.installiert
     @State private var vorschau: AppMotiv?
     @State private var wechselt = false
     @State private var fehlgeschlagen = false
 
     private var auswahl: AppMotiv {
-        vorschau ?? AppMotiv(rawValue: installiert ?? "") ?? .aussicht
+        vorschau ?? installiert
     }
 
     var body: some View {
@@ -66,7 +72,7 @@ struct AppSymbolAuswahl: View {
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel(motiv.titel)
-                        .accessibilityValue(motiv.alternative == installiert ? "Auf dem Home-Bildschirm" : "")
+                        .accessibilityValue(motiv == installiert ? "Auf dem Home-Bildschirm" : "")
                         .accessibilityAddTraits(motiv == auswahl ? .isSelected : [])
                         .accessibilityIdentifier("app-symbol-" + motiv.rawValue)
                     }
@@ -81,7 +87,7 @@ struct AppSymbolAuswahl: View {
                             .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.borderedProminent).controlSize(.large).buttonBorderShape(.capsule)
-                    .disabled(wechselt || auswahl.alternative == installiert)
+                    .disabled(wechselt || auswahl == installiert)
                     .accessibilityIdentifier("app-symbol-uebernehmen")
                 } else {
                     Text("Auf diesem Gerät lässt sich das App-Symbol nicht ändern.")
@@ -100,12 +106,12 @@ struct AppSymbolAuswahl: View {
     }
 
     private func uebernehmen() async {
-        guard !wechselt, auswahl.alternative != installiert else { return }
+        guard !wechselt, auswahl != installiert else { return }
         wechselt = true
         defer { wechselt = false }
         do {
             try await UIApplication.shared.setAlternateIconName(auswahl.alternative)
-            installiert = UIApplication.shared.alternateIconName
+            installiert = AppMotiv.installiert
             vorschau = nil
         } catch { fehlgeschlagen = true }
     }
