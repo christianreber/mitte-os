@@ -138,8 +138,9 @@ struct Verzeichnis: View {
             LazyVStack(alignment: .leading, spacing: 12) {
                 if let fehler {
                     Wiederholen(fehler: fehler) { await laden() }
-                } else if !geladen {
-                    ProgressView().frame(maxWidth: .infinity, minHeight: 120)
+                }
+                if !geladen {
+                    if fehler == nil { ProgressView().frame(maxWidth: .infinity, minHeight: 120) }
                 } else if !ziel.id.isEmpty || ziel.bereich == .profil {
                     let id = ziel.id.isEmpty ? modell.ich.id : ziel.id
                     if let eintrag = daten.first(where: { $0.id == id }) {
@@ -176,7 +177,7 @@ struct Verzeichnis: View {
         }
         .scrollDismissesKeyboard(.immediately)
         .onChange(of: spalten?.eintrag) { if spalten?.eintrag != nil { filterAktiv = false } }
-        .task(id: ziel) { await laden() }
+        .task(id: ziel.bereich.rawValue + "/" + ziel.id + "/" + String(modell.aktualisierung)) { await laden() }
         .refreshable { await laden() }
     }
 
@@ -243,6 +244,13 @@ struct Verzeichnis: View {
             try Task.checkCancellation()
             daten = liste
             geladen = true
-        } catch { if !Task.isCancelled { fehler = error.localizedDescription } }
+        } catch {
+            guard !Task.isCancelled else { return }
+            if let status = (error as? DienstFehler)?.status, (400..<500).contains(status), status != 408, status != 429 {
+                daten = []
+                geladen = false
+            }
+            fehler = error.localizedDescription
+        }
     }
 }

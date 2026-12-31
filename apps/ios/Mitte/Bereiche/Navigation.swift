@@ -100,9 +100,11 @@ struct BereichNavigation<Inhalt: View>: View {
             let weg = modell.wege[bereich] ?? []
             let aktuell = Spaltenplan(bereich: bereich, weg: weg, breite: geo.size.width,
                                       schriftfaktor: mass / 100, barrierefrei: schrift.isAccessibilitySize)
-            let plan = offenesBlatt ?? aktuell
+            let anzeige = aktuell.anzeige(mit: offenesBlatt)
+            let plan = anzeige.plan
+            let nurDetail = anzeige.nurDetail
             let angezeigt = plan.liste + plan.detail
-            let links = plan.geteilt ? min(plan.listenbreite, geo.size.width * 0.49) : geo.size.width
+            let links = plan.geteilt ? anzeige.links : geo.size.width
             let flach = hoehe == .compact || geo.size.height < 440
             HStack(spacing: 0) {
                 NavigationStack(path: pfad(plan.liste, ursprung: angezeigt)) {
@@ -110,13 +112,17 @@ struct BereichNavigation<Inhalt: View>: View {
                         BereichAnsicht(ziel: ziel)
                     }
                 }
-                .environment(\.seitenmass, Seitenmass(breite: links, flach: flach))
+                .environment(\.seitenmass, Seitenmass(breite: nurDetail ? geo.size.width : links, flach: flach))
                 .environment(\.spaltenauswahl, auswahl(plan))
-                .frame(width: links)
+                .frame(width: nurDetail ? geo.size.width : links)
+                .frame(width: links, alignment: .trailing)
+                .opacity(nurDetail ? 0 : 1)
+                .allowsHitTesting(!nurDetail)
+                .accessibilityHidden(nurDetail)
                 .contentShape(Rectangle())
                 if plan.geteilt {
-                    Color.feineLinie.frame(width: 1).allowsHitTesting(false).accessibilityHidden(true)
-                    let rechts = max(0, geo.size.width - links - 1)
+                    Color.feineLinie.frame(width: nurDetail ? 0 : 1).allowsHitTesting(false).accessibilityHidden(true)
+                    let rechts = max(0, geo.size.width - links - (nurDetail ? 0 : 1))
                     zweiteSpalte(plan, weg: angezeigt)
                         .environment(\.seitenmass, Seitenmass(breite: rechts, flach: flach))
                         .frame(width: rechts)
@@ -125,7 +131,7 @@ struct BereichNavigation<Inhalt: View>: View {
             }
             .frame(width: geo.size.width, height: geo.size.height)
             .background(Color.papier.ignoresSafeArea())
-            .preference(key: LinkerStapel.self, value: [bereich: plan.liste.isEmpty])
+            .preference(key: LinkerStapel.self, value: [bereich: !nurDetail && plan.liste.isEmpty])
             .onPreferenceChange(BlattAktiv.self) { aktiv in
                 // Beim Drehen keinen präsentierenden Stack entfernen. So bleiben
                 // Dateiauswahl, laufende Anrufe und Eingabefokus erhalten.
@@ -138,7 +144,7 @@ struct BereichNavigation<Inhalt: View>: View {
     private func auswahl(_ plan: Spaltenplan) -> Spaltenauswahl? {
         guard plan.breit else { return nil }
         return Spaltenauswahl(eintrag: plan.detail.first) { ziel in
-            guard !modell.menue else { return }
+            guard !modell.menue, modell.tab == bereich, (modell.wege[bereich] ?? []) == plan.liste + plan.detail else { return }
             modell.wege[bereich] = plan.liste + [ziel]
         }
     }
@@ -147,7 +153,7 @@ struct BereichNavigation<Inhalt: View>: View {
     /// keinen jüngeren Pfad mit dem alten Stapel überschreiben.
     private func pfad(_ teil: [Ziel], ursprung: [Ziel], davor: [Ziel] = []) -> Binding<[Ziel]> {
         Binding(get: { teil }, set: { neuerWeg in
-            guard !modell.menue, neuerWeg != teil, (modell.wege[bereich] ?? []) == ursprung else { return }
+            guard modell.tab == bereich, !modell.menue, neuerWeg != teil, (modell.wege[bereich] ?? []) == ursprung else { return }
             modell.wege[bereich] = davor + neuerWeg
         })
     }

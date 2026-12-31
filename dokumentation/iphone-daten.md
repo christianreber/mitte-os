@@ -62,3 +62,24 @@ node tests/iphone-rueckfall.mjs "$ALT"
 ```
 
 Der [Browservergleich](../tests/iphone-browser.mjs) prüft den HTTP-Ablauf mit echter Weboberfläche. Für Video werden lokale Zugangsberechtigungen und die Ablehnung eines dritten Kontos geprüft. Bild, Ton und Unterbrechungen bleiben auf zwei echten Geräten zu testen.
+
+## Companion ab Projektbuild 6
+
+Die optionale Angabe `me?start=1` liefert Profilfoto-ID, Funktionen, Änderungsmarke und Startseite zusammen. Bei einer älteren Antwort lädt die App `home` separat. Die Mindestversion wird unabhängig davon weiterhin vor dem Zugriff geprüft. `GET sync?stand=…` wartet bis zu rund 18 Sekunden. Der Dienst bündelt wartende Abrufe in einem Takt von 1,5 Sekunden, ohne eine Datenbankverbindung offen zu halten. Die Antwort enthält eine Marke und die Verfügbarkeit von Push. Bei einer Änderung ruft die App die Daten erneut unter den aktuellen Rechten ab. Ein zeitweise fehlender Abgleich führt zur periodischen Aktualisierung.
+
+- `discussions?vorstellung=1` und der entsprechende Schreibweg verwenden die vorhandenen Regeln für Vorstellungen.
+- `GET applications` unterstützt Anzahl, Liste und Detail. `PUT applications` trennt Prüfstart, interne Zusage, Wiederöffnung und einmalige Einladung. Verwaltung, aktuelle Sitzung, Stand des Verlaufs, Empfänger und bestehende Entscheidung sind serverseitig verbindlich. Staging bleibt für echte Bewerbungen gesperrt.
+- `events?ansicht=aufnahmen` und `events/{id}/recordings` prüfen den Einladungskreis. Beim Abspielabruf mit `?aufnahme=…` nur einen begrenzten Bytebereich anfordern. Keine Zugangsbelege in Links schreiben. Kamera, Ton und ein zweites Gerät bleiben Teil der manuellen Abnahme.
+- Die Website muss dieselben Methoden und Pfade wie [die Testweiterleitung](../apps/staging/weiterleitung.mjs) erlauben. Vor der Backendfreigabe den Worker für `GET sync`, `GET/PUT applications`, `PUT push` und `GET events/{id}/recordings` aktualisieren. Für direkte Links außerdem [die iOS-Domainzuordnung](../apps/macos/zuordnung.mjs) veröffentlichen. Die Webanmeldung bleibt separat. Keine Änderung der Mindestversion für diese Erweiterung.
+- Die beiden MCP-Zugänge und ihre Berechtigungen bleiben unverändert. Die neuen Pfade verlangen eine eigene iPhone-Sitzung. Der Zugriff auf Aufnahmen und Push-Token ist kein MCP-Werkzeug.
+
+## Push-Mitteilungen
+
+Diese Option ist unabhängig von der Anmeldung und standardmäßig aus. Für den regulären Companion-Betrieb genügt der bestehende Datenbankstand 012. Vor Push erst die gemeinsame Datenbank sichern, Wiederherstellung und Freigabe prüfen und ausschließlich die noch ausstehende Migration `013_mobil_push.sql` anwenden. Ohne diese Freigabe keine Änderung an der Produktionsdatenbank.
+
+1. In Apple Developer für die iPhone-Kennung Push Notifications und ein passendes Profil einrichten. Die gesondert geprüfte TestFlight-Steuerung muss das Produktionsrecht `aps-environment` ausdrücklich zulassen und beim Signieren ergänzen. Erst dann das Swift-Kompilierungsflag `MITTE_PUSH` und das passende Entitlement für die iPhone-App einschalten. Das unsignierte Archiv allein hat kein Senderecht.
+2. Einen eigenen APNs-Schlüssel verwenden. Im Hauptdienst `MITTE_APNS_TEAM`, `MITTE_APNS_KEY_ID` und `MITTE_APNS_KEY` als geschützte Einstellungen einrichten. Mit `MITTE_APNS=aktiv` einschalten. Kein Schlüssel für Staging. Der App-Store-Connect-Schlüssel ist nicht der Push-Schlüssel.
+3. Auf einem signierten Gerät über die Einstellungen zustimmen. Nur dann verknüpft `PUT push` den Apple-Token mit dieser Gerätesitzung. Apple erhält einen allgemeinen Hinweis und die Hinweisnummer. Die App löst das Ziel erst nach Sitzungsprüfung mit `me?start=1&hinweis=…` auf. Der Dienst ordnet die Nummer ausschließlich dem angemeldeten Konto zu und prüft bei Direktnachrichten zusätzlich den Empfängerkreis. Falls der Hinweis nicht mehr zugeordnet werden kann, öffnet sie den Eingang. LiveKit-Anrufe werden weiter nur in der aktiven App signalisiert.
+4. Zum Abschalten die Umgebungsoption entfernen und den Hauptdienst neu starten. Abmeldung oder Sitzungsentzug löscht die Zuordnung. Der Versand setzt nach Fehlern mit wachsender Pause wieder ein, berücksichtigt höchstens eine Stunde alte Hinweise und entfernt ungültige Gerätetoken. Wurde die Nachricht auf dem Desktop schon gelesen, entfällt der Versand. Apple garantiert keine Zustellung. Ein Abbruch nach der Annahme durch Apple vor der lokalen Bestätigung kann trotz gleicher Zusammenfassungskennung eine erneute Zustellung auslösen.
+
+Die [isolierten Tests](../tests/mobil-abgleich.staging.mjs) benutzen eine simulierte Zustellung. Vor der Freigabe auf einem echten Gerät Ablehnung, Tokenwechsel, Abmeldung, Entzug, unterbrochene Verbindung und Antippen im gesperrten Zustand prüfen.

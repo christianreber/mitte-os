@@ -207,7 +207,8 @@ private struct Bewerbungsdetail: View {
                 }
             }
         }
-        .blattAktiv(vorschau != nil)
+        .blattAktiv(vorschau != nil || schreibt || auftrag.aktiv)
+        .onDisappear { entwuerfe.sichern() }
         .sheet(item: $vorschau) { einladung in
             Einladungsvorschau(bewerbung: einladung.bewerbung)
         }
@@ -300,7 +301,10 @@ private struct Bewerbungsdetail: View {
             guard modell.ich.id == konto, modell.ich["verwaltung"].bool else { return }
             if await auftrag.senden(modell, "applications", befehl, methode: "PUT") != nil {
                 bestaetigt = vorher
-                if aktion == "zusage", entwuerfe[key] == text { entwuerfe[key] = nil }
+                if aktion == "zusage", entwuerfe[key] == text {
+                    entwuerfe[key] = nil
+                    entwuerfe.sichern()
+                }
             } else if !auftrag.aktiv && modell.ich.id == konto {
                 modell.aktualisierung += 1
             }

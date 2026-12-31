@@ -312,7 +312,7 @@ private struct ChatEingabe: View {
         .padding(.horizontal, 12)
         .padding(.bottom, 6)
         .onDisappear { ablage.sichern() }
-        .blattAktiv(auftrag.aktiv)
+        .blattAktiv(auftrag.aktiv || fokus)
         .meldeFehler(auftrag)
     }
 

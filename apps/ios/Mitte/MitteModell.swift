@@ -31,6 +31,8 @@ final class MitteModell: ObservableObject {
     let entwuerfe = Entwurfsablage()
     @Published private(set) var abgleichAktiv = false
     @Published private(set) var pushVerfuegbar = false
+    @Published private var bisherigesFoto = ""
+    var eigenesFoto: String { ich["stand"] == .null && ich["foto"] == .null ? bisherigesFoto : ich["foto"].text }
     private let bilder = NSCache<NSString, NSData>()
     private var bildAbrufe: [String: Task<Data, Error>] = [:]
     var anhaenge: [String:[Anhang]] = [:]
@@ -141,7 +143,9 @@ final class MitteModell: ObservableObject {
             // Auch nach einer Pause die Identität und aktuellen Berechtigungen neu abrufen.
             let abruf = UUID()
             startLauf = abruf
-            var konto = try await laden(dienst.startpfad)
+            let nr = wartenderHinweis
+            let zusatz = dienst.startpfad == "me?start=1" ? (nr.map { "&hinweis=" + $0 } ?? "") : ""
+            var konto = try await laden(dienst.startpfad + zusatz)
             guard alt == stand else { return }
             let id = konto["id"].zahl
             guard id > 0, kontoID == nil || kontoID == id else { throw DienstFehler(status: 401) }
@@ -166,8 +170,13 @@ final class MitteModell: ObservableObject {
             if phase != .bereit { phase = .bereit }
             if unterSichtschutz { aktualisierung += 1 }
             updateHinweis = art == .empfohlen && zurueckgestellt != v.latestBuild
-            if let nr = wartenderHinweis, wartendesZiel == Ziel(.hinweise),
-               let hinweis = start["hinweise"].liste.first(where: { $0.id == nr }),
+            if wartenderHinweis != nr && wartenderHinweis != nil {
+                erneutPruefen = true
+                return
+            }
+            let hinweise = [start["pushHinweis"]] + start["hinweise"].liste + start["direkte"].liste
+            if let nr, wartendesZiel == Ziel(.hinweise),
+               let hinweis = hinweise.first(where: { $0.id == nr }),
                let ziel = Ziel.hinweis(hinweis) { wartendesZiel = ziel }
             wartenderHinweis = nil
             if let ziel = wartendesZiel { wartendesZiel = nil; zeige(ziel) }
@@ -210,6 +219,7 @@ final class MitteModell: ObservableObject {
         hinweis = nil
         abgleichAktiv = false
         pushVerfuegbar = false
+        bisherigesFoto = ""
         bilder.removeAllObjects()
         for abruf in bildAbrufe.values { abruf.cancel() }
         bildAbrufe.removeAll()
@@ -331,7 +341,20 @@ final class MitteModell: ObservableObject {
         return try await anfordern(pfad, "GET", nil, nil)
     }
 
-    func bild(_ id: String) async throws -> Data {
+    /// Ältere Dienste liefern das Profilbild nur im Mitgliederverzeichnis.
+    /// Der erste sichtbare Inhalt wartet nicht auf diesen Abruf.
+    func eigenesFotoLaden() async {
+        guard phase == .bereit, ich["stand"] == .null, ich["foto"] == .null else { return }
+        let konto = ich.id
+        guard let seite = try? await laden("members?limit=100"),
+              !Task.isCancelled, ich.id == konto, ich["stand"] == .null else { return }
+        bisherigesFoto = seite.eintraege.first { $0.id == konto }?["foto"].text ?? ""
+    }
+
+    // Bei Anhängen auch für die Vorschau jedes Mal die aktuellen Zugriffsrechte prüfen.
+    func bild(_ id: String) async throws -> Data { try await datei("media/" + id) }
+
+    func profilbild(_ id: String) async throws -> Data {
         guard phase == .bereit else { throw CancellationError() }
         if let daten = bilder.object(forKey: id as NSString) { return daten as Data }
         if let lauf = bildAbrufe[id] { return try await lauf.value }
@@ -417,12 +440,13 @@ extension MitteModell {
         let lauf = UUID()
         abgleichLauf = lauf
         var pause = 1
+        var ohneAbgleichBis = Date.distantPast
         defer { if abgleichLauf == lauf { abgleichAktiv = false } }
         while phase == .bereit, alt == stand, abgleichLauf == lauf, !Task.isCancelled {
             do {
                 if let prueflauf { await prueflauf.value; continue }
                 let marke = ich["stand"].text
-                if UUID(uuidString: marke) != nil {
+                if UUID(uuidString: marke) != nil, Date.now >= ohneAbgleichBis {
                     let meldung = try await laden("sync?stand=" + marke)
                     try Task.checkCancellation()
                     guard stand == alt, abgleichLauf == lauf else { return }
@@ -437,7 +461,12 @@ extension MitteModell {
                 guard prueflauf == nil, alt == stand, ich["stand"].text == marke else { continue }
                 let vorher = startLauf
                 var konto = try await laden(dienst.startpfad)
-                guard konto.id == ich.id, !konto.name.isEmpty, case .array = konto["aktionen"] else {
+                guard konto["id"].zahl == kontoID else {
+                    await abmelden()
+                    if phase == .auswahl, hinweis == nil { melden(DienstFehler(status: 401)) }
+                    return
+                }
+                guard !konto.name.isEmpty, case .array = konto["aktionen"] else {
                     throw DienstFehler(status: 503)
                 }
                 let inhalt: JSON
@@ -452,6 +481,10 @@ extension MitteModell {
             } catch {
                 guard !Task.isCancelled, alt == stand, abgleichLauf == lauf else { return }
                 if abgleichAktiv { abgleichAktiv = false }
+                if (error as? DienstFehler)?.status == 404 {
+                    // Dienst und Weiterleitung können zeitversetzt freigegeben werden.
+                    ohneAbgleichBis = Date.now.addingTimeInterval(300)
+                }
                 // Ein kurzfristiger Netzausfall soll laufende Eingaben nicht unterbrechen.
                 do { try await Task.sleep(for: .seconds(pause)) } catch { return }
                 pause = min(pause * 2, 30)

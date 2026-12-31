@@ -285,6 +285,7 @@ struct Arbeitsbereich: View {
             if let url = modell.version?.updateUrl { Link("Aktualisieren", destination: url) }
             Button("Später", role: .cancel) { modell.spaeter() }
         } message: { Text("Du kannst MITTE weiter nutzen und das Update später installieren.") }
+        .task(id: modell.ich.id) { await modell.eigenesFotoLaden() }
         .task(id: szene == .active) {
             if szene == .active { await modell.abgleichen() }
         }
@@ -315,7 +316,7 @@ struct Arbeitsbereich: View {
                                 if ausgeblendet && !schrift.isAccessibilitySize { ausgeblendet = false }
                                 else { modell.menueOeffnen() }
                             } label: {
-                                PersonenBild(name: modell.ich.name, groesse: 34, foto: modell.ich["foto"].text)
+                                PersonenBild(name: modell.ich.name, groesse: 34, foto: modell.eigenesFoto)
                             }
                             .accessibilityLabel("Seitenmenü öffnen").accessibilityIdentifier("seitenmenue")
                         }

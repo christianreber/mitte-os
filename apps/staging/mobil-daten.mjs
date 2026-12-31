@@ -128,12 +128,13 @@ export async function mobilDaten(umgebung) {
     if (direkt) aktionen.push('calls')
     if (konferenz) aktionen.push('video')
     const stand=(await marken(pool,[profil.id],umgebung.live,umgebung.bewerbung)).get(profil.id)
-    const [bilddaten,start]=await Promise.all([
+    const [bilddaten,start,pushAktiv]=await Promise.all([
       pool.query("SELECT inhalt->>'foto' AS foto FROM mitte.eintrag WHERE bereich='profil' AND autor=$1",[profil.id]),
-      umgebung.url.searchParams.get('start')==='1'?lesenStand(umgebung,'home'):undefined
+      umgebung.url.searchParams.get('start')==='1'?lesenStand(umgebung,'home'):undefined,
+      umgebung.push?.aktiv(profil)
     ])
     const bild=bilddaten.rows[0]
-    return json({id:profil.id,name:profil.name,verwaltung:profil.verwaltung,aktionen,stand,start,push:!!umgebung.push,
+    return json({id:profil.id,name:profil.name,verwaltung:profil.verwaltung,aktionen,stand,start,push:!!umgebung.push,pushAktiv,
       foto:/^[a-f0-9]{16}$/.test(bild?.foto)?bild.foto:undefined})
   }
   if (route==='applications') {

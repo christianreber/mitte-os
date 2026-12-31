@@ -31,7 +31,7 @@ export default {
         '/os/posteingang','/os/wissen','/os/projekte','/os/teams','/os/entscheidungen',
         ...einzeln.map(teil => '/os/' + teil + '/????????-????-????-????-????????????')]
       daten.webcredentials.apps.push(MITTE_IOS_KENNUNG)
-      daten.applinks.details.push({appIDs:[MITTE_IOS_KENNUNG],components:ziele.map(pfad=>({'/':pfad}))})
+      daten.applinks.details.push({appIDs:[MITTE_IOS_KENNUNG],components:[{'/':'/os/mitglieder/bewerbungen/neu',exclude:true},...ziele.map(pfad=>({'/':pfad}))]})
     }
     return new Response(anfrage.method === 'HEAD' ? null : JSON.stringify(daten), {
       headers: {'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=300'}

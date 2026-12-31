@@ -493,3 +493,17 @@ test('Umfragen in Aufgaben, Kommentaren, Antworten und Nachrichten behalten ihre
   assert.equal((await kim.api(chat)).teilnahmen,1)
   assert.deepEqual((await noa.api('polls')).eintraege,[])
 })
+
+test('Ältere Push-Ziele bleiben trotz neuer Nachrichten ausschließlich für den Empfänger abrufbar',async t=>{
+  const u=await umgebung(t),kim=await u.person('Kim'),lea=await u.person('Lea')
+  const {id}=await kim.api('messages',{an:[lea.name],inhalt:'Ankunft'})
+  const ziel='nachrichten?nachricht='+id
+  const {rows:[ausgang]}=await u.pool.query('SELECT id::text FROM mitte.hinweis WHERE konto=$1 AND ziel=$2',[lea.id,ziel])
+  for (let n=0;n<6;n++) await kim.api('messages',{an:[lea.name],inhalt:'Folge '+n})
+  const pfad='me?start=1&hinweis='+ausgang.id
+  const {start}=await lea.api(pfad)
+  assert.ok(!start.direkte.some(h=>h.ziel===ziel))
+  assert.deepEqual(start.pushHinweis,{id:ausgang.id,art:'direkt',ziel})
+  assert.equal((await kim.api(pfad)).start.pushHinweis,undefined)
+  assert.equal((await lea.roh('me?start=1&hinweis=9223372036854775808')).status,400)
+})

@@ -188,6 +188,14 @@ struct Spaltenplan {
     let liste: [Ziel]
     let detail: [Ziel]
 
+    /// Ein fokussiertes Detail oder ein laufendes Video behält seinen Stapel,
+    /// solange es zum selben Verlauf gehört. Die Maße folgen dem Fenster.
+    func anzeige(mit bindung: Spaltenplan?) -> (plan: Spaltenplan, nurDetail: Bool, links: CGFloat) {
+        let plan = bindung.flatMap { $0.liste + $0.detail == liste + detail ? $0 : nil } ?? self
+        let nurDetail = plan.geteilt && !breit
+        return (plan, nurDetail, nurDetail ? 0 : listenbreite)
+    }
+
     init(bereich: Bereich, weg: [Ziel], breite: CGFloat, schriftfaktor: CGFloat, barrierefrei: Bool) {
         let faktor = max(1, schriftfaktor)
         let mindestliste = (292 * faktor).rounded(.up)

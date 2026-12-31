@@ -53,7 +53,7 @@ struct Seitenmenue: View {
                 ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
             unterkante {
                 Button { oeffnen(.profil) } label: {
-                    PersonenBild(name: modell.ich.name, groesse: 44, foto: modell.ich["foto"].text)
+                    PersonenBild(name: modell.ich.name, groesse: 44, foto: modell.eigenesFoto)
                 }
                 .accessibilityLabel("Mein Profil")
                 Button { oeffnen(.suche) } label: {

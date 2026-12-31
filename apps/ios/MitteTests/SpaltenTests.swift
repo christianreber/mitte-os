@@ -22,6 +22,26 @@ final class SpaltenTests: XCTestCase {
         }
     }
 
+    func testFokusBleibtBeimFaltenImSelbenChatBisZumWechsel() {
+        let chat = Ziel(.nachrichten, "A")
+        func plan(_ breite: CGFloat, _ ziel: Ziel) -> Spaltenplan {
+            Spaltenplan(bereich: .nachrichten, weg: [ziel], breite: breite, schriftfaktor: 1, barrierefrei: false)
+        }
+        let offen = plan(760, chat)
+        let schmal = plan(390, chat)
+        for breite: CGFloat in [760, 634, 632, 390, 320, 460, 633, 680, 390] {
+            let aktuell = plan(breite, chat)
+            let sichtbar = aktuell.anzeige(mit: offen)
+            XCTAssertEqual(sichtbar.plan.detail, [chat])
+            XCTAssertEqual(sichtbar.nurDetail, breite < 633)
+            XCTAssertEqual(sichtbar.links, breite < 633 ? 0 : aktuell.listenbreite)
+            XCTAssertEqual(aktuell.anzeige(mit: schmal).plan.liste, [chat])
+        }
+        XCTAssertFalse(schmal.anzeige(mit: nil).plan.geteilt)
+        let neuerChat = Ziel(.nachrichten, "B")
+        XCTAssertEqual(plan(390, neuerChat).anzeige(mit: offen).plan.liste, [neuerChat])
+    }
+
     func testHinweiseOeffnenDenRichtigenEintrag() {
         let id = "11111111-2222-4333-8444-555555555555"
         let beispiele: [(String, Bereich)] = [

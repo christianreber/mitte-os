@@ -78,7 +78,7 @@ export async function meldeschutzBereit(abruf=fetch) {
 }
 
 export function dienst({pool,weiterleitung,postschluessel,terminschluessel,anbieter,speicher,versand,anschrift,ursprung,links=ursprung,testbetrieb=false,testversand=false,video,lokaleVorschau=false,liveTermine=false,aufnahme,
-  ios,passkeys={ursprung,domain:new URL(ursprung).hostname}}) {
+  ios,push,passkeys={ursprung,domain:new URL(ursprung).hostname}}) {
   // Gemeinsame Hinweise verschickt nur der Hauptdienst. Termine haben einen eigenen Ausgang.
   const vorschau=lokaleVorschau && !testbetrieb && /^http:\/\/127\.0\.0\.1:\d+$/.test(ursprung)
   const lokalpost=vorschau && testversand && typeof versand?.testpost==='function'
@@ -106,7 +106,7 @@ export function dienst({pool,weiterleitung,postschluessel,terminschluessel,anbie
   const post=bewerbungspost(pool,versand,links,postschluessel,konto.begrenzen)
   const bewerbung=bewerbungen(pool,konto.einladen,post)
   const senden=testbetrieb?null:postausgang(pool,versand,links,speicher)
-  const mobil=mobilRouter({ios,live,konto,pool,versand,senden,speicher,ursprung:passkeys.ursprung,
+  const mobil=mobilRouter({ios,push,live,konto,pool,versand,senden,speicher,ursprung:passkeys.ursprung,
     bewerbung:!testbetrieb && bewerbung,links,
     testbetrieb,termine,terminSenden,konferenz,aufzeichnung,direkt,empfang,online})
   const sicher=ursprung.startsWith('https://')
@@ -708,6 +708,17 @@ export function dienst({pool,weiterleitung,postschluessel,terminschluessel,anbie
   zustellen.warten=()=>Promise.all(ausgaenge.map(s=>s.warten()))
   server.postausgang=zustellen
   server.aufnahmen=aufzeichnung
+  if (push && ios && !testbetrieb && !vorschau) server.once('listening',()=>{
+    let laeuft=false
+    const uhr=setInterval(async()=>{
+      if (laeuft) return
+      laeuft=true
+      try { await push.zustellen() }
+      catch { console.warn('Push-Abgleich wird später wiederholt.') }
+      finally { laeuft=false }
+    },3000).unref()
+    server.once('close',()=>clearInterval(uhr))
+  })
   server.on('listening',()=>{
     if (!anbieter || !aufzeichnung) return
     const uhr=setInterval(aufzeichnung.takt,5000).unref()

@@ -140,6 +140,8 @@ async function start(stand,termine) {
   const aktiv=daten.fragen.filter(f=>f.umfrage && !abgeschlossen(f.verlauf.at(-1)) && (!f.umfrage.frist || f.umfrage.frist>jetzt))
   return {aufgaben:offen.slice(0,10).map(a=>aufgabe(a,fassungen)),termine:demnaechst.slice(0,1).map(termin),
     abstimmungen:aktiv.slice(0,5).map(f=>frage(f,stand)),ungelesen:ungelesen(stand).size,
+    direkte:profil.hinweise.filter(h=>h.art==='direkt' && daten.nachrichten.some(m=>h.ziel==='nachrichten?nachricht='+m.id))
+      .map(h=>({id:String(h.id),ziel:h.ziel})),
     hinweise:posteingang(stand)}
 }
 
@@ -183,7 +185,22 @@ export async function lesenStand({url,live,pool,profil,versand,termine,online},r
   }
 
   daten.fragen.sort((a,b)=>b.zeit-a.zeit || a.id.localeCompare(b.id))
-  if (route==='home') return start(stand,termine)
+  if (route==='home') {
+    const inhalt=await start(stand,termine)
+    // Auch nach weiteren Nachrichten muss eine ältere Mitteilung noch ihr
+    // Ziel öffnen. Die Nummer selbst gibt weder Leserechte noch Text frei.
+    if (url.pathname==='/api/v1/me' && parameter.has('hinweis')) {
+      const nr=parameter.get('hinweis')
+      pruefe(/^[1-9]\d{0,18}$/.test(nr) && BigInt(nr)<=9223372036854775807n)
+      const {rows:[h]}=await pool.query(`SELECT id::text,art,ziel FROM mitte.hinweis
+        WHERE konto=$1 AND id=$2 AND status<>'gesperrt' AND art NOT IN ('tagesrueckblick','wochenrueckblick')`,
+        [profil.id,nr])
+      if (h && (h.art!=='direkt' || daten.nachrichten.some(m=>h.ziel==='nachrichten?nachricht='+m.id))) {
+        inhalt.pushHinweis=h
+      }
+    }
+    return inhalt
+  }
   if (route==='decisions') {
     const liste=daten.fragen.filter(f=>f.verlauf.at(-1)?.ergebnis)
     return seite(parameter,liste,({id,verlauf})=>{

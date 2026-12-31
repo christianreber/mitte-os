@@ -127,7 +127,7 @@ struct PersonenBild: View {
         .accessibilityHidden(true)
         .task(id: foto) {
             if bild != nil { bild = nil }
-            if !foto.isEmpty, let daten = try? await modell.bild(foto), !Task.isCancelled {
+            if !foto.isEmpty, let daten = try? await modell.profilbild(foto), !Task.isCancelled {
                 bild = UIImage(data: daten)
             }
         }
@@ -383,7 +383,13 @@ struct DienstAnsicht<Inhalt: View>: View {
                     }
                     .refreshable { await holen() }
             } else if let fehler {
-                Wiederholen(fehler: fehler) { await holen() }
+                VStack(spacing: 8) {
+                    Wiederholen(fehler: fehler) { await holen() }
+                    if pfad.hasPrefix("events/"), pfad.hasSuffix("/recordings"),
+                       let id = pfad.split(separator: "/").dropFirst().first, UUID(uuidString: String(id)) != nil {
+                        MITTEWebLink("Aufzeichnungen im Web öffnen", pfad: "/os/termine/" + String(id))
+                    }
+                }
             } else {
                 ProgressView("Wird geladen …").frame(maxWidth: .infinity, minHeight: 150)
             }

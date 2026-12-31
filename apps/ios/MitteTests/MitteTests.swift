@@ -533,10 +533,12 @@ private func freigabe(_ anfrage: URL) throws -> URL {
 @MainActor
 private final class Pruefverbindung: AppVerbindung {
     var freigegeben = true
+    var startpfad = "me"
     var angemeldet = false
     var offline = false
     var minimum = 120
     var konto = 1
+    var mitAbgleich = false
     var fehler: DienstFehler?
     var vorAntwort: (@MainActor () async -> Void)?
     var aufrufe: [String] = []
@@ -569,8 +571,17 @@ private final class Pruefverbindung: AppVerbindung {
         await auftrag?()
         let antwort: JSON
         switch pfad {
+        case "me" where mitAbgleich:
+            antwort = ["id":.int(konto), "name":"Mitglied", "aktionen":["tasks"],
+                       "stand":"11111111-2222-4333-8444-555555555555"]
+        case "sync?stand=11111111-2222-4333-8444-555555555555":
+            antwort = ["stand":"11111111-2222-4333-8444-555555555556"]
         case "me": antwort = ["id":.int(konto), "name":"Mitglied", "aktionen":["tasks"]]
+        case "me?start=1", "me?start=1&hinweis=9": antwort = ["id":.int(konto), "name":"Mitglied", "aktionen":["tasks"], "start":startAntwort]
         case "home": antwort = startAntwort
+        case "members?limit=100":
+            antwort = ["eintraege":[["id":42, "foto":"eeeeeeeeeeeeeeee"], ["id":1, "foto":"aaaaaaaaaaaaaaaa"]]]
+        case "media/aaaaaaaaaaaaaaaa": return Data([0,1,2])
         case "home/read":
             guard methode == "PUT", let id = daten?["id"].text, !id.isEmpty else { throw DienstFehler(status: 400) }
             gelesen.append(id)
@@ -628,5 +639,79 @@ extension MitteTests {
         XCTAssertNil(modell.hinweis)
         await modell.neuLaden()
         XCTAssertEqual(modell.start["ungelesen"], 3)
+    }
+}
+
+extension MitteTests {
+    @MainActor
+    func testAbgleichMitAnderemKontoEntferntDieAltenInhalte() async {
+        let dienst = Pruefverbindung()
+        dienst.angemeldet = true
+        dienst.mitAbgleich = true
+        let modell = MitteModell(build: 120) { _ in dienst }
+        await modell.vorbereiten()
+        XCTAssertEqual(modell.phase, .bereit)
+        dienst.konto = 2
+        let lauf = Task { await modell.abgleichen() }
+        for _ in 0..<100 where modell.phase == .bereit { try? await Task.sleep(for: .milliseconds(10)) }
+        lauf.cancel()
+        await lauf.value
+        XCTAssertEqual(modell.phase, .auswahl)
+        XCTAssertEqual(modell.ich, .null)
+        XCTAssertEqual(modell.start, .null)
+        XCTAssertFalse(dienst.angemeldet)
+    }
+
+    @MainActor
+    func testAltesProfilbildLaedtSeparatUndNurAvatareBleibenImSpeicher() async throws {
+        let dienst = Pruefverbindung()
+        dienst.angemeldet = true
+        let modell = MitteModell(build: 120) { _ in dienst }
+        await modell.vorbereiten()
+        XCTAssertTrue(modell.eigenesFoto.isEmpty)
+        await modell.eigenesFotoLaden()
+        XCTAssertEqual(modell.eigenesFoto, "aaaaaaaaaaaaaaaa")
+        for _ in 1...2 {
+            _ = try await modell.profilbild(modell.eigenesFoto)
+            _ = try await modell.bild(modell.eigenesFoto)
+        }
+        XCTAssertEqual(dienst.aufrufe.filter { $0.hasPrefix("media/") }.count, 3)
+        await modell.abmelden()
+        XCTAssertTrue(modell.eigenesFoto.isEmpty)
+    }
+
+    @MainActor
+    func testGebundenerStartMitHinweisAusGepruefterAntwort() async {
+        let dienst = Pruefverbindung()
+        dienst.startpfad = "me?start=1"
+        dienst.angemeldet = true
+        let id = UUID().uuidString.lowercased()
+        dienst.startAntwort["pushHinweis"] = ["id":"9", "ziel":.string("nachrichten?nachricht=" + id)]
+        let modell = MitteModell(build: 120) { _ in dienst }
+        modell.mitteilungOeffnen("9")
+        XCTAssertTrue(modell.wege.isEmpty)
+        await modell.vorbereiten()
+        XCTAssertEqual(dienst.aufrufe, ["app-config/ios", "me?start=1&hinweis=9"])
+        XCTAssertEqual(modell.tab, .nachrichten)
+        XCTAssertEqual(modell.wege[.nachrichten], [Ziel(.nachrichten, id)])
+        XCTAssertEqual(modell.start, dienst.startAntwort)
+        modell.zeige(Ziel(.bewerbungen, "42"))
+        XCTAssertEqual(modell.tab, .nachrichten)
+        XCTAssertFalse(modell.wege.values.flatMap { $0 }.contains(Ziel(.bewerbungen, "42")))
+    }
+
+    @MainActor
+    func testUnvollstaendigerGemeinsamerStartUndFremderHinweis() async {
+        let dienst = Pruefverbindung()
+        dienst.startpfad = "me?start=1"
+        dienst.angemeldet = true
+        dienst.startAntwort = ["hinweise":[]]
+        let modell = MitteModell(build: 120) { _ in dienst }
+        modell.mitteilungOeffnen("https://fremd.invalid/")
+        await modell.vorbereiten()
+        XCTAssertEqual(modell.phase, .stoerung)
+        XCTAssertEqual(modell.start, .null)
+        XCTAssertEqual(modell.ich, .null)
+        XCTAssertTrue(modell.wege.isEmpty)
     }
 }

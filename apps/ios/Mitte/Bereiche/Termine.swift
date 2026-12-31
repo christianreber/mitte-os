@@ -308,6 +308,7 @@ private struct TerminPlanen: View {
         if let kopie = try? JSONEncoder().encode(daten) {
             modell.entwuerfe[schluessel] = String(decoding: kopie, as: UTF8.self)
         }
+        modell.entwuerfe.sichern()
         let termin = await auftrag.senden(modell, "events", daten)
         guard modell.phase == .bereit, entwurf == schluessel else { return }
         if let termin {
@@ -323,6 +324,7 @@ private struct TerminPlanen: View {
     private func oeffnen(_ termin: JSON) {
         modell.entwuerfe[entwurf] = nil
         modell.entwuerfe[entwurf + "/formular"] = nil
+        modell.entwuerfe.sichern()
         schliessen()
         modell.zeige(Ziel(.termine, termin.id))
     }

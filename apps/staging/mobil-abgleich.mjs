@@ -8,7 +8,7 @@ export async function marken(pool,ids,live,bewerbungen) {
     (SELECT version FROM mitte.stand),k.xmin::text,
     (SELECT max(h.id) FROM mitte.hinweis h WHERE h.konto=k.id),
     CASE WHEN $3 AND k.verwaltung THEN (SELECT max(id) FROM mitte.bewerbungsverlauf) END,
-    CASE WHEN $3 AND k.verwaltung THEN (SELECT max(id) FROM mitte.bewerbung) END,
+    CASE WHEN $3 AND k.verwaltung THEN (SELECT jsonb_build_array(max(id),count(*)) FROM mitte.bewerbung) END,
     (SELECT string_agg(t.xmin::text||coalesce(a.xmin::text,''),',' ORDER BY t.id,a.id)
        FROM mitte.termin t LEFT JOIN mitte.aufnahme a ON a.termin=t.id
        WHERE (t.inhalt->'kreis') @> jsonb_build_array(k.id) AND coalesce((t.inhalt->>'live')::boolean,false)=$2)
