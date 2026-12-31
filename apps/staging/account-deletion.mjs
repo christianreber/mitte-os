@@ -153,6 +153,9 @@ export function accountDeletion(pool,provider,storage) {
       await db.query(`UPDATE mitte.konto SET name=$2,mail=$3,ort='',persoenlich='{}',beitragskonto=NULL,beigetreten=NULL,teilnahme=NULL WHERE id=$1`,
         [id,former+' '+id,isOpen(id)])
       await anonymizePosts(db,id)
+      // Migration 013 is approved independently of the account deletion.
+      const {rows:[{chat}]}=await db.query("SELECT to_regclass('mitte.reaktion') IS NOT NULL AS chat")
+      if (chat) await db.query('DELETE FROM mitte.reaktion WHERE konto=$1',[id])
       const events=await leaveEvents(db,id)
       await db.query("INSERT INTO mitte.protokoll(konto,aktion,ziel) VALUES($1,'konto-geloescht',$2)",[id,String(id)])
       await db.query('UPDATE mitte.stand SET version=version+1')

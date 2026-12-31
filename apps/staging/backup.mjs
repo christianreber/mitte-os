@@ -4,8 +4,8 @@ import { gzipSync, gunzipSync } from 'node:zlib'
 import { transaction } from './data.mjs'
 
 const checksum=buffer=>createHash('sha256').update(buffer).digest('base64')
-// Older backups do not contain applications or events yet and remain readable.
-const later=['bewerbung','bewerbungsverlauf','termin','meldung']
+// Older backups do not contain applications, events or reactions yet and remain readable.
+const later=['bewerbung','bewerbungsverlauf','termin','meldung','reaktion']
 const tables=['konto','eintrag','bild','hinweis',...later]
 
 export function target(env) {
@@ -32,7 +32,13 @@ export function backUp(pool,storage,write) {
     await db.query("DELETE FROM mitte.meldung WHERE entschieden<now()-interval '6 months'")
     const path='mitte/'+day+'/'+randomUUID()+'/'
     const data={format:1,tag: day,pruefsummen:{}}
+    // Migration 013 is approved independently of this service.
+    const {rows:[{chat}]}=await db.query("SELECT to_regclass('mitte.reaktion') IS NOT NULL AS chat")
     for (const t of tables) {
+      if (t==='reaktion' && !chat) {
+        data[t]=[]
+        continue
+      }
       // Replaced profile photos are already deleted in storage.
       const query=t==='bild'?`SELECT b.* FROM mitte.bild b JOIN mitte.eintrag e ON e.bereich=b.bereich AND e.id=b.eintrag
         WHERE b.bereich<>'profil' OR b.id=e.inhalt->>'foto' OR EXISTS (
