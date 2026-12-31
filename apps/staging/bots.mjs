@@ -3,6 +3,7 @@ import {devinAdapter} from '../api/devin.mjs'
 import {mentionedAccounts} from '../api/notifications.mjs'
 import {recipient} from '../api/messages.mjs'
 import {resolveNames} from './data.mjs'
+import {recordRequester,removeAccountFromKarma} from './karma.mjs'
 
 // Every adapter offers isConfigured(), onMention(), onThreadMessage(), poll(), findAgain() and archive().
 // Another provider only needs an entry in this list.
@@ -52,6 +53,17 @@ function isStop(content,bot) {
 }
 
 export const completed=f=>!!(f.verlauf.at(-1)?.abgeschlossen || f.verlauf.at(-1)?.ergebnis)
+
+// A conversation needs everyone involved, a discussion must still be open.
+export async function placeReachable(db,{bot,kreis: circle,diskussion: discussion}) {
+  if (discussion) {
+    const {rows:[f]}=await db.query(`SELECT e.inhalt->'verlauf' AS verlauf FROM mitte.eintrag e JOIN mitte.konto k ON k.id=$2 AND k.aktiv
+      WHERE e.bereich='fragen' AND e.id=$1`,[discussion,bot])
+    return !!f && !completed(f)
+  }
+  const ids=[...new Set([bot,...circle])]
+  return (await db.query('SELECT 1 FROM mitte.konto WHERE id=ANY($1::int[]) AND aktiv',[ids])).rowCount===ids.length
+}
 
 // A discussion post always follows the last one. After closing, none is added.
 async function botPost(db,bot,discussion,text) {
@@ -123,8 +135,10 @@ async function trigger(db,profile,place,source,content,accounts) {
       await botReply(db,bot.konto,place,'In der letzten Stunde hast du schon '+newSessionsPerHour+' Aufträge gestartet. Bitte versuche es später noch einmal. Es wurde nichts übertragen.')
       continue
     }
+    const id=randomUUID()
     await db.query('INSERT INTO mitte.bot_sitzung(id,bot,kreis,diskussion,ausgeloest,ausloeser) VALUES($1,$2,$3,$4,$5,$6)',
-      [randomUUID(),bot.konto,circle,discussion,profile.id,source])
+      [id,bot.konto,circle,discussion,profile.id,source])
+    await recordRequester(db,id,profile.id)
   }
 }
 
@@ -143,6 +157,7 @@ export async function endBotSessions(db,bot) {
 // Discussions remain for the others. Sessions last triggered by this person end.
 export async function removeAccountFromBots(db,account) {
   if (!await botsReady(db)) return
+  await removeAccountFromKarma(db,account)
   await db.query('DELETE FROM mitte.bot_sitzung WHERE kreis @> ARRAY[$1::int]',[account])
   await db.query(ended+' WHERE diskussion IS NOT NULL AND ausgeloest=$1 AND aktiv',[account])
 }

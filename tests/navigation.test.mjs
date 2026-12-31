@@ -489,6 +489,9 @@ test('Karma counts the points on your own posts without your own vote',()=>{
   assert.equal(run("karma('Kai')"),-2)
   assert.equal(run("karma('Lea')"),4)
   assert.equal(run("karma('Mira')"),0)
+  // Merged pull requests are added, even without a post of one's own.
+  run("data.konten=[{name:'Kai',prKarma:{punkte:14,anzahl:1}},{name:'Noa',prKarma:{punkte:10,anzahl:1}},{name:'Lea'}]")
+  assert.deepEqual(['Kai','Noa','Lea'].map(name=>run(`karma('${name}')`)),[12,10,4])
   assert.equal(run("karma('Unbekannt')"),0)
 })
 

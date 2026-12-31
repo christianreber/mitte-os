@@ -589,6 +589,14 @@ test('A connected AI app recognizes bots but cannot commission them',async t=>{
   assert.equal((await u.pool.query('SELECT 1 FROM mitte.bot_sitzung')).rowCount,0)
   assert.equal((await load(u.pool,profile,null,u.versand)).profil.botsitzungen,undefined)
 
+  // The karma contains merged pull requests. The app does not receive their addresses.
+  await u.pool.query(`INSERT INTO mitte.bot_pr(adresse,konto,stand,punkte,gemergt_am,naechste)
+    VALUES('https://github.com/beispiel/kalender/pull/7',1,'gemergt',14,now(),NULL)`)
+  await u.pool.query('UPDATE mitte.stand SET version=version+1')
+  const withKarma=(await app.call('lesen',{bereich:'mitglieder',id:'Kim'})).content[0].text
+  assert.equal(JSON.parse(withKarma).karma,14)
+  assert.doesNotMatch(withKarma,/github|prKarma/)
+
   // The same rules apply in discussions.
   const discuss=(title,background='')=>app.call('diskussion_starten',{titel:title,hintergrund:background})
   assert.match((await discuss('Kalender','@mitgebaut los')).content[0].text,/Bots beauftragt die Person selbst/)

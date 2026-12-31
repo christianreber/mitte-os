@@ -8,6 +8,7 @@ import {load} from '../apps/staging/data.mjs'
 import {backUp} from '../apps/staging/backup.mjs'
 import {botRegistry,createBots} from '../apps/staging/bots.mjs'
 import {botService} from '../apps/staging/bot-service.mjs'
+import {karmaService} from '../apps/staging/karma.mjs'
 import {devinMock} from './devin-mock.mjs'
 import {accountDeletion} from '../apps/staging/account-deletion.mjs'
 
@@ -137,6 +138,27 @@ test('The reply of a guest bot wakes the waiting chat and accepts replies and re
   assert.deepEqual((await lea.get(start.id)).reaktionen,{[reply.id]:[['👍',[max.id]]]})
   assert.equal((await lea.send(['Kim','Max'],{inhalt:'Danke!',antwortAuf:reply.id})).status,200)
   assert.equal((await kim.send('Max',{antwortAuf:reply.id})).status,403,'a reply stays in the same set of people')
+})
+
+test('A karma award in a group wakes the waiting chat',async t=>{
+  const devin=await devinMock(t)
+  let bots
+  const {kim,max,pool}=await environment(t,db=>bots=botService(db,botRegistry(devin.env),{tick:50,interval:()=>0.1,gracePeriod:0}))
+  await createBots(pool)
+  const pr='https://github.com/beispiel/kalender/pull/7'
+  const {value:start}=await kim.send(['Max','Lea'],{inhalt:'@mitgebaut bitte beheben'})
+  while (!devin.sessions.size) await new Promise(resolve=>setTimeout(resolve,20))
+  devin.reply('Fertig',{detail:'finished',pr})
+  while (!(await pool.query("SELECT 1 FROM mitte.bot_sitzung WHERE status='fertig' AND naechste IS NULL")).rowCount) await new Promise(resolve=>setTimeout(resolve,20))
+  const {stand: known,verlauf: before}=await max.get(start.id)
+  const began=Date.now(),waiting=max.get(start.id,known)
+  const karma=karmaService(pool,async()=>'gemergt',{onReply:circle=>bots.announce(circle)})
+  // The request already waits when the award arrives.
+  await new Promise(resolve=>setTimeout(resolve,200))
+  assert.equal(await karma.check(),1)
+  assert.notEqual((await waiting).verlauf,before)
+  assert.ok(Date.now()-began<10000,'the request does not wait until its time limit')
+  assert.match((await max.state()).daten.nachrichten.at(-1).inhalt,/^PR gemergt: .*\n\n\*\*\+10 Karma\*\* für \[@Kim\]/)
 })
 
 test('Without migration 013 messages stay usable and the new functions are hidden',async t=>{

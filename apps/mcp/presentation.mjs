@@ -91,7 +91,7 @@ export function line(everything,origin,area,e) {
   if (area==='diskussionen') return {...header,...rating(e,me),...e.bearbeitet && {bearbeitet:true},zustand:status(e),ergebnis:resolution(e)?.ergebnis,person:e.person,projekt: project,beitraege:deletions.vorhandene(e.beitraege).length,zeit:instant(e.zeit),gemerkt:remembered(everything,e)||undefined}
   if (area==='artikel') return {...header,person:e.fassungen.at(-1).person,zeit:instant(e.fassungen.at(-1).zeit),fassungen:e.fassungen.length}
   if (area==='teams') return {id:e.id,name:e.name,mitglieder:e.mitglieder,meins:e.mitglieder.includes(me)}
-  if (area==='mitglieder') return {name:e.name,karma:karma(data.fragen,e.name),ort:e.ort||undefined,beitrag:e.beitrag||undefined,verwaltung:e.verwaltung||undefined,bot:!!e.bot||undefined,
+  if (area==='mitglieder') return {name:e.name,karma:karma(data.fragen,e.name)+(e.prKarma?.punkte??0),ort:e.ort||undefined,beitrag:e.beitrag||undefined,verwaltung:e.verwaltung||undefined,bot:!!e.bot||undefined,
     status:e.status==='aktiv'?undefined:e.status,teams:data.teams.filter(t=>t.mitglieder.includes(e.name)).map(t=>t.name)}
   return {...header,art:e.art,erledigt:e.erledigt,person:e.person,zeit:instant(e.zeit),kommentare:deletions.vorhandene(e.kommentare).length||undefined}
 }
