@@ -124,6 +124,9 @@ final class AblaufTests: XCTestCase {
         let nach = ursprung.withOffset(CGVector(dx: 255, dy: y))
         von.press(forDuration: 0.05, thenDragTo: nach)
         let schliessenImMenue = app.buttons["seitenmenue-schliessen"]
+        XCTAssertTrue(schliessenImMenue.waitForExistence(timeout: 12),
+                      "Randzug ohne Menü · Fenster \(fenster.frame) · Start (18, \(y)) · Detail \(app.buttons["aufgabenstatus"].exists)")
+        XCTAssertTrue(fenster.frame.contains(schliessenImMenue.frame), "Menütaste liegt außerhalb des Fensters")
         tippen(schliessenImMenue)
         XCTAssertTrue(schliessenImMenue.waitForNonExistence(timeout: 12),
                       "Menü blieb nach dem Schließen offen · Taste \(schliessenImMenue.frame) · Liste \(erste.isHittable)")

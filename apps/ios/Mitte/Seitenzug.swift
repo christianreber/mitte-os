@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// Nur ein eindeutiger horizontaler Zug vom linken Rand öffnet das Menü.
 /// In einer Unteransicht gehört die Kante weiterhin der iOS-Zurückgeste.
@@ -37,4 +38,81 @@ struct Seitenbewegung {
         }
         if horizontal == true { strecke = weg.width }
     }
+}
+
+/// Der ScrollView einer Liste kann einen SwiftUI-Zug am übergeordneten
+/// TabView verschlucken. Ein Erkenner am zugehörigen Fenster entscheidet
+/// schon vor der Liste. Am Rand bleibt die gesamte Fläche scrollbar.
+struct MenueGeste: UIViewRepresentable {
+    let zug: Seitenzug
+    let bewegen: (CGFloat) -> Void
+    let beenden: (CGFloat, CGFloat) -> Void
+
+    final class Anker: UIView, UIGestureRecognizerDelegate {
+        var geste: MenueGeste?
+        private var start: CGPoint = .zero
+        private var richtung = Seitenbewegung()
+        private lazy var pan: UIPanGestureRecognizer = {
+            let erkenner = UIPanGestureRecognizer(target: self, action: #selector(ziehen(_:)))
+            erkenner.maximumNumberOfTouches = 1
+            erkenner.cancelsTouchesInView = true
+            erkenner.delegate = self
+            return erkenner
+        }()
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            pan.view?.removeGestureRecognizer(pan)
+            window?.addGestureRecognizer(pan)
+        }
+
+        func abloesen() {
+            pan.view?.removeGestureRecognizer(pan)
+            geste = nil
+        }
+
+        func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+            guard let window, window.isKeyWindow, window.rootViewController?.presentedViewController == nil,
+                  let geste else { return false }
+            start = touch.location(in: window)
+            richtung = Seitenbewegung()
+            return geste.zug.nimmtAn(x: start.x)
+        }
+
+        func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+            guard let geste else { return false }
+            let ort = pan.location(in: window)
+            richtung.aktualisieren(geste.zug, start: start.x,
+                weg: CGSize(width: ort.x - start.x, height: ort.y - start.y))
+            return richtung.horizontal == true
+        }
+
+        func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
+                               shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
+            other is UIPanGestureRecognizer && other.view is UIScrollView
+        }
+
+        @objc private func ziehen(_ pan: UIPanGestureRecognizer) {
+            guard let geste else { return }
+            let ort = pan.location(in: window)
+            richtung.aktualisieren(geste.zug, start: start.x,
+                weg: CGSize(width: ort.x - start.x, height: ort.y - start.y))
+            switch pan.state {
+            case .began, .changed: geste.bewegen(richtung.strecke)
+            case .ended: geste.beenden(richtung.strecke, pan.velocity(in: window).x)
+            case .failed, .cancelled: geste.beenden(0, 0)
+            default: break
+            }
+        }
+    }
+
+    func makeUIView(context: Context) -> Anker {
+        let anker = Anker()
+        anker.isUserInteractionEnabled = false
+        anker.geste = self
+        return anker
+    }
+
+    func updateUIView(_ anker: Anker, context: Context) { anker.geste = self }
+    static func dismantleUIView(_ anker: Anker, coordinator: ()) { anker.abloesen() }
 }

@@ -213,14 +213,14 @@ private struct Einstieg: View {
 struct Arbeitsbereich: View {
     @EnvironmentObject var modell: MitteModell
     @Environment(\.accessibilityReduceMotion) var ohneBewegung
-    @GestureState private var bewegungAmRand = Seitenbewegung()
+    @State private var gezogen: CGFloat = 0
     @State private var menuerand: [Bereich: Bool] = [:]
     @State private var einstellungen = false
 
     var body: some View {
         GeometryReader { geo in
             let breite = min(370, geo.size.width * 0.84)
-            let x = min(breite, max(0, (modell.menue ? breite : 0) + bewegungAmRand.strecke))
+            let x = min(breite, max(0, (modell.menue ? breite : 0) + gezogen))
             let amAnfang = menuerand[modell.tab] ?? (modell.wege[modell.tab] ?? []).isEmpty
             let zug = Seitenzug(offen: modell.menue, amAnfang: amAnfang)
             let bewegung: Animation? = ohneBewegung ? nil : .snappy(duration: 0.24)
@@ -231,7 +231,7 @@ struct Arbeitsbereich: View {
                     .onPreferenceChange(LinkerStapel.self) { menuerand = $0 }
                     // Eine schon gedrückte Zeile darf dem Finger nicht als
                     // aktive Taste folgen, wenn die ganze Liste mitwandert.
-                    .disabled(bewegungAmRand.horizontal == true || modell.menue)
+                    .disabled(gezogen != 0 || modell.menue)
                     .accessibilityHidden(modell.menue)
                     .overlay {
                         if x > 0 {
@@ -255,20 +255,15 @@ struct Arbeitsbereich: View {
                 }
             }
             .animation(bewegung, value: modell.menue)
-            // SwiftUI vermittelt den Zug parallel zu Listen, Tabs und Tasten.
-            // Ein abgebrochener Zug setzt sich mit dem Gestenzustand zurück.
-            .simultaneousGesture(DragGesture(minimumDistance: 13)
-                .updating($bewegungAmRand) { wert, zustand, _ in
-                    zustand.aktualisieren(zug, start: wert.startLocation.x, weg: wert.translation)
-                }
-                .onEnded { wert in
-                    guard bewegungAmRand.horizontal != false, zug.nimmtAn(x: wert.startLocation.x),
-                          zug.beginnt(CGPoint(x: wert.translation.width, y: wert.translation.height)) else { return }
+            .background {
+                MenueGeste(zug: zug, bewegen: { gezogen = $0 }, beenden: { strecke, tempo in
                     withAnimation(bewegung) {
-                        modell.menue = zug.endetOffen(strecke: wert.translation.width,
-                            tempo: wert.velocity.width, breite: breite)
+                        gezogen = 0
+                        modell.menue = zug.endetOffen(strecke: strecke, tempo: tempo, breite: breite)
                     }
                 })
+            }
+            .onChange(of: geo.size.width) { gezogen = 0 }
         }
         .sheet(isPresented: $einstellungen) { Einstellungen(angemeldet: true) }
         .modifier(AnrufEmpfang())
