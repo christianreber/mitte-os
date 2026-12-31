@@ -18,11 +18,13 @@ function Dot({ index }: { index: number }) {
   return <Animated.View style={[styles.dot, style]} />
 }
 
+export const TypingDots = () => <View style={styles.dots}>{[0, 1, 2].map(index => <Dot key={index} index={index} />)}</View>
+
 export function Typing({ names }: { names: string[] }) {
   return (
     <View accessible accessibilityLiveRegion="polite" accessibilityLabel={typingText(names)} style={styles.line}>
       {names.slice(0, 3).map(name => <Avatar key={name} name={name} size={22} />)}
-      <View style={styles.dots}>{[0, 1, 2].map(index => <Dot key={index} index={index} />)}</View>
+      <TypingDots />
       <T variant="small" muted>{typingText(names)}</T>
     </View>
   )

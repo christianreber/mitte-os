@@ -46,10 +46,13 @@ function memberImage(name,photo) {
   const initials=name?.trim().split(/\s+/).slice(0,2).map(s=>Array.from(s)[0]).join('').toUpperCase()
   return `<span class="person" aria-hidden="true" data-profil="${person?.[0] || ''}">${text(initials || '?')}</span>`
 }
+const botBadge='<span class="botmarke">Bot</span>'
+// Earlier posts by a blocked bot keep their mark as well.
+const botMark=name=>memberAccount(name)?.bot || profile().botnamen?.includes(name)?botBadge:''
 // A shared link target for image and name, also with keyboard navigation.
 function profileReference(name,label=text(name),person=memberAccount(name)) {
   const account=person?.konto
-  const content=memberImage(name,person?.foto)+'<span class="anzeigename">'+label+'</span>'
+  const content=memberImage(name,person?.foto)+'<span class="anzeigename">'+label+'</span>'+botMark(name)
   return account?`<a class="profilverweis" href="/os/mitglieder/${text(account)}">${content}</a>`
     :`<span class="profilverweis">${content}</span>`
 }
@@ -97,7 +100,7 @@ function questionList(list,empty='Keine offenen Fragen',topic='') {
     const fresh=newReplies(f,unread)
     const time=done?f.verlauf.at(-1).zeit:postTime(f)
     const activity=done?(resolution(f)?'Mit Entscheidung':'Abgeschlossen'):
-      last?'Antwort von '+text(who):'Von '+text(who)+(f.vorstellung?'':' '+point+' Noch keine Antwort')
+      last?'Antwort von '+text(who)+botMark(who):'Von '+text(who)+(f.vorstellung?'':' '+point+' Noch keine Antwort')
     const target=fromList('frage/'+f.id+topicPath(topic))
     const jump=unread<0?'':(target.includes('?')?'&amp;':'?')+'kommentar='+(unread+1)
     return `<div class="fragenzeile"><a data-leseziel="frage-${text(f.id)}" class="reihe${unread<0?'':' ungelesen'}" href="/os/${target}${jump}">
@@ -304,7 +307,7 @@ function replyPreview(number) {
   const original=question.beitraege[number-1]
   if (!original) return ''
   return `<div class="zitat">
-    <div><strong>${original.geloescht?'Antwort':'Antwort an '+text(original.person)}</strong><span>${quoteText(original)}</span></div>
+    <div><strong>${original.geloescht?'Antwort':'Antwort an '+text(original.person)+botMark(original.person)}</strong><span>${quoteText(original)}</span></div>
     <button type="button" data-aktion="antwort-entfernen" aria-label="Antwortbezug entfernen" title="Antwortbezug entfernen">${icon('schliessen',15)}</button>
   </div>`
 }
@@ -326,7 +329,7 @@ function discussionHistory(entries,discussion=false,closed=false) {
   function quote(number,from) {
     if (!quotes.has(number)) {
       const original=entries[number-1]
-      quotes.set(number,`<div>${original.geloescht?'':`<strong>${text(original.person)}</strong>`}<span>${quoteText(original)}</span></div>`)
+      quotes.set(number,`<div>${original.geloescht?'':`<strong>${text(original.person)}${botMark(original.person)}</strong>`}<span>${quoteText(original)}</span></div>`)
     }
     const target=text(path)+(path.includes('?')?'&amp;':'?')+'kommentar='+number
     return `<a class="zitat" data-antwort="${from}" href="/os/${target}" title="Zum ursprünglichen Beitrag">
@@ -375,7 +378,8 @@ function discussionHistory(entries,discussion=false,closed=false) {
     <h2>${discussion?'Diskussion':ticket?'Antworten':'Kommentare'}${count?`<span>${count}</span>`:''}</h2>
     ${lines}
     ${ticket?'':events.verlauf(page,id)}
-    ${closed?'':`<form id="${type}">${discussion?`<div class="antwortziel" aria-live="polite">${replyPreview(replyTo)}</div>`:''}${posts.editor({...field,senden: send})}</form>`}
+    ${closed?'':`<form id="${type}">${discussion?`<div class="antwortziel" aria-live="polite">${replyPreview(replyTo)}</div><div class="botbereich">${shared.discussionBots(id)}</div>`:''}${posts.editor({...field,senden: send})}${
+      discussion?`<small class="bothinweis" role="status">${text(shared.botNotice(value,[],true))}</small>`:''}</form>`}
   </section>`
 }
 function toggleQuestion() {
@@ -471,9 +475,10 @@ function syncDiscussion(html) {
   }
   replaceBefore(field.parentNode,fresh.parentNode)
   replaceBefore(field,fresh)
-  const target=field.querySelector('.antwortziel')
-  const preview=fresh.querySelector('.antwortziel')
-  if (!target.isEqualNode(preview)) target.replaceWith(preview)
+  for (const part of ['.antwortziel','.botbereich','.bothinweis']) {
+    const target=field.querySelector(part), state=fresh.querySelector(part)
+    if (!target.isEqualNode(state)) target.replaceWith(state)
+  }
   return true
 }
 function draw(sync=false) {
@@ -630,6 +635,7 @@ document.addEventListener('input',e=>{
     const key=noteKey()
     notes.set(key,{...notes.get(key),wert:e.target.value})
     e.target.form.querySelector('[type=submit]').disabled=!e.target.value.trim() && !pollAttachments.holen(e.target.form)
+    if (page==='frage') shared.showBotNotice(e.target.form,e.target.value)
   }
 })
 document.addEventListener('change',e=>{

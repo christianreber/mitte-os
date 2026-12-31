@@ -45,8 +45,10 @@ const messageRules = (() => {
       if (name !== me) rooms.set(JSON.stringify([name]), {name, an:[name], ziel:direct(name), verlauf:[], neu:[]})
     }
     for (const m of messages) {
+      // A bot replies as a guest. The message names everyone involved, the circle stays without the bot.
+      const guest = m.bot==='gast'
       const group = Array.isArray(m.an)
-      const all = group ? [m.von,...m.an] : [m.von,m.an]
+      const all = guest ? m.an : group ? [m.von,...m.an] : [m.von,m.an]
       if (!all.includes(me)) continue
       const to = all.filter(n=>n!==me).sort()
       const key = JSON.stringify(to)

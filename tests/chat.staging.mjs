@@ -6,10 +6,13 @@ import {testEnvironment} from './test-environment.mjs'
 import {onSignIn,revision} from '../apps/staging/participation.mjs'
 import {load} from '../apps/staging/data.mjs'
 import {backUp} from '../apps/staging/backup.mjs'
+import {botRegistry,createBots} from '../apps/staging/bots.mjs'
+import {botService} from '../apps/staging/bot-service.mjs'
+import {devinMock} from './devin-mock.mjs'
 import {accountDeletion} from '../apps/staging/account-deletion.mjs'
 
-async function environment(t) {
-  const u=await testEnvironment(t)
+async function environment(t,withBots) {
+  const u=await testEnvironment(t,...withBots?[0,false,false,undefined,undefined,undefined,false,false,false,undefined,undefined,undefined,withBots]:[])
   async function signIn(name) {
     const mail=name.toLowerCase()+'@example.org',uid=randomUUID(),password=randomUUID()
     u.konten.set(uid,password)
@@ -108,6 +111,32 @@ test('A group and a direct conversation of the same people share neither reactio
   const {reaktionen: reactions,schreiben: typing}=await kim.get(direct.id)
   assert.deepEqual([reactions,typing],[{},[]])
   assert.deepEqual((await lea.get(group.id)).schreiben,[max.id])
+})
+
+test('The reply of a guest bot wakes the waiting chat and accepts replies and reactions of the group only',async t=>{
+  const devin=await devinMock(t)
+  const {kim,max,lea,pool}=await environment(t,db=>botService(db,botRegistry(devin.env),{tick:50,interval:()=>0.1,gracePeriod:0}))
+  await createBots(pool)
+  const {value:start}=await kim.send(['Max','Lea'],{inhalt:'Hallo zusammen'})
+  const {value:direct}=await kim.send('Max')
+  const {stand:quiet}=await max.get(direct.id)
+  const {rows:[{id:bot}]}=await pool.query("SELECT id FROM mitte.konto WHERE bot='devin'")
+  const {stand: known,verlauf: before}=await max.get(start.id)
+  assert.equal((await kim.send(['Max','Lea'],{inhalt:'[@mitgebaut](/os/mitglieder/'+bot+') hilfst du uns?'})).status,200)
+  // Every new history ends the waiting request, until the reply of the bot is there.
+  let live={stand:known,verlauf:before},reply
+  while (!reply) {
+    live=await max.get(start.id,live.stand)
+    reply=(await max.state()).daten.nachrichten.find(m=>m.von==='mitgebaut')
+  }
+  assert.equal(reply.bot,'gast')
+  assert.deepEqual([...reply.an].sort(),['Kim','Lea','Max'])
+  assert.notEqual(live.verlauf,before)
+  assert.equal((await max.get(direct.id)).stand,quiet,'the direct conversation of two members stays untouched')
+  assert.equal((await max('/api/chat/reaktion',{nachricht:reply.id,zeichen:'👍',aktiv:true})).status,200)
+  assert.deepEqual((await lea.get(start.id)).reaktionen,{[reply.id]:[['👍',[max.id]]]})
+  assert.equal((await lea.send(['Kim','Max'],{inhalt:'Danke!',antwortAuf:reply.id})).status,200)
+  assert.equal((await kim.send('Max',{antwortAuf:reply.id})).status,403,'a reply stays in the same set of people')
 })
 
 test('Without migration 013 messages stay usable and the new functions are hidden',async t=>{

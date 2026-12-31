@@ -87,6 +87,7 @@ private struct DiscussionPreview: View {
 struct AuthorRow: View {
     let person: String
     let date: Date
+    var bot = false
     @Environment(\.pageMetrics) private var metrics
     @Environment(\.dynamicTypeSize) private var typeSize
     var body: some View {
@@ -96,7 +97,10 @@ struct AuthorRow: View {
         HStack(spacing: 8) {
             PersonImage(name: person, size: 28)
             row {
-                Text(person).font(.subheadline.weight(.medium)).frame(maxWidth: .infinity, alignment: .leading)
+                HStack(spacing: 6) {
+                    Text(person).font(.subheadline.weight(.medium))
+                    if bot { BotBadge() }
+                }.frame(maxWidth: .infinity, alignment: .leading)
                 Text(date, style: .relative).font(.caption).foregroundStyle(.secondary)
             }
         }
@@ -107,7 +111,7 @@ struct CommentView: View {
     let comment: JSON
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            AuthorRow(person: comment["person"].text, date: comment.instant)
+            AuthorRow(person: comment["person"].text, date: comment.instant, bot: comment["bot"].bool)
             if comment["geloescht"].bool {
                 Text("Beitrag gelöscht").foregroundStyle(.secondary)
             } else {
@@ -151,7 +155,12 @@ struct DiscussionDetail: View {
             .toolbar { settings(question) }
             .safeAreaInset(edge: .bottom) {
                 if !question["abgeschlossen"].bool {
-                    ComposeButton(title: "Antwort schreiben") { replyTo = nil; editor = true }
+                    VStack(spacing: 6) {
+                        if !question["bots"].list.isEmpty {
+                            BotReadsAlong(names: question["bots"].list.map(\.text)).pageMargin()
+                        }
+                        ComposeButton(title: "Antwort schreiben") { replyTo = nil; editor = true }
+                    }
                 }
             }
             .sheetActive(editor)
@@ -201,7 +210,9 @@ struct DiscussionDetail: View {
 
     private func quote(_ position: Int, _ list: [JSON]) -> String? {
         guard position > 0, position <= list.count, !list[position - 1]["geloescht"].bool else { return nil }
-        return list[position - 1]["person"].text + "\n" + list[position - 1].content
+        let source: JSON = list[position - 1]
+        let badge: String = source["bot"].bool ? " · Bot" : ""
+        return "\(source["person"].text)\(badge)\n\(source.content)"
     }
 
     private func reactions(_ question: JSON, _ post: JSON, _ position: Int) -> some View {

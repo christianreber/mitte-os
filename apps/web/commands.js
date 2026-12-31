@@ -41,7 +41,7 @@ function paletteEntries(value='',excerpts) {
   }
   for (const [target,title,texts] of documentation.searchable()) content(target,title,'buch','Dokumentation',texts)
   for (const t of data.teams) content('teams/'+t.id,t.name,'teams','Team')
-  for (const n of teamNames()) if (n!==profile().name) content(shared.direkt(n),n,'post','Direktnachricht')
+  for (const n of teamNames(true)) if (n!==profile().name) content(shared.direkt(n),n,'post','Direktnachricht')
   examples.forEach((group,g)=>group.forEach(([title,,draft],t)=>
     content('entwurf/'+g+'/'+t,title,'vorschau','Entwurf · '+chapter[g],[title,draft])))
   return list.sort(searchRank)

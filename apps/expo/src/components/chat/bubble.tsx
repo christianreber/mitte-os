@@ -2,10 +2,12 @@ import { useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 
 import { Avatar } from '@/components/avatar'
+import { BotBadge } from '@/components/bot-badge'
 import { Icon } from '@/components/icon'
 import { Markdown } from '@/components/markdown'
 import { PollCard } from '@/components/poll'
 import { T } from '@/components/text'
+import { useBots } from '@/data/use-bots'
 import { useWorkspace } from '@/data/workspace'
 import { deliveryNames, isLong, shorten } from '@/domain/chat'
 import { plainText } from '@/domain/markdown'
@@ -50,6 +52,7 @@ export function Bubble({ row, group, account, highlighted, onJump, onNames, onAc
   const { message, own, hidden, first, last, delivery, reactions, quoted } = row
   const nameOf = useNames()
   const { profile: { name: me } } = useWorkspace()
+  const { isBot } = useBots()
   const [expanded, setExpanded] = useState(false)
   const long = isLong(message.inhalt)
   if (message.anruf) {
@@ -64,7 +67,7 @@ export function Bubble({ row, group, account, highlighted, onJump, onNames, onAc
     <View style={[styles.line, own && styles.lineOwn, first && styles.lineFirst]}>
       {group && !own && <View style={styles.avatar}>{last && <Avatar name={message.von} size={28} />}</View>}
       <View style={[styles.column, own && styles.columnOwn]}>
-        {group && !own && first && <T variant="small" muted style={styles.sender}>{message.von}</T>}
+        {group && !own && first && <View style={[styles.named, styles.sender]}><T variant="small" muted>{message.von}</T>{isBot(message.von) && <BotBadge />}</View>}
         <View style={[
           styles.bubble, own ? styles.own : styles.other,
           !first && (own ? styles.joinTopOwn : styles.joinTop), !last && (own ? styles.joinBottomOwn : styles.joinBottom),
@@ -76,7 +79,10 @@ export function Bubble({ row, group, account, highlighted, onJump, onNames, onAc
               onLongPress={onActions} delayLongPress={280}
               style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [styles.quote, (pressed || hovered) && styles.quoteActive]}
             >
-              <T variant="small" style={styles.quoteName}>{quoted.message.von === me ? 'Du' : quoted.message.von}</T>
+              <View style={styles.named}>
+                <T variant="small" style={styles.quoteName}>{quoted.message.von === me ? 'Du' : quoted.message.von}</T>
+                {isBot(quoted.message.von) && <BotBadge />}
+              </View>
               <T variant="small" muted numberOfLines={2}>{quoted.hidden ? hiddenText : plainText(quoted.message.inhalt) || 'Nachricht ansehen'}</T>
             </Pressable>
           )}
@@ -137,6 +143,7 @@ const styles = StyleSheet.create({
   avatar: { width: 28, justifyContent: 'flex-end', paddingBottom: 20 },
   column: { flexShrink: 1, alignItems: 'flex-start' },
   columnOwn: { alignItems: 'flex-end' },
+  named: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   sender: { marginLeft: spacing.md, marginBottom: 2 },
   bubble: { borderRadius: radius.xl, paddingHorizontal: isWeb ? 12 : 14, paddingVertical: isWeb ? 7 : 9, gap: spacing.sm, maxWidth: '100%' },
   own: { backgroundColor: colors.accentSoft },

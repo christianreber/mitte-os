@@ -9,7 +9,8 @@ private struct Conversation: Identifiable {
 
     static func parse(_ messages: [JSON], me: String) -> [Conversation] {
         let groups = Dictionary(grouping: messages) { n in
-            let all = n["an"].list.map(\.text) + [n["von"].text]
+            // A bot replying as a guest does not belong to the set of people.
+            let all = n["an"].list.map(\.text) + (n["bot"].text == "gast" ? [] : [n["von"].text])
             return Set(all).filter { $0 != me }.sorted()
         }
         return groups.map { Conversation(people: $0.key, history: $0.value) }
@@ -121,7 +122,7 @@ struct MessagesView: View {
         }
         .task(id: chat.id) {
             guard chat.people.count == 1, model.callsAllowed else { return }
-            person = try? await model.selection("members").first { $0.name == chat.people.first }
+            person = try? await model.selection("members").first { $0.name == chat.people.first && !$0["bot"].bool }
         }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -236,7 +237,12 @@ private struct MessageBubble: View {
             if own { Spacer(minLength: narrow ? 0 : 35) }
             else if !narrow { PersonImage(name: message["von"].text, size: 32) }
             VStack(alignment: .leading, spacing: 6) {
-                if !own { Text(message["von"].text).font(.caption.weight(.semibold)) }
+                if !own {
+                    HStack(spacing: 6) {
+                        Text(message["von"].text).font(.caption.weight(.semibold))
+                        if !message["bot"].text.isEmpty { BotBadge() }
+                    }
+                }
                 PostText(text: message.content)
                 if !message["umfrage"].dictionary.isEmpty {
                     PollView(id: message.id, template: message["umfrage"], area: "nachrichten")
@@ -250,5 +256,34 @@ private struct MessageBubble: View {
             .background(own ? Color.primary : Color.primary.opacity(0.065), in: RoundedRectangle(cornerRadius: 20))
             if !own { Spacer(minLength: narrow ? 0 : 24) }
         }
+    }
+}
+
+struct BotReadsAlong: View {
+    let names: [String]
+    // Single steps instead of one long chain that the compiler cannot check in time.
+    private var notice: String {
+        let list: String = names.formatted(.list(type: .and))
+        let verb: String = names.count == 1 ? "liest" : "lesen"
+        let first: String = names.first ?? ""
+        return "\(list) \(verb) mit. Neue Beiträge gehen an einen externen KI-Dienst. „@\(first) stopp“ beendet das."
+    }
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            BotBadge()
+            Text(notice)
+                .font(.footnote).foregroundStyle(.secondary)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+struct BotBadge: View {
+    var body: some View {
+        Text("Bot").font(.caption2.weight(.semibold))
+            .padding(.horizontal, 6).padding(.vertical, 1)
+            .background(Color.accentColor.opacity(0.15), in: RoundedRectangle(cornerRadius: 5))
+            .accessibilityLabel("Automatisches Konto")
     }
 }

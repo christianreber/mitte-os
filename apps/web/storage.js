@@ -304,6 +304,33 @@ async function syncArticle(pkg) {
   return true
 }
 
+// New replies never change earlier ones. If they cross with posts by others or a bot, they follow them.
+// If only the confirmation is lost, the own post is already in the state. It is not sent again.
+async function syncReplies(pkg,attempts) {
+  if (attempts>=5 || pkg.aenderungen?.length!==1) return false
+  const {bereich: area,wert: value,fassung: revision}=pkg.aenderungen[0]
+  if (area!=='fragen' || !revision) return false
+  const key='fragen/'+value.id
+  const base=JSON.parse(baseState.get(key)), count=base.beitraege.length
+  const onlyNew=f=>JSON.stringify({...f,zeit:0,beitraege:f.beitraege.slice(0,count)})===JSON.stringify({...base,zeit:0})
+  if (value.beitraege.length<=count || !onlyNew(value)) return false
+  const state=await load()
+  if (!state || state.profil.id!==profile().id || !(state.fassungen[key]>revision)) return false
+  const current=state.daten.fragen.find(f=>f.id===value.id), local=findQuestion(value.id)
+  if (!current || isCompleted(current) || !onlyNew(local)) return false
+  const foreign=current.beitraege.slice(count), own=local.beitraege.slice(count)
+  if (own.some(b=>foreign.some(f=>f.person===b.person && f.inhalt===b.inhalt))) return false
+  for (const b of own) if (b.antwortAuf>count) b.antwortAuf+=foreign.length
+  const time=local.zeit
+  Object.assign(local,structuredClone(current),{zeit: time})
+  local.beitraege.push(...own)
+  baseState.set(key,JSON.stringify(current))
+  revisions[key]=state.fassungen[key]
+  // The own reply now stands further down. Only the history changes, a new draft stays.
+  if (question?.id===value.id) draw(true)
+  return true
+}
+
 // A reply corrected later also keeps its position. Only carry your own changed wish over
 // to the new state, never toggle again.
 async function syncVotes(pkg,attempts) {
@@ -435,7 +462,7 @@ async function save(voteBack) {
         },'Neu laden')
         return
       }
-      if (reply.status===409 && ((!attempts && await syncArticle(pkg)) || await syncVotes(pkg,attempts))) {
+      if (reply.status===409 && ((!attempts && await syncArticle(pkg)) || await syncReplies(pkg,attempts) || await syncVotes(pkg,attempts))) {
         attempts++
         isOpen=true
         continue

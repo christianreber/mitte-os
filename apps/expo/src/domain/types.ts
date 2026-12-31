@@ -78,6 +78,8 @@ export type Message = {
   zeit: number
   inhalt: string
   gelesen: string[]
+  /** Set by the service. A guest answers in a conversation it is no member of, `an` then lists everyone. */
+  bot?: 'gast' | 'mitglied'
   umfrage?: Poll
   anruf?: 'verpasst'
   /** Only written when the server supports chat replies. */
@@ -107,6 +109,20 @@ export type Member = {
   beitrag?: string
   foto?: string
   kontakt?: Record<string, string>
+  /** Adapter of an automatic account, for example `devin`. */
+  bot?: string
+}
+
+export type BotStatus = 'wartet' | 'arbeitet' | 'rueckfrage' | 'pausiert' | 'fertig' | 'fehler' | 'beendet'
+/** Belongs either to the accounts of a private conversation or to a discussion. */
+export type BotSession = {
+  bot: number
+  kreis: number[] | null
+  diskussion: string | null
+  aktiv: boolean
+  status: BotStatus
+  adresse: string | null
+  links: string[]
 }
 
 export type Entries = {
@@ -131,6 +147,11 @@ export type Profile = {
   staging?: boolean
   /** Entries under review as `section/id/number`. Missing when the service offers no reports. */
   sperren?: string[]
+  /** Names of all bots, including blocked ones. */
+  botnamen?: string[]
+  /** Accounts of the bots whose provider is set up. */
+  botsBereit?: number[]
+  botsitzungen?: BotSession[]
   hinweise?: { id: string | number; art: string; ziel: string }[]
   persoenlich?: { stand?: number; gruppen?: Record<string, number>; gelesen?: Record<string, number> }
 }

@@ -14,6 +14,7 @@ import { profileMatches } from '../api/profile.mjs'
 import { supplementContact } from '../api/contact.mjs'
 import { formatMatches, mediaKind } from '../api/media.mjs'
 import { notifications, subject } from '../api/notifications.mjs'
+import { notBot, readBotSessions, triggerBots, triggerBotsInDiscussion } from './bots.mjs'
 import { areas, pkg, assertThat, validate } from './rules.mjs'
 
 export async function transaction(pool,work) {
@@ -33,7 +34,7 @@ const visible='(empfang IS NULL OR autor=$1 OR empfang=$1 OR $1=ANY(weitere))'
 // Both services share the database. The older version only accepts known fields
 // in "inhalt". Posts can be added, but not reordered.
 function split(e) {
-  const {hilfe: help,vorstellung: introduction,umfrage: poll,anruf: call,antwortAuf: replyTo,...content}=e
+  const {hilfe: help,vorstellung: introduction,umfrage: poll,anruf: call,antwortAuf: replyTo,bot,...content}=e
   const extra={}
   const votesAgainst={}
   if (e.beitraege) {
@@ -46,6 +47,7 @@ function split(e) {
   if (help) extra.hilfe=help
   if (introduction) extra.vorstellung=true
   if (call) extra.anruf=call
+  if (bot) extra.bot=bot
   const field=e.beitraege?'beitraege':'kommentare'
   if (e[field]?.some(k=>k.bearbeitet || k.antwortAuf || k.ablehnung || k.umfrage || k.geloescht)) {
     content[field]=e[field].map(({bearbeitet: edited,antwortAuf: replyTo,ablehnung: rejection,umfrage: poll,geloescht: deleted,...k},i)=>{
@@ -68,6 +70,7 @@ function supplement(content,extra,votesAgainst,deleted) {
   if (extra?.hilfe) content.hilfe=extra.hilfe
   if (extra?.vorstellung) content.vorstellung=true
   if (extra?.anruf) content.anruf=extra.anruf
+  if (extra?.bot) content.bot=extra.bot
   if (extra?.startBearbeitet) content.bearbeitet=true
   for (const i of extra?.bearbeitet??[]) posts[i].bearbeitet=true
   for (const [i,number] of extra?.antworten??[]) content.beitraege[i].antwortAuf=number
@@ -95,7 +98,7 @@ export function resolveNames(e,references,names) {
 const withMessages=profile=>!profile.freigabe || profile.rechte.includes('mitte.nachrichten')
 
 async function readData(db,profile,selection) {
-  const {rows:people}=await db.query(`SELECT k.id AS konto,k.name,k.ort,k.verwaltung,k.beitragskonto,
+  const {rows:people}=await db.query(`SELECT k.id AS konto,k.name,k.ort,k.verwaltung,k.beitragskonto,to_jsonb(k)->>'bot' AS bot,
     CASE WHEN k.aktiv THEN 'aktiv' END AS status,
     p.inhalt->>'foto' AS foto,p.inhalt->>'beitrag' AS beitrag,NULLIF(p.inhalt->'kontakt','{}') AS kontakt FROM mitte.konto k
     LEFT JOIN mitte.eintrag p ON k.aktiv AND p.bereich='profil' AND p.autor=k.id
@@ -105,7 +108,7 @@ async function readData(db,profile,selection) {
   const names=new Map(people.map(k=>[k.konto,k.name]))
   const accounts=people.filter(k=>k.status==='aktiv')
   assertThat(accounts.some(k=>k.konto===profile.id),401)
-  for (const account of accounts) if (!account.kontakt) delete account.kontakt
+  for (const account of accounts) for (const field of ['kontakt','bot']) if (!account[field]) delete account[field]
   const data={fassung:1,konten: accounts}
   const revisions={}
   const ownProjects=[]
@@ -127,7 +130,7 @@ async function readData(db,profile,selection) {
   }
   data.aufgaben.reverse()
   data.projekte.reverse()
-  return {daten: data,fassungen: revisions,eigeneProjekte: ownProjects}
+  return {daten: data,fassungen: revisions,eigeneProjekte: ownProjects,botnamen:people.filter(k=>k.bot).map(k=>k.name)}
 }
 
 // No full workspace for a hidden desktop window.
@@ -139,7 +142,7 @@ async function readInbox(db,profile,version) {
   assertThat(account,401)
   const {rows:[{persoenlich: personal}]}=await db.query('SELECT persoenlich FROM mitte.konto WHERE id=$1',[profile.id])
   const {rows}=await db.query(`SELECT inhalt->>'id' AS id, inhalt->>'von' AS von,
-    inhalt->'an' AS an, inhalt->'gelesen' AS gelesen,to_jsonb(e)->'bezuege' AS bezuege FROM mitte.eintrag e
+    inhalt->'an' AS an, inhalt->'gelesen' AS gelesen,zusatz->>'bot' AS bot,to_jsonb(e)->'bezuege' AS bezuege FROM mitte.eintrag e
     WHERE bereich='nachrichten' AND $2 AND ${visible} ORDER BY erstellt`,[profile.id,withMessages(profile)])
   const names=new Map(people.map(k=>[k.id,k.name]))
   for (const m of rows) resolveNames(m,m.bezuege,names)
@@ -157,7 +160,7 @@ export async function load(pool,profile,since,delivery,onlyMail=false,live=false
     const {version}=(await db.query('SELECT version FROM mitte.stand')).rows[0]
     if (String(version)===since) return null
     if (onlyMail) return readInbox(db,profile,version)
-    const {daten: data,fassungen: revisions,eigeneProjekte: ownProjects}=await readData(db,profile,selection)
+    const {daten: data,fassungen: revisions,eigeneProjekte: ownProjects,botnamen: botNames}=await readData(db,profile,selection)
     // Direct messages appear in the last five notifications in the account.
     // They do not push any entry out of the inbox on the home page.
     const {rows}=await db.query(`
@@ -171,6 +174,10 @@ export async function load(pool,profile,since,delivery,onlyMail=false,live=false
     const {rows:[account]}=await db.query(`SELECT mailvorschau,persoenlich,to_regclass('mitte.meldung') AS bereit,
       to_regclass('mitte.reaktion') IS NOT NULL AS chat FROM mitte.konto WHERE id=$1`,[id])
     const guard={}
+    // Posts of a blocked bot also remain recognizable as such.
+    if (botNames.length) guard.botnamen=botNames
+    // Links to Devin stay in the interface. AI apps receive no additional rights for them.
+    if (!profile.freigabe) guard.botsitzungen=await readBotSessions(db,id)
     if (account.bereit && !profile.freigabe) {
       // No report texts or other people's private targets in the
       // workspace.
@@ -267,6 +274,12 @@ async function register(db,profile,change,now,state,reply) {
   const old=list[i]
   previousTimes(value,old)
   const e=validate(area,value,old,now,profile)
+  if (area==='nachrichten' && !old) {
+    const isBot=name=>now.konten.some(k=>k.bot && k.name===name)
+    // Bots accept no direct messages. A connected AI app must not commission a bot,
+    // not even with the right to write.
+    assertThat(!isBot(e.an) && !(profile.freigabe && [].concat(e.an).some(isBot)),403)
+  }
   if (old) {
     // Even an old window or an AI app must not overwrite a running check.
     const {rows}=await db.query("SELECT nr FROM mitte.meldung WHERE bereich=$1 AND eintrag=$2 AND stand='offen' AND verdeckt",[area,e.id])
@@ -339,6 +352,9 @@ async function register(db,profile,change,now,state,reply) {
     if (before.person!==profile.name) await db.query('INSERT INTO mitte.protokoll(konto,aktion,ziel) VALUES($1,$2,$3)',
       [profile.id,'Kommentar gelöscht',area+'/'+e.id+'?kommentar='+nr])
   }
+  if (area==='nachrichten' && !old && !profile.freigabe) await triggerBots(db,profile,e,now.konten)
+  // An AI app starts no request. If it closes a discussion, reading along ends anyway.
+  if (area==='fragen' && (!profile.freigabe || e.verlauf.length>(old?.verlauf.length??0))) await triggerBotsInDiscussion(db,profile,e,old,now.konten)
   reply.fassungen[key]=revision+1
 }
 
@@ -544,9 +560,9 @@ export async function save(pool,profile,request,storage,delivery,beforeChange) {
           [b.id,b.bereich,b.eintrag,b.format,b.pfad])
       }
       const {rows:receiver}=await db.query(`SELECT id,mail,persoenlich->'abos' AS abos,persoenlich->'stumm' AS stumm,COALESCE(persoenlich->'mail','{}'::jsonb) AS einstellungen
-        FROM mitte.konto WHERE aktiv AND uid IS NOT NULL`)
+        FROM mitte.konto WHERE aktiv AND uid IS NOT NULL AND ${notBot()}`)
       const byId=new Map(receiver.map(k=>[k.id,k]))
-      const members=data.konten.map(k=>({...k,abos:byId.get(k.konto)?.abos,stumm:byId.get(k.konto)?.stumm}))
+      const members=data.konten.filter(k=>!k.bot).map(k=>({...k,abos:byId.get(k.konto)?.abos,stumm:byId.get(k.konto)?.stumm}))
       const notices=notifications(data,now,profile,members)
       if (notices.length) {
         const {rows:[{mitplan: withPlan}]}=await db.query("SELECT to_regclass('mitte.versand_pro_stunde') IS NOT NULL AS mitplan")

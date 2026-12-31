@@ -97,7 +97,7 @@ function nameSearch(names,messages,me) {
 function connectReceiver(field,selection,choose,remember) {
   const list=document.getElementById('empfangsliste')
   const me=profile().name
-  const search=nameSearch(teamNames().filter(n=>n!==me),data.nachrichten,me)
+  const search=nameSearch(teamNames(true).filter(n=>n!==me),data.nachrichten,me)
   let match,count,loaded,index,end
   function closeEntry() {
     end?.abort()
@@ -119,7 +119,7 @@ function connectReceiver(field,selection,choose,remember) {
         html+='<div class="verweisgruppe" role="presentation">'+(loaded?'Mitglieder':'Letzte Kontakte')+'</div>'
       }
       html+='<div role="option" aria-selected="false" id="empfang-'+loaded+'" data-index="'+loaded+
-        '" aria-posinset="'+(loaded+1)+'" aria-setsize="'+match.length+'">'+image(name)+'<strong>'+text(name)+'</strong></div>'
+        '" aria-posinset="'+(loaded+1)+'" aria-setsize="'+match.length+'">'+image(name)+'<strong>'+text(name)+'</strong>'+botMark(name)+'</div>'
       loaded++
     }
     list.insertAdjacentHTML('beforeend',html)

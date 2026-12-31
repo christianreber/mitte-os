@@ -6,7 +6,8 @@ import { readFile, readdir } from 'node:fs/promises'
 import { createHash, randomUUID } from 'node:crypto'
 import { Client, StreamableHTTPClientTransport, UnauthorizedError } from '@modelcontextprotocol/client'
 import { testEnvironment } from './test-environment.mjs'
-import { checkSession } from '../apps/staging/data.mjs'
+import { checkSession, load, save } from '../apps/staging/data.mjs'
+import { botReply, createBots } from '../apps/staging/bots.mjs'
 import { mcpAccess } from '../apps/staging/mcp-access.mjs'
 import { onSignIn, revision } from '../apps/staging/participation.mjs'
 
@@ -564,4 +565,46 @@ test('In test mode, no applications are released even with admin rights',async t
   const app=await u.verbinden({bewerbungen:'ja'})
   assert.ok(!app.scope.includes('mitte.bewerbungen'))
   assert.ok(!(await app.c.listTools()).tools.some(w=>w.name.startsWith('bewerbung')))
+})
+
+test('A connected AI app recognizes bots but cannot commission them',async t=>{
+  const u=await launch(t)
+  await createBots(u.pool)
+  const app=await u.verbinden({schreiben:'ja',nachrichten:'ja'})
+  const list=JSON.parse((await app.call('auflisten',{bereich:'mitglieder'})).content[0].text)
+  assert.match(JSON.stringify(list),/"name":"mitgebaut"[^}]*"bot":true/)
+  for (const data of [{an:'mitgebaut',inhalt:'Los'},{an:'Kai',inhalt:'@mitgebaut los'}]) {
+    const r=await app.call('nachricht_senden',data)
+    assert.equal(r.isError,true)
+    assert.match(r.content[0].text,/Bots beauftragt die Person selbst/)
+  }
+  assert.ok(!(await app.call('nachricht_senden',{an:'Kai',inhalt:'Hallo Kai'})).isError)
+  assert.equal((await u.pool.query('SELECT 1 FROM mitte.bot_sitzung')).rowCount,0)
+  // The direct route past the tool stays closed as well.
+  const {rows:[v]}=await u.pool.query('SELECT id,rechte FROM mitte.mcp_verbindung')
+  const profile={id:1,name:'Kim',mail:'kim@example.org',generation:0,verwaltung:false,freigabe:v.id,rechte:v.rechte}
+  const send=(to,content)=>save(u.pool,profile,{aenderungen:[{bereich:'nachrichten',fassung:0,wert:{id:randomUUID(),von:'Kim',an:to,inhalt:content,zeit:Date.now(),gelesen:[]}}],bilder:[]},u.speicher,u.versand)
+  await assert.rejects(send('mitgebaut','Los'),{status:403})
+  await send('Kai','@mitgebaut los')
+  assert.equal((await u.pool.query('SELECT 1 FROM mitte.bot_sitzung')).rowCount,0)
+  assert.equal((await load(u.pool,profile,null,u.versand)).profil.botsitzungen,undefined)
+
+  // The same rules apply in discussions.
+  const discuss=(title,background='')=>app.call('diskussion_starten',{titel:title,hintergrund:background})
+  assert.match((await discuss('Kalender','@mitgebaut los')).content[0].text,/Bots beauftragt die Person selbst/)
+  assert.match((await discuss('@mitgebaut los')).content[0].text,/Bots beauftragt die Person selbst/)
+  const {id}=JSON.parse((await discuss('Kalender')).content[0].text)
+  const post=content=>app.call('beitrag_schreiben',{id,inhalt:content})
+  assert.match((await post('@mitgebaut los')).content[0].text,/Bots beauftragt die Person selbst/)
+  const s=await load(u.pool,profile,null,u.versand)
+  const f=s.daten.fragen.find(f=>f.id===id)
+  assert.equal(f.beitraege.length,0)
+  f.beitraege.push({person:'Kim',inhalt:'@mitgebaut los',zeit:Date.now(),anzahl:0,zustimmung:[]})
+  await save(u.pool,profile,{aenderungen:[{bereich:'fragen',fassung:s.fassungen['fragen/'+id],wert:f}],bilder:[]},u.speicher,u.versand)
+  assert.equal((await u.pool.query('SELECT 1 FROM mitte.bot_sitzung')).rowCount,0)
+  const {rows:[bot]}=await u.pool.query("SELECT id FROM mitte.konto WHERE bot='devin'")
+  await botReply(u.pool,bot.id,{diskussion:id},'Vom Bot')
+  await u.pool.query('UPDATE mitte.stand SET version=version+1')
+  const read=(await app.call('lesen',{bereich:'diskussionen',id})).content[0].text
+  assert.equal(read.match(/"bot":true/g)?.length,1)
 })

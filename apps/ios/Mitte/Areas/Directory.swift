@@ -162,7 +162,10 @@ struct DirectoryView: View {
             if members { PersonImage(name: e.name, photo: e["foto"].text) }
             else { Image(systemName: destination.area.symbol).foregroundStyle(.secondary) }
             VStack(alignment: .leading, spacing: 4) {
-                Text(e.name.isEmpty ? e.title : e.name).font(.body.weight(.medium))
+                HStack(spacing: 6) {
+                    Text(e.name.isEmpty ? e.title : e.name).font(.body.weight(.medium))
+                    if e["bot"].bool { BotBadge() }
+                }
                 if members && !e["ort"].text.isEmpty { Text(e["ort"].text).font(.footnote).foregroundStyle(.secondary) }
                 if !e["person"].text.isEmpty { Text(e["person"].text).font(.footnote).foregroundStyle(.secondary) }
             }
@@ -178,9 +181,10 @@ struct DirectoryView: View {
         if members {
             PersonImage(name: entry.name, size: 76, photo: entry["foto"].text)
             PageTitle(entry.name)
+            if entry["bot"].bool { BotBadge() }
             if entry["online"].bool { Label("Gerade online", systemImage: "circle.fill").foregroundStyle(.green).font(.footnote) }
             if !entry["ort"].text.isEmpty { Label(entry["ort"].text, systemImage: "mappin") }
-            if entry.id != model.me.id {
+            if entry.id != model.me.id && !entry["bot"].bool {
                 let actions = typeSize >= .xxLarge
                     ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
                     : AnyLayout(HStackLayout(spacing: 12))

@@ -1,11 +1,12 @@
 import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3'
 import { createHash, randomUUID } from 'node:crypto'
 import { gzipSync, gunzipSync } from 'node:zlib'
+import { botsReady } from './bots.mjs'
 import { transaction } from './data.mjs'
 
 const checksum=buffer=>createHash('sha256').update(buffer).digest('base64')
-// Older backups do not contain applications, events or reactions yet and remain readable.
-const later=['bewerbung','bewerbungsverlauf','termin','meldung','reaktion']
+// Older backups do not contain applications, events, reactions or bots yet and remain readable.
+const later=['bewerbung','bewerbungsverlauf','termin','meldung','reaktion','bot_sitzung']
 const tables=['konto','eintrag','bild','hinweis',...later]
 
 export function target(env) {
@@ -32,10 +33,11 @@ export function backUp(pool,storage,write) {
     await db.query("DELETE FROM mitte.meldung WHERE entschieden<now()-interval '6 months'")
     const path='mitte/'+day+'/'+randomUUID()+'/'
     const data={format:1,tag: day,pruefsummen:{}}
-    // Migration 013 is approved independently of this service.
+    // Migrations 013 and 014 are approved independently of this service.
     const {rows:[{chat}]}=await db.query("SELECT to_regclass('mitte.reaktion') IS NOT NULL AS chat")
+    const missingTable={reaktion:!chat,bot_sitzung:!await botsReady(db)}
     for (const t of tables) {
-      if (t==='reaktion' && !chat) {
+      if (missingTable[t]) {
         data[t]=[]
         continue
       }
@@ -105,6 +107,8 @@ export async function restore(pool,read,storage) {
       // A rehearsal must not send old messages or grant access.
       if (t==='hinweis') for (const h of data.hinweis) if (h.status==='offen') h.status='gesperrt'
       if (t==='konto') for (const k of data.konto) { k.aktiv=false; k.generation++ }
+      // After the restore, a bot does not resume an old conversation on its own either.
+      if (t==='bot_sitzung') for (const s of data.bot_sitzung) Object.assign(s,{aktiv:false,naechste:null,sperre:null,gesperrt_bis:null})
       await db.query('INSERT INTO mitte.'+t+' OVERRIDING SYSTEM VALUE SELECT * FROM jsonb_populate_recordset(NULL::mitte.'+t+',$1)',[JSON.stringify(data[t])])
     }
     for (const [t,f] of [['konto','id'],['eintrag','erstellt'],['hinweis','id'],['bewerbung','id'],['bewerbungsverlauf','id']]) {

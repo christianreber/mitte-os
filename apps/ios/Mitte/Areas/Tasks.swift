@@ -512,7 +512,7 @@ private struct TaskForm: View {
         do {
             statusMessage = ""
             projects = try await model.selection("projects")
-            members = try await model.selection("members")
+            members = try await model.selection("members").filter { !$0["bot"].bool }
             loaded = true
         } catch { if !Task.isCancelled { statusMessage = error.localizedDescription } }
     }

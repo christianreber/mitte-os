@@ -92,8 +92,8 @@ const shared = (() => {
     view.className='profilvorschau'
     view.setAttribute('aria-labelledby','profilname')
     view.innerHTML=`<button type="button" aria-label="Profilvorschau schließen" autofocus>${icon('schliessen',18)}</button>
-      <h2 class="zeile mitgliedsname" id="profilname">${image(account.name)}<span>${text(account.name)}</span></h2>
-      <p>${[account.verwaltung?'Admin':'Mitglied',text(account.ort||''),karmaDisplay(karma(account.name))].filter(Boolean).join(' · ')}</p>
+      <h2 class="zeile mitgliedsname" id="profilname">${image(account.name)}<span>${text(account.name)}</span>${botMark(account.name)}</h2>
+      <p>${(account.bot?['Automatisches Konto']:[account.verwaltung?'Admin':'Mitglied',text(account.ort||''),karmaDisplay(karma(account.name))]).filter(Boolean).join(' · ')}</p>
       ${account.beitrag?`<p class="unterstuetzung">${text(account.beitrag)}</p>`:''}
       <a class="textlink" href="${text(link.pathname)}">Vollständiges Profil öffnen →</a>`
     view.onclick=event=>{
@@ -107,7 +107,60 @@ const shared = (() => {
     return true
   }
 
+  const botReady = account => profile().botsBereit?.includes(account) ?? true
+  function botProfile(account) {
+    const details = [['Rolle','Bot'],['Aufgabe',account.beitrag ? posts.withLinks(account.beitrag) : ''],
+      ['Daten','In Gruppengesprächen und Diskussionen: Sobald jemand den Bot erwähnt, gehen der gesamte Verlauf dieses Gesprächs oder dieser Diskussion und alle neuen Beiträge darin an Devin. Andere Gespräche und Diskussionen gehören nicht dazu.'],
+      ['Stand',botReady(account.konto) ? 'Eingerichtet' : 'Noch nicht eingerichtet']].filter(([,value]) => value)
+    return header(`<span class="zeile mitgliedsname">${image(account.name)}<span>${text(account.name)}</span>${botBadge}</span>`) +
+      `<dl class="profilangaben">${details.map(([title,value]) => `<div><dt>${title}</dt><dd>${value}</dd></div>`).join('')}</dl>`
+  }
+
+  // A session belongs to exactly this set of people. The status arrives with the normal sync.
+  const botStatus = {wartet:'Wird gestartet …',arbeitet:'Arbeitet …',rueckfrage:'Wartet auf eure Antwort',pausiert:'Pausiert',
+    fertig:'Fertig',fehler:'Fehler',beendet:'Liest nicht mehr mit'}
+  function botSessions(g) {
+    const circle = [profile().name,...g.an].map(name=>data.konten.find(k=>k.name===name)?.konto).sort((a,b)=>a-b).join()
+    return (profile().botsitzungen||[]).filter(s=>s.kreis?.join()===circle)
+  }
+  const botBar = g => botBars(botSessions(g),'Nachrichten')
+  const discussionBots = id => botBars((profile().botsitzungen||[]).filter(s=>s.diskussion===id),'Beiträge')
+  function botBars(sessions,kind) {
+    return sessions.map(s=>{
+      const account = data.konten.find(k=>k.konto===s.bot)
+      if (!account) return ''
+      const running = s.aktiv && ['wartet','arbeitet'].includes(s.status)
+      const reference = (address,title) => /^https:\/\//.test(address) ? `<a class="textlink" href="${text(address)}" target="_blank" rel="noopener noreferrer">${title}</a>` : ''
+      const links = [reference(s.adresse,'Devin-Sitzung'),...(s.links||[]).map((l,i)=>reference(l,'Pull Request'+(s.links.length>1?' '+(i+1):'')))].filter(Boolean)
+      return `<div class="botleiste" role="status" data-status="${text(s.status)}">
+        <span class="zeile"><strong>${text(account.name)}</strong>${botBadge}<span class="botstatus">${running?'<span class="botpuls" aria-hidden="true"><i></i><i></i><i></i></span>':''}${text(botStatus[s.status]||'')}</span></span>
+        ${links.length?`<span class="zeile">${links.join('')}</span>`:''}
+        ${s.aktiv?`<small>Neue ${kind} hier gehen auch an Devin. „@${text(account.name)} stopp“ beendet das.</small>`:''}
+      </div>`
+    }).join('')
+  }
+  const onlyBot = names => names.length===1 && !!memberAccount(names[0])?.bot
+  // The mention search does not offer bots in direct messages.
+  const botsPossible = () => page!=='nachrichten' || !conversations().some(g=>g.ziel===route() && !g.start)
+  // Before sending it is clear who receives the text. Also for references and names typed by hand.
+  function botNotice(content,names,discussion=false) {
+    const bots = data.konten.filter(k=>k.bot && k.status==='aktiv')
+    const lower = content.toLowerCase()
+    const meant = bots.filter(k=>names.length===1 && names[0]===k.name || lower.includes('@'+k.name.toLowerCase()))
+    if (!meant.length) return ''
+    const name = meant.map(k=>k.name).join(' und ')
+    if (!discussion && names.length<2) return (onlyBot(names)?'Füge mindestens eine weitere Person hinzu. ':'')+name+' arbeitet nur in Gruppengesprächen und Diskussionen. Es geht nichts an Devin.'
+    if (meant.every(k=>!botReady(k.konto))) return name+' ist noch nicht eingerichtet. Es wird nichts an Devin übertragen.'
+    if (discussion) return 'Beim Senden gehen die ganze Diskussion mit allen Namen und alle neuen Beiträge an Devin, einen externen KI-Dienst. Die Antworten und den Link zur Sitzung sehen alle Mitglieder.'
+    return 'Beim Senden gehen der gesamte bisherige Verlauf dieses Gesprächs mit allen Namen und alle neuen Nachrichten an Devin, einen externen KI-Dienst.'
+  }
+  function showBotNotice(form,content) {
+    const line = form.querySelector('.bothinweis'), fresh = botNotice(content,[],true)
+    if (line && line.textContent!==fresh) line.textContent = fresh
+  }
+
   function memberProfile(account) {
+    if (account.bot) return botProfile(account)
     const details = [['Rolle', account.verwaltung ? 'Admin' : 'Mitglied'], ['Karma', karmaDisplay(karma(account.name))], ['Ort', text(account.ort || '')],
       ['Teams', teamlinks(account.name)], ['Unterstützung', account.beitrag ? posts.withLinks(account.beitrag) : '']].filter(([,value]) => value)
     const list = entries => `<dl class="profilangaben">${entries.map(([title,value]) => `<div><dt>${title}</dt><dd>${value}</dd></div>`).join('')}</dl>`
@@ -143,14 +196,14 @@ const shared = (() => {
     const lines = names.map(name => {
       const me = name === profile().name
       const account = accounts.get(name)
-      const role = account?.verwaltung ? 'Admin' : 'Mitglied'
+      const role = account?.bot ? 'Bot' : account?.verwaltung ? 'Admin' : 'Mitglied'
       const points = state.get(name) || 0
-      const fields = [role, karmaDisplay(points), text(account?.ort || '–')]
+      const fields = [role, account?.bot ? '–' : karmaDisplay(points), text(account?.ort || '–')]
       if (association) {
-        fields.push(teamlinks(name) || '<span class="leise">Kein Team</span>', account?.beitrag ? posts.withLinks(account.beitrag) : '–')
+        fields.push(account?.bot ? '–' : teamlinks(name) || '<span class="leise">Kein Team</span>', account?.beitrag ? posts.withLinks(account.beitrag) : '–')
       }
       const display = text(name) + (me ? ' <span class="leise">(du)</span>' : '')
-      const write = !account ? '' : me ? (association ? editProfile(icon('stift',16),'schreiben') : '') : `<a class="schreiben" href="/os/${direct(name)}" aria-label="Nachricht an ${text(name)}" title="Nachricht an ${text(name)}">${icon('post',16)}</a>`
+      const write = !account || account.bot ? '' : me ? (association ? editProfile(icon('stift',16),'schreiben') : '') : `<a class="schreiben" href="/os/${direct(name)}" aria-label="Nachricht an ${text(name)}" title="Nachricht an ${text(name)}">${icon('post',16)}</a>`
       const values = association ? ` data-leseziel="${text(name)}" data-ort="${text(account?.ort||'')}" data-rolle="${role}" data-karma="${points}"` : ''
       return `<tr class="personenreihe"${values}>
         <th scope="row"><div class="zeile">${profileReference(name,display,account)}
@@ -313,7 +366,7 @@ const shared = (() => {
         autocomplete="off" spellcheck="false" value="${text(view.suche)}"></div>
       <span role="status" class="leise"></span>
     </form>`
-    return header('Mitglieder', actions) + search + personList(teamNames(), true) +
+    return header('Mitglieder', actions) + search + personList(teamNames(true), true) +
       '<p class="leer" id="keine-mitglieder" hidden>Keine Mitglieder gefunden. Versuche einen anderen Namen oder Ort.</p>'
   }
 
@@ -344,7 +397,7 @@ const shared = (() => {
   }
 
   function conversations() {
-    return messageRules.gespraeche(profile(), data.nachrichten, teamNames(), route())
+    return messageRules.gespraeche(profile(), data.nachrichten, teamNames(true), route())
   }
   function openTopic() {
     if (document.hidden || typeof page !== 'string') return
@@ -370,7 +423,7 @@ const shared = (() => {
         const short = m.anruf ? callText(m) : posts.kurz(m.inhalt)
         return `<a class="reihe gespraech" href="/os/${g.ziel}">
           ${images}
-          <span class="beschreibung"><strong>${text(g.name)}</strong>
+          <span class="beschreibung"><strong>${text(g.name)}${g.start?'':botMark(g.name)}</strong>
             <small>${text(from + (short.length > 180 ? short.slice(0,180) + '…' : short))}</small>
           </span>
           ${g.neu.length ? `<span class="ungelesen" aria-label="${g.neu.length} ungelesen">${g.neu.length}</span>` : ''}
@@ -389,7 +442,7 @@ const shared = (() => {
     const clock = time.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})
     return `<div class="nachricht" data-verlauf-zeit="${Number(m.zeit)}" data-nachricht="${text(m.id||'')}">
       <div>
-        ${profileReference(m.von,m.von === profile().name ? 'Du' : text(m.von))} <time datetime="${time.toISOString()}">${day}${clock}</time>${m.anruf?'':toastRegion.flag('nachrichten',m.id,m.von)}
+        ${profileReference(m.von,m.von === profile().name ? 'Du' : text(m.von))}${m.bot && !botMark(m.von)?botBadge:''} <time datetime="${time.toISOString()}">${day}${clock}</time>${m.anruf?'':toastRegion.flag('nachrichten',m.id,m.von)}
         ${m.anruf ? `<p class="anrufvermerk">${icon('telefon',15)}${callText(m)}</p>${m.von===profile().name?'':callback(m.von)}` :
           toastRegion.gesperrt('nachrichten',m.id)?toastRegion.stelle('nachrichten',m.id):
           m.umfrage && m.inhalt===m.umfrage.titel?'':posts.lesen(m.inhalt)}
@@ -404,7 +457,7 @@ const shared = (() => {
       <summary>${icon('team',16)} Gruppenchat · ${names.length} Mitglieder ${icon('unten',13)}</summary>
       <div>${names.map(name=>{
         const account=memberAccount(name)?.konto
-        const person=image(name)+text(name)+(name===profile().name?' (du)':'')
+        const person=image(name)+text(name)+botMark(name)+(name===profile().name?' (du)':'')
         return account?`<a href="/os/mitglieder/${account}">${person}</a>`:`<span>${person}</span>`
       }).join('')}</div>
     </details>`
@@ -416,7 +469,7 @@ const shared = (() => {
     const g = list.find(room => room.ziel === target)
     if (!g && id !== 'neu') return mailbox(list)
     const input = messageDrafts.get(accessKey(target)) || {}
-    if (!g && !teamNames().some(n=>n!==profile().name)) return header('Neue Nachricht')+'<p class="leer">Sobald ein weiteres Mitglied dabei ist, kannst du ihm hier schreiben.</p>'
+    if (!g && !teamNames(true).some(n=>n!==profile().name)) return header('Neue Nachricht')+'<p class="leer">Sobald ein weiteres Mitglied dabei ist, kannst du ihm hier schreiben.</p>'
     const to = g ? '' : `<div class="empfaenger">
       <label for="empfang">An</label>
       <div class="empfangswahl">
@@ -432,12 +485,14 @@ const shared = (() => {
       </div>
     </div><div class="gruppenhinweis" hidden>Im Gruppenchat sehen alle ausgewählten Personen die Antworten.</div>`
     const send = `<button type="submit" class="primaer" aria-label="Senden" title="Senden (⌘ oder Strg + Eingabe)" ${input.inhalt?.trim() && (g || input.an?.length && !input.suche?.trim())?'':'disabled'}>${icon('hoch',17)}</button>`
-    return header(g ? text(g.name) : 'Neue Nachricht', g ? (g.start ? '' : calls.taste(memberAccount(g.name)?.konto,g.name)) : buttonElement('nachricht-abbrechen','Abbrechen','','weiter')) +
+    return header(g ? text(g.name)+(g.start?'':botMark(g.name)) : 'Neue Nachricht', g ? (g.start ? '' : calls.taste(memberAccount(g.name)?.konto,g.name)) : buttonElement('nachricht-abbrechen','Abbrechen','','weiter')) +
       `<div class="unterhaltung">
         ${g?.start ? showGroup(g) : ''}
         ${g ? `<div id="nachrichtenverlauf" role="log" aria-label="Verlauf" tabindex="0">${g.verlauf.map(message).join('') || '<p class="leer">Schreibe die erste Nachricht.</p>'}${events.verlauf('chat',g.verlauf.find(m=>m.id)?.id)}</div>` : ''}
+        ${g ? botBar(g) : ''}
         <form id="direktnachricht" data-ziel="${target}">
           ${to}${posts.editor({bezeichnung:g ? 'Nachricht an '+g.name : 'Nachricht',platzhalter:'Nachricht schreiben …',wert:input.inhalt,pflicht:true,senden: send})}
+          <small class="bothinweis" role="status"></small>
         </form>
         <small>${profile().testbetrieb && !profile().terminversand?'Die Beteiligten sehen die Nachricht auch auf mitte.de. Es wird keine E-Mail verschickt.':profile().staging?'Die Beteiligten können eine E-Mail mit Textvorschau erhalten.':'Lokaler Test'} Bitte keine vertraulichen Inhalte senden.</small>
       </div>`
@@ -589,19 +644,26 @@ const shared = (() => {
       read()
     }
     const selection = new Set(messageDrafts.get(key)?.an || [])
+    const botLine = form.querySelector('.bothinweis')
+    const receivers = () => to ? [...selection] : conversations().find(g=>g.ziel===target)?.an || []
+    function showNotice() {
+      const fresh = botNotice(content.value, receivers())
+      if (botLine.textContent!==fresh) botLine.textContent = fresh
+    }
     function remember() {
+      showNotice()
       messageDrafts.set(key, {an:[...selection],inhalt:content.value,suche:to?.value})
-      form.querySelector('[type=submit]').disabled = (!content.value.trim() && !pollAttachments.holen(form)) || (to && (!selection.size || !!to.value.trim()))
+      form.querySelector('[type=submit]').disabled = (!content.value.trim() && !pollAttachments.holen(form)) || (to && (!selection.size || !!to.value.trim())) || onlyBot(receivers())
     }
     if (to) {
       const line = form.querySelector('.ausgewaehlt')
       function render() {
         form.querySelector('.gruppenhinweis').hidden=selection.size<2
         line.innerHTML = [...selection].map(name=>`<button type="button" data-name="${text(name)}" aria-label="${text(name)} entfernen">
-          ${image(name)}<span>${text(name)}</span>${icon('schliessen',13)}</button>`).join('')
+          ${image(name)}<span>${text(name)}</span>${botMark(name)}${icon('schliessen',13)}</button>`).join('')
         to.placeholder=selection.size?'Person hinzufügen':'Mitglied suchen'
         to.setAttribute('aria-label',to.placeholder)
-        to.parentElement.hidden=!teamNames().some(name=>name!==profile().name && !selection.has(name))
+        to.parentElement.hidden=!teamNames(true).some(name=>name!==profile().name && !selection.has(name))
       }
       closeReceiver=connectReceiver(to,selection,name=>{
         selection.add(name)
@@ -620,6 +682,7 @@ const shared = (() => {
       render()
       if (selection.size && !to.value) focusOnOnboarding(content)
     }
+    showNotice()
     form.oninput = e => {
       if (e.target===content || e.target===to) remember()
     }
@@ -633,7 +696,7 @@ const shared = (() => {
       e.preventDefault()
       e.stopPropagation()
       const poll=pollAttachments.holen(form)
-      if (key !== accessKey(target) || (!content.value.trim() && !poll) || !pollAttachments.pruefen(form)) return
+      if (key !== accessKey(target) || onlyBot(receivers()) || (!content.value.trim() && !poll) || !pollAttachments.pruefen(form)) return
       if (to?.value.trim()) {
         to.focus()
         return notice('Wähle einen Namen aus oder leere das Suchfeld.')
@@ -671,5 +734,5 @@ const shared = (() => {
     return true
   }
   const hasDraft=()=>teamDrafts.size>0 || [...messageDrafts.values()].some(e=>e.an.length || e.inhalt || e.suche)
-  return {hasDraft,initialize,gelesen: read,teams,mitglieder: members,resetMemberSorting,nachrichten: messages,aktion: action,ungelesen: unread,lesestand: readState,nachher: afterwards,direkt: direct,gespraeche: conversations,mitglied: member,profilvorschau: profilePreview}
+  return {hasDraft,initialize,gelesen: read,teams,mitglieder: members,resetMemberSorting,nachrichten: messages,aktion: action,ungelesen: unread,lesestand: readState,nachher: afterwards,direkt: direct,gespraeche: conversations,mitglied: member,profilvorschau: profilePreview,discussionBots,botNotice,showBotNotice,botsPossible}
 })()

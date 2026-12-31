@@ -37,6 +37,9 @@ MITTE OS kennt zwei Rollen:
 | Aufnahme ansehen oder als MP4 herunterladen | Nur Eingeladene | Nur Eingeladene |
 | Aufnahme stoppen | Nur die Person, die sie gestartet hat | Nur die Person, die sie gestartet hat |
 | Aufnahme für alle löschen | Nur Aufgezeichnete | Nur Aufgezeichnete |
+| [Bots](bots.md) anlegen, sperren und wieder freigeben | Nein | Ja |
+| Bot in einem Gruppengespräch beauftragen oder anhalten, nicht in Direktnachrichten | Nur Beteiligte des Gesprächs | Nur Beteiligte des Gesprächs |
+| Bot in einer Diskussion beauftragen oder anhalten | Alle Mitglieder, solange sie offen ist | Alle Mitglieder, solange sie offen ist |
 | Entscheidung festhalten oder wieder öffnen | Nein | Ja. Zum Festhalten gehört eine Begründung |
 
 Vorstellungen lassen sich nicht abschließen. Eine festgehaltene Entscheidung lässt sich nur ändern, indem die Verwaltung sie wieder öffnet und neu festhält. Der bisherige Stand bleibt im Verlauf.
@@ -64,6 +67,8 @@ Einladungen, Kontoverwaltung, Profileinstellungen und lokale Dateien bleiben üb
 Unter [MCP-Verbindungen](https://mitte.de/os/verbindungen) kannst du jede App einzeln trennen. Neue Freigaben bleiben beim Abmelden bestehen. Sie gelten 90 Tage ab der Freigabe oder der letzten Erneuerung durch die App. Ältere Freigaben bleiben an die Browsersitzung gebunden und enden spätestens nach 31 Tagen. Die neue Regel gilt für sie erst nach erneutem Verbinden. Ein neues Passwort, eine neue Authenticator-App oder eine Kontosperre beendet alle Verbindungen. Den Morgenüberblick per E-Mail schaltest du unabhängig davon unter [Benachrichtigungen](https://mitte.de/os/konto/benachrichtigungen) aus.
 
 **Lokal eingerichtete KI-Apps** nutzen eine eigene Sitzung mit deinen Kontorechten. Schon beim Lesen können sie auf deine Nachrichten zugreifen. Die Einstellung `MITTE_SCHREIBEN=1` schaltet zusätzliche Werkzeuge frei, etwa für Einladungen und bei Verwaltungskonten auch für Entscheidungen. Details stehen in der [Anleitung für den lokalen Zugang](../apps/mcp/README.md#was-der-lokale-agent-kann).
+
+**Bots** lassen sich über den Webzugang weder erwähnen noch anschreiben. Eine lokal eingerichtete KI-App handelt mit deiner eigenen Sitzung. Liest in einem Gruppengespräch oder einer Diskussion bereits ein [Bot](bots.md) mit, geht auch ihr Beitrag an den Anbieter des Bots. Ein Diskussionsbeitrag über den Webzugang löst keine Übertragung aus, gehört aber zum Verlauf, sobald der nächste Beitrag aus MITTE OS folgt.
 
 ## Verantwortung übertragen und zurückgeben
 

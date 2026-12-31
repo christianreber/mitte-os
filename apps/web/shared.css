@@ -189,3 +189,19 @@
 .profilvorschau h2 {margin:0;font-size:20px;letter-spacing:normal;font-weight:550}
 .profilvorschau p {margin:10px 0 18px;color:var(--leise)}
 .profilvorschau .unterstuetzung {color:var(--schrift);white-space:pre-wrap;max-height:28dvh;overflow:auto}
+
+/* Bots are recognizable by the same mark everywhere, not only by color. */
+.botleiste {display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px;padding:9px 12px;border:1px solid var(--linie);border-radius:10px;background:var(--karte)}
+.botleiste>.zeile {gap:8px;flex-wrap:wrap}
+.botleiste small {flex-basis:100%;margin:0}
+.botstatus {display:inline-flex;align-items:center;gap:7px;color:var(--leise)}
+.botleiste[data-status=fehler] .botstatus,.botleiste[data-status=rueckfrage] .botstatus {color:var(--orange)}
+.botpuls {display:inline-flex;gap:3px}
+.botpuls i {width:4px;height:4px;border-radius:50%;background:currentColor;animation:botpuls 1.2s ease-in-out infinite}
+.botpuls i:nth-child(2) {animation-delay:.15s}
+.botpuls i:nth-child(3) {animation-delay:.3s}
+@keyframes botpuls {50% {opacity:.25}}
+@media (prefers-reduced-motion:reduce) {.botpuls i {animation:none}}
+.botbereich:not(:empty) {margin-bottom:8px}
+.bothinweis:empty {display:none}
+.bothinweis {color:var(--orange);margin:6px 0 0}

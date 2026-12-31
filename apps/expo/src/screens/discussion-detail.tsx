@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 
 import { Avatar } from '@/components/avatar'
+import { BotBadge } from '@/components/bot-badge'
+import { BotStatus, TransferNotice } from '@/components/bot-status'
 import { Button, IconButton } from '@/components/button'
 import { Comment } from '@/components/comment'
 import { Composer } from '@/components/composer'
@@ -17,9 +19,12 @@ import { Votes } from '@/components/votes'
 import { reply, setClosed } from '@/data/actions'
 import { toUploads, withAttachments } from '@/data/attachments'
 import { getDraft, setDraft, useDraft } from '@/data/drafts'
+import { useBots } from '@/data/use-bots'
 import { savePersonal, useWorkspace } from '@/data/workspace'
+import { sessionsOfDiscussion, transferNotice } from '@/domain/bots'
 import { decisionOf, existingReplies, isClosed } from '@/domain/discussions'
 import { plainText } from '@/domain/markdown'
+import { linkMentions } from '@/domain/mentions'
 import { fullDate } from '@/domain/time'
 import type { Reply } from '@/domain/types'
 import { colors, isWeb, radius, spacing } from '@/theme/tokens'
@@ -27,10 +32,14 @@ import { colors, isWeb, radius, spacing } from '@/theme/tokens'
 import { MissingScreen } from './missing'
 
 function Quote({ original }: { original?: Reply }) {
+  const { isBot } = useBots()
   if (!original) return null
   return (
     <View style={styles.quote}>
-      <T variant="small" style={styles.quoteName}>{original.person}</T>
+      <View style={styles.named}>
+        <T variant="small" style={styles.quoteName}>{original.person}</T>
+        {isBot(original.person) && <BotBadge />}
+      </View>
       <T variant="small" muted numberOfLines={2}>
         {original.geloescht ? 'Dieser Kommentar wurde gelöscht.' : plainText(original.inhalt) || 'Beitrag ansehen'}
       </T>
@@ -44,6 +53,7 @@ export function DiscussionDetailScreen({ id }: { id: string }) {
   const [busy, setBusy] = useState(false)
   const draftKey = `question/${id}`
   const draft = useDraft(draftKey)
+  const { bots, ready, sessions } = useBots()
   const discussion = data.fragen.find(entry => entry.id === id)
   const count = discussion?.beitraege.length ?? 0
   const read = profile.persoenlich?.gelesen?.[id] ?? 0
@@ -62,12 +72,18 @@ export function DiscussionDetailScreen({ id }: { id: string }) {
   const mayClose = !discussion.vorstellung && !decision && (profile.verwaltung || discussion.person === profile.name)
   const target = draft.replyTo ? discussion.beitraege[Number(draft.replyTo) - 1] : undefined
 
+  const mentions = {
+    members: data.konten.filter(member => member.status === 'aktiv' && member.konto && member.konto !== profile.id)
+      .map(member => ({ account: member.konto, name: member.name, bot: !!member.bot })),
+    present: [discussion.person, ...discussion.beitraege.map(entry => entry.person)]
+  }
+
   async function send() {
     const current = getDraft(draftKey)
     setBusy(true)
-    const result = await reply(id, withAttachments(current.text, current.images), toUploads(current.images), current.replyTo ? Number(current.replyTo) : undefined)
+    const result = await reply(id, withAttachments(linkMentions(current.text, current.mentions ?? []), current.images), toUploads(current.images), current.replyTo ? Number(current.replyTo) : undefined)
     setBusy(false)
-    if (result.ok) setDraft(draftKey, { text: '', images: [], replyTo: undefined })
+    if (result.ok) setDraft(draftKey, { text: '', images: [], replyTo: undefined, mentions: undefined })
     else showError(result.message)
   }
   async function toggleClosed() {
@@ -76,7 +92,10 @@ export function DiscussionDetailScreen({ id }: { id: string }) {
   }
   const footer = closed ? undefined : (
     <ComposerDock>
+      <BotStatus sessions={sessionsOfDiscussion(sessions, id)} kind="Beiträge" />
+      <TransferNotice text={transferNotice({ text: draft.text, bots, ready, place: { kind: 'discussion' } })} />
       <Composer
+        mentions={mentions}
         draftKey={draftKey} placeholder="Antwort schreiben" sendLabel="Antwort senden" busy={busy} onSend={() => { void send() }}
         above={target && (
           <View style={styles.target}>
@@ -145,6 +164,7 @@ const styles = StyleSheet.create({
   decision: { flexDirection: 'row', gap: spacing.md, padding: spacing.lg, borderRadius: radius.lg, backgroundColor: colors.accentSoft },
   replies: { paddingBottom: spacing.sm },
   quote: { borderLeftWidth: 3, borderLeftColor: colors.accent, paddingLeft: spacing.sm },
+  named: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   quoteName: { fontWeight: '600' },
   target: { flexDirection: 'row', alignItems: 'center', padding: spacing.sm }
 })

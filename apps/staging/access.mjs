@@ -11,6 +11,7 @@ import { checkSession, transaction } from './data.mjs'
 import { sender, acceptLink, checkLinkCode, sendLinkCode } from './invitation-link.mjs'
 import { returnPaths } from './return-path.mjs'
 import { passkeyAdministration } from './passkeys.mjs'
+import { adapterNames, botsReady, endBotSessions, notBot, registerBot } from './bots.mjs'
 import { assertThat } from './rules.mjs'
 import { device, sessionDuration } from '../api/session.mjs'
 
@@ -138,7 +139,7 @@ export async function lock(db,id,active) {
   if (!active) await db.query("UPDATE mitte.hinweis SET status='gesperrt' WHERE konto=$1 AND status='offen'",[id])
 }
 
-export function access(pool,provider,delivery,origin,storage,testMode=false,webauthn={ursprung: origin,domain:new URL(origin).hostname}) {
+export function access(pool,provider,delivery,origin,storage,testMode=false,webauthn={ursprung: origin,domain:new URL(origin).hostname},bots) {
   const isOpen=new Map()
   function webSignInRunning(preliminary) {
     const v=isOpen.get(preliminary)
@@ -166,7 +167,7 @@ export function access(pool,provider,delivery,origin,storage,testMode=false,weba
       k.teilnahme->'meinungen'->-1 AS entscheidung,
       COALESCE(k.persoenlich->>'stand','0') AS privat,
       (SELECT version FROM mitte.stand) AS version FROM mitte.sitzung s
-      JOIN mitte.konto k ON k.id=s.konto WHERE s.kennung=$1 AND s.bis>now() AND k.aktiv
+      JOIN mitte.konto k ON k.id=s.konto WHERE s.kennung=$1 AND s.bis>now() AND k.aktiv AND ${notBot('k.')}
       AND (s.testbetrieb IS NULL OR s.testbetrieb=$2)`,[hash(value),testMode])
     if (!rows[0]) return
     const {entscheidung: decision,...profile}=rows[0]
@@ -209,7 +210,7 @@ export function access(pool,provider,delivery,origin,storage,testMode=false,weba
     if (link) return sendLinkCode(pool,link,mail,hash(mail+link+code),send)
     const {rows}=await pool.query(`INSERT INTO mitte.einmal(konto,zweck,wert,bis)
       SELECT id,$2,$3,now()+interval '10 minutes' FROM mitte.konto
-      WHERE aktiv AND mail=$1 AND (uid IS NULL)=($2='registrieren')
+      WHERE aktiv AND mail=$1 AND ${notBot()} AND (uid IS NULL)=($2='registrieren')
       ON CONFLICT(konto) DO UPDATE SET zweck=$2,wert=$3,bis=excluded.bis,versuche=0
       WHERE mitte.einmal.bis<now()+interval '9 minutes' RETURNING konto`,
       [mail,purpose,hash(mail+purpose+code)])
@@ -235,7 +236,7 @@ export function access(pool,provider,delivery,origin,storage,testMode=false,weba
     assertThat(password.safeParse(pw).success,401)
     const {k,faktor: factor}=await transaction(pool,async db=>{
       // While the app is being replaced, no second operation may start an initial setup.
-      const {rows:[k]}=await db.query('SELECT id,uid,mail,generation FROM mitte.konto WHERE mail=$1 AND aktiv FOR UPDATE',[mail])
+      const {rows:[k]}=await db.query('SELECT id,uid,mail,generation FROM mitte.konto WHERE mail=$1 AND aktiv AND '+notBot()+' FOR UPDATE',[mail])
       assertThat(k?.uid,401)
       k.wechsel=(await db.query('SELECT wechsel FROM mitte.rueckweg WHERE konto=$1',[k.id])).rows[0]?.wechsel
       if (k.wechsel) assertThat(!testMode,403)
@@ -274,7 +275,7 @@ export function access(pool,provider,delivery,origin,storage,testMode=false,weba
     // redirect.
     const separated=!!(iphone && cookie)
     return transaction(pool,async db=>{
-      const r=await db.query('SELECT 1 FROM mitte.konto WHERE id=$1 AND aktiv AND generation=$2 FOR UPDATE',[k.id,k.generation])
+      const r=await db.query('SELECT 1 FROM mitte.konto WHERE id=$1 AND aktiv AND generation=$2 AND '+notBot()+' FOR UPDATE',[k.id,k.generation])
       if (!r.rowCount || !await proof(db)) return null
       await db.query('DELETE FROM mitte.sitzung WHERE bis<=now() OR (kennung=$1 AND (testbetrieb IS NULL OR testbetrieb=$2))',[separated?null:hash(cookie),testMode])
       await db.query(`INSERT INTO mitte.sitzung(kennung,konto,bis,geraet,aktiv_am,testbetrieb)
@@ -395,9 +396,48 @@ export function access(pool,provider,delivery,origin,storage,testMode=false,weba
       await delivery.senden(mail,letter.titel,letter.text,letter.html,{antwort:route?.antwort})
     })
   }
+  // Bots have no sign-in. Only the admins may create and block them.
+  async function manageBot(profile,fields) {
+    await transaction(pool,async db=>{
+      await db.query('SELECT version FROM mitte.stand FOR UPDATE')
+      await checkSession(db,profile)
+      assertThat(await botsReady(db),404)
+      let id
+      if (fields.aktion==='bot-anlegen') {
+        const display=name.parse(fields.name)
+        assertThat(Object.hasOwn(adapterNames,fields.adapter))
+        assertThat(!display.toLowerCase().startsWith(former.toLowerCase()),409)
+        await db.query('SELECT pg_advisory_xact_lock(hashtext(lower($1)))',[display])
+        id=await registerBot(db,{name:display,adapter:fields.adapter,description:String(fields.beitrag??'').trim().slice(0,300)})
+        assertThat(id,409)
+      } else {
+        id=Number(fields.id)
+        assertThat(Number.isSafeInteger(id) && ['bot-sperren','bot-aktivieren'].includes(fields.aktion),403)
+        assertThat((await db.query('SELECT 1 FROM mitte.konto WHERE id=$1 AND bot IS NOT NULL',[id])).rowCount,404)
+        await lock(db,id,fields.aktion==='bot-aktivieren')
+        if (fields.aktion==='bot-sperren') await endBotSessions(db,id)
+        await db.query('UPDATE mitte.stand SET version=version+1')
+      }
+      await db.query('INSERT INTO mitte.protokoll(konto,aktion,ziel) VALUES($1,$2,$3)',[profile.id,fields.aktion,String(id)])
+    })
+    return {ziel:'/verwaltung#bots'}
+  }
+  async function botSection() {
+    if (!await botsReady(pool)) return ''
+    const {rows}=await pool.query('SELECT id,name,bot,aktiv FROM mitte.konto WHERE bot IS NOT NULL ORDER BY id')
+    return '<h2 id="bots">Bots</h2><p>Wer einen Bot in einem Gruppengespräch oder einer Diskussion erwähnt, gibt den gesamten Verlauf an den Dienst dahinter weiter. Bots können sich nicht anmelden.</p>'+
+      rows.map(k=>`<small>${text(k.name)} · Bot mit ${text(adapterNames[k.bot]??k.bot)}${!k.aktiv?' · gesperrt':bots?.isReady(k.bot)?' · eingerichtet':' · Zugang fehlt'}</small>`+
+        form('/verwaltung',concealed('aktion',k.aktiv?'bot-sperren':'bot-aktivieren')+concealed('id',k.id),k.aktiv?'Bot sperren':'Bot wieder freigeben')).join('')+
+      form('/verwaltung',concealed('aktion','bot-anlegen')+
+        '<label for="botname">Name des Bots</label><input id="botname" name="name" autocomplete="off" data-1p-ignore minlength="2" data-grenze="48" required>'+
+        '<label for="botbeitrag">Beschreibung im Profil</label><input id="botbeitrag" name="beitrag" autocomplete="off" data-1p-ignore data-grenze="300">'+
+        // A second provider needs a selection here.
+        concealed('adapter',Object.keys(adapterNames)[0]),'Bot anlegen')
+  }
   async function administration(profile,fields) {
     assertThat(profile?.verwaltung,403)
     if (fields) {
+      if (fields.aktion?.startsWith('bot-')) return manageBot(profile,fields)
       const invite=fields.aktion==='einladen'
       const mail=invite?address.parse(fields.mail):null
       if (invite) assertThat(delivery.erlaubt(mail),422)
@@ -429,7 +469,7 @@ export function access(pool,provider,delivery,origin,storage,testMode=false,weba
         '<label for="freigabe">E-Mail-Adresse</label><input id="freigabe" name="mail" type="email" autocomplete="off" data-1p-ignore data-grenze="254" required>','Adresse freigeben')+
       rows.map(k=>`<small>${text(k.name||'Eingeladen')} · ${text(k.mail)}${k.von?' · Eingeladen von '+text(k.von):''}${!k.aktiv?' · gesperrt':''}</small>`+
         (k.id===profile.id?'':form('/verwaltung',concealed('aktion',k.aktiv?'sperren':'aktivieren')+concealed('id',k.id),
-          k.aktiv?'Sperren':'Wieder freigeben'))).join(''),profile.id)
+          k.aktiv?'Sperren':'Wieder freigeben'))).join('')+await botSection(),profile.id)
   }
 
   async function edit({url,profil: profile,felder: fields,keks: cookie,vorstufe: preliminary,passkeyAbfrage: passkeyQuery,nachweis: proof,ip,browser,mobil: mobile}) {

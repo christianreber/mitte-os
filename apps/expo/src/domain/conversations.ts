@@ -40,7 +40,8 @@ export function buildConversations(
   }
   for (const message of messages) {
     const group = Array.isArray(message.an)
-    const everyone = [message.von, ...(Array.isArray(message.an) ? message.an : [message.an])]
+    // A guest bot is not part of the conversation, although it wrote the message.
+    const everyone = [...(message.bot === 'gast' ? [] : [message.von]), ...[message.an].flat()]
     if (!everyone.includes(me)) continue
     const members = everyone.filter(name => name !== me).sort()
     const key = JSON.stringify(members)

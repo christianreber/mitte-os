@@ -2,6 +2,7 @@ import { router } from 'expo-router'
 import { useState } from 'react'
 import { View } from 'react-native'
 
+import { TransferNotice } from '@/components/bot-status'
 import { Button } from '@/components/button'
 import { Field } from '@/components/form'
 import { successFeedback } from '@/components/haptics'
@@ -11,7 +12,9 @@ import { Page } from '@/components/page'
 import { T } from '@/components/text'
 import { createDiscussion, createTask } from '@/data/actions'
 import { setDraft, useDraft } from '@/data/drafts'
+import { useBots } from '@/data/use-bots'
 import { useWorkspace } from '@/data/workspace'
+import { transferNotice } from '@/domain/bots'
 
 const texts = {
   task: { page: 'Neue Aufgabe', title: 'Titel', body: 'Beschreibung', submit: 'Aufgabe anlegen', hint: 'Alle Mitglieder können die Aufgabe sehen.' },
@@ -27,6 +30,7 @@ export function CreateEntryScreen({ kind }: { kind: 'task' | 'discussion' }) {
   const [assignee, setAssignee] = useState<'me' | 'open'>('open')
   const [busy, setBusy] = useState(false)
   const text = texts[kind]
+  const { bots, ready } = useBots()
 
   async function submit() {
     setBusy(true)
@@ -59,6 +63,7 @@ export function CreateEntryScreen({ kind }: { kind: 'task' | 'discussion' }) {
         </View>
       )}
       <T variant="small" muted>{text.hint}</T>
+      {kind === 'discussion' && <TransferNotice text={transferNotice({ text: `${title}\n${body}`, bots, ready, place: { kind: 'discussion' } })} />}
       <Button label={text.submit} busy={busy} disabled={!title.trim()} onPress={() => { void submit() }} />
     </Page>
   )

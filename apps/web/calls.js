@@ -10,7 +10,7 @@ const calls=(()=>{
   const finish=id=>fetch('/api/anrufe/'+id+'/beenden',{method:'POST',headers:headerLines(),keepalive:true}).catch(()=>{})
 
   function button(number,name,small=false) {
-    if (!possible() || !number || number===profile().id) return ''
+    if (!possible() || !number || number===profile().id || data.konten.find(k=>k.konto===number)?.bot) return ''
     return `<button type="button" class="${small?'symbol':'zeile sekundaer'}" data-aktion="anrufen" data-wert="${Number(number)}"
       aria-label="${text(name)} anrufen" title="${text(name)} anrufen">${icon('telefon',small?18:16)}${small?'':'Anrufen'}</button>`
   }

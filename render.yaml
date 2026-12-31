@@ -53,6 +53,12 @@ services:
         sync: false
       - key: MITTE_AUFNAHME_SCHREIB_SCHLUESSEL
         sync: false
+      - key: DEVIN_API_KEY
+        sync: false
+      - key: DEVIN_ORG_ID
+        sync: false
+      - key: DEVIN_API_BASE_URL
+        sync: false
   # The test version accesses the same data. The shared outbox and backup stay with main. Staging has its own sending access.
   - type: web
     name: mitte-os-testbetrieb

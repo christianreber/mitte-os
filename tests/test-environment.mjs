@@ -7,7 +7,7 @@ import { readFile } from 'node:fs/promises'
 import { once } from 'node:events'
 import { service } from '../apps/staging/service.mjs'
 
-export async function testEnvironment(t,port=0,closed=false,testMode=false,machine='127.0.0.1',mailKey,video,testDelivery=false,localPreview=false,liveEvents=false,recording,ios,redirect) {
+export async function testEnvironment(t,port=0,closed=false,testMode=false,machine='127.0.0.1',mailKey,video,testDelivery=false,localPreview=false,liveEvents=false,recording,ios,redirect,botService) {
   const host=process.env.MITTE_TEST_SOCKET
   const windows=process.platform==='win32'
   const portTest=Number(process.env.MITTE_TEST_PORT||5432)
@@ -22,9 +22,10 @@ export async function testEnvironment(t,port=0,closed=false,testMode=false,machi
   await instance.connect()
   await instance.query('CREATE DATABASE '+name)
   const pool=new pg.Pool({...connection,database:name})
-  let server
+  let server,bots
   t.after(async()=>{
     await server?.postausgang.warten()
+    await bots?.stop()
     await server?.aufnahmen?.warten()
     await pool.end()
     await instance.query('DROP DATABASE '+name)
@@ -75,7 +76,8 @@ export async function testEnvironment(t,port=0,closed=false,testMode=false,machi
     const {eventMailbox}=await import('./event-mailbox.mjs')
     delivery.testpost=eventMailbox(mails,eventKey,()=>place)
   }
-  server=service({ios,weiterleitung: redirect,aufnahme: recording,liveTermine: liveEvents,lokaleVorschau: localPreview,terminschluessel: eventKey,postschluessel: mailKey,video,testversand: testDelivery,pool,anbieter:closed?null:provider,speicher: storage,versand: delivery,ursprung: sourceOrigin,testbetrieb: testMode,passkeys})
+  bots=botService?.(pool)
+  server=service({ios,bots,weiterleitung: redirect,aufnahme: recording,liveTermine: liveEvents,lokaleVorschau: localPreview,terminschluessel: eventKey,postschluessel: mailKey,video,testversand: testDelivery,pool,anbieter:closed?null:provider,speicher: storage,versand: delivery,ursprung: sourceOrigin,testbetrieb: testMode,passkeys})
   server.listen(port,'127.0.0.1')
   await once(server,'listening')
   t.after(()=>new Promise(resolve=>server.close(resolve)))
@@ -109,5 +111,5 @@ export async function testEnvironment(t,port=0,closed=false,testMode=false,machi
       return r
     }
   }
-  return {pool,ort: place,versand: delivery,post: mails,terminschluessel: eventKey,speicher: storage,dateien: files,browser,ursprung: sourceOrigin,anbieter: provider,name,faktoren: factors,ausgang:server.postausgang,aufnahmen:server.aufnahmen,konten: accounts}
+  return {bots,pool,ort: place,versand: delivery,post: mails,terminschluessel: eventKey,speicher: storage,dateien: files,browser,ursprung: sourceOrigin,anbieter: provider,name,faktoren: factors,ausgang:server.postausgang,aufnahmen:server.aufnahmen,konten: accounts}
 }

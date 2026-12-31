@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
+import { countPeople, isBotName, isRunning, sessionLinks, sessionsOfCircle, sessionsOfDiscussion, transferNotice } from '../src/domain/bots.ts'
 import { chatNotice, countNew, deliveryOf, groupMessages, isLong, messageFacts, shorten, toggleReaction, typingText } from '../src/domain/chat.ts'
 import { buildConversations, findConversation } from '../src/domain/conversations.ts'
 import { addReply, filterDiscussions, newDiscussion, ownVote, voteOn } from '../src/domain/discussions.ts'
@@ -11,7 +12,7 @@ import { createNewsTracker, openNotices } from '../src/domain/notifications.ts'
 import { applyOverlays, isCovered, mergeSnapshot } from '../src/domain/snapshot.ts'
 import { groupByStatus, newTask, withStatus } from '../src/domain/tasks.ts'
 import { dayLabel, relativeTime } from '../src/domain/time.ts'
-import type { DeltaSnapshot, Message, Snapshot } from '../src/domain/types.ts'
+import type { BotSession, DeltaSnapshot, Member, Message, Snapshot } from '../src/domain/types.ts'
 
 const kim = { name: 'Kim Beispiel' }
 const start = new Date(2026, 5, 10, 12).getTime()
@@ -221,4 +222,56 @@ test('Details show the read state only in direct conversations', () => {
   assert.equal(facts(['Max', 'Lea']).Status, 'Gesendet')
   assert.equal(facts(['Max', 'Lea']).An, 'Max und Lea')
   assert.equal(facts('Max').Reaktionen, '👍 Du und Max')
+})
+
+const bot: Member = { konto: 9, name: 'mitgebaut', status: 'aktiv', bot: 'devin' }
+const session = (change: Partial<BotSession>): BotSession =>
+  ({ bot: 9, kreis: null, diskussion: null, aktiv: true, status: 'arbeitet', adresse: null, links: [], ...change })
+
+test('The reply of a guest bot stays in the group and never opens another conversation', () => {
+  const people = ['Kim Beispiel', 'Lea Beispiel', 'Max Beispiel']
+  const messages = [
+    message('a', 'Kim Beispiel', ['Lea Beispiel', 'Max Beispiel']),
+    { ...message('b', 'mitgebaut', people), bot: 'gast' as const },
+    { ...message('c', 'mitgebaut', ['Kim Beispiel', 'Lea Beispiel']), bot: 'mitglied' as const }
+  ]
+  const groups = buildConversations(kim, messages, people).filter(room => room.groupStart)
+  assert.equal(groups.length, 2)
+  const idsOf = (member: string) => groups.find(room => room.members.includes(member))!.messages.map(entry => entry.id)
+  assert.deepEqual([idsOf('Max Beispiel'), idsOf('mitgebaut')], [['a', 'b'], ['c']])
+  assert.ok(groups.every(room => room.unread.length === 1), 'the bot counts as another person')
+})
+
+test('Bots are recognized by account or, after blocking, by name', () => {
+  assert.ok(isBotName('mitgebaut', [bot], {}))
+  assert.ok(isBotName('mitgebaut', [], { botnamen: ['mitgebaut'] }))
+  assert.ok(!isBotName('Kim Beispiel', [bot], { botnamen: ['mitgebaut'] }))
+  const isBot = (name: string) => isBotName(name, [bot], {})
+  assert.equal(countPeople(['Lea', 'Max'], isBot), '3 Personen')
+  assert.equal(countPeople(['Lea', 'mitgebaut'], isBot), '2 Personen und ein Bot')
+})
+
+test('A bot session belongs to exactly one circle or discussion and shows only secure links', () => {
+  const chat = session({ kreis: [1, 2, 10], adresse: 'https://app.devin.ai/sessions/1', links: ['https://github.com/a/b/pull/1', 'javascript:alert(1)'] })
+  const discussion = session({ diskussion: 'f1', links: ['https://github.com/a/b/pull/2'] })
+  assert.deepEqual(sessionsOfCircle([chat, discussion], [10, 2, 1]), [chat], 'accounts are sorted as numbers')
+  assert.deepEqual(sessionsOfCircle([chat, discussion], [1, 2]), [])
+  assert.deepEqual(sessionsOfDiscussion([chat, discussion], 'f1'), [discussion])
+  assert.deepEqual(sessionLinks(chat).map(link => link.label), ['Devin-Sitzung', 'Pull Request 1'])
+  assert.deepEqual(sessionLinks(discussion).map(link => link.label), ['Pull Request'])
+  assert.ok(isRunning(chat))
+  assert.ok(!isRunning(session({ status: 'fertig' })) && !isRunning(session({ aktiv: false })))
+})
+
+test('Before sending, the notice names Devin, the place and a missing setup', () => {
+  const group = { kind: 'chat' as const, members: ['Lea', 'Max'] }
+  const notice = (text: string, place: Parameters<typeof transferNotice>[0]['place'] = group, ready?: number[]) =>
+    transferNotice({ text, bots: [bot], ready, place })
+  assert.equal(notice('Hallo zusammen'), '')
+  assert.match(notice('@Mitgebaut hilf bitte'), /gesamte bisherige Verlauf.*Devin/)
+  assert.match(notice('@mitgebaut hilf', { kind: 'discussion' }), /ganze Diskussion.*alle Mitglieder/)
+  assert.match(notice('@mitgebaut hilf', { kind: 'chat', members: ['Lea'] }), /nur in Gruppengesprächen/)
+  assert.match(notice('@mitgebaut hilf', group, []), /noch nicht eingerichtet/)
+  assert.equal(notice(' @mitgebaut  Stopp! '), '', 'ending a session transfers nothing new')
+  assert.notEqual(notice('@mitgebaut stopp den Fehler'), '')
 })

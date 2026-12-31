@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
+import { mentionedAccounts } from '../api/notifications.mjs'
 import { contactFields } from '../api/contact.mjs'
 import { projectStatusValid } from '../api/project-status.mjs'
 import { taskStatusValid } from '../api/task-status.mjs'
@@ -33,6 +34,11 @@ export function writeTools(tool,{v,umfragen: polls,chatUmfragen: chatPolls}) {
     return {gespeichert:true,...area==='aufgaben' && {code:code({nummer:numbers[e.id]??e.nummer})},id:e.id,link:link(v.ursprung,area,e)}
   }
   const reference=(everything,area,value)=>value?find(everything.daten,area,value).id:''
+  // A request passes on the whole history. The person decides that in the interface.
+  const withoutBots=(everything,content,receivers=[])=>{
+    const meant=mentionedAccounts(content,everything.daten.konten)
+    if (everything.daten.konten.some(k=>k.bot && (receivers.includes(k.name) || meant.has(k.konto)))) throw new Notice('Bots beauftragt die Person selbst in MITTE OS. Es wurde nichts gesendet.')
+  }
   const who=(everything,value)=>value?person(everything,value):''
   const decision=(everything,value)=>{
     const f=find(everything.daten,'diskussionen',value)
@@ -122,19 +128,23 @@ export function writeTools(tool,{v,umfragen: polls,chatUmfragen: chatPolls}) {
   tool('diskussion_starten',{title:'Diskussion starten',description:'Stellt eine Frage zur Diskussion. Benachrichtigt andere aktive Mitglieder, bei einem Projekt dessen Team und Leitung, je nach Einstellung auch sofort per E-Mail.'+see,annotations:fresh,
     inputSchema:z.object({titel:title.describe('Die Frage'),hintergrund:text.default(''),projekt:z.string().optional().describe('Titel oder id'),dateien: files,...pollField(polls,true)}).strict()},async w=>{
     const {text:reason,bilder: images}=await append(w.hintergrund,w.dateien), own=randomUUID(), time=Date.now()
-    return save('diskussionen',everything=>({id:own,titel:w.titel,grund: reason,...attachment(w),projekt:reference(everything,'projekte',w.projekt),entwurf:'',person:everything.ich,zeit: time,beitraege:[],verlauf:[]}),images)
+    return save('diskussionen',everything=>{
+      withoutBots(everything,w.titel+'\n'+reason)
+      return {id:own,titel:w.titel,grund: reason,...attachment(w),projekt:reference(everything,'projekte',w.projekt),entwurf:'',person:everything.ich,zeit: time,beitraege:[],verlauf:[]}
+    },images)
   })
   const openItems=(everything,value)=>{
     const f=find(everything.daten,'diskussionen',value)
     if (completed(f)) throw new Notice('Diese Diskussion ist abgeschlossen. Sie muss zuerst wieder geöffnet werden.')
     return f
   }
-  tool('beitrag_schreiben',{title:'Beitrag schreiben',description:'Schreibt einen Beitrag in eine offene Diskussion. Löschen geht nur in der Oberfläche, korrigieren mit beitrag_korrigieren.'+see,annotations:fresh,
+  tool('beitrag_schreiben',{title:'Beitrag schreiben',description:'Schreibt einen Beitrag in eine offene Diskussion. Löschen geht nur in der Oberfläche, korrigieren mit beitrag_korrigieren. Bots lassen sich hier nicht beauftragen. Liest ein Bot in der Diskussion mit, kann auch dieser Beitrag an seinen Dienst gehen.'+see,annotations:fresh,
     inputSchema:z.object({id,inhalt:text.default(''),antwort_auf:z.number().int().positive().optional().describe('Nummer des Beitrags aus lesen, auf den diese Antwort sich bezieht. Ohne Angabe antwortet sie auf den Ausgangsbeitrag'),dateien: files,...withPoll}).strict()},async w=>{
     const {text:content,bilder: images}=await append(w.inhalt || w.umfrage?.titel || '',w.dateien), time=Date.now()
     filled(content)
     return save('diskussionen',everything=>{
       const f=openItems(everything,w.id)
+      withoutBots(everything,content)
       if (w.umfrage && f.vorstellung) throw new Notice('In Vorstellungen gibt es keine Umfragen.')
       if (w.antwort_auf) numbered(f.beitraege,w.antwort_auf)
       f.beitraege.push({person:everything.ich,inhalt: content,zeit: time,anzahl:0,zustimmung:[],...attachment(w),...w.antwort_auf && {antwortAuf:w.antwort_auf}})
@@ -288,13 +298,14 @@ export function writeTools(tool,{v,umfragen: polls,chatUmfragen: chatPolls}) {
     return Object.assign(f,{erledigt:w.erledigt})
   }))
 
-  tool('nachricht_senden',{title:'Nachricht senden',description:'Sendet eine private Nachricht an ein Mitglied oder eine Gruppe im Namen der angemeldeten Person. Sie lässt sich nicht zurückholen. Eine Gruppe besteht aus genau den genannten Personen. Andere Namen beginnen ein neues Gespräch.',annotations:fresh,
+  tool('nachricht_senden',{title:'Nachricht senden',description:'Sendet eine private Nachricht an ein Mitglied oder eine Gruppe im Namen der angemeldeten Person. Sie lässt sich nicht zurückholen. Eine Gruppe besteht aus genau den genannten Personen. Andere Namen beginnen ein neues Gespräch. Bots lassen sich hier nicht beauftragen. Liest ein Bot im Gespräch mit, kann auch diese Nachricht an seinen Dienst gehen.',annotations:fresh,
     inputSchema:z.object({an:z.string().min(1).describe('Name des Mitglieds, bei Gruppen alle anderen Namen, getrennt durch Kommas'),inhalt:text.default(''),dateien: files,...pollField(chatPolls)}).strict()},async w=>{
     const {text:content,bilder: images}=await append(w.inhalt || w.umfrage?.titel || '',w.dateien), own=randomUUID(), time=Date.now()
     filled(content)
     const {ergebnis:to,...after}=await v.schreiben(everything=>{
       const to=counterpart(everything,w.an), locked=[to].flat().filter(name=>!everything.daten.konten.some(k=>k.name===name && k.status==='aktiv'))
       if (to===everything.ich) throw new Notice('Du kannst dir nicht selbst schreiben.')
+      withoutBots(everything,content,[to].flat())
       if (locked.length) throw new Notice('Nachrichten gehen nur an aktive Mitglieder. Nicht aktiv: '+locked.join(', ')+'.')
       return {eintraege:[['nachrichten',{id:own,von:everything.ich,an: to,inhalt: content,zeit: time,gelesen:[],...attachment(w)}]],ergebnis:to}
     },images)

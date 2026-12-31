@@ -10,8 +10,8 @@
     "staging": "node apps/staging/start.mjs",
     "sicherung:pruefen": "node apps/staging/restore.mjs",
     "test:staging": "node --test tests/*.staging.mjs",
-    "test:browser": "node tests/reports-browser.mjs && node tests/browser.mjs && node tests/community.mjs && node tests/events-browser.mjs && node tests/recording-browser.mjs && node tests/calls-browser.mjs && node tests/applications.mjs && node tests/dialog.mjs && node tests/passkey.mjs && node tests/mcp-browser.mjs && node tests/iphone-browser.mjs",
-    "test:expo": "node tests/expo-browser.mjs && node tests/expo-chat-browser.mjs",
+    "test:browser": "node tests/reports-browser.mjs && node tests/browser.mjs && node tests/community.mjs && node tests/events-browser.mjs && node tests/recording-browser.mjs && node tests/calls-browser.mjs && node tests/bots-browser.mjs && node tests/applications.mjs && node tests/dialog.mjs && node tests/passkey.mjs && node tests/mcp-browser.mjs && node tests/iphone-browser.mjs",
+    "test:expo": "node tests/expo-browser.mjs && node tests/expo-chat-browser.mjs && node tests/expo-bots-browser.mjs",
     "test": "node --test tests/*.test.mjs"
   },
   "dependencies": {
