@@ -10,6 +10,8 @@ import { service } from './service.mjs'
 import { devinEnvironment } from '../api/devin.mjs'
 import { botRegistry, createBots } from './bots.mjs'
 import { botService } from './bot-service.mjs'
+import { githubQuery } from '../api/github.mjs'
+import { karmaService } from './karma.mjs'
 import { mobileConfiguration } from './mobile.mjs'
 import { provider } from './supabase.mjs'
 import { guardDuty } from './virus-scan.mjs'
@@ -114,6 +116,9 @@ try {
   const adapters=testMode?null:botRegistry(devinEnvironment(env))
   for (const a of adapters?.values()??[]) if (!a.isConfigured()) console.warn(a.title+' ist nicht eingerichtet.',a.reason)
   const bots=adapters && botService(pool,adapters)
+  // Independent of the bot service: the merge often comes long after the session at Devin has gone quiet.
+  const karma=testMode?null:karmaService(pool,githubQuery(env),{onReply:circle=>bots.announce(circle)})
+  karma?.start()
   const server=service({ios,bots,aufnahme: recording,pool,liveTermine: liveEvents,video,terminschluessel: eventKey,weiterleitung:env.MITTE_WEITERLEITUNG,postschluessel:testMode?undefined:env.MITTE_POST_GEHEIMNIS,anbieter:supabase,speicher: storage,versand: delivery,testbetrieb: testMode,testversand: testDelivery,anschrift:env.MITTE_ANSCHRIFT,ursprung: origin,links:'https://mitte.de',
     // The browser sees its own domain, not the address of the service behind Cloudflare.
     passkeys:{ursprung:testMode?'https://staging.mitte.de':'https://mitte.de',domain:'mitte.de'}})
@@ -126,6 +131,7 @@ try {
     server.close(async()=>{
       await stop?.()
       await bots?.stop()
+      await karma?.stop()
       await server.postausgang.warten()
       await server.aufnahmen?.warten()
       await pool.end()

@@ -8,6 +8,7 @@ import { createServer } from 'node:net'
 import { chromium } from 'playwright-core'
 import { botRegistry, botReply, createBots } from '../apps/staging/bots.mjs'
 import { botService } from '../apps/staging/bot-service.mjs'
+import { karmaService } from '../apps/staging/karma.mjs'
 import { onSignIn, revision } from '../apps/staging/participation.mjs'
 import { devinMock } from './devin-mock.mjs'
 import { testEnvironment } from './test-environment.mjs'
@@ -27,10 +28,10 @@ const u=await testEnvironment(t,port,false,false,'127.0.0.1',undefined,undefined
 const browser=await chromium.launch({executablePath:process.env.CHROME_PATH,channel:process.env.CHROME_PATH?undefined:'chrome'})
 const password=randomUUID(),accounts={}
 if (shots) await mkdir(shots,{recursive:true})
-const shot=async(page,name)=>{
+const shot=async(page,name,prefix='bot-')=>{
   if (!shots) return
   await page.waitForTimeout(250)
-  await page.screenshot({path:`${shots}/web-bot-${name}.png`,animations:'disabled'})
+  await page.screenshot({path:`${shots}/web-${prefix}${name}.png`,animations:'disabled'})
 }
 const step=async(name,run)=>{ await run(); console.log('✔ '+name) }
 
@@ -251,6 +252,61 @@ try {
     await badge(row(kim,'Kalender beginnt am falschen Tag')).waitFor()
     await kim.getByText(/^Antwort von mitgebaut/).waitFor()
     await shot(kim,'discussions')
+  })
+
+  const karma=page=>page.getByTestId('karma')
+  await step('A merge awards karma where the work began and updates open windows',async()=>{
+    // One vote each by two others. The own vote of the author does not count.
+    for (const page of [kim,max]) {
+      await go(page,'question/'+discussion)
+      await page.getByRole('button',{name:'Dafür stimmen'}).first().click()
+      await page.getByRole('group',{name:'Bewertung'}).first().getByLabel(page===kim?'1 Punkt':'2 Punkte',{exact:true}).waitFor()
+    }
+    await u.pool.query("UPDATE mitte.eintrag SET inhalt=jsonb_set(inhalt,'{zustimmung}',(inhalt->'zustimmung')||'[\"Lea Probe\"]') WHERE id=$1",[discussion])
+    await u.pool.query('UPDATE mitte.stand SET version=version+1')
+    await field(kim).fill('Entwurf während des Merges')
+    await go(max,'members/'+accounts['Max Muster'])
+    await karma(max).waitFor()
+    assert.equal(await karma(max).getAttribute('aria-label'),'2 Karma')
+    assert.equal(await max.getByText(/gemergten Pull Request/).count(),0)
+    assert.equal(await karmaService(u.pool,async()=>'gemergt',{onReply:circle=>u.bots.announce(circle)}).check(),2)
+    const award=post(kim,'+14 Karma')
+    await badge(award).waitFor()
+    await award.getByText(/10 für den Merge und 4 für 2 Stimmen zur Diskussion/).waitFor()
+    await award.getByRole('link',{name:'beispiel/kalender#43'}).waitFor()
+    await award.getByRole('link',{name:'@Max Muster'}).waitFor()
+    assert.equal(await field(kim).inputValue(),'Entwurf während des Merges')
+    // The open profile updates on its own. Two points come from the votes themselves.
+    await max.getByText('davon 14 aus einem gemergten Pull Request').waitFor()
+    assert.equal(await karma(max).getAttribute('aria-label'),'16 Karma')
+    await shot(max,'profile','karma-')
+    await max.setViewportSize({width:390,height:800})
+    await max.waitForFunction(()=>document.documentElement.scrollWidth<=innerWidth)
+    await shot(max,'profile-narrow','karma-')
+    await award.scrollIntoViewIfNeeded()
+    await shot(kim,'discussion','karma-')
+    await field(kim).fill('')
+  })
+
+  await step('The member list shows the karma, the group chat its own award',async()=>{
+    const points=async page=>Promise.all(names.map(name=>karma(row(page,name)).getAttribute('aria-label')))
+    await go(max,'members')
+    await karma(row(max,'Max Muster')).waitFor()
+    assert.deepEqual(await points(max),['10 Karma','16 Karma','0 Karma'])
+    assert.equal(await karma(row(max,'mitgebaut')).count(),0,'bots collect no karma')
+    await max.waitForFunction(()=>document.documentElement.scrollWidth<=innerWidth)
+    await shot(max,'members-narrow','karma-')
+    await max.setViewportSize({width:1280,height:820})
+    await shot(max,'members','karma-')
+    await go(max,conversation)
+    const award=message(max,'+10 Karma')
+    await award.getByRole('link',{name:'beispiel/kalender#42'}).waitFor()
+    await award.getByRole('link',{name:'@Kim Beispiel'}).waitFor()
+    assert.equal(await award.getByText(/Stimme/).count(),0,'a group brings no bonus')
+    await shot(max,'group','karma-')
+    await go(max,'messages')
+    await row(max,'mitgebaut: PR gemergt: beispiel/kalender#42 +10 Karma für @Kim Beispiel.').waitFor()
+    await go(max,'question/'+discussion)
   })
 
   await step('"stopp" ends the session without a notice',async()=>{

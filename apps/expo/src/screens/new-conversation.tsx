@@ -25,7 +25,7 @@ export function NewConversationScreen() {
   const bot = members.find(member => !!member.bot && selected.includes(member.konto))
   const onlyBot = !!bot && names.length === 1
   function open() {
-    const slug = names.length === 1 ? directSlug(names[0]!) : `circle-${selected.toSorted((a, b) => a - b).join('-')}`
+    const slug = names.length === 1 ? directSlug(names[0]!) : `circle-${[...selected].sort((a, b) => a - b).join('-')}`
     router.replace(`/messages/${encodeURIComponent(slug)}` as Href)
   }
   return (

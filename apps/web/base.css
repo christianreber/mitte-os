@@ -497,7 +497,7 @@ a.zitat:hover {background:var(--aktiv)}
 .stimmen:has([data-aktion=zustimmen][aria-pressed=true]) .punkte {color:var(--blau)}
 .stimmen:has([data-aktion=dagegen][aria-pressed=true]) .punkte {color:var(--mitteilung)}
 .stimmen button[data-aktion]:disabled {opacity:.5}
-.karma {display:inline-flex;align-items:center;gap:4px;font-variant-numeric:tabular-nums}
+.karma {display:inline-flex;align-items:center;vertical-align:bottom;gap:4px;font-variant-numeric:tabular-nums}
 .karma svg {color:var(--leise)}
 @media (max-width:760px),(pointer:coarse) {
   .reaktionen {align-items:center}

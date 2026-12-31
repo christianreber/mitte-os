@@ -1,8 +1,9 @@
 import {randomUUID} from 'node:crypto'
 import {accessDenied,BotError,requestDenied,textLimit,unreachable} from '../api/devin.mjs'
 import {bundle,continuation,discussionContinuation,introduction} from '../api/bot-history.mjs'
-import {botReply,completed} from './bots.mjs'
+import {botReply,placeReachable} from './bots.mjs'
 import {transaction} from './data.mjs'
+import {recordRequester,registerPullRequests} from './karma.mjs'
 
 const minute=60*1000
 const maxAttempts=10
@@ -42,17 +43,6 @@ export function botService(pool,adapters,{links='https://mitte.de',tick=3000,int
     return rows
   }
 
-  // A conversation needs everyone involved, a discussion must still be open.
-  async function reachable(db,s) {
-    if (s.diskussion) {
-      const {rows:[f]}=await db.query(`SELECT e.inhalt->'verlauf' AS verlauf FROM mitte.eintrag e JOIN mitte.konto k ON k.id=$2 AND k.aktiv
-        WHERE e.bereich='fragen' AND e.id=$1`,[s.diskussion,s.bot])
-      return !!f && !completed(f)
-    }
-    const ids=[...new Set([s.bot,...s.kreis])]
-    return (await db.query('SELECT 1 FROM mitte.konto WHERE id=ANY($1::int[]) AND aktiv',[ids])).rowCount===ids.length
-  }
-
   // Posts, bookmark and status belong together. After a crash, nothing appears twice.
   async function record(s,values,{seconds=null,posts=[],more=false}={}) {
     let fresh=0
@@ -68,7 +58,7 @@ export function botService(pool,adapters,{links='https://mitte.de',tick=3000,int
         if (values.session_url) await db.query('UPDATE mitte.stand SET version=version+1')
         return false
       }
-      const blocked=!await reachable(db,s)
+      const blocked=!await placeReachable(db,s)
       if (blocked) {
         values={aktiv:false,status:'beendet'}
         posts=[]
@@ -79,6 +69,7 @@ export function botService(pool,adapters,{links='https://mitte.de',tick=3000,int
         await botReply(db,s.bot,s,text)
         fresh++
       }
+      if (values.links) await registerPullRequests(db,s.id,values.links)
       const open=now.anstoss>(values.bearbeitet??now.bearbeitet)
       // A new message may have arrived during the request. Its status takes precedence.
       if (open && values.aktiv!==false && !values.versuche) { delete values.status; seconds=0 }
@@ -134,7 +125,7 @@ export function botService(pool,adapters,{links='https://mitte.de',tick=3000,int
 
   async function transmit(s,a) {
     for (;;) {
-      if (!await reachable(pool,s)) return finish(s,null,'beendet')
+      if (!await placeReachable(pool,s)) return finish(s,null,'beendet')
       const messages=await history(s)
       const isNew=!s.devin_session_id
       const request=messages.find(m=>m.id===s.ausloeser)
@@ -199,8 +190,11 @@ export function botService(pool,adapters,{links='https://mitte.de',tick=3000,int
   function startOver(s) {
     return transaction(pool,async db=>{
       const r=await db.query("UPDATE mitte.bot_sitzung SET aktiv=false,status='beendet',naechste=NULL,sperre=NULL,gesperrt_bis=NULL WHERE id=$1 AND sperre=$2 AND aktiv RETURNING ausgeloest,ausloeser",[s.id,s.sperre])
-      if (r.rowCount) await db.query('INSERT INTO mitte.bot_sitzung(id,bot,kreis,diskussion,ausgeloest,ausloeser) VALUES($1,$2,$3,$4,$5,$6)',
-        [randomUUID(),s.bot,s.kreis,s.diskussion,r.rows[0].ausgeloest,r.rows[0].ausloeser])
+      if (!r.rowCount) return
+      const id=randomUUID()
+      await db.query('INSERT INTO mitte.bot_sitzung(id,bot,kreis,diskussion,ausgeloest,ausloeser) VALUES($1,$2,$3,$4,$5,$6)',
+        [id,s.bot,s.kreis,s.diskussion,r.rows[0].ausgeloest,r.rows[0].ausloeser])
+      await recordRequester(db,id,null,s.id)
     })
   }
 
@@ -256,6 +250,8 @@ export function botService(pool,adapters,{links='https://mitte.de',tick=3000,int
     isReady:name=>!!adapters.get(name)?.isConfigured(),
     // Receives the accounts of a private conversation in which a reply was just saved.
     onReply(listener) { replied=listener },
+    // For posts that another service writes in the name of a bot.
+    announce(circle) { replied(circle) },
     start() { clock??=setInterval(trigger,tick).unref() },
     async stop() { clearInterval(clock); clock=null; await run }}
 }

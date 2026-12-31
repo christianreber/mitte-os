@@ -80,7 +80,8 @@ const shared = (() => {
   const teamlinks = name => data.teams.filter(t => t.mitglieder.includes(name))
     .map(t => `<a href="/os/teams/${text(t.id)}?aus=mitglieder">${text(t.name)}</a>`).join(' · ')
 
-  const karmaDisplay = number => `<span class="karma" title="Punkte aus Stimmen anderer Mitglieder für Diskussionen und Antworten">${icon('hoch',15)}${score(number)}</span>`
+  const karmaDisplay = number => `<span class="karma" title="Punkte aus Stimmen anderer Mitglieder für Diskussionen und Antworten sowie aus gemergten Pull Requests">${icon('hoch',15)}${score(number)}</span>`
+  const prShare = ({prKarma: pr}) => pr ? ` <span class="leise">davon ${pr.punkte} aus ${pr.anzahl===1?'einem gemergten Pull Request':pr.anzahl+' gemergten Pull Requests'}</span>` : ''
 
   function profilePreview(e) {
     if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return false
@@ -161,7 +162,7 @@ const shared = (() => {
 
   function memberProfile(account) {
     if (account.bot) return botProfile(account)
-    const details = [['Rolle', account.verwaltung ? 'Admin' : 'Mitglied'], ['Karma', karmaDisplay(karma(account.name))], ['Ort', text(account.ort || '')],
+    const details = [['Rolle', account.verwaltung ? 'Admin' : 'Mitglied'], ['Karma', karmaDisplay(karma(account.name)) + prShare(account)], ['Ort', text(account.ort || '')],
       ['Teams', teamlinks(account.name)], ['Unterstützung', account.beitrag ? posts.withLinks(account.beitrag) : '']].filter(([,value]) => value)
     const list = entries => `<dl class="profilangaben">${entries.map(([title,value]) => `<div><dt>${title}</dt><dd>${value}</dd></div>`).join('')}</dl>`
     const introduction=questions.filter(f=>f.vorstellung && f.person===account.name).sort((a,b)=>b.zeit-a.zeit)[0]

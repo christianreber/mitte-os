@@ -59,6 +59,8 @@ services:
         sync: false
       - key: DEVIN_API_BASE_URL
         sync: false
+      - key: GITHUB_TOKEN
+        sync: false
   # The test version accesses the same data. The shared outbox and backup stay with main. Staging has its own sending access.
   - type: web
     name: mitte-os-testbetrieb

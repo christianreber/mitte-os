@@ -15,6 +15,7 @@ import { supplementContact } from '../api/contact.mjs'
 import { formatMatches, mediaKind } from '../api/media.mjs'
 import { notifications, subject } from '../api/notifications.mjs'
 import { notBot, readBotSessions, triggerBots, triggerBotsInDiscussion } from './bots.mjs'
+import { supplementKarma } from './karma.mjs'
 import { areas, pkg, assertThat, validate } from './rules.mjs'
 
 export async function transaction(pool,work) {
@@ -109,6 +110,7 @@ async function readData(db,profile,selection) {
   const accounts=people.filter(k=>k.status==='aktiv')
   assertThat(accounts.some(k=>k.konto===profile.id),401)
   for (const account of accounts) for (const field of ['kontakt','bot']) if (!account[field]) delete account[field]
+  await supplementKarma(db,accounts)
   const data={fassung:1,konten: accounts}
   const revisions={}
   const ownProjects=[]

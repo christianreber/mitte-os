@@ -79,13 +79,14 @@ const voteCount = a=>(a.anzahl||0)+(a.zustimmung?.length||0)-(a.ablehnung?.lengt
 const ownVote = a=>a.zustimmung?.includes(profile().name)?1:a.ablehnung?.includes(profile().name)?-1:0
 const score = number=>number<0?'−'+-number:String(number)
 const points = number=>`${score(number)} ${Math.abs(number)===1?'Punkt':'Punkte'}`
-// Karma is the sum of the points on one's own posts. One's own vote does not count.
+// Karma is the sum of the points on one's own posts and from merged pull requests. One's own vote does not count.
 function karmaState() {
   const state=new Map()
   for (const f of questions) for (const e of [f,...f.beitraege]) {
     const foreign=list=>list?.filter(n=>n!==e.person).length||0
     state.set(e.person,(state.get(e.person)||0)+(e.anzahl||0)+foreign(e.zustimmung)-foreign(e.ablehnung))
   }
+  for (const {name,prKarma} of data?.konten??[]) if (prKarma) state.set(name,(state.get(name)||0)+prKarma.punkte)
   return state
 }
 const karma = name=>karmaState().get(name)||0

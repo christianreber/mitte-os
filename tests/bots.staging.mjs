@@ -7,12 +7,15 @@ import {devinMock} from './devin-mock.mjs'
 import {onSignIn,revision as participationRevision} from '../apps/staging/participation.mjs'
 import {botRegistry,createBots} from '../apps/staging/bots.mjs'
 import {botService} from '../apps/staging/bot-service.mjs'
+import {karmaService} from '../apps/staging/karma.mjs'
+import {GithubError} from '../apps/api/github.mjs'
 import deletions from '../apps/web/deleted.js'
 import {accountDeletion} from '../apps/staging/account-deletion.mjs'
 import {load,save} from '../apps/staging/data.mjs'
 import {backUp,restore} from '../apps/staging/backup.mjs'
 
 const password=randomUUID()
+const pr='https://github.com/beispiel/kalender/pull/7'
 
 async function environment(t,{mock,env,options}={}) {
   const devin=await devinMock(t,mock)
@@ -361,7 +364,7 @@ test('Account deletion removes the mapping, the backup restores bots at rest',as
 
 test('Before migration 014 the service keeps working without bots',async t=>{
   const u=await testEnvironment(t)
-  await u.pool.query('DROP TABLE mitte.bot_ereignis,mitte.bot_sitzung; DROP FUNCTION mitte.bot_ohne_anmeldung() CASCADE; ALTER TABLE mitte.konto DROP COLUMN bot')
+  await u.pool.query('DROP TABLE mitte.bot_pr,mitte.bot_ereignis,mitte.bot_sitzung; DROP FUNCTION mitte.bot_ohne_anmeldung() CASCADE; ALTER TABLE mitte.konto DROP COLUMN bot')
   const profiles=[]
   for (const name of ['Kim','Max']) {
     const sessionKey=randomUUID()
@@ -394,6 +397,11 @@ test('The service can fully run bots with restricted database rights',async t=>{
     devin.reply('Mit wenigen Rechten')
     await d.check()
     assert.equal((await db.query("SELECT 1 FROM mitte.eintrag WHERE inhalt->>'inhalt'='Mit wenigen Rechten'")).rowCount,1)
+    // Registering and awarding manage with these rights as well.
+    devin.reply('Fertig',{pr})
+    await d.check()
+    await karmaService(pool,async()=>'gemergt').check()
+    assert.equal((await db.query('SELECT punkte FROM mitte.bot_pr')).rows[0].punkte,10)
     await db.query('DELETE FROM mitte.bot_sitzung')
   } finally {
     await db.query('ROLLBACK')
@@ -543,4 +551,203 @@ test('Discussion: account deletion ends own requests, the backup contains the ma
   const {rows}=await target.pool.query('SELECT diskussion,aktiv,kreis FROM mitte.bot_sitzung')
   assert.deepEqual(rows.map(s=>s.diskussion).sort(),[a,b].sort())
   assert.ok(rows.every(s=>!s.aktiv && s.kreis===null))
+})
+
+// GitHub is a list here. Every round queries all open pull requests again.
+function karmaEnvironment(u) {
+  const state=new Map(),queries=[]
+  const service=()=>karmaService(u.pool,async address=>{
+    queries.push(address)
+    const value=state.get(address)??'offen'
+    if (value instanceof Error) throw value
+    return value
+  })
+  const k=service()
+  return {state,queries,service,
+    async round(d=k) {
+      await u.pool.query('UPDATE mitte.bot_pr SET naechste=now() WHERE naechste IS NOT NULL')
+      return d.check()
+    },
+    prs:async()=>(await u.pool.query('SELECT p.*,k.name FROM mitte.bot_pr p JOIN mitte.konto k ON k.id=p.konto ORDER BY adresse')).rows,
+    karma:async p=>Object.fromEntries((await load(u.pool,p.profil,null,u.versand)).daten.konten.filter(k=>k.prKarma).map(k=>[k.name,k.prKarma]))}
+}
+
+test('Karma: a merge from a discussion rewards whoever started it exactly once',async t=>{
+  const u=await environment(t),{kim,max,lea,bot,devin}=u,g=karmaEnvironment(u)
+  const id=await u.discuss(max,'Wochentag im Kalender')
+  for (const p of [max,kim,lea]) {
+    const {f,revision}=await u.question(p,id)
+    f.zustimmung=[...f.zustimmung??[],p.name]
+    await u.saveQuestion(p,f,revision)
+  }
+  // Kim commissions the bot, the discussion belongs to Max.
+  await u.comment(kim,id,'@mitgebaut bitte beheben')
+  await u.rounds(1)
+  devin.reply('Fertig',{detail:'finished',pr:pr+'/files'})
+  await u.rounds(3)
+  assert.deepEqual((await g.prs()).map(p=>[p.adresse,p.name,p.stand]),[[pr,'Max','offen']])
+  assert.equal(await g.round(),1)
+  assert.deepEqual(await g.karma(kim),{},'An open pull request brings nothing')
+
+  g.state.set(pr,'gemergt')
+  const {version}=await load(u.pool,kim.profil,null,u.versand)
+  await u.pool.query('UPDATE mitte.bot_pr SET naechste=now()')
+  await Promise.all([g.service().check(),g.service().check(),g.service().check()])
+  // Two votes by others. One's own does not count.
+  assert.deepEqual(await g.karma(lea),{Max:{punkte:14,anzahl:1}})
+  assert.ok((await load(u.pool,kim.profil,null,u.versand)).version>version,'Open windows learn about it')
+  const notices=async()=>(await u.botPosts(kim,id)).filter(b=>b.startsWith('PR gemergt'))
+  assert.deepEqual(await notices(),[`PR gemergt: [beispiel/kalender#7](${pr})\n\n**+14 Karma** für [@Max](/os/mitglieder/${max.id}): 10 für den Merge und 4 für 2 Stimmen zur Diskussion.`])
+
+  // Neither another run nor a second session with the same link awards again.
+  const before=g.queries.length
+  assert.equal(await g.round(),0)
+  const second=await u.discuss(lea,'Noch einmal','@mitgebaut los')
+  await u.makeDue()
+  await u.rounds(1)
+  devin.reply('Schon erledigt',{detail:'finished',pr:'https://github.com/Beispiel/Kalender/pull/7'})
+  await u.rounds(3)
+  assert.equal(await g.round(),0)
+  assert.equal(g.queries.length,before)
+  assert.deepEqual(await g.karma(lea),{Max:{punkte:14,anzahl:1}})
+  assert.equal((await notices()).length,1)
+  assert.ok(!(await u.botPosts(kim,second)).some(b=>b.startsWith('PR gemergt')))
+  assert.equal((await u.pool.query("SELECT 1 FROM mitte.hinweis WHERE kontext->>'autor'=$1::text",[bot.id])).rowCount,0)
+  // Several pull requests count individually.
+  devin.latest().prs.push('https://github.com/beispiel/kalender/pull/8')
+  await u.comment(kim,second,'Bitte auch den Export')
+  await u.rounds(3)
+  g.state.set('https://github.com/beispiel/kalender/pull/8','gemergt')
+  await g.round()
+  assert.deepEqual(await g.karma(kim),{Max:{punkte:14,anzahl:1},Lea:{punkte:10,anzahl:1}})
+})
+
+test('Karma: many votes raise the bonus up to the maximum, even after closing',async t=>{
+  const u=await environment(t),{kim,max,devin}=u,g=karmaEnvironment(u)
+  const id=await u.discuss(max,'Beliebt','@mitgebaut los')
+  await u.rounds(1)
+  devin.reply('Fertig',{detail:'finished',pr})
+  await u.rounds(3)
+  await u.pool.query("UPDATE mitte.eintrag SET inhalt=jsonb_set(inhalt,'{zustimmung}',(SELECT jsonb_agg('Person '||n) FROM generate_series(1,12) n)) WHERE id=$1",[id])
+  const {f,revision}=await u.question(max,id),count=f.beitraege.length
+  f.verlauf.push({person:'Max',zeit:Date.now(),abgeschlossen:true})
+  await u.saveQuestion(max,f,revision)
+  await u.rounds(1)
+  g.state.set(pr,'gemergt')
+  await g.round()
+  assert.deepEqual(await g.karma(kim),{Max:{punkte:30,anzahl:1}})
+  assert.equal((await g.prs())[0].stimmen,12)
+  assert.equal((await u.question(kim,id)).f.beitraege.length,count,'A closed discussion stays unchanged')
+})
+
+test('Karma: in a conversation the first request counts, even after an expired session',async t=>{
+  const u=await environment(t),{kim,max,lea,devin}=u,noa=await u.person('Noa'),g=karmaEnvironment(u)
+  await u.write(lea,['Kim','Max'],'Der Kalender ist falsch')
+  await u.write(max,['Kim','Lea'],'@mitgebaut bitte beheben')
+  await u.rounds(1)
+  devin.reply('Welcher Tag?',{detail:'finished'})
+  await u.rounds(3)
+  devin.latest().status='exit'
+  await u.write(kim,['Lea','Max'],'@mitgebaut Montag')
+  await u.rounds(3)
+  assert.equal(devin.sessions.size,2)
+  const [,s]=await u.sessions()
+  assert.deepEqual([s.ausgeloest,s.auftraggeber],[kim.id,max.id])
+  devin.reply('Fertig',{pr})
+  await u.makeDue()
+  await u.rounds(1)
+  // The merge only comes after "stopp".
+  await u.write(kim,['Lea','Max'],'@mitgebaut stopp')
+  await u.rounds(1)
+  g.state.set(pr,'gemergt')
+  await g.round()
+  assert.equal((await u.replies(lea)).at(-1),`PR gemergt: [beispiel/kalender#7](${pr})\n\n**+10 Karma** für [@Max](/os/mitglieder/${max.id}).`)
+  // Everyone sees the sum, but only those involved see the pull request from the private conversation.
+  assert.deepEqual(await g.karma(noa),{Max:{punkte:10,anzahl:1}})
+  assert.ok(!JSON.stringify(await load(u.pool,noa.profil,null,u.versand)).includes(pr))
+})
+
+test('Karma: nothing without a merge, for bots and for blocked accounts',async t=>{
+  const u=await environment(t),{kim,max,lea,bot,devin}=u,g=karmaEnvironment(u)
+  const a=await u.discuss(max,'Eins','@mitgebaut los')
+  await u.rounds(1)
+  devin.reply('Fertig',{detail:'finished',pr})
+  await u.rounds(3)
+  g.state.set(pr,'geschlossen')
+  await g.round()
+  assert.deepEqual((await g.prs()).map(p=>[p.stand,p.punkte]),[['geschlossen',0]])
+  assert.ok((await g.prs())[0].naechste>Date.now(),'It can be reopened')
+  // An error never counts as a merge and does not replace the last state.
+  g.state.set(pr,new GithubError(404))
+  await g.round()
+  assert.deepEqual((await g.prs()).map(p=>[p.stand,p.punkte]),[['geschlossen',0]])
+  assert.ok((await g.prs())[0].naechste-Date.now()>50*60000)
+  assert.deepEqual(await g.karma(kim),{})
+  // With an exhausted quota all queries rest.
+  g.state.set(pr,new GithubError(429,600))
+  await g.round()
+  const before=g.queries.length
+  assert.equal(await g.round(),0)
+  assert.equal(g.queries.length,before)
+  await u.pool.query('UPDATE mitte.konto SET aktiv=false WHERE id=$1',[max.id])
+  g.state.set(pr,'gemergt')
+  await g.round(g.service())
+  assert.deepEqual((await g.prs()).map(p=>[p.stand,p.punkte,p.naechste]),[['gemergt',0,null]])
+  assert.ok(!(await u.botPosts(kim,a)).some(b=>b.startsWith('PR gemergt')))
+
+  // Even if a discussion belongs to a bot, it receives no karma.
+  const b=await u.discuss(lea,'Zwei','@mitgebaut los')
+  await u.pool.query('UPDATE mitte.eintrag SET autor=$2 WHERE id=$1',[b,bot.id])
+  await u.rounds(1)
+  devin.reply('Fertig',{pr:'https://github.com/beispiel/kalender/pull/8'})
+  await u.rounds(2)
+  assert.equal((await g.prs()).length,1)
+  // After 90 days without a merge the search ends.
+  await u.pool.query("UPDATE mitte.bot_pr SET stand='offen',punkte=0,gemergt_am=NULL,naechste=now(),angelegt=now()-interval '91 days'")
+  g.state.set(pr,'offen')
+  await g.round(g.service())
+  assert.equal((await g.prs())[0].naechste,null)
+})
+
+test('Karma: account deletion and backup',async t=>{
+  const u=await environment(t),target=await testEnvironment(t),{kim,max,lea,devin}=u,g=karmaEnvironment(u)
+  const nr=n=>'https://github.com/beispiel/kalender/pull/'+n
+  for (const [p,n] of [[max,1],[lea,2],[max,3],[lea,4]]) {
+    if (n<3) await u.discuss(p,'Thema '+n,'@mitgebaut los')
+    else await u.write(p,n===3?['Kim','Lea']:['Kim','Max',(await u.person('Noa')).name],'@mitgebaut los')
+    await u.rounds(1)
+    devin.reply('Fertig',{pr:nr(n)})
+    await u.rounds(2)
+  }
+  g.state.set(nr(1),'gemergt')
+  await g.round()
+  assert.deepEqual((await g.prs()).map(p=>[p.name,p.stand]),[['Max','gemergt'],['Lea','offen'],['Max','offen'],['Lea','offen']])
+  await accountDeletion(u.pool,u.anbieter,u.speicher).loeschen(max.profil)
+  assert.deepEqual((await g.prs()).map(p=>[p.adresse,p.stand]),[[nr(1),'gemergt'],[nr(2),'offen']])
+  assert.deepEqual(await g.karma(kim),{})
+  assert.doesNotMatch(JSON.stringify((await load(u.pool,kim.profil,null,u.versand)).daten.fragen),/@Max/)
+  g.state.set(nr(2),'gemergt')
+  await g.round()
+  const archive=new Map()
+  assert.equal(await backUp(u.pool,u.speicher,async(name,buffer)=>archive.set(name.split('/').slice(3).join('/'),buffer)),true)
+  await restore(target.pool,name=>archive.get(name),target.speicher)
+  const {rows}=await target.pool.query('SELECT adresse,punkte,naechste FROM mitte.bot_pr ORDER BY adresse')
+  assert.deepEqual(rows,[{adresse:nr(1),punkte:10,naechste:null},{adresse:nr(2),punkte:10,naechste:null}])
+})
+
+test('With migration 014 but without 015 bots keep working without karma',async t=>{
+  const u=await environment(t),{kim,max,devin}=u
+  await u.pool.query('DROP TABLE mitte.bot_pr; ALTER TABLE mitte.bot_sitzung DROP COLUMN auftraggeber')
+  await u.write(max,['Kim','Lea'],'@mitgebaut los')
+  await u.rounds(1)
+  devin.reply('Fertig',{detail:'finished',pr})
+  await u.rounds(3)
+  devin.latest().status='exit'
+  await u.write(max,['Kim','Lea'],'Weiter')
+  await u.rounds(2)
+  assert.equal(devin.sessions.size,2)
+  assert.ok((await u.replies(kim)).includes('Fertig'))
+  assert.equal(await karmaService(u.pool,()=>assert.fail('No query')).check(),0)
+  assert.equal(await backUp(u.pool,u.speicher,async()=>{}),true)
+  await accountDeletion(u.pool,u.anbieter,u.speicher).loeschen(max.profil)
 })
