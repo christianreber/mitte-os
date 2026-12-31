@@ -79,7 +79,7 @@ struct MenueGeste: UIViewRepresentable {
             return geste.zug.nimmtAn(x: start.x)
         }
 
-        func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+        override func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
             guard let geste else { return false }
             let ort = pan.location(in: window)
             richtung.aktualisieren(geste.zug, start: start.x,
