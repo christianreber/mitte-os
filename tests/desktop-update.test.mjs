@@ -8,20 +8,20 @@ function discussion() {
   run(readFileSync(new URL('../apps/web/storage.js',import.meta.url),'utf8'))
   openEntry('frage/kosten?kommentar=2')
   run(`
-    const navigator={userAgent:'Electron/40'}, speicher=new Map()
-    const sessionStorage={getItem:k=>speicher.get(k),setItem:(k,v)=>speicher.set(k,v)}
+    const navigator={userAgent:'Electron/40'}, stored=new Map()
+    const sessionStorage={getItem:k=>stored.get(k),setItem:(k,v)=>stored.set(k,v)}
     const setTimeout=()=>1, clearTimeout=()=>{}
-    let geladen=0, sichtbar='', oben=-40
-    location.reload=()=>geladen++
+    let reloads=0, visible='', postTop=-40
+    location.reload=()=>reloads++
     history.state={antwort:3}
-    history.replaceState=wert=>history.state=wert
+    history.replaceState=state=>history.state=state
     window.getSelection=()=>({isCollapsed:true})
     document.documentElement={dataset:{oberflaeche:'alt'}}
     document.activeElement=mainPart
     Object.assign(mainPart,{scrollTop:570,matches:()=>false,closest:()=>null,
       getBoundingClientRect:()=>({top:60,bottom:640})})
-    document.querySelectorAll=()=>[{dataset:{leseziel:'beitrag-4'},getBoundingClientRect:()=>({top:oben,bottom:230})}]
-    document.querySelector=s=>s==='#speicherhinweis'||s==='#seite .austausch'||(sichtbar&&s.includes(sichtbar))?{}:null
+    document.querySelectorAll=()=>[{dataset:{leseziel:'beitrag-4'},getBoundingClientRect:()=>({top:postTop,bottom:230})}]
+    document.querySelector=s=>s==='#speicherhinweis'||s==='#seite .austausch'||(visible&&s.includes(visible))?{}:null
     const fetch=async()=>({ok:true,status:204,headers:{get:()=>'b'.repeat(20)}})
     lastAction=0
   `)
@@ -31,31 +31,31 @@ function discussion() {
 test('Desktop applies the reading place exactly once, also when entering via a comment link',async()=>{
   const check=discussion()
   await check('refresh()')
-  assert.equal(check('geladen'),0)
+  assert.equal(check('reloads'),0)
   await check('refresh()')
-  assert.equal(check('geladen'),1)
+  assert.equal(check('reloads'),1)
   // After reloading, the same post is further down because of a new row.
-  check('mainPart.scrollTop=0; oben=622; continueReading(switchReadingPlace(false))')
+  check('mainPart.scrollTop=0; postTop=622; continueReading(switchReadingPlace(false))')
   assert.equal(check('mainPart.scrollTop'),662)
   assert.equal(check('history.state.antwort'),3)
   assert.equal(check('switchReadingPlace(false)'),false)
   await check('refresh()')
-  assert.equal(check('geladen'),1)
+  assert.equal(check('reloads'),1)
 })
 
 test('Desktop waits for saving and the end of editing',async()=>{
   const check=discussion()
   await check('refresh()')
   for (const reason of ['[data-anruf]','[data-umfrage]',':popover-open','video','dialog[open]']) {
-    await check(`sichtbar='${reason}'; refresh()`)
-    assert.equal(check('geladen'),0,reason)
+    await check(`visible='${reason}'; refresh()`)
+    assert.equal(check('reloads'),0,reason)
   }
-  await check("sichtbar=''; isOpen=true; refresh()")
+  await check("visible=''; isOpen=true; refresh()")
   await check("isOpen=false; notes.set('anderes Thema',{wert:'Entwurf'}); refresh()")
   await check("notes.clear(); document.activeElement={matches:()=>false,closest:()=>null}; refresh()")
-  assert.equal(check('geladen'),0)
+  assert.equal(check('reloads'),0)
   await check('document.activeElement=mainPart; refresh()')
-  assert.equal(check('geladen'),1)
+  assert.equal(check('reloads'),1)
 })
 
 test('Installed desktop apps still find the former names inside the page',()=>{

@@ -36,4 +36,4 @@ export async function pickImages(): Promise<PickResult> {
 export const withAttachments = (text: string, images: PickedImage[]) =>
   [text.trim(), ...images.map(image => `![${image.name}](bild:${image.id})`)].filter(Boolean).join('\n\n')
 
-export const toUploads = (images: PickedImage[]): Upload[] => images.map(({ id, format, inhalt }) => ({ id, format, inhalt }))
+export const toUploads = (images: PickedImage[]): Upload[] => images.map(({ id, format, inhalt: content }) => ({ id, format, inhalt: content }))

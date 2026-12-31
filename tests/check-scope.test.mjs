@@ -17,7 +17,7 @@ test('Known paths only reduce the check scope together', () => {
   }
   assert.equal(scope([]), 'voll')
   for (const file of ['apps/web/passkey.js', 'apps/desktop/menu.cjs', 'apps/staging/schema.sql', 'apps/mcp/sign-in.mjs',
-    'apps/staging/migrations/004.sql', 'package-lock.json', '.github/workflows/checks.yml', 'quellen/mitte.de',
+    'apps/staging/migrations/004.sql', 'package-lock.json', '.github/workflows/checks.yml', 'sources/mitte.de',
     'apps/web/release-notes.js', 'apps/web/account.css', 'apps/staging/service.mjs', 'apps/api/service.mjs',
     'tests/protection.test.mjs', 'anders/neu.css', 'thema\nREADME.md']) {
     assert.equal(scope(['apps/web/work.js', file, ...font]), 'voll', file)

@@ -72,7 +72,7 @@ test('The MCP client discovers the service, connects via OAuth and only receives
   const provider={
     redirectUrl:target,clientMetadata:{redirect_uris:[target],token_endpoint_auth_method:'none',grant_types:['authorization_code','refresh_token'],response_types:['code']},
     clientInformation(){return this.info},saveClientInformation(info){this.info=info},
-    tokens(){return this.werte},saveTokens(t){this.werte=t},
+    tokens(){return this.savedTokens},saveTokens(t){this.savedTokens=t},
     saveCodeVerifier(n){this.n=n},codeVerifier(){return this.n},
     redirectToAuthorization(url){this.url=url},
     saveAuthorizationServerUrl(s){this.s=s},authorizationServerUrl(){return this.s},

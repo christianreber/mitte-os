@@ -69,11 +69,11 @@ try {
   const oldApp=await kim.context().newPage()
   await oldApp.addInitScript(()=>{
     Object.defineProperty(navigator,'userAgent',{value:'Electron/40'})
-    Object.defineProperty(navigator,'clipboard',{value:{writeText:async value=>{ window.kopiert=value }}})
+    Object.defineProperty(navigator,'clipboard',{value:{writeText:async value=>{ window.copied=value }}})
   })
   await oldApp.goto(kim.url())
   await oldApp.getByRole('button',{name:'Anruflink für den Browser kopieren'}).click({timeout:5000})
-  assert.equal(await oldApp.evaluate(()=>window.kopiert),base+room)
+  assert.equal(await oldApp.evaluate(()=>window.copied),base+room)
   assert.equal(await oldApp.locator('.termin-detail .termin-beitritt').count(),0)
   assert.ok(!(await oldApp.locator('.termin-detail').innerText()).includes(room))
   await oldApp.close()
@@ -86,27 +86,27 @@ try {
     class Room {
       localParticipant={identity:'mitglied-1',name:'Kim',getTrackPublication:()=>null,
         sendText:async(text,{topic})=>{
-          if (this.getrennt) throw Error()
-          this.nachricht={text,topic}
-        },publishTrack:async spur=>{
-        window.geteilt=spur
+          if (this.disconnected) throw Error()
+          this.message={text,topic}
+        },publishTrack:async track=>{
+        window.sharedTrack=track
         this.localParticipant.isCameraEnabled=true
-        this.ereignisse.LocalTrackPublished({track:spur})
+        this.events.LocalTrackPublished({track})
       }}
       remoteParticipants=new Map([['2',{identity:'2',name:'Max'}]])
-      ereignisse={}
-      on(name,f){this.ereignisse[name]=f;return this}
-      getActiveDevice(art){return this[art]}
-      async switchActiveDevice(art,id){this[art]=id;return true}
-      registerTextStreamHandler(thema,empfang){this.empfang=empfang}
-      unregisterTextStreamHandler(){this.empfang=null}
-      connect(){window.testRaum=this}
+      events={}
+      on(name,f){this.events[name]=f;return this}
+      getActiveDevice(kind){return this[kind]}
+      async switchActiveDevice(kind,id){this[kind]=id;return true}
+      registerTextStreamHandler(topic,receive){this.receive=receive}
+      unregisterTextStreamHandler(){this.receive=null}
+      connect(){window.testRoom=this}
       disconnect(){}
     }
     const createLocalTracks=async({audio})=>{
       if (audio) throw Error('Kein Zugriff')
       window.probe={mediaStreamTrack:{getSettings:()=>({}),addEventListener(){}},kind:'video',source:'kamera',
-        attach:el=>el||document.createElement('video'),detach(){},stop(){this.beendet=true}}
+        attach:el=>el||document.createElement('video'),detach(){},stop(){this.stopped=true}}
       return [window.probe]
     }
     window.LivekitClient={Room,createLocalTracks,RoomEvent:new Proxy({},{get:(_,name)=>name}),Track:{Kind:{Audio:'audio'},Source:{ScreenShare:'teilen'}}}
@@ -123,7 +123,7 @@ try {
   assert.equal(await call.locator('#personen img').count(),2)
   assert.ok(await call.locator('#vorschau img').evaluate(img=>img.complete && img.naturalWidth>0))
   assert.equal(await call.locator('#geraete [aria-pressed=false]').count(),2)
-  assert.ok(await call.evaluate(()=>!window.probe && !window.testRaum))
+  assert.ok(await call.evaluate(()=>!window.probe && !window.testRoom))
   await call.setViewportSize({width:375,height:667})
   assert.ok(await call.evaluate(()=>document.documentElement.scrollWidth<=innerWidth &&
     document.querySelector('#beitreten').getBoundingClientRect().bottom<=innerHeight))
@@ -132,30 +132,30 @@ try {
   await call.click('#bildprobe')
   await call.waitForSelector('#eigenbild')
   await call.click('#bildprobe')
-  assert.ok(await call.evaluate(()=>window.probe.beendet && !window.testRaum))
+  assert.ok(await call.evaluate(()=>window.probe.stopped && !window.testRoom))
   await call.click('#bildprobe')
   await call.route('**/einlass',r=>r.abort(),{times:1})
   await call.click('#beitreten')
   await call.getByText(/Verbindung fehlgeschlagen/).waitFor()
-  assert.ok(await call.evaluate(()=>!window.geteilt && !window.testRaum))
+  assert.ok(await call.evaluate(()=>!window.sharedTrack && !window.testRoom))
   await call.press('#beitreten','Enter')
   await call.waitForSelector('#werkzeuge')
   assert.equal(await call.locator('#anwesend').count(),0)
   assert.ok(await call.isVisible('#werkzeuge'))
-  assert.ok(await call.evaluate(()=>window.geteilt===window.probe))
-  await call.evaluate(()=>window.testRaum.ereignisse.ActiveSpeakersChanged([window.testRaum.localParticipant]))
+  assert.ok(await call.evaluate(()=>window.sharedTrack===window.probe))
+  await call.evaluate(()=>window.testRoom.events.ActiveSpeakersChanged([window.testRoom.localParticipant]))
   assert.equal(await call.locator('.eigen.spricht').count(),1)
   await call.waitForSelector('.eigen.gross')
-  await call.evaluate(()=>window.testRaum.ereignisse.ActiveSpeakersChanged([window.testRaum.remoteParticipants.get('2')]))
+  await call.evaluate(()=>window.testRoom.events.ActiveSpeakersChanged([window.testRoom.remoteParticipants.get('2')]))
   await call.waitForSelector('.gross:not(.eigen)')
-  await call.evaluate(()=>window.testRaum.ereignisse.ActiveSpeakersChanged([]))
+  await call.evaluate(()=>window.testRoom.events.ActiveSpeakersChanged([]))
   assert.equal(await call.locator('.spricht').count(),0)
   await call.evaluate(()=>{
-    const r=window.testRaum
+    const r=window.testRoom
     const track=source=>({source,kind:'video',attach:()=>document.createElement('video'),detach(){}})
-    r.ereignisse.TrackSubscribed(track('kamera'),{},r.remoteParticipants.get('2'))
-    r.anteil=track('teilen')
-    r.ereignisse.TrackSubscribed(r.anteil,{},r.remoteParticipants.get('2'))
+    r.events.TrackSubscribed(track('kamera'),{},r.remoteParticipants.get('2'))
+    r.share=track('teilen')
+    r.events.TrackSubscribed(r.share,{},r.remoteParticipants.get('2'))
   })
   assert.equal(await call.locator('.kachel').count(),3)
   assert.equal(await call.locator('.freigabe.gross video').count(),1)
@@ -167,7 +167,7 @@ try {
     await call.setViewportSize({width,height})
     await matches()
   }
-  await call.evaluate(()=>window.testRaum.ereignisse.ActiveSpeakersChanged([window.testRaum.localParticipant]))
+  await call.evaluate(()=>window.testRoom.events.ActiveSpeakersChanged([window.testRoom.localParticipant]))
   await call.click('.freigabe [data-vollbild]')
   await call.waitForFunction(()=>!!document.fullscreenElement)
   await call.click('[data-vollbild][aria-pressed=true]')
@@ -177,7 +177,7 @@ try {
   await call.click('.gross [data-fokus]')
   await call.waitForSelector('.freigabe.gross')
   await call.evaluate(async()=>{
-    const r=window.testRaum
+    const r=window.testRoom
     await r.empfang(['Fremd'],{identity:'mitglied-999'})
     await r.empfang(['a'.repeat(2001)],{identity:'mitglied-2'})
     await r.empfang(['Hallo ','<img src=x>'],{identity:'mitglied-2'})
@@ -191,42 +191,42 @@ try {
   await call.fill('#nachricht','Antwort')
   await call.press('#nachricht','Shift+Enter')
   await call.keyboard.type('von Kim')
-  await call.evaluate(()=>window.testRaum.ereignisse.Reconnecting())
+  await call.evaluate(()=>window.testRoom.events.Reconnecting())
   assert.ok(await call.isDisabled('#senden'))
-  await call.evaluate(()=>window.testRaum.ereignisse.Reconnected())
+  await call.evaluate(()=>window.testRoom.events.Reconnected())
   assert.ok(await call.isEnabled('#senden'))
-  await call.evaluate(()=>window.testRaum.getrennt=true)
+  await call.evaluate(()=>window.testRoom.disconnected=true)
   await call.press('#nachricht','Enter')
   await call.waitForSelector('#chatfehler')
   await call.press('#nachricht','Escape')
   await call.evaluate(()=>{
     const devices=[{deviceId:'a',kind:'audioinput'},{deviceId:'b',kind:'audioinput'},{deviceId:'c',kind:'videoinput'}]
-    navigator.mediaDevices.enumerateDevices=async()=>window.probeGestoppt?devices:[]
-    navigator.mediaDevices.getUserMedia=async()=>({getTracks:()=>[{stop(){window.probeGestoppt=true}}]})
-    window.testRaum.ereignisse.RecordingStatusChanged(true)
+    navigator.mediaDevices.enumerateDevices=async()=>window.probeStopped?devices:[]
+    navigator.mediaDevices.getUserMedia=async()=>({getTracks:()=>[{stop(){window.probeStopped=true}}]})
+    window.testRoom.events.RecordingStatusChanged(true)
   })
   await call.waitForSelector('#aufnahme')
-  await call.evaluate(()=>window.testRaum.ereignisse.RecordingStatusChanged(false))
+  await call.evaluate(()=>window.testRoom.events.RecordingStatusChanged(false))
   await call.click('#einstellungen')
   await call.waitForSelector('#tonzugriff')
-  assert.ok(await call.evaluate(()=>!window.probeGestoppt))
+  assert.ok(await call.evaluate(()=>!window.probeStopped))
   await call.click('#tonzugriff')
   await call.selectOption('#audioinput','b')
-  await call.waitForFunction(()=>window.testRaum.audioinput==='b')
+  await call.waitForFunction(()=>window.testRoom.audioinput==='b')
   assert.equal(await call.getAttribute('#mikrofon','aria-pressed'),'false')
   await call.click('#chat')
   assert.equal(await call.inputValue('#nachricht'),'Antwort\nvon Kim')
-  await call.evaluate(()=>window.testRaum.getrennt=false)
+  await call.evaluate(()=>window.testRoom.disconnected=false)
   await call.click('#senden')
-  assert.deepEqual(await call.evaluate(()=>window.testRaum.nachricht),{topic:'lk.chat',text:'Antwort\nvon Kim'})
+  assert.deepEqual(await call.evaluate(()=>window.testRoom.message),{topic:'lk.chat',text:'Antwort\nvon Kim'})
   assert.equal(await call.inputValue('#nachricht'),'')
-  await call.evaluate(()=>window.testRaum.empfang(['https://example.org/'],{identity:'mitglied-2'}))
+  await call.evaluate(()=>window.testRoom.receive(['https://example.org/'],{identity:'mitglied-2'}))
   assert.equal(await call.getAttribute('#verlauf a','rel'),'noopener noreferrer')
   await call.press('#nachricht','Escape')
   await call.evaluate(()=>{
-    const r=window.testRaum
-    r.ereignisse.TrackUnsubscribed(r.anteil)
-    for (let i=3;i<15;i++) r.ereignisse.ParticipantConnected({identity:String(i),name:'Gast '+i})
+    const r=window.testRoom
+    r.events.TrackUnsubscribed(r.share)
+    for (let i=3;i<15;i++) r.events.ParticipantConnected({identity:String(i),name:'Gast '+i})
   })
   assert.equal(await call.locator('.freigabe').count(),0)
   assert.ok(await call.isHidden('#seiten'))
@@ -251,7 +251,7 @@ try {
   await call.click('#verlassen')
   assert.equal(await call.locator('.kachel').count(),0)
   assert.equal(await call.locator('#verlauf>*').count(),0)
-  assert.ok(await call.evaluate(()=>!window.testRaum.empfang))
+  assert.ok(await call.evaluate(()=>!window.testRoom.receive))
   await call.getByText('Das Gespräch ist beendet.').waitFor()
   assert.equal(await call.locator('#termin').getAttribute('href'),room.replace('/konferenz/','/termine/'))
   await call.close()

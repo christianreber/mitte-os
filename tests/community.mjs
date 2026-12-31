@@ -1269,16 +1269,16 @@ try {
   const copy=preview.getByRole('button',{name:'https://mitte.de/mcp kopieren'})
   // Leave the real clipboard untouched in the browser test.
   await b.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{
-    writeText:async value=>{ window.kopierteAdresse=value }
+    writeText:async value=>{ window.copiedAddress=value }
   }}))
   await copy.click()
-  assert.equal(await b.evaluate(()=>window.kopierteAdresse),'https://mitte.de/mcp')
+  assert.equal(await b.evaluate(()=>window.copiedAddress),'https://mitte.de/mcp')
   await b.evaluate(()=>{ navigator.clipboard.writeText=async()=>{ throw new Error('Zugriff verweigert') } })
   await copy.press('Enter')
   assert.equal(await b.evaluate(()=>window.getSelection().toString()),'https://mitte.de/mcp')
   await b.evaluate(()=>{
     delete navigator.clipboard
-    delete window.kopierteAdresse
+    delete window.copiedAddress
     window.getSelection().removeAllRanges()
   })
   if (process.env.MITTE_VORSCHAU) await film.screenshot({path:process.env.MITTE_VORSCHAU+'/beitraege.png'})

@@ -40,18 +40,18 @@ async function check() {
     view.on('pageerror', e => { throw e })
     await view.waitForSelector('main', {state: 'attached', timeout: 15000})
     await program.evaluate(({app, Notification, BrowserWindow}) => {
-      globalThis.hinweise = []
-      Notification.prototype.show = function () { globalThis.hinweise.push(this) }
+      globalThis.notices = []
+      Notification.prototype.show = function () { globalThis.notices.push(this) }
       const target = process.platform === 'win32' ? BrowserWindow.getAllWindows()[0] : app.dock
       const set = target.setIcon.bind(target)
       target.setIcon = file => {
-        globalThis.symbolDatei = file.split(/[\\/]/).at(-1)
+        globalThis.iconFile = file.split(/[\\/]/).at(-1)
         set(file)
       }
       if (process.platform === 'win32') {
         const mark = target.setOverlayIcon.bind(target)
         target.setOverlayIcon = (image, text) => {
-          globalThis.anzahl = image && !image.isEmpty() ? text : ''
+          globalThis.count = image && !image.isEmpty() ? text : ''
           mark(image, text)
         }
       }
@@ -90,7 +90,7 @@ async function check() {
     }
   }, route)
   const iconImage = number => until(() => program.evaluate((_e, name) =>
-    globalThis.symbolDatei === name, number + (windows ? '.ico' : '.png')), 'Vorschau des Symbols')
+    globalThis.iconFile === name, number + (windows ? '.ico' : '.png')), 'Vorschau des Symbols')
   const image = async (name, page = view) => {
     if (!process.env.MITTE_BILDER) return
     await page.screenshot({path: join(process.env.MITTE_BILDER, name + '.png'), scale: 'css'})
@@ -128,7 +128,7 @@ async function check() {
     await content('document.querySelector("[name=mail]").value="mila@example.org"; document.querySelector("[name=passwort]").value="Testwert-lokal-2026"; document.querySelector("[name=mail]").form.requestSubmit()')
     if (database) {
       await webPage('!!document.querySelector("[name=code]")')
-      await content('const feld = document.querySelector("[name=code]"); feld.value="123456"; feld.form.requestSubmit()')
+      await content('const field = document.querySelector("[name=code]"); field.value="123456"; field.form.requestSubmit()')
     }
     await webPage('!!document.querySelector("#navigation .zahl.nachrichten")')
   }
@@ -363,10 +363,10 @@ async function check() {
     }
     if (windows && !beforehand) {
       await program.evaluate(({Menu}) => {
-        globalThis.menueGeprueft = false
+        globalThis.menuChecked = false
         const menu = Menu.getApplicationMenu()
         menu.once('menu-will-show', () => {
-          menu.once('menu-will-close', () => { globalThis.menueGeprueft = true })
+          menu.once('menu-will-close', () => { globalThis.menuChecked = true })
           setTimeout(() => menu.closePopup(), 100)
         })
       })
@@ -376,7 +376,7 @@ async function check() {
         web.sendInputEvent({type: 'keyDown', keyCode: 'Alt', modifiers: ['alt', 'left']})
         web.sendInputEvent({type: 'keyUp', keyCode: 'Alt', modifiers: ['left']})
       })
-      await until(() => program.evaluate(() => globalThis.menueGeprueft), 'Windows-Menü mit Alt')
+      await until(() => program.evaluate(() => globalThis.menuChecked), 'Windows-Menü mit Alt')
       for (let i = 0; i < 8; i++) {
         await program.evaluate(({Menu}) => Menu.getApplicationMenu().items[0].submenu.items.find(e => e.label.startsWith('App-Symbol')).click())
         await view.waitForSelector('form')
@@ -495,11 +495,11 @@ async function check() {
         await webPage('Math.abs(innerWidth - ' + contentWidth + ') <= ' + (windows ? 1 : 0))
         await webPage('getComputedStyle(document.querySelector("#mac-verlauf")).position === "fixed"')
         const distance = await content(`(() => {
-          const pfeile = document.querySelector('#mac-verlauf').getBoundingClientRect()
-          const schalter = [...document.querySelectorAll('.marke button, header button')]
+          const arrows = document.querySelector('#mac-verlauf').getBoundingClientRect()
+          const buttons = [...document.querySelectorAll('.marke button, header button')]
             .map(e => e.getBoundingClientRect()).filter(r => r.width)
           const windows = !!document.querySelector('#mitte-menue')
-          return pfeile.left >= (windows ? 8 : 80) && schalter.every(r => r.left >= pfeile.right &&
+          return arrows.left >= (windows ? 8 : 80) && buttons.every(r => r.left >= arrows.right &&
             (!windows || r.right <= innerWidth - 138))
         })()`)
         assert.ok(distance, 'Freie Fenstersteuerung bei ' + width + ' Pixeln')
@@ -513,9 +513,9 @@ async function check() {
     if (old) await view.locator('#vor').click()
     else await webWindow().locator('#mac-verlauf [aria-label="Vorwärts"]').click({timeout: 5000})
     await webPage('location.pathname === "/os/aufgaben" && !!document.querySelector("#navigation .zahl.nachrichten")')
-    await content('const feld = document.querySelector("#navigation .zahl.nachrichten"); feld.hidden=false; feld.textContent="3"')
+    await content('const field = document.querySelector("#navigation .zahl.nachrichten"); field.hidden=false; field.textContent="3"')
     await until(() => program.evaluate(({app}) => process.platform === 'win32'
-      ? globalThis.anzahl === '3 ungelesene Nachrichten' : app.dock.getBadge() === '3'), 'Nachrichtenzähler')
+      ? globalThis.count === '3 ungelesene Nachrichten' : app.dock.getBadge() === '3'), 'Nachrichtenzähler')
     console.log('Sitzung nach Neustart, Direktlink, Verlauf und Nachrichtenzähler geprüft.')
     await program.evaluate(({app, session}) => {
       session.fromPartition('persist:mitte-os').webRequest.onBeforeRequest((request, reply) => {
@@ -534,8 +534,8 @@ async function check() {
     console.log('Wiederherstellung nach Netzverlust geprüft.')
     if (pool && current) {
       // The inbox stays at one. Another message was read in parallel.
-      const reports = () => program.evaluate(() => globalThis.hinweise.map(h => h.body))
-      const marker = () => program.evaluate(({app}) => process.platform === 'win32' ? globalThis.anzahl : app.dock.getBadge())
+      const reports = () => program.evaluate(() => globalThis.notices.map(h => h.body))
+      const marker = () => program.evaluate(({app}) => process.platform === 'win32' ? globalThis.count : app.dock.getBadge())
       const one = windows ? 'Eine ungelesene Nachricht' : '1'
       await until(async () => await marker() === one, 'Lesestand beim erneuten Öffnen')
       assert.deepEqual(await reports(), [])
@@ -544,7 +544,7 @@ async function check() {
       await inbox()
       await until(async () => (await reports()).length === 1, 'Mitteilung im aktiven Fenster')
       assert.deepEqual(await reports(), ['Eine neue Nachricht'])
-      await program.evaluate(() => { globalThis.hinweise[0].emit('click') })
+      await program.evaluate(() => { globalThis.notices[0].emit('click') })
       await webPage('location.pathname === "/os/nachrichten/mitglied-Leo" && !!document.querySelector("#nachrichtenverlauf")')
       await until(async () => !await marker(), 'gelesenem Gespräch')
       await webPage('!typing && !isOpen')
@@ -558,7 +558,7 @@ async function check() {
       await member('Lara')
       const group = await inbox(true)
       await until(async () => (await reports()).length === 2, 'Gruppenmitteilung')
-      await program.evaluate(() => { globalThis.hinweise[1].emit('click') })
+      await program.evaluate(() => { globalThis.notices[1].emit('click') })
       await webPage('location.pathname === "/os/nachrichten/gruppe-' + group + '" && !!document.querySelector("#nachrichtenverlauf")')
       await webPage('!pending && !!personal().gruppen')
       const toggle = () => program.evaluate(({Menu}) => {
@@ -602,7 +602,7 @@ async function check() {
         assert.equal((await reports())[2], 'Du wurdest erwähnt')
         const draft = webWindow().locator('#direktnachricht textarea')
         await draft.fill('Ungesendeter Entwurf')
-        await program.evaluate(() => { globalThis.hinweise[2].emit('click') })
+        await program.evaluate(() => { globalThis.notices[2].emit('click') })
         await webPage('location.pathname === "/os/frage/' + questionId + '" && location.search === "?kommentar=1"')
         await content('history.back()')
         await webPage('location.pathname === "/os/nachrichten/gruppe-' + group + '"')
@@ -619,16 +619,16 @@ async function check() {
     }
     if (current) {
       await view.evaluate(() => {
-        window.fehler = false
+        window.errors = false
         const page = document.querySelector('#fehler')
-        new MutationObserver(() => { if (!page.hidden) window.fehler = true }).observe(page, {attributes: true})
+        new MutationObserver(() => { if (!page.hidden) window.errors = true }).observe(page, {attributes: true})
       })
       await program.evaluate(({webContents}) => {
         const web = webContents.getAllWebContents().find(w => w.getURL().startsWith('http://127.0.0.1:'))
-        globalThis.wechsel = []
-        web.on('did-navigate', (_e, url, status) => globalThis.wechsel.push([new URL(url).pathname, status]))
+        globalThis.changes = []
+        web.on('did-navigate', (_e, url, status) => globalThis.changes.push([new URL(url).pathname, status]))
         web.on('did-fail-load', (_e, code, text, url, mainPage) => {
-          if (mainPage) globalThis.wechsel.push([url, code, text])
+          if (mainPage) globalThis.changes.push([url, code, text])
         })
       })
       const beforeSignOut = await position()
@@ -645,15 +645,15 @@ async function check() {
         await view.locator('form [type=submit]').click()
       }
       await webPage('location.pathname === "/anmelden" && !!document.querySelector("[name=mail]")')
-      const change = await program.evaluate(() => globalThis.wechsel)
+      const change = await program.evaluate(() => globalThis.changes)
       if (iconChoice) {
         assert.equal(change.shift()[0], 'blank')
         if (windows) assert.deepEqual(await position(), beforeSignOut, 'Abmelden darf das Fenster nicht verschieben')
       }
       assert.deepEqual(change, [['/anmelden', 200]])
-      assert.equal(await view.evaluate(() => window.fehler), false, 'Keine Fehlerseite beim Abmelden')
+      assert.equal(await view.evaluate(() => window.errors), false, 'Keine Fehlerseite beim Abmelden')
       assert.equal(await program.evaluate(({app}) => process.platform === 'win32'
-        ? globalThis.anzahl : app.dock.getBadge()), '')
+        ? globalThis.count : app.dock.getBadge()), '')
       if (withSearch) {
         await searchClick('Auf Seite suchen')
         const searchField = program.windows().find(f => f.url().endsWith(searchPage))
@@ -700,8 +700,8 @@ async function check() {
       console.log('Abmelden und geleerter Verlauf geprüft.')
     }
     await program.evaluate(({autoUpdater}) => {
-      globalThis.neustarts = 0
-      autoUpdater.quitAndInstall = () => { globalThis.neustarts++ }
+      globalThis.restarts = 0
+      autoUpdater.quitAndInstall = () => { globalThis.restarts++ }
       autoUpdater.emit('update-available')
     })
     assert.equal(await view.locator('#neustart').isHidden(), true)
@@ -716,7 +716,7 @@ async function check() {
     await content('window.onbeforeunload = e => { e.preventDefault(); e.returnValue = true }; void 0')
     await button.locator('#neustart').click()
     await button.getByText(/Änderungen gespeichert/).waitFor({timeout: 5000})
-    assert.equal(await program.evaluate(() => globalThis.neustarts), 0)
+    assert.equal(await program.evaluate(() => globalThis.restarts), 0)
     await content('window.onbeforeunload = null')
     try {
       await button.locator('#neustart').click()
@@ -726,7 +726,7 @@ async function check() {
       if (button === view || !button.isClosed() || view.isClosed() ||
           !error.message.includes('Target page, context or browser has been closed')) throw error
     }
-    await until(() => program.evaluate(() => globalThis.neustarts === 1), 'direktem Neustart')
+    await until(() => program.evaluate(() => globalThis.restarts === 1), 'direktem Neustart')
     console.log('Update-Schaltfläche und Schutz vor ungespeicherten Änderungen geprüft.')
   } finally {
     background?.kill()

@@ -162,7 +162,7 @@ Die [Betriebsanleitung](docs/staging.md) beschreibt Einrichtung, Mailversand und
 
 Die [lokale Prüfung der App-Links](docs/approval.md#weblinks-für-die-desktop-apps) simuliert die Übergabe durch das Betriebssystem. Die Testversion verändert die Zuordnung für mitte.de nicht.
 
-Für die Roadmap mit erfundenen Aufgaben und Releases nutze `MITTE_WEBSITE="$PWD/quellen/mitte.de/website" node tests/roadmap-preview.mjs`. Melde dich auf der [lokalen Roadmap](http://127.0.0.1:4314/os/aufgaben/roadmap) als Verwaltung mit `kim@example.org` oder als Mitglied mit `max@example.org` an. Beide verwenden das lokale Testpasswort `Mitte-Roadmap-2026!`. Die Daten bleiben im Arbeitsspeicher.
+Für die Roadmap mit erfundenen Aufgaben und Releases nutze `MITTE_WEBSITE="$PWD/sources/mitte.de/website" node tests/roadmap-preview.mjs`. Melde dich auf der [lokalen Roadmap](http://127.0.0.1:4314/os/aufgaben/roadmap) als Verwaltung mit `kim@example.org` oder als Mitglied mit `max@example.org` an. Beide verwenden das lokale Testpasswort `Mitte-Roadmap-2026!`. Die Daten bleiben im Arbeitsspeicher.
 
 1. Öffne den Projektordner in einem Terminal mit Node.js ab Version 24 und installiere die Pakete mit `npm ci`.
 2. Starte die Webversion mit `npm start`.

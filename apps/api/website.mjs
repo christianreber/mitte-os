@@ -13,7 +13,7 @@ const formats={
 }
 const ui=fileURLToPath(new URL('../web/',import.meta.url))
 export const siblingSite=fileURLToPath(new URL('../../../mitte/website/',import.meta.url))
-export const stagingSite=fileURLToPath(new URL('../../quellen/mitte.de/website/',import.meta.url))
+export const stagingSite=fileURLToPath(new URL('../../sources/mitte.de/website/',import.meta.url))
 const text=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const marker='<a class="marke" href="/" aria-label="Mitte, Startseite"><img src="/os/media/logo.webp" alt="">Mitte</a>'
 const style='<link rel="stylesheet" href="/konto.css"><script defer src="/konto.js"></script>'
@@ -98,7 +98,7 @@ export async function loadFile(address,website) {
   let content=await readFile(target)
   if (!internal && file==='updates/index.html' && website===stagingSite) {
     // The pinned website repository contains the same template as production.
-    const {versionenHtml: versionsHtml}=await import('../../quellen/mitte.de/website/updates/ausgabe.mjs')
+    const {versionenHtml: versionsHtml}=await import('../../sources/mitte.de/website/updates/ausgabe.mjs')
     const list=versionsHtml(publicUpdates())
     content=Buffer.from(content.toString().replace(/<div id="versionen">[\s\S]*?<\/main>/,
       ()=>'<div id="versionen">'+list+'</div>\n  </main>'))

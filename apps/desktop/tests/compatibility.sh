@@ -23,7 +23,7 @@ if [[ "$(node -p 'process.platform')" == win32 ]]; then
   # Check Windows file paths, access lists, and closing SQLite on both processors.
   (
     cd ../..
-    export MITTE_WEBSITE="$(cygpath -w "$PWD/quellen/mitte.de/website")"
+    export MITTE_WEBSITE="$(cygpath -w "$PWD/sources/mitte.de/website")"
     node --test tests/storage.test.mjs tests/mcp.test.mjs tests/mcp.staging.mjs tests/mcp-access.staging.mjs
   )
   npm run symbole:windows

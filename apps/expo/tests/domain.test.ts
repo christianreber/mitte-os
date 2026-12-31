@@ -14,8 +14,8 @@ import type { DeltaSnapshot, Message, Snapshot } from '../src/domain/types.ts'
 
 const kim = { name: 'Kim Beispiel' }
 const start = new Date(2026, 5, 10, 12).getTime()
-const message = (id: string, von: string, an: string | string[], zeit = start, gelesen: string[] = []): Message =>
-  ({ id, von, an, zeit, inhalt: id, gelesen })
+const message = (id: string, from: string, to: string | string[], time = start, read: string[] = []): Message =>
+  ({ id, von: from, an: to, zeit: time, inhalt: id, gelesen: read })
 
 test('A group is the same conversation for everyone, whoever wrote first', () => {
   const messages = [
@@ -141,11 +141,11 @@ test('Links open this app, the existing web app or another website', () => {
 })
 
 test('Notices disappear when they were confirmed or read before', () => {
-  const hinweise = [
+  const notices = [
     { id: 1, art: 'antwort', ziel: 'frage/a?kommentar=2' }, { id: 2, art: 'erwaehnung', ziel: 'frage/a?kommentar=2' },
     { id: 3, art: 'zuweisung', ziel: 'aufgabe/b' }, { id: 4, art: 'unbekannt', ziel: 'x' }
   ]
-  const ids = (personal: object) => openNotices({ hinweise, persoenlich: personal }).map(notice => notice.id)
+  const ids = (personal: object) => openNotices({ hinweise: notices, persoenlich: personal }).map(notice => notice.id)
   assert.deepEqual(ids({}), ['1', '2', '3'])
   assert.deepEqual(ids({ post: ['3'], gelesen: { a: 2 } }), ['2'])
   assert.deepEqual(ids({ gelesen: { a: 2 }, frueherGelesen: {} }), ['1', '2', '3'])

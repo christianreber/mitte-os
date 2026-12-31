@@ -11,7 +11,7 @@ import {onSignIn,revision} from '../apps/staging/participation.mjs'
 import {testEnvironment} from './test-environment.mjs'
 import {approval,iosTest} from './iphone.mjs'
 
-const file=resolve(process.env.MITTE_WEBSITE||'quellen/mitte.de/website','worker.mjs')
+const file=resolve(process.env.MITTE_WEBSITE||'sources/mitte.de/website','worker.mjs')
 const {default:website}=await import(pathToFileURL(file))
 
 for (const [worker,host,prefix] of [

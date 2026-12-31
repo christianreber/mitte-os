@@ -16,19 +16,19 @@ const videoService=`
     localParticipant={identity:'ich',name:'Ich',trackPublications:new Map(),getTrackPublication:()=>null,
       publishTrack:async()=>{},setMicrophoneEnabled:async an=>{this.localParticipant.isMicrophoneEnabled=an},setCameraEnabled:async()=>{}}
     remoteParticipants=new Map()
-    ereignisse={}
+    events={}
     canPlaybackAudio=true
-    on(name,f){this.ereignisse[name]=f;return this}
+    on(name,f){this.events[name]=f;return this}
     getActiveDevice(){}
     async switchActiveDevice(){return true}
     registerTextStreamHandler(){}
     unregisterTextStreamHandler(){}
-    async connect(){window.testRaum=this}
-    async disconnect(){this.getrennt=true}
-    dazu(konto,name){
-      const p={identity:'mitglied-'+konto,name,trackPublications:new Map(),getTrackPublication:()=>null}
+    async connect(){window.testRoom=this}
+    async disconnect(){this.disconnected=true}
+    join(account,name){
+      const p={identity:'mitglied-'+account,name,trackPublications:new Map(),getTrackPublication:()=>null}
       this.remoteParticipants.set(p.identity,p)
-      this.ereignisse.ParticipantConnected(p)
+      this.events.ParticipantConnected(p)
     }
   }
   const createLocalTracks=async()=>[{mediaStreamTrack:{getSettings:()=>({}),addEventListener(){}},kind:'audio',source:'mikrofon',
@@ -87,7 +87,7 @@ try {
   await secondTab.waitForSelector(card,{state:'detached'})
   assert.doesNotMatch(await max.title(),/ruft an/)
   const maxNumber=await kim.getAttribute('main [data-aktion=anrufen]','data-wert')
-  await kimsCall.evaluate(nr=>window.testRaum.dazu(nr,'Max Beispiel'),maxNumber)
+  await kimsCall.evaluate(nr=>window.testRoom.join(nr,'Max Beispiel'),maxNumber)
   await kimsCall.getByText('Verbunden',{exact:true}).waitFor()
   assert.equal(await kimsCall.locator('.klingelt').count(),0)
 
@@ -104,7 +104,7 @@ try {
   await maxCall.getByText('Das Gespräch ist beendet.').waitFor()
   // The video service reports the closed room to Kim's side. That side asks MITTE for the
   // reason.
-  await kimsCall.evaluate(()=>window.testRaum.ereignisse.Disconnected(5))
+  await kimsCall.evaluate(()=>window.testRoom.events.Disconnected(5))
   await kimsCall.getByText('Das Gespräch ist beendet.').waitFor()
   await Promise.all([maxCall.close(),kimsCall.close()])
 

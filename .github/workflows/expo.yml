@@ -49,7 +49,7 @@ jobs:
         run: npx expo export --platform ios --platform android --output-dir "$RUNNER_TEMP/native"
       - name: Webexport mit dem Dienst und eigener Testdatenbank prüfen
         env:
-          MITTE_WEBSITE: ${{ github.workspace }}/quellen/mitte.de/website
+          MITTE_WEBSITE: ${{ github.workspace }}/sources/mitte.de/website
         run: |
           npm ci --ignore-scripts
           export PATH="$(pg_config --bindir):$PATH"

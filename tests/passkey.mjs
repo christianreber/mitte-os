@@ -28,7 +28,7 @@ async function device(viewport={width:1280,height:880},hasTouch=false) {
     const fetchData=navigator.credentials.get.bind(navigator.credentials)
     navigator.credentials.get=options=>{
       if (options.mediation!=='conditional') {
-        window.direkteAuswahl=window.event?.type
+        window.directSelection=window.event?.type
         return fetchData(options)
       }
       return new Promise((ok,error)=>{
@@ -95,14 +95,14 @@ async function setUp(p,button) {
   await p.evaluate(()=>{
     const create=navigator.credentials.create.bind(navigator.credentials)
     navigator.credentials.create=options=>{
-      window.imKlick=!!window.event && window.event.type==='click'
+      window.inClick=!!window.event && window.event.type==='click'
       return create(options)
     }
   })
   if (button) await p.keyboard.press('Enter')
   else await p.click('#passkey-neu')
   await statusMessage(p,'Passkey eingerichtet')
-  assert.equal(await p.evaluate(()=>window.imKlick),true)
+  assert.equal(await p.evaluate(()=>window.inClick),true)
 }
 async function interruption(address) {
   const attempt=await device({width:360,height:800}),a=attempt.p
@@ -179,7 +179,7 @@ try {
   assert.equal(await a.locator('#passkey-anmelden').isVisible(),true)
   assert.equal(await a.locator('#username').getAttribute('autocomplete'),'username webauthn')
   await a.waitForFunction(()=>!!window.chooseSuggestion && document.activeElement.id==='username')
-  assert.equal(await a.evaluate(()=>window.direkteAuswahl),undefined)
+  assert.equal(await a.evaluate(()=>window.directSelection),undefined)
   await photo(a,'passkey-anmelden')
 
   // Without a passkey, the sign-in page remains usable.
@@ -187,7 +187,7 @@ try {
   assert.equal(await a.evaluate(()=>document.activeElement.id),'passkey-anmelden')
   await a.keyboard.press('Enter')
   await a.locator('[role=alert]',{hasText:'kein Passkey verwendet'}).waitFor()
-  assert.equal(await a.evaluate(()=>window.direkteAuswahl),'click')
+  assert.equal(await a.evaluate(()=>window.directSelection),'click')
   assert.equal(await a.locator('#passkey-anmelden').isEnabled(),true)
 
   // A late response must not pull anyone out of the password field.

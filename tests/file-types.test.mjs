@@ -48,12 +48,12 @@ test('An old project goal and a logged reason stay visible as plain text',()=>{
 
 test('Attachments with Markdown titles and angle brackets survive draft saving',async()=>{
   const {run}=workspace()
-  const load=run(`(async (text,dateien,umgebung)=>{
-    Object.assign(globalThis,umgebung)
+  const load=run(`(async (text,files,environment)=>{
+    Object.assign(globalThis,environment)
     const form={isConnected:true,entwurfsbilder:new Set()}
-    const grund=await posts.loadDraft(text,dateien,'',form)
-    const bilder=await Promise.all(posts.imagePackage(JSON.stringify({grund})))
-    return {grund,bilder,html:posts.lesen(grund)}
+    const reason=await posts.loadDraft(text,files,'',form)
+    const images=await Promise.all(posts.imagePackage(JSON.stringify({grund:reason})))
+    return {reason,images,html:posts.lesen(reason)}
   })`)
   class FileReader {
     async readAsDataURL(file) {
@@ -64,7 +64,7 @@ test('Attachments with Markdown titles and angle brackets survive draft saving',
   const id='1234567890abcdef',file={id,format:'text/markdown',inhalt:Buffer.from('# Plan').toString('base64')}
   for (const target of ['md:'+id,'md:'+id+' "Titel"','<md:'+id+'>','<md:'+id+'> "Titel"']) {
     const text='![Plan.md]('+target+')'
-    const {grund: reason,bilder: images,html}=await load(text,[file],{FileReader,atob,Blob,TextDecoder})
+    const {reason,images,html}=await load(text,[file],{FileReader,atob,Blob,TextDecoder})
     assert.equal(images.length,1)
     assert.equal(images[0].inhalt,file.inhalt)
     assert.notEqual(images[0].id,id)

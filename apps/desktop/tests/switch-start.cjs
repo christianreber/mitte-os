@@ -66,9 +66,9 @@ if (app.getVersion() === check.zielversion) {
     const view = BrowserWindow.getAllWindows()[0]
     if (!view || view.webContents.isLoading()) return
     const clicked = await view.webContents.executeJavaScript(`(() => {
-      const knopf = document.querySelector('#neustart:not([hidden])')
-      if (!knopf) return false
-      knopf.click()
+      const button = document.querySelector('#neustart:not([hidden])')
+      if (!button) return false
+      button.click()
       return true
     })()`, true)
     if (clicked) { clearInterval(timer); note('Klick') }

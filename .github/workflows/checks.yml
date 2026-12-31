@@ -102,7 +102,7 @@ jobs:
         if: needs.scope.outputs.plan != 'uebernahme'
         env:
           npm_config_cache: ${{ runner.temp }}/npm
-          MITTE_WEBSITE: ${{ github.workspace }}/quellen/mitte.de/website
+          MITTE_WEBSITE: ${{ github.workspace }}/sources/mitte.de/website
         run: |
           npm ci --ignore-scripts
           npm test

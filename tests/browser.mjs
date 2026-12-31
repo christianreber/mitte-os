@@ -1020,9 +1020,9 @@ try {
   await b.getByText('Dein neuer Link ist bereit.',{exact:false}).waitFor()
   const link=await b.inputValue('#einladungslink input')
   assert.notEqual(link,memberLink)
-  await b.evaluate(()=>Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>{window.kopie=text}}}))
+  await b.evaluate(()=>Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>{window.copy=text}}}))
   await b.click('#kopieren')
-  assert.equal(await b.evaluate(()=>window.kopie),link)
+  assert.equal(await b.evaluate(()=>window.copy),link)
   const guest=await browser.newPage({viewport:{width:375,height:812}})
   guest.setDefaultTimeout(5000)
   await guest.goto(link,{waitUntil:'commit'})
@@ -1226,22 +1226,22 @@ try {
   // Optional system notifications in the browser (separate for messages and inbox, without duplicate notifications in two tabs).
   const simulateNotification=async (page,permission)=>{
     await page.addInitScript(value=>{
-      window.__meldungen=[]
-      window.__erlaubnis=value
-      window.__naechsteErlaubnis='granted'
+      window.__notices=[]
+      window.__permission=value
+      window.__nextPermission='granted'
       class TestNotification {
         constructor(title,options={}) {
           this.title=title
           this.body=options.body
           this.tag=options.tag
           this.closed=false
-          window.__meldungen.push(this)
+          window.__notices.push(this)
         }
         close() { this.closed=true }
-        static get permission() { return window.__erlaubnis }
+        static get permission() { return window.__permission }
         static async requestPermission() {
-          window.__erlaubnis=window.__naechsteErlaubnis
-          return window.__erlaubnis
+          window.__permission=window.__nextPermission
+          return window.__permission
         }
       }
       Object.defineProperty(window,'Notification',{value:TestNotification,configurable:true})
@@ -1272,11 +1272,11 @@ try {
   assert.deepEqual(await cache(),[])
   await simulateNotification(b,'default')
   await pathway(b,'konto/benachrichtigungen')
-  await b.evaluate(()=>{ window.__naechsteErlaubnis='denied' })
+  await b.evaluate(()=>{ window.__nextPermission='denied' })
   await b.locator('#system-posteingang').click()
   assert.equal(await b.locator('#system-posteingang').isChecked(),false)
   assert.match(await b.locator('#systemstatus').innerText(),/blockiert/)
-  await b.evaluate(()=>{ window.__erlaubnis='default'; window.__naechsteErlaubnis='granted' })
+  await b.evaluate(()=>{ window.__permission='default'; window.__nextPermission='granted' })
   // A blocked write must neither report success nor set the toggle.
   await b.evaluate(()=>{
     const write=Storage.prototype.setItem
@@ -1302,7 +1302,7 @@ try {
     await simulateNotification(tab,'granted')
     await pathway(tab,'aufgaben')
     await awaitLock(tab)
-    assert.equal(await tab.evaluate(()=>window.__meldungen.length),0)
+    assert.equal(await tab.evaluate(()=>window.__notices.length),0)
     return tab
   }
   const pause=async tab=>{
@@ -1327,14 +1327,14 @@ try {
   const readVersion=async()=>Number((await pool.query('SELECT version FROM mitte.stand')).rows[0].version)
   const byQuestion=await readVersion()
   await Promise.all([b,b2].map(tab=>sync(tab,byQuestion)))
-  const bReports=await b.evaluate(()=>window.__meldungen.map(m=>({title:m.title,body:m.body})))
-  const b2Reports=await b2.evaluate(()=>window.__meldungen.map(m=>({title:m.title,body:m.body})))
+  const bReports=await b.evaluate(()=>window.__notices.map(m=>({title:m.title,body:m.body})))
+  const b2Reports=await b2.evaluate(()=>window.__notices.map(m=>({title:m.title,body:m.body})))
   assert.equal(bReports.length+b2Reports.length,1,'Zwei Tabs erzeugen genau eine Systembenachrichtigung')
   const match=bReports[0]||b2Reports[0]
   assert.equal(match.title,'MITTE OS')
   assert.equal(match.body,'Du wurdest erwähnt')
   const reporter=bReports.length?b:b2
-  await reporter.evaluate(()=>window.__meldungen[0].onclick?.())
+  await reporter.evaluate(()=>window.__notices[0].onclick?.())
   await reporter.waitForURL(place+discussionUrl)
 
   // Direct messages stay silent as long as only the inbox is enabled.
@@ -1346,7 +1346,7 @@ try {
   const byMessage=await readVersion()
   await Promise.all([b,b2].map(tab=>sync(tab,byMessage)))
   assert.deepEqual(await b.evaluate(()=>JSON.parse(localStorage.getItem('mitte-systemhinweise-gesehen-'+profile().id)).nachrichten),[])
-  assert.equal((await b.evaluate(()=>window.__meldungen.length))+(await b2.evaluate(()=>window.__meldungen.length)),1)
+  assert.equal((await b.evaluate(()=>window.__notices.length))+(await b2.evaluate(()=>window.__notices.length)),1)
 
   // Now enable direct messages separately.
   await b2.close()
@@ -1360,7 +1360,7 @@ try {
   assert.equal((await activeReply).status(),200)
   const later=await newTab()
   await sync(b,await readVersion())
-  assert.equal(await b.evaluate(()=>window.__meldungen.filter(m=>m.body==='Eine neue Nachricht').length),1)
+  assert.equal(await b.evaluate(()=>window.__notices.filter(m=>m.body==='Eine neue Nachricht').length),1)
   await later.close()
   // A click on a notification protects displayed recovery codes and, with competing clicks, only applies the last one.
   await b.evaluate(()=>{
@@ -1449,14 +1449,14 @@ try {
   await simulateNotification(query,'default')
   await pathway(query,'konto/benachrichtigungen')
   await query.evaluate(()=>{
-    Notification.requestPermission=()=>new Promise(done=>{ window.__antworten=done })
+    Notification.requestPermission=()=>new Promise(done=>{ window.__replies=done })
   })
   await query.locator('#system-posteingang').click()
-  await query.waitForFunction(()=>!!window.__antworten)
+  await query.waitForFunction(()=>!!window.__replies)
   await Promise.all([query.waitForURL(place+'/os/'),query.evaluate(()=>{
-    window.__erlaubnis='granted'
+    window.__permission='granted'
     toHomePage()
-    window.__antworten('granted')
+    window.__replies('granted')
   })])
   await query.waitForSelector('#profilknopf')
   assert.deepEqual(await b.evaluate(()=>JSON.parse(localStorage.getItem('mitte-systemhinweise-'+profile().id))),{nachrichten:true,posteingang:false})

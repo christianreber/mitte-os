@@ -60,7 +60,7 @@ Die fünf [Motive](motifs/) verwenden die bestehende MITTE-Gestaltung. „Aussic
 Im Stammverzeichnis mit Node.js ab Version 24 beginnen. Für die automatisierten Oberflächentests wird das eingebundene Website-Repository benötigt.
 
 ```sh
-git submodule update --init quellen/mitte.de
+git submodule update --init sources/mitte.de
 npm ci --ignore-scripts
 npm ci --prefix apps/windows --ignore-scripts
 cd apps/desktop

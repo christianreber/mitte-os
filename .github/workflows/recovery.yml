@@ -21,7 +21,7 @@ jobs:
           package-manager-cache: false
       - name: Sichern und in eine leere lokale Datenbank zurückspielen
         env:
-          MITTE_WEBSITE: ${{ github.workspace }}/quellen/mitte.de/website
+          MITTE_WEBSITE: ${{ github.workspace }}/sources/mitte.de/website
         run: |
           npm ci --ignore-scripts
           export PATH="$(pg_config --bindir):$PATH"

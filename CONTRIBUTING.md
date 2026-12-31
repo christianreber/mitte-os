@@ -13,9 +13,9 @@ Reiche nur eigene oder passend lizenzierte Beiträge ein und nenne übernommene 
 Nutze einen kurzen Arbeitszweig mit einem beschreibenden Namen, etwa `diskussionen-lesestand`. Beschränke einen Pull Request auf eine nachvollziehbare Änderung. Für die Webversion brauchst du Node.js ab Version 24 und Git.
 
 ```sh
-git submodule update --init quellen/mitte.de
+git submodule update --init sources/mitte.de
 npm ci --ignore-scripts
-export MITTE_WEBSITE="$PWD/quellen/mitte.de/website"
+export MITTE_WEBSITE="$PWD/sources/mitte.de/website"
 ```
 
 Starte für die Entwicklung mit dem betroffenen Ablauf. Bei den Termindetails genügen zum Beispiel `node --test tests/events.test.mjs` für die Terminregeln und `node tests/events-browser.mjs` für die Oberfläche in Chrome. Die [lokale Vorschau](docs/local-test.md) bietet Testkonten zum Ausprobieren.

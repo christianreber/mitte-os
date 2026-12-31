@@ -15,23 +15,23 @@ async function macSignIn(program, place) {
   await program.evaluate(({BrowserWindow, session, ipcMain}, {html, skript: script, preload}) => {
     const partition = 'anmeldetest'
     const test = session.fromPartition(partition)
-    globalThis.anfragen = 0
+    globalThis.requests = 0
     test.protocol.handle('https', async r => {
       const path = new URL(r.url).pathname
       if (path === '/anmelden') return new Response(html, {headers: {'Content-Type': 'text/html'}})
       if (path === '/os/passkey.js') return new Response(script, {headers: {'Content-Type': 'text/javascript'}})
       if (path === '/api/passkeys/anmelden' && r.method === 'PUT') {
-        globalThis.anfragen++
+        globalThis.requests++
         return Response.json({rpId: 'mitte.de', userVerification: 'required'})
       }
       if (path === '/zweiter-faktor' && r.method === 'POST') {
         const fields = new URLSearchParams(await r.text())
-        globalThis.ergebnis = [fields.get('weiter'), JSON.parse(fields.get('passkey')).id]
+        globalThis.result = [fields.get('weiter'), JSON.parse(fields.get('passkey')).id]
         return new Response('Fertig')
       }
       return new Response('', {status: 404})
     })
-    ipcMain.handle('passkey', () => globalThis.anfragen === 1 ? {fehler: 'abbruch'} : {passkey: {id: 'probe'}})
+    ipcMain.handle('passkey', () => globalThis.requests === 1 ? {fehler: 'abbruch'} : {passkey: {id: 'probe'}})
     globalThis.probe = new BrowserWindow({webPreferences: {
       partition, preload, sandbox: true, contextIsolation: true, additionalArguments: ['--mitte-passkey']
     }})
@@ -42,14 +42,14 @@ async function macSignIn(program, place) {
   const button = page.locator('#passkey-anmelden')
   await button.waitFor()
   await button.evaluate(e => e.click())
-  assert.equal(await program.evaluate(() => globalThis.anfragen), 0)
+  assert.equal(await program.evaluate(() => globalThis.requests), 0)
   await button.click()
   await page.getByText('Es wurde kein Passkey verwendet.', {exact: false}).waitFor()
   assert.ok(await button.isEnabled())
   await button.press('Enter')
   await page.waitForURL('https://mitte.de/zweiter-faktor')
-  assert.equal(await program.evaluate(() => globalThis.anfragen), 2)
-  assert.deepEqual(await program.evaluate(() => globalThis.ergebnis), ['/os/aufgaben', 'probe'])
+  assert.equal(await program.evaluate(() => globalThis.requests), 2)
+  assert.deepEqual(await program.evaluate(() => globalThis.result), ['/os/aufgaben', 'probe'])
   await page.close()
   console.log('Mac-Anmeldeformular, Abbruch, erneuter Versuch und Rücksprung geprüft.')
 }
@@ -153,8 +153,8 @@ async function check() {
     if (iconChoice) {
       await page.evaluate(() => localStorage.setItem('test', 'vorhanden'))
       await program.evaluate(({app, dialog}) => {
-        app.relaunch = () => { globalThis.neustart = true }
-        app.once('will-quit', () => { if (!globalThis.neustart) app.exit(1) })
+        app.relaunch = () => { globalThis.restart = true }
+        app.once('will-quit', () => { if (!globalThis.restart) app.exit(1) })
         dialog.showErrorBox = () => app.exit(1)
       })
       const reset = confirmed => program.evaluate(async ({Menu, dialog}, yes) => {

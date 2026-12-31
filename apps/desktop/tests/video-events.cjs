@@ -35,12 +35,12 @@ async function check() {
       args: ['--user-data-dir=' + profile, '--use-fake-device-for-media-stream', '.'],
       env: {...process.env, MITTE_TEST_ORT: place}, timeout: 15000})
     await program.evaluate(({shell, desktopCapturer, nativeImage, systemPreferences, dialog}) => {
-      globalThis.extern = []
-      shell.openExternal = async target => { globalThis.extern.push(target) }
+      globalThis.external = []
+      shell.openExternal = async target => { globalThis.external.push(target) }
       globalThis.questions = []
       dialog.showMessageBox = async (_parent, options) => {
         globalThis.questions.push(options.message)
-        return {response: options.buttons.includes('Wechseln') && globalThis.wechsel ? 1 : 0}
+        return {response: options.buttons.includes('Wechseln') && globalThis.changes ? 1 : 0}
       }
       if (systemPreferences.askForMediaAccess) systemPreferences.askForMediaAccess = async () => true
       systemPreferences.getMediaAccessStatus = () => 'granted'
@@ -76,7 +76,7 @@ async function check() {
     await joining.click()
     assert.equal(await room.evaluate(() => window.test), 'bleibt')
     assert.equal(program.windows().filter(f => f.url() === target).length, 1)
-    assert.deepEqual(await program.evaluate(() => globalThis.extern), [])
+    assert.deepEqual(await program.evaluate(() => globalThis.external), [])
     const share = url => program.evaluate(({webContents}, url) => webContents.getAllWebContents()
       .find(w => w.getURL() === url).executeJavaScript(`navigator.mediaDevices.getDisplayMedia({video:true})
         .then(s => { s.getTracks().forEach(t => t.stop()); return true }, () => false)`, true), url)
@@ -130,18 +130,18 @@ async function check() {
     assert.equal(await room.evaluate(() => window.test), 'bleibt')
     // On the second attempt, only the room page fails.
     await program.evaluate(({session}, url) => {
-      globalThis.wechsel = true
+      globalThis.changes = true
       session.fromPartition('persist:mitte-os').webRequest.onBeforeRequest({urls: [url]}, (_request, reply) => reply({cancel: true}))
     }, different)
     await switchTo()
-    await until(() => program.evaluate(() => globalThis.extern.length), 'Browser nach Ladefehler')
-    assert.deepEqual(await program.evaluate(() => globalThis.extern), [different])
+    await until(() => program.evaluate(() => globalThis.external.length), 'Browser nach Ladefehler')
+    assert.deepEqual(await program.evaluate(() => globalThis.external), [different])
     assert.ok(room.isClosed())
-    await program.evaluate(() => { globalThis.extern.length = 0 })
+    await program.evaluate(() => { globalThis.external.length = 0 })
     await web.goto(target.replace('/konferenz/', '/termine/'))
     await web.getByRole('link', {name: /Im Browser öffnen/}).click()
-    await until(() => program.evaluate(() => globalThis.extern.length), 'Browser')
-    assert.deepEqual(await program.evaluate(() => globalThis.extern), [target])
+    await until(() => program.evaluate(() => globalThis.external.length), 'Browser')
+    assert.deepEqual(await program.evaluate(() => globalThis.external), [target])
     assert.equal(page(target), undefined)
     await joining.click()
     const fromEvent = await until(() => page(target), 'erneutem Öffnen aus dem Termin')
@@ -165,7 +165,7 @@ async function check() {
     const isOpen = await until(() => program.windows().find(f => f !== web && !f.isClosed() && f.url() === target), 'erneutem Öffnen')
     await isOpen.waitForSelector('#beitreten')
     await web.waitForURL(place + '/os/')
-    assert.deepEqual(await program.evaluate(() => globalThis.extern), [target])
+    assert.deepEqual(await program.evaluate(() => globalThis.external), [target])
     await web.waitForSelector('[data-aktion=konto-abmelden]', {state: 'attached'})
     await web.evaluate(() => document.querySelector('[data-aktion=konto-abmelden]').click())
     await until(() => isOpen.isClosed(), 'Abmelden')

@@ -46,9 +46,9 @@ async function check() {
       args: ['--user-data-dir=' + profile, '--use-fake-device-for-media-stream', '.'],
       env: {...process.env, MITTE_TEST_ORT: place}, timeout: 15000})
     await program.evaluate(({Notification, systemPreferences}) => {
-      globalThis.hinweise = []
+      globalThis.notices = []
       Notification.isSupported = () => true
-      Notification.prototype.show = function () { globalThis.hinweise.push(this) }
+      Notification.prototype.show = function () { globalThis.notices.push(this) }
       if (systemPreferences.askForMediaAccess) systemPreferences.askForMediaAccess = async () => true
       systemPreferences.getMediaAccessStatus = () => 'granted'
     })
@@ -75,8 +75,8 @@ async function check() {
     })
     const {id} = await asLeo('', {an: 1})
     await web.waitForSelector('.anrufkarte .primaer')
-    await until(() => program.evaluate(() => globalThis.hinweise.length === 1), 'Meldung')
-    assert.equal(await program.evaluate(() => globalThis.hinweise[0].body), 'Eingehender Anruf')
+    await until(() => program.evaluate(() => globalThis.notices.length === 1), 'Meldung')
+    assert.equal(await program.evaluate(() => globalThis.notices[0].body), 'Eingehender Anruf')
     await web.click('.anrufkarte .primaer')
     const room = await until(() => page('/os/konferenz/' + id), 'Anruffenster')
     room.setDefaultTimeout(8000)

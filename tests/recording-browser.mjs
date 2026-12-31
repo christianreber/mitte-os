@@ -45,13 +45,13 @@ try {
       class Room {
         localParticipant={identity:'mitglied-'+document.body.dataset.konto,name:'Du',getTrackPublication:()=>null}
         remoteParticipants=new Map()
-        ereignisse={}
-        on(name,f){(this.ereignisse[name]??=[]).push(f);return this}
+        events={}
+        on(name,f){(this.events[name]??=[]).push(f);return this}
         getActiveDevice(){}
         registerTextStreamHandler(){}
         unregisterTextStreamHandler(){}
-        async connect(){window.testRaum=this}
-        disconnect(){this.getrennt=true}
+        async connect(){window.testRoom=this}
+        disconnect(){this.disconnected=true}
       }
       window.LivekitClient={Room,createLocalTracks:async()=>{throw Error()},RoomEvent:new Proxy({},{get:(_,name)=>name}),
         Track:{Kind:{Audio:'audio'},Source:{ScreenShare:'teilen'}}}`}))
@@ -77,7 +77,7 @@ try {
   const room=u.ort+'/os/konferenz/'+event.id,name='aufnahme-termin-'+event.id+'-0'
   const present=(...k)=>{ if (!real) lk.anwesend(name,...k) }
   const trigger=async(...pages)=>{ if (!real) for (const p of pages) await p.evaluate(()=>
-    window.testRaum.ereignisse.DataReceived.forEach(f=>f(new Uint8Array([1]),undefined,0,'mitte.aufnahme'))) }
+    window.testRoom.events.DataReceived.forEach(f=>f(new Uint8Array([1]),undefined,0,'mitte.aufnahme'))) }
   async function join(p) {
     await p.goto(room)
     await p.waitForSelector('#einstieg')

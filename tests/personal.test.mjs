@@ -154,8 +154,8 @@ test('Mithelfen favors matching skills and hides completed tasks',()=>{
   const {run}=workspace()
   run(`
     memberAccount(profile().name).beitrag='Text und Design'
-    tasks=['Recherche','Design','Text','Sonstiges'].map((faehigkeiten,i)=>({
-      fertig:i===2,hilfe:{faehigkeiten,einstieg:i===0,zeit:i}
+    tasks=['Recherche','Design','Text','Sonstiges'].map((skills,i)=>({
+      fertig:i===2,hilfe:{faehigkeiten:skills,einstieg:i===0,zeit:i}
     }))
   `)
   assert.equal(run("joinIn().map(a=>a.hilfe.faehigkeiten).join()"),'Design,Recherche,Sonstiges')
@@ -254,7 +254,7 @@ test('Tasks, articles and projects bundle changes and keep separate jump targets
       ['projekt','projekt/abc'],['projekt','projekt/abc'],
       ['zuweisung','aufgabe/abc'],['projekt','aufgabe/abc?kommentar=2'],['erwaehnung','aufgabe/abc?kommentar=2'],
       ['artikel','wissen/abc/kommentare?kommentar=1'],['erwaehnung','wissen/abc']
-    ].map(([art,ziel],i)=>({id:String(i+1),art,ziel,zeit:i+1,betreff:'Beispiel'}))
+    ].map(([kind,target],i)=>({id:String(i+1),art:kind,ziel:target,zeit:i+1,betreff:'Beispiel'}))
     homePage()
   `)
   assert.equal((html.match(/class="postthema"/g)||[]).length,3)
@@ -295,13 +295,13 @@ test('The changelog stays findable and links to the version comparison only when
 test('Opening acknowledges all previous notices of the visible topic and leaves later notices',()=>{
   const {run,oeffnen: openEntry}=workspace()
   run(`
-    const meldungen=[]
-    savePersonal=b=>meldungen.push(b)
+    const sentReports=[]
+    savePersonal=b=>sentReports.push(b)
     document.hidden=true
   `)
   openEntry('neuigkeiten')
-  assert.equal(run('targetRead(); meldungen.length'),0)
-  assert.equal(run('document.hidden=false; targetRead(); meldungen.pop().art'),'neuigkeiten')
+  assert.equal(run('targetRead(); sentReports.length'),0)
+  assert.equal(run('document.hidden=false; targetRead(); sentReports.pop().art'),'neuigkeiten')
   run(`
     data.feedback=[{id:'hilfe',titel:'Hilfe'}]
     profile().hinweise=['1','2'].map(id=>({id,art:'antwort',ziel:'feedback/hilfe?kommentar='+id}))
@@ -309,17 +309,17 @@ test('Opening acknowledges all previous notices of the visible topic and leaves 
     document.querySelectorAll=()=>[{},{}]
   `)
   assert.deepEqual(openEntry('feedback/hilfe?kommentar=2&aus=start')[0],['Start','start'])
-  assert.equal(run('targetRead(); meldungen.pop().nummern.sort().join()'),'1,2,3')
+  assert.equal(run('targetRead(); sentReports.pop().nummern.sort().join()'),'1,2,3')
   openEntry('feedback/hilfe?kommentar=3')
-  assert.equal(run('targetRead(); meldungen.length'),0)
+  assert.equal(run('targetRead(); sentReports.length'),0)
   openEntry('feedback/hilfe')
-  assert.equal(run('document.hidden=true; targetRead(); meldungen.length'),0)
+  assert.equal(run('document.hidden=true; targetRead(); sentReports.length'),0)
   assert.equal(run(`
     profile().hinweise.push({id:'5',art:'erwaehnung',ziel:'feedback/hilfe?kommentar=2'})
     document.hidden=false
     reportVisibleMail()
     reportVisibleMail()
-    meldungen.map(m=>m.nummern.sort().join()).join('|')
+    sentReports.map(m=>m.nummern.sort().join()).join('|')
   `),'1,2,3')
-  assert.equal(run('targetRead(); meldungen.pop().nummern.sort().join()'),'1,2,3,5')
+  assert.equal(run('targetRead(); sentReports.pop().nummern.sort().join()'),'1,2,3,5')
 })

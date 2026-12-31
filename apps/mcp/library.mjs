@@ -3,7 +3,7 @@ import { Notice } from './session.mjs'
 import { plain } from './presentation.mjs'
 
 const sources='https://raw.githubusercontent.com/christianreber/mitte.de/main/bibliothek/quellen.json'
-const copy=new URL('../../quellen/mitte.de/bibliothek/quellen.json',import.meta.url)
+const copy=new URL('../../sources/mitte.de/bibliothek/quellen.json',import.meta.url)
 const statistics='https://mitte.de/statistik/aufrufe.csv'
 const suggestion='https://github.com/christianreber/mitte.de/issues/new'
 
