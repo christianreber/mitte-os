@@ -7,63 +7,74 @@ struct Seitenmenue: View {
     @State private var mehr = false
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack {
-                    PersonenBild(name: modell.ich.name, groesse: 58, foto: modell.ich["foto"].text)
-                    Spacer()
-                    Button { modell.menue = false; einstellungen = true } label: {
-                        Image(systemName: "gearshape").frame(width: 44, height: 44)
-                    }.accessibilityLabel("Einstellungen").accessibilityIdentifier("einstellungen")
-                    Button { modell.menue = false } label: {
-                        Image(systemName: "xmark").frame(width: 44, height: 44).background(.regularMaterial, in: Circle())
-                    }.accessibilityLabel("Schließen").accessibilityIdentifier("seitenmenue-schliessen")
+        VStack(spacing: 0) {
+            // Der Kopf bleibt auch bei langer Liste und großer Schrift erreichbar.
+            HStack(spacing: 12) {
+                PersonenBild(name: modell.ich.name, groesse: 58, foto: modell.ich["foto"].text)
+                Spacer(minLength: 0)
+                Button { modell.menue = false; einstellungen = true } label: {
+                    Image(systemName: "gearshape")
+                        .frame(width: 48, height: 48).contentShape(Rectangle())
+                }.accessibilityLabel("Einstellungen").accessibilityIdentifier("einstellungen")
+                Button { modell.menue = false } label: {
+                    Image(systemName: "xmark")
+                        .frame(width: 48, height: 48)
+                        .background(.regularMaterial, in: Circle())
+                        .contentShape(Rectangle())
                 }
-                Button { aufrufen(.profil) } label: {
-                    VStack(alignment: .leading, spacing: 5) {
-                        Text(modell.ich.name).font(.system(.title, design: .serif, weight: .medium))
-                        Text("Mein Profil")
-                            .font(.subheadline).foregroundStyle(.secondary)
-                    }
-                }
-                gruppe([.termine, .projekte, .mitglieder])
-                DisclosureGroup(isExpanded: $mehr) {
-                    gruppe([.online, .teams, .abstimmungen, .entscheidungen, .dokumentation, .mithelfen, .roadmap])
-                        .padding(.leading, 14)
-                } label: {
-                    HStack(spacing: 15) {
-                        Image(systemName: "ellipsis.circle").frame(width: 28)
-                        Text("Mehr")
-                    }.frame(minHeight: 44)
-                }
-                .tint(.primary)
-                Divider()
-                Button { beenden = true } label: {
-                    Label("Abmelden", systemImage: "rectangle.portrait.and.arrow.right")
-                        .foregroundStyle(Color.akzent).frame(minHeight: 44)
-                }
-                .confirmationDialog("Auf diesem iPhone abmelden?", isPresented: $beenden, titleVisibility: .visible) {
-                    Button("Abmelden", role: .destructive) {
-                        Task { await modell.abmelden() }
-                    }
-                    Button("Abbrechen", role: .cancel) {}
-                } message: { Text("Lokale Entwürfe werden entfernt.") }
-                Text("MITTE \(modell.appVersion) · Build \(modell.build)")
-                    .font(.footnote).foregroundStyle(.secondary)
+                .accessibilityLabel("Schließen")
+                .accessibilityIdentifier("seitenmenue-schliessen")
             }
             .font(.body.weight(.medium)).buttonStyle(.plain)
-            .padding(.horizontal, 24).padding(.vertical, 16)
-            .background(alignment: .top) {
-                GeometryReader { geo in
-                    Image("Morgenlicht").resizable().scaledToFill()
-                        .frame(width: geo.size.width, height: 182).clipped()
-                        .mask(LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom))
-                        .opacity(0.69).accessibilityHidden(true)
+            .padding(.horizontal, 24).padding(.top, 16)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 10) {
+                    Button { aufrufen(.profil) } label: {
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text(modell.ich.name).font(.system(.title, design: .serif, weight: .medium))
+                            Text("Mein Profil")
+                                .font(.subheadline).foregroundStyle(.secondary)
+                        }
+                    }
+                    gruppe([.termine, .projekte, .mitglieder])
+                    DisclosureGroup(isExpanded: $mehr) {
+                        gruppe([.online, .teams, .abstimmungen, .entscheidungen, .dokumentation, .mithelfen, .roadmap])
+                            .padding(.leading, 14)
+                    } label: {
+                        HStack(spacing: 15) {
+                            Image(systemName: "ellipsis.circle").frame(width: 28)
+                            Text("Mehr")
+                        }.frame(minHeight: 44)
+                    }
+                    .tint(.primary)
+                    Divider()
+                    Button { beenden = true } label: {
+                        Label("Abmelden", systemImage: "rectangle.portrait.and.arrow.right")
+                            .foregroundStyle(Color.akzent).frame(minHeight: 44)
+                    }
+                    .confirmationDialog("Auf diesem iPhone abmelden?", isPresented: $beenden, titleVisibility: .visible) {
+                        Button("Abmelden", role: .destructive) {
+                            Task { await modell.abmelden() }
+                        }
+                        Button("Abbrechen", role: .cancel) {}
+                    } message: { Text("Lokale Entwürfe werden entfernt.") }
+                    Text("MITTE \(modell.appVersion) · Build \(modell.build)")
+                        .font(.footnote).foregroundStyle(.secondary)
                 }
-                .frame(height: 182)
-                .accessibilityHidden(true)
-                .allowsHitTesting(false)
+                .font(.body.weight(.medium)).buttonStyle(.plain)
+                .padding(.horizontal, 24).padding(.vertical, 16)
             }
+        }
+        .background(alignment: .top) {
+            GeometryReader { geo in
+                Image("Morgenlicht").resizable().scaledToFill()
+                    .frame(width: geo.size.width, height: 182).clipped()
+                    .mask(LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom))
+                    .opacity(0.69).accessibilityHidden(true)
+            }
+            .frame(height: 182)
+            .accessibilityHidden(true)
+            .allowsHitTesting(false)
         }
         .accessibilityAction(.escape) { modell.menue = false }
     }

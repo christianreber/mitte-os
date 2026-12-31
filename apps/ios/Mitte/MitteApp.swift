@@ -242,13 +242,17 @@ struct Arbeitsbereich: View {
                         }
                     }
                     .offset(x: x)
-                Seitenmenue(einstellungen: $einstellungen)
-                    .padding(.top, geo.size.height > geo.size.width ? max(0, 44 - geo.safeAreaInsets.top) : 0)
-                    .frame(width: breite)
-                    .background(Color.papier.ignoresSafeArea())
-                    .offset(x: x - breite)
-                    .accessibilityHidden(!modell.menue)
-                    .allowsHitTesting(modell.menue)
+                if modell.menue || x > 0 {
+                    Seitenmenue(einstellungen: $einstellungen)
+                        .padding(.top, geo.size.height > geo.size.width ? max(0, 44 - geo.safeAreaInsets.top) : 0)
+                        .frame(width: breite)
+                        .background(Color.papier.ignoresSafeArea())
+                        .offset(x: x - breite)
+                        .accessibilityHidden(!modell.menue)
+                        .allowsHitTesting(modell.menue)
+                        .transition(.move(edge: .leading))
+                        .zIndex(1)
+                }
             }
             .animation(bewegung, value: modell.menue)
             // SwiftUI vermittelt den Zug parallel zu Listen, Tabs und Tasten.
