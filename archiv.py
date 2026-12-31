@@ -90,8 +90,8 @@ def pruefen(archiv):
         raise SystemExit("Für iPhone Duo muss das Archiv mit dem iOS 27.1 SDK oder neuer erstellt werden.")
     fordere(re.fullmatch(r"[1-9][0-9]{0,9}", info.get("CFBundleVersion", "")) and int(info["CFBundleVersion"]) >= 4)
     symbole = info.get("CFBundleIcons", {})
-    fordere(symbole.get("CFBundlePrimaryIcon") and
-            set(symbole.get("CFBundleAlternateIcons", {})) == {"GipfelMitSchrift", "Abendrot", "Lichtkante", "Gipfel"})
+    fordere(symbole.get("CFBundlePrimaryIcon", {}).get("CFBundleIconName") == "GipfelMitSchrift" and
+            set(symbole.get("CFBundleAlternateIcons", {})) == {"Aussicht", "Abendrot", "Lichtkante", "Gipfel"})
     # Nur die für 1.0.0 (3) bestätigte Angabe akzeptieren, auch nach dem Übertragen.
     if info.get("ITSAppUsesNonExemptEncryption") is not False or "ITSEncryptionExportComplianceCode" in info:
         raise SystemExit("Die Exportangabe fehlt oder weicht von der bestätigten Angabe ab.")

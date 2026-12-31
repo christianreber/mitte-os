@@ -131,12 +131,21 @@ class Archiv(unittest.TestCase):
             info = dict(CFBundleIdentifier=archiv.KENNUNG, CFBundleExecutable="Mitte", DTPlatformName="iphoneos",
                         MITTENetz="JA", MITTEDienst=archiv.HOST, UIUserInterfaceStyle="Light", CFBundleVersion="4",
                         DTSDKName="iphoneos27.2", ITSAppUsesNonExemptEncryption=False,
-                        CFBundleIcons={"CFBundlePrimaryIcon": {"CFBundleIconName": "AppIcon"},
+                        CFBundleIcons={"CFBundlePrimaryIcon": {"CFBundleIconName": "GipfelMitSchrift"},
                                        "CFBundleAlternateIcons": dict.fromkeys(
-                                           ["GipfelMitSchrift", "Abendrot", "Lichtkante", "Gipfel"], {})})
+                                           ["Aussicht", "Abendrot", "Lichtkante", "Gipfel"], {})})
             for sdk in ["iphoneos27.1", "iphoneos27.2", "iphoneos27.10.1", "iphoneos28.0"]:
                 (app / "Info.plist").write_bytes(plistlib.dumps({**info, "DTSDKName": sdk}))
                 archiv.pruefen(wurzel)
+            for falsch in [
+                {"CFBundlePrimaryIcon": {"CFBundleIconName": "Aussicht"}},
+                {"CFBundleAlternateIcons": dict.fromkeys(["Abendrot", "Lichtkante", "Gipfel"], {})},
+                {"CFBundleAlternateIcons": dict.fromkeys(["GipfelMitSchrift", "Abendrot", "Lichtkante", "Gipfel"], {})},
+            ]:
+                symbole = {**info["CFBundleIcons"], **falsch}
+                (app / "Info.plist").write_bytes(plistlib.dumps({**info, "CFBundleIcons": symbole}))
+                with self.assertRaises(SystemExit):
+                    archiv.pruefen(wurzel)
             for aenderung in [dict(MITTENetz="NEIN"), dict(CFBundleIcons={}), dict(CFBundleVersion="3"),
                               dict(DTSDKName="iphoneos26.5"), dict(DTSDKName="iphoneos27.0"), dict(DTSDKName=""),
                               dict(DTSDKName="iphonesimulator27.2"), dict(DTSDKName="iphoneos27.2beta"),
