@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { newEvent, changeEvent } from '../api/events.mjs'
 import { transaction, checkSession } from './data.mjs'
 import { planEventMail, planReplyMail, withoutMail } from './event-mail.mjs'
+import { notBot } from './bots.mjs'
 import { assertThat } from './rules.mjs'
 
 const invited="(inhalt->'kreis') @> jsonb_build_array($1::int)"
@@ -53,7 +54,7 @@ export function eventManagement(pool,live=false) {
           assertThat(!(await db.query("SELECT 1 FROM mitte.meldung WHERE bereich='termine' AND eintrag=$1 AND stand='offen' AND verdeckt",[id])).rowCount,409)
           let context
           if (command?.gaeste && old.von===profile.id) {
-            const {rows:members}=await db.query("SELECT id AS konto,name,'aktiv' AS status FROM mitte.konto WHERE aktiv AND uid IS NOT NULL")
+            const {rows:members}=await db.query("SELECT id AS konto,name,'aktiv' AS status FROM mitte.konto WHERE aktiv AND uid IS NOT NULL AND "+notBot())
             const data=old.quelle?.art==='chat'?await reference(db,old.quelle,profile.id,members):{}
             context={profil: profile,daten: data,mitglieder: members}
           }
@@ -64,7 +65,7 @@ export function eventManagement(pool,live=false) {
           return withoutMail(fresh)
         }
         await checkSession(db,profile)
-        const {rows}=await db.query("SELECT id AS konto,name,'aktiv' AS status FROM mitte.konto WHERE aktiv AND uid IS NOT NULL")
+        const {rows}=await db.query("SELECT id AS konto,name,'aktiv' AS status FROM mitte.konto WHERE aktiv AND uid IS NOT NULL AND "+notBot())
         const source=await reference(db,command?.quelle,profile.id,rows)
         const fresh=newEvent(command,profile,source,rows)
         if (live) fresh.live=true

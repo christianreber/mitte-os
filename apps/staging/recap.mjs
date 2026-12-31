@@ -1,5 +1,6 @@
 import { publicUpdates, versionPosts } from '../web/release-notes.js'
 import { recapMail } from '../api/recap-mail.mjs'
+import { notBot } from './bots.mjs'
 import { transaction } from './data.mjs'
 
 // Both recaps are enabled by default. Only missing fields inherit the default. JSON
@@ -7,7 +8,7 @@ import { transaction } from './data.mjs'
 // same selection for planning and delivery (tag or woche).
 const recipient=`SELECT k.id,k.name,k.mail,k.verwaltung,
     COALESCE(k.persoenlich#>'{mail,morgen}'='true'::jsonb,false) AS erweitert
-  FROM mitte.konto k WHERE k.aktiv AND k.uid IS NOT NULL
+  FROM mitte.konto k WHERE k.aktiv AND k.uid IS NOT NULL AND ${notBot('k.')}
     AND jsonb_typeof(COALESCE(k.persoenlich,'{}'::jsonb))='object'
     AND jsonb_typeof(COALESCE(k.persoenlich->'mail','{}'::jsonb))='object'
     AND COALESCE(k.persoenlich->'mail'->$1::text,'true'::jsonb)='true'::jsonb`
@@ -87,7 +88,7 @@ async function sections(pool,from,until,weeklyLetter,tomorrow=false) {
   }
   if (tomorrow) {
     const {rows:members}=await pool.query(`SELECT beigetreten AS zeit,name AS titel,'mitglieder/'||id AS ziel
-      FROM mitte.konto WHERE aktiv AND uid IS NOT NULL AND beigetreten >= $1 AND beigetreten < $2
+      FROM mitte.konto WHERE aktiv AND uid IS NOT NULL AND ${notBot()} AND beigetreten >= $1 AND beigetreten < $2
       ORDER BY beigetreten DESC,id DESC`,[from,until])
     record(extended,'Neue Mitglieder',members,'mitglieder')
     record(extended,'Neue Vorstellungen',introductions,'fragen/vorstellungen')
@@ -104,7 +105,7 @@ async function sections(pool,from,until,weeklyLetter,tomorrow=false) {
 async function community(pool,from,until,introductions) {
   const {rows}=await pool.query(`SELECT id,beigetreten >= $1 AND beigetreten < $2 AS neu,gesamt
     FROM (SELECT id,beigetreten,count(*) OVER ()::int AS gesamt FROM mitte.konto
-      WHERE aktiv AND uid IS NOT NULL AND (beigetreten < $2 OR beigetreten IS NULL)) k
+      WHERE aktiv AND uid IS NOT NULL AND ${notBot()} AND (beigetreten < $2 OR beigetreten IS NULL)) k
     WHERE beigetreten >= $1 OR id=ANY($3::int[]) ORDER BY beigetreten DESC,id DESC`,
     [from,until,introductions.map(v=>v.konto)])
   if (!rows.length) return

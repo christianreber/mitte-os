@@ -7,6 +7,9 @@ import { sesDelivery } from '../api/delivery.mjs'
 import { loadFile as readFile, integrate, stagingSite } from '../api/website.mjs'
 import { deletionRun } from './account-deletion.mjs'
 import { service } from './service.mjs'
+import { devinEnvironment } from '../api/devin.mjs'
+import { botRegistry, createBots } from './bots.mjs'
+import { botService } from './bot-service.mjs'
 import { mobileConfiguration } from './mobile.mjs'
 import { provider } from './supabase.mjs'
 import { guardDuty } from './virus-scan.mjs'
@@ -88,6 +91,7 @@ try {
       ON CONFLICT DO NOTHING`,[administration])
     const check=await pool.query('SELECT 1 FROM mitte.konto WHERE mail=$1 AND verwaltung AND aktiv',[administration])
     if (!check.rowCount) throw new Error('Die Verwaltung stimmt nicht mit der Datenbank überein.')
+    await createBots(pool)
     if (storage && env.MITTE_SICHERUNG_SPEICHER) finish=dayCycle(pool,storage,target(env))
     else console.warn('Datensicherung nicht eingerichtet')
   }
@@ -106,7 +110,11 @@ try {
   // The table is only needed once the accesses are configured.
   if (captures) await pool.query('SELECT bildspur,bereinigt_am FROM mitte.aufnahme LIMIT 0')
   const recording=captures && {speicher:captures.speicher,dienst:recordingService(video,captures.ziel)}
-  const server=service({ios,aufnahme: recording,pool,liveTermine: liveEvents,video,terminschluessel: eventKey,weiterleitung:env.MITTE_WEITERLEITUNG,postschluessel:testMode?undefined:env.MITTE_POST_GEHEIMNIS,anbieter:supabase,speicher: storage,versand: delivery,testbetrieb: testMode,testversand: testDelivery,anschrift:env.MITTE_ANSCHRIFT,ursprung: origin,links:'https://mitte.de',
+  // Without a key, the bot stays visible and answers with a notice. Never log the reason with its value.
+  const adapters=testMode?null:botRegistry(devinEnvironment(env))
+  for (const a of adapters?.values()??[]) if (!a.isConfigured()) console.warn(a.title+' ist nicht eingerichtet.',a.reason)
+  const bots=adapters && botService(pool,adapters)
+  const server=service({ios,bots,aufnahme: recording,pool,liveTermine: liveEvents,video,terminschluessel: eventKey,weiterleitung:env.MITTE_WEITERLEITUNG,postschluessel:testMode?undefined:env.MITTE_POST_GEHEIMNIS,anbieter:supabase,speicher: storage,versand: delivery,testbetrieb: testMode,testversand: testDelivery,anschrift:env.MITTE_ANSCHRIFT,ursprung: origin,links:'https://mitte.de',
     // The browser sees its own domain, not the address of the service behind Cloudflare.
     passkeys:{ursprung:testMode?'https://staging.mitte.de':'https://mitte.de',domain:'mitte.de'}})
   const stop=!testMode && supabase?startRecap(pool,delivery,server.postausgang):null
@@ -117,6 +125,7 @@ try {
     deletions?.()
     server.close(async()=>{
       await stop?.()
+      await bots?.stop()
       await server.postausgang.warten()
       await server.aufnahmen?.warten()
       await pool.end()

@@ -33,16 +33,17 @@ function task({id,nummer: number,titel: title,inhalt: content,person,erstelltVon
 
 const completed=s=>!!(s?.abgeschlossen || s?.ergebnis)
 const activeTask=a=>a.status==='offen' || a.status==='arbeit'
-function question({id,titel: title,grund: reason,person,zeit: time,projekt: project,verlauf: history,beitraege: posts,umfrage: poll,zustimmung: agreement,ablehnung: rejection},{profil: profile,fassungen: revisions}) {
+function question({id,titel: title,grund: reason,person,zeit: time,projekt: project,verlauf: history,beitraege: posts,umfrage: poll,zustimmung: agreement,ablehnung: rejection},{profil: profile,fassungen: revisions,daten: data}) {
   const p=profile.persoenlich
   const subscription=!p.stumm?.includes(id) && (p.abos?.includes(id) || person===profile.name || posts.some(b=>b.person===profile.name))
   const votes=({zustimmung: agreement=[],ablehnung: rejection=[]})=>({punkte:agreement.length-rejection.length,
     stimme:agreement.includes(profile.name)?1:rejection.includes(profile.name)?-1:0})
+  const bots=(profile.botsitzungen??[]).filter(s=>s.diskussion===id && s.aktiv).map(s=>data.konten.find(k=>k.konto===s.bot)?.name).filter(Boolean)
   return {id,fassung:revisions['fragen/'+id],titel: title,inhalt:reason,person,zeit: time,projekt: project,
     gemerkt:!!p.gemerkt?.includes(id),abo: subscription,gelesen:p.gelesen?.[id]??0,abgeschlossen:completed(history.at(-1)),
     ...votes({zustimmung: agreement,ablehnung: rejection}),beitraege:posts.map(({person,inhalt: content,zeit: time,antwortAuf: replyTo,geloescht: deleted,...remainder})=>
-      ({person,inhalt: content,zeit: time,antwortAuf: replyTo,geloescht: deleted,...votes(remainder),umfrage:preset(remainder.umfrage)})),
-    umfrage:preset(poll)}
+      ({person,bot:profile.botnamen?.includes(person) || undefined,inhalt: content,zeit: time,antwortAuf: replyTo,geloescht: deleted,...votes(remainder),umfrage:preset(remainder.umfrage)})),
+    umfrage:preset(poll),bots:bots.length?bots:undefined}
 }
 
 export function event({id,titel: title,von: from,kreis: circle,zeit: time,zeiten: times,dauer: duration,version,folge: sequence,ort: place,teilnahmen: participations={},antworten: replies={},abgesagt: cancelled}) {
@@ -132,7 +133,7 @@ export async function readStateValue({url,live,pool,profil: profile,versand: del
   if (route==='search') return search(parameter,data)
   if (route==='members') {
     const active=new Set(online.liste())
-    return page(parameter,data.konten,({konto: account,name,ort: place,beitrag: post,foto: photo})=>({id:account,name,ort:place??'',beitrag:post??'',
+    return page(parameter,data.konten,({konto: account,name,ort: place,beitrag: post,foto: photo,bot})=>({id:account,name,bot:!!bot || undefined,ort:place??'',beitrag:post??'',
       online:active.has(account),foto:/^[a-f0-9]{16}$/.test(photo)?photo:undefined}))
   }
   if (route==='teams') return page(parameter,data.teams,({id,name,mitglieder: members})=>({id,name,mitglieder: members}))
@@ -141,7 +142,7 @@ export async function readStateValue({url,live,pool,profil: profile,versand: del
   if (route==='messages') {
     const fresh=unread(state)
     return page(parameter,data.nachrichten.reverse(),m=>({id:m.id,fassung:revisions['nachrichten/'+m.id],
-      von:m.von,an:recipient(m),inhalt:m.inhalt,zeit:m.zeit,gelesen:!fresh.has(m.id),umfrage:preset(m.umfrage)}))
+      von:m.von,an:recipient(m),inhalt:m.inhalt,zeit:m.zeit,bot:m.bot,gelesen:!fresh.has(m.id),umfrage:preset(m.umfrage)}))
   }
 
   data.fragen.sort((a,b)=>b.zeit-a.zeit || a.id.localeCompare(b.id))

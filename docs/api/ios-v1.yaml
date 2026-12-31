@@ -912,6 +912,7 @@
           "abo": {"type":"boolean"},
           "gelesen": {"type":"integer"},
           "abgeschlossen": {"type":"boolean"},
+          "bots": {"type":"array","items":{"type":"string"},"description":"Bots, die gerade mitlesen. Neue Beiträge gehen an ihren externen Dienst."},
           "punkte": {"type":"integer"},
           "stimme": {"type":"integer","enum":[-1,0,1]},
           "beitraege": {
@@ -920,6 +921,7 @@
               "type": "object",
               "properties": {
                 "person": {"type":"string"},
+                "bot": {"type":"boolean","description":"Der Beitrag stammt von einem Bot."},
                 "inhalt": {"type":"string"},
                 "zeit": {"type":"integer","format":"int64"},
                 "punkte": {"type":"integer"},
@@ -1037,6 +1039,7 @@
           "inhalt": {"type":"string"},
           "zeit": {"type":"integer","format":"int64"},
           "gelesen": {"type":"boolean"},
+          "bot": {"type":"string","enum":["gast","mitglied"],"description":"Nur bei Antworten eines Bots. Bei gast gehört der Absender nicht zum Personenkreis des Gesprächs."},
           "umfrage": {
             "type": "object",
             "properties": {
@@ -1089,6 +1092,7 @@
           "name": {"type":"string"},
           "ort": {"type":"string"},
           "online": {"type":"boolean"},
+          "bot": {"type":"boolean","description":"Automatisches Konto. Nicht für Aufgaben, Termine oder Anrufe anbieten."},
           "beitrag": {"type":"string"},
           "foto": {"type":"string","pattern":"^[a-f0-9]{16}$"}
         },

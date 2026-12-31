@@ -7,7 +7,9 @@ const person=z.string().min(1).max(48)
 export const message=z.strictObject({
   id:z.uuid().optional(),umfrage:poll.optional(),an:z.union([person,z.array(person).min(2)]),von:person,
   zeit:z.number().int().positive().max(8640000000000000),
-  inhalt:z.string().min(1).max(100000),antwortAuf:z.uuid().optional(),anruf:z.literal('verpasst').optional(),gelesen:z.array(person).max(1)
+  inhalt:z.string().min(1).max(100000),antwortAuf:z.uuid().optional(),anruf:z.literal('verpasst').optional(),
+  // As a guest, a bot replies in a conversation without changing the people in it.
+  bot:z.enum(['gast','mitglied']).optional(),gelesen:z.array(person).max(1)
 })
 
 // Only the service creates this message. Older revisions and AI apps show the text.
@@ -16,7 +18,7 @@ export const missedCall=(id,from,to,time)=>({id,an: to,von: from,zeit: time,inha
 export const recipient=m=>Array.isArray(m.an)?m.an:[m.an]
 export const involved=(m,me)=>m.von===me || recipient(m).includes(me)
 
-const round=m=>[...new Set([m.von,...recipient(m)])].sort()
+const round=m=>[...new Set(m.bot==='gast'?recipient(m):[m.von,...recipient(m)])].sort()
 
 // A reply always refers to a message of the same conversation.
 function replyValid(m,messages) {
@@ -28,7 +30,7 @@ function replyValid(m,messages) {
 export function newMessageValid(m,me,accounts,messages=[]) {
   const to=recipient(m)
   const active=new Set(accounts.filter(k=>k.status==='aktiv').map(k=>k.name))
-  return m.von===me && !m.anruf && !m.gelesen.length && !!m.inhalt.trim() && (!!m.id || to.length===1) &&
+  return m.von===me && !m.anruf && !m.bot && !m.gelesen.length && !!m.inhalt.trim() && (!!m.id || to.length===1) &&
     new Set(to).size===to.length && to.every(n=>n!==me && active.has(n)) && replyValid(m,messages)
 }
 

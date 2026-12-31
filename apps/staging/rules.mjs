@@ -118,7 +118,8 @@ export function validate(area,value,old,data,profile) {
   if (['fragen','aufgaben','nachrichten'].includes(area)) checkPoll(e,old,profile,area)
   const me=profile.name
   const admin=profile.verwaltung
-  const known=n=>data.konten.some(k=>k.name===n)
+  // Bots take on no tasks, teams or projects. They only work in conversations.
+  const known=n=>data.konten.some(k=>k.name===n && !k.bot)
   const team=data.teams.find(t=>t.id===e.team)
   if (e.projekt) assertThat(data.projekte.some(p=>p.id===e.projekt))
   if (e.frage) assertThat(data.fragen.some(f=>f.id===e.frage))

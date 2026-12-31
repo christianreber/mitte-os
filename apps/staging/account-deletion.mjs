@@ -4,6 +4,7 @@ import Markdown from '../web/markdown-it/markdown-it.umd.min.js'
 import { resolveNames, checkSession, transaction } from './data.mjs'
 import { assertThat } from './rules.mjs'
 import { planEventMail } from './event-mail.mjs'
+import { removeAccountFromBots } from './bots.mjs'
 import { former, lock } from './access.mjs'
 
 // The account number remains for posts and ballots. Instead of the address there is a marker
@@ -142,6 +143,7 @@ export function accountDeletion(pool,provider,storage) {
       if ((await db.query("SELECT to_regclass('mitte.mobil_vorgang') AS t")).rows[0].t) {
         await db.query('DELETE FROM mitte.mobil_vorgang WHERE konto=$1',[id])
       }
+      await removeAccountFromBots(db,id)
       await db.query('DELETE FROM mitte.rueckweg WHERE konto=$1',[id])
       await db.query('DELETE FROM mitte.linkcode WHERE mail=$1',[k.mail])
       // The database also removes the history and reply channels of one's own

@@ -1,7 +1,8 @@
 import {checkSession,transaction} from './data.mjs'
 import {assertThat} from './rules.mjs'
 
-const participants="ARRAY[autor,empfang]||coalesce(weitere,'{}')"
+// A bot replying as a guest does not belong to the people in the conversation.
+const participants="(CASE WHEN zusatz->>'bot'='gast' THEN ARRAY[empfang] ELSE ARRAY[autor,empfang] END||coalesce(weitere,'{}'))"
 
 // A conversation belongs to exactly this set of people, as in read-state.js.
 export function chatData(pool) {
@@ -14,7 +15,7 @@ export function chatData(pool) {
   async function read(accounts) {
     const {rows:[state]}=await pool.query(`WITH gespraech AS (
         SELECT id,fassung FROM mitte.eintrag WHERE bereich='nachrichten'
-          AND autor=ANY($1::int[]) AND empfang=ANY($1::int[])
+          AND empfang=ANY($1::int[])
           AND ${participants} @> $1::int[] AND ${participants} <@ $1::int[]),
       gruppiert AS (
         SELECT r.nachricht,r.zeichen,json_agg(r.konto ORDER BY r.zeit,r.konto) AS konten,min(r.zeit) AS zuerst

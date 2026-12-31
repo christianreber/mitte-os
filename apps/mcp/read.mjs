@@ -41,7 +41,7 @@ export function readTools(tool,{v,quellen: sources,umfragen: polls,chatUmfragen:
     const my=data.aufgaben.filter(a=>a.person===me && !a.fertig && a.status!=='abgelehnt')
     return {ich:{name:me,verwaltung:!!profile.verwaltung,teams:data.teams.filter(t=>t.mitglieder.includes(me)).map(t=>t.name)},adresse:v.ursprung+'/os/',
       anzahl:{aufgaben_offen:data.aufgaben.filter(a=>!a.fertig && a.status!=='abgelehnt').length,projekte:data.projekte.length,diskussionen_offen:isOpen.length,artikel:data.dokumente.length,
-        mitglieder:data.konten.filter(k=>k.status==='aktiv').length,feedback_offen:data.feedback.filter(f=>!f.erledigt).length},
+        mitglieder:data.konten.filter(k=>k.status==='aktiv' && !k.bot).length,feedback_offen:data.feedback.filter(f=>!f.erledigt).length},
       meine_aufgaben:my.slice(0,15).map(a=>line(everything,v.ursprung,'aufgaben',a)),
       ungelesene_nachrichten:conversations(everything,v.ursprung).filter(g=>g.ungelesen).map(({mit: withParts,ungelesen: unread})=>({mit: withParts,ungelesen: unread})),
       diskussionen:isOpen.slice(0,10).map(f=>line(everything,v.ursprung,'diskussionen',f)),

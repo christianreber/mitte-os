@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
 import {RoomServiceClient} from 'livekit-server-sdk'
 import {onSignIn,revision as participationRevision} from '../apps/staging/participation.mjs'
+import {botReply,createBots} from '../apps/staging/bots.mjs'
 import {testEnvironment} from './test-environment.mjs'
 import {registration} from './profile.mjs'
 import {iphone,iosTest} from './iphone.mjs'
@@ -462,4 +463,46 @@ test('Polls in tasks, comments, replies and messages keep their own visibility a
   assert.equal((await lea.api('messages/'+m.id+'/read',{fassung:1},'PUT')).fassung,2)
   assert.equal((await kim.api(chat)).teilnahmen,1)
   assert.deepEqual((await noa.api('polls')).eintraege,[])
+})
+
+test('The iPhone recognizes bots, commissions them and keeps guest replies in the same group',async t=>{
+  const u=await environment(t),kim=await u.person('Kim'),lea=await u.person('Lea')
+  await createBots(u.pool)
+  const members=(await kim.api('members')).eintraege
+  assert.deepEqual(members.filter(m=>m.bot).map(m=>m.name),['mitgebaut'])
+  const bot=members.find(m=>m.bot).id
+  const noa=await u.person('Noa')
+  // No bot works in direct messages.
+  await kim.api('messages',{an:['Noa'],inhalt:'@mitgebaut los'})
+  assert.equal((await kim.roh('messages',{an:['mitgebaut'],inhalt:'Hallo'})).status,403)
+  assert.equal((await u.pool.query('SELECT 1 FROM mitte.bot_sitzung')).rowCount,0)
+  await kim.api('messages',{an:['Lea','Noa'],inhalt:'@mitgebaut los'})
+  const {rows:[s]}=await u.pool.query('SELECT bot,kreis FROM mitte.bot_sitzung')
+  assert.deepEqual(s,{bot,kreis:[kim.id,lea.id,noa.id]})
+  await botReply(u.pool,bot,s,'Eins')
+  await botReply(u.pool,bot,s,'Zwei')
+  await u.pool.query('UPDATE mitte.stand SET version=version+1')
+  const read=async()=>(await lea.api('messages')).eintraege
+  const [two,one,question]=await read()
+  assert.deepEqual([two.bot,two.von,two.an,two.gelesen,question.gelesen],['gast','mitgebaut',['Kim','Lea','Noa'],false,false])
+  await lea.api('messages/'+one.id+'/read',{fassung:one.fassung},'PUT')
+  assert.deepEqual((await read()).map(m=>m.gelesen),[false,true,true])
+  await lea.api('messages/'+two.id+'/read',{fassung:two.fassung},'PUT')
+  assert.deepEqual((await read()).map(m=>m.gelesen),[true,true,true])
+  assert.equal((await kim.roh('tasks',{titel:'Für den Bot',person:'mitgebaut'})).status,400)
+})
+
+test('The iPhone commissions bots in discussions and recognizes their posts',async t=>{
+  const u=await environment(t),kim=await u.person('Kim'),lea=await u.person('Lea')
+  await createBots(u.pool)
+  const f=await kim.api('discussions',{titel:'Kalender',inhalt:'Er beginnt am Sonntag.'})
+  assert.equal((await kim.api('discussions/'+f.id)).bots,undefined)
+  await lea.api('discussions/'+f.id+'/replies',{fassung:f.fassung,inhalt:'@mitgebaut los'})
+  const {rows:[s]}=await u.pool.query('SELECT bot,kreis,diskussion,ausloeser FROM mitte.bot_sitzung')
+  assert.deepEqual([s.kreis,s.diskussion,s.ausloeser],[null,f.id,'1'])
+  await botReply(u.pool,s.bot,s,'Eins')
+  await u.pool.query('UPDATE mitte.stand SET version=version+1')
+  const afterwards=await kim.api('discussions/'+f.id)
+  assert.deepEqual(afterwards.beitraege.map(b=>[b.person,b.bot]),[['Lea',undefined],['mitgebaut',true]])
+  assert.deepEqual(afterwards.bots,['mitgebaut'])
 })

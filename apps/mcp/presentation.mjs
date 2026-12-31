@@ -91,7 +91,7 @@ export function line(everything,origin,area,e) {
   if (area==='diskussionen') return {...header,...rating(e,me),...e.bearbeitet && {bearbeitet:true},zustand:status(e),ergebnis:resolution(e)?.ergebnis,person:e.person,projekt: project,beitraege:deletions.vorhandene(e.beitraege).length,zeit:instant(e.zeit),gemerkt:remembered(everything,e)||undefined}
   if (area==='artikel') return {...header,person:e.fassungen.at(-1).person,zeit:instant(e.fassungen.at(-1).zeit),fassungen:e.fassungen.length}
   if (area==='teams') return {id:e.id,name:e.name,mitglieder:e.mitglieder,meins:e.mitglieder.includes(me)}
-  if (area==='mitglieder') return {name:e.name,karma:karma(data.fragen,e.name),ort:e.ort||undefined,beitrag:e.beitrag||undefined,verwaltung:e.verwaltung||undefined,
+  if (area==='mitglieder') return {name:e.name,karma:karma(data.fragen,e.name),ort:e.ort||undefined,beitrag:e.beitrag||undefined,verwaltung:e.verwaltung||undefined,bot:!!e.bot||undefined,
     status:e.status==='aktiv'?undefined:e.status,teams:data.teams.filter(t=>t.mitglieder.includes(e.name)).map(t=>t.name)}
   return {...header,art:e.art,erledigt:e.erledigt,person:e.person,zeit:instant(e.zeit),kommentare:deletions.vorhandene(e.kommentare).length||undefined}
 }
@@ -104,7 +104,7 @@ export function pollReference(kind,id,e,nr=0) {
 
 // Posts always appear in full. The continuation starts at the next post. Own
 // posts carry their state so that the person can correct them.
-export function section(list,from=1,me,kind,id) {
+export function section(list,from=1,me,kind,id,bots=[]) {
   const parts=[]
   let i=from-1, space=limit
   for (;i<list.length;i++) {
@@ -115,7 +115,7 @@ export function section(list,from=1,me,kind,id) {
       parts.push({nummer:i+1,geloescht:true})
       continue
     }
-    parts.push({nummer:i+1,...pollReference(kind,id??list[i].id,list[i],id?i+1:0),person:list[i].person,zeit:instant(list[i].zeit),inhalt:list[i].inhalt,
+    parts.push({nummer:i+1,...pollReference(kind,id??list[i].id,list[i],id?i+1:0),person:list[i].person,...(list[i].bot || bots.includes(list[i].person)) && {bot:true},zeit:instant(list[i].zeit),inhalt:list[i].inhalt,
       ...list[i].antwortAuf && {antwort_auf:list[i].antwortAuf},...list[i].bearbeitet && {bearbeitet:true},
       ...list[i].zustimmung && rating(list[i],me),...list[i].zustimmung?.length && {zustimmung:list[i].zustimmung},...me && list[i].person===me && {stand:state(list[i])}})
   }
@@ -141,7 +141,7 @@ export function detailed(everything,origin,area,e,{beitraege_ab: posts_from,zeic
     }),
     aufgaben:data.aufgaben.filter(a=>a.projekt===e.id).map(a=>({code:code(a),titel:a.titel,status:a.status,release:releaseOf(data,a),person:a.person||undefined})),
     diskussionen:data.fragen.filter(f=>f.projekt===e.id).map(f=>({id:f.id,titel:f.titel,zustand:status(f)}))}
-  if (area==='diskussionen') return {...base,gemerkt:remembered(everything,e),abonniert:subscribed(everything,e),grund:textPart(e.grund,sign_from),zustimmung:e.zustimmung?.length?e.zustimmung:undefined,beitraege:section(e.beitraege,posts_from,me,kind,e.id),
+  if (area==='diskussionen') return {...base,gemerkt:remembered(everything,e),abonniert:subscribed(everything,e),grund:textPart(e.grund,sign_from),zustimmung:e.zustimmung?.length?e.zustimmung:undefined,beitraege:section(e.beitraege,posts_from,me,kind,e.id,everything.profil?.botnamen),
     verlauf:e.verlauf.map(s=>({person:s.person,zeit:instant(s.zeit),schritt:s.ergebnis?'entschieden':s.abgeschlossen?'abgeschlossen':'wieder geöffnet',ergebnis:s.ergebnis,begruendung:s.grund})),
     folgen:{projekte:data.projekte.filter(p=>p.frage===e.id).map(p=>p.titel),aufgaben:data.aufgaben.filter(a=>a.frage===e.id).map(code)}}
   if (area==='artikel') {
@@ -158,7 +158,11 @@ export function detailed(everything,origin,area,e,{beitraege_ab: posts_from,zeic
 
 export const ownMessages=({daten: data,ich: me})=>data.nachrichten.filter(n=>involved(n,me))
 // A conversation belongs to exactly this set of people, regardless of sender and order.
-export const round=(n,me)=>Array.isArray(n.an)?[n.von,...n.an].filter(name=>name!==me).sort():n.von===me?n.an:n.von
+// A bot can reply as a guest. Then only the named participants count.
+export function round(n,me) {
+  if (!Array.isArray(n.an)) return n.von===me?n.an:n.von
+  return (n.bot==='gast'?n.an:[n.von,...n.an]).filter(name=>name!==me).sort()
+}
 export const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b)
 export const unread=({daten: data,ich: me})=>data.nachrichten.filter(n=>n.an===me && n.von!==me && !n.gelesen.includes(me))
 export function conversations(everything,origin) {

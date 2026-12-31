@@ -36,6 +36,12 @@ function mentions(content,accounts,names,people) {
   return match
 }
 
+// The same rules as for notifications. Quotes and code examples do not count as a mention.
+export function mentionedAccounts(content,members) {
+  const accounts=new Map(members.map(k=>[k.name,k.konto]))
+  return mentions(content,accounts,[...accounts.keys()].sort((a,b)=>b.length-a.length),new Map(members.map(k=>[k.konto,k.name])))
+}
+
 const index = list => new Map(list.map(e=>[e.id,e]))
 const altered = (old,fresh,fields) => !old || fields.some(f=>old[f]!==fresh[f])
 

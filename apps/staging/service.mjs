@@ -32,6 +32,7 @@ import { applicationMail } from './application-mail.mjs'
 import { applicationPage } from './application-page.mjs'
 import { applications } from './applications.mjs'
 import { outbox } from './outbox.mjs'
+import { notBot } from './bots.mjs'
 import { assertThat } from './rules.mjs'
 import { page, access } from './access.mjs'
 import { accountDeletion } from './account-deletion.mjs'
@@ -81,7 +82,7 @@ export async function reportGuardReady(retrieval=fetch) {
 }
 
 export function service({pool,weiterleitung: redirect,postschluessel: mailKey,terminschluessel: eventKey,anbieter: provider,speicher: storage,versand: delivery,anschrift: postalAddress,ursprung: origin,links=origin,testbetrieb: testMode=false,testversand: testDelivery=false,video,lokaleVorschau: localPreview=false,liveTermine: liveEvents=false,aufnahme: recording,
-  ios,passkeys={ursprung: origin,domain:new URL(origin).hostname}}) {
+  ios,bots,passkeys={ursprung: origin,domain:new URL(origin).hostname}}) {
   // Only the main service sends shared notices. Events have their own outbox.
   const preview=localPreview && !testMode && /^http:\/\/127\.0\.0\.1:\d+$/.test(origin)
   const localMail=preview && testDelivery && typeof delivery?.testpost==='function'
@@ -100,8 +101,8 @@ export function service({pool,weiterleitung: redirect,postschluessel: mailKey,te
   const receiver=events && waitingArea(conference,events.raum)
   const trace=recordings({pool,zugang:conference,termine: events,live,...recording})
   const direct=calls(conference,async nr=>(await pool.query(
-    'SELECT name FROM mitte.konto WHERE id=$1 AND aktiv AND uid IS NOT NULL',[nr])).rows[0],undefined,(from,to,time)=>noteDownCall(pool,from,to,time))
-  const account=access(pool,provider,delivery,links,storage,testMode,passkeys)
+    'SELECT name FROM mitte.konto WHERE id=$1 AND aktiv AND uid IS NOT NULL AND '+notBot(),[nr])).rows[0],undefined,(from,to,time)=>noteDownCall(pool,from,to,time))
+  const account=access(pool,provider,delivery,links,storage,testMode,passkeys,bots)
   const mcpRoute=mcpAccess({pool,konto: account,testbetrieb: testMode,ursprung:passkeys.ursprung})
   const {loeschen: remove}=accountDeletion(pool,provider,storage)
   const online=presence()
@@ -111,6 +112,7 @@ export function service({pool,weiterleitung: redirect,postschluessel: mailKey,te
   const messagesChanged=(changes,account)=>void conversationData.circles(changes)
     .then(circles=>circles.forEach(circle=>chatRoom.changed(circle,account)))
     .catch(()=>console.warn('Ein offenes Gespräch konnte nicht sofort aktualisiert werden.'))
+  bots?.onReply(circle=>chatRoom.changed(circle))
   const sync=createSync()
   const postImage=postImages(pool,storage)
   const mails=applicationMail(pool,delivery,links,mailKey,account.limit)
@@ -647,6 +649,7 @@ export function service({pool,weiterleitung: redirect,postschluessel: mailKey,te
             }
             if (state && testMode) state.profil.testbetrieb=true
             if (state && trace) state.profil.aufnahmen=true
+            if (state && bots) state.profil.botsBereit=state.daten.konten.filter(k=>k.bot && bots.isReady(k.bot)).map(k=>k.konto)
             if (state && (testMode || live)) Object.assign(state.profil,{terminversand:!!sendEvent && delivery.productive(),konferenz:conference?'cloud':'fehlt'})
             return state?json(state):reply(204)
           }
@@ -660,6 +663,7 @@ export function service({pool,weiterleitung: redirect,postschluessel: mailKey,te
           removeOldSelection(pkg)
           const state=await save(pool,profile,pkg,storage,delivery)
           void send?.()
+          bots?.trigger()
           messagesChanged(pkg.aenderungen,profile.id)
           return json(state)
         }
@@ -762,6 +766,11 @@ export function service({pool,weiterleitung: redirect,postschluessel: mailKey,te
     const clock=setInterval(trace.interval,5000).unref()
     server.once('close',()=>clearInterval(clock))
   })
+  // Only the main service passes a bot service. Staging shares the database but never polls Devin itself.
+  if (bots && !testMode) {
+    server.on('listening',()=>bots.start())
+    server.once('close',()=>void bots.stop())
+  }
   const closeEntry=server.close.bind(server)
   server.close=done=>{
     direct?.stoppen()
