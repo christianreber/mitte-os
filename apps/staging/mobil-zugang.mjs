@@ -1,10 +1,9 @@
 import {createHash,randomBytes} from 'node:crypto'
 import {z} from 'zod'
 import {sitzungsdauer} from '../api/sitzung.mjs'
-import {sitzungPruefen,transaktion} from './daten.mjs'
+import {transaktion} from './daten.mjs'
 import {wirksam} from './einwilligung.mjs'
 import {pruefe} from './regeln.mjs'
-import {seite} from './zugang.mjs'
 
 const neu=()=>randomBytes(32).toString('base64url')
 const hash=wert=>createHash('sha256').update(wert).digest('base64url')
@@ -16,9 +15,7 @@ const code=z.strictObject({client_id,grant_type:z.literal('authorization_code'),
 const erneuerung=z.strictObject({client_id,grant_type:z.literal('refresh_token'),refresh_token:token})
 const anfrage=z.strictObject({client_id,response_type:z.literal('code'),redirect_uri:z.string(),
   state:z.string().regex(/^[A-Za-z0-9_-]{43,128}$/),code_challenge:token,code_challenge_method:z.literal('S256'),build:z.string()})
-const wahl=z.strictObject({formular:token,aktion:z.enum(['erlauben','abbrechen'])})
 const widerruf=z.strictObject({token})
-const text=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 
 function felder(parameter) {
   pruefe(new Set(parameter.keys()).size===parameter.size)
@@ -29,67 +26,52 @@ function schluessel() {
   return {access_token:neu(),refresh_token:neu(),expires_in:zugangsdauer,token_type:'Bearer'}
 }
 
-export function mobilZugang({pool,konto,ursprung,testbetrieb}) {
+export function mobilZugang({pool,konto,ursprung,testbetrieb,minimum}) {
   const callback='/api/v1/auth/callback'
   const redirect=ursprung+callback
+  const ruecksprung=(state,code)=>callback+'?'+new URLSearchParams({iss:ursprung,state,code})
 
   // Vor dem Login enthält der Rückweg nur ein kurzlebiges Ticket. Browser und App
   // dürfen weder die Rücksprungadresse noch die Umgebung frei bestimmen.
-  async function beginnen({url,ip,weiter,zulaessig}) {
+  async function beginnen({url,ip,weiter,zulaessig,anmeldungMerken}) {
     konto.begrenzen('mobil-start:'+ip,90)
     const f=anfrage.parse(felder(url.searchParams))
     pruefe(f.redirect_uri===redirect)
     if (!zulaessig(f.build)) return
     const nummer=neu()
+    // Das eigene Ticket ist auch bei bestehender Websitzung erforderlich.
+    // Eine laufende Web-Anmeldung nicht durch einen GET-Aufruf verdrängen.
+    pruefe(anmeldungMerken,409)
+    const anfang=randomBytes(32).toString('hex')
     await pool.query('DELETE FROM mitte.mobil_freigabe WHERE bis<=now()')
-    await pool.query(`INSERT INTO mitte.mobil_freigabe(anfrage,ursprung,nachweis,zustand,build,bis)
-      VALUES($1,$2,$3,$4,$5,now()+interval '10 minutes')`,
-    [hash(nummer),ursprung,f.code_challenge,f.state,f.build])
-    return weiter('/os/iphone/'+nummer)
+    await pool.query(`INSERT INTO mitte.mobil_freigabe(anfrage,ursprung,nachweis,zustand,build,bis,formular)
+      VALUES($1,$2,$3,$4,$5,now()+interval '10 minutes',$6)`,
+    [hash(nummer),ursprung,f.code_challenge,f.state,f.build,hash(anfang)])
+    anmeldungMerken(anfang)
+    return weiter('/anmelden?weiter='+encodeURIComponent('/os/iphone/'+nummer))
   }
 
-  async function anzeigen({pfad,keks,weiter,html,zulaessig}) {
-    const nummer=pfad.slice('/os/iphone/'.length)
-    pruefe(token.safeParse(nummer).success,404)
-    const profil=await konto.sitzung(keks)
-    if (!profil) return weiter('/anmelden?weiter='+encodeURIComponent(pfad))
-    const formular=neu()
-    const {rows:[f]}=await pool.query(`UPDATE mitte.mobil_freigabe SET sitzung=$1,formular=$2
-      WHERE anfrage=$3 AND ursprung=$4 AND bis>now() AND code IS NULL AND (sitzung IS NULL OR sitzung=$1)
-      RETURNING build`,[profil.kennung,hash(formular),hash(nummer),ursprung])
-    pruefe(f,401)
-    if (!zulaessig(f.build)) return
-    return html(seite('Mit dem iPhone verbinden',`<p>Du bist als <strong>${text(profil.name)}</strong> angemeldet.</p>
-      <p>Mit deiner Freigabe kann MITTE auf diesem iPhone Inhalte und private Nachrichten bei ${text(ursprung)} lesen und schreiben.</p>
-      ${profil.eingewilligt?'':'<p>Für den Arbeitsbereich fehlt noch deine Einwilligung zur Verarbeitung deiner politischen Meinungen. Du kannst dein iPhone schon verbinden und die Einwilligung später in MITTE OS im Browser erteilen.</p>'}
-      <p>Bestätige nur eine Anmeldung, die du selbst in der MITTE-App begonnen hast.
-      Unter „Sicherheit“ kannst du das iPhone später abmelden.</p>
-      <form method="post" action="/api/v1/auth/authorize">
-      <input type="hidden" name="formular" value="${formular}">
-      <button type="submit" class="weiter" name="aktion" value="erlauben">iPhone verbinden</button>
-      <button type="submit" name="aktion" value="abbrechen">Abbrechen</button></form>`))
+  // Ein weiter-Parameter allein ist keine Gerätefreigabe. Die Bindung gilt
+  // nur für die angemeldete Person und genau einen Rücksprung.
+  async function anmeldeziel(ziel,anfang) {
+    if (!/^[a-f0-9]{64}$/.test(anfang) || typeof ziel!=='string' || !/^\/os\/iphone\/[\w-]{43}$/.test(ziel)) return
+    const anfrage=hash(ziel.slice('/os/iphone/'.length)),formular=hash(anfang)
+    const {rows:[f]}=await pool.query(`SELECT nachweis,zustand,build FROM mitte.mobil_freigabe
+      WHERE anfrage=$1 AND formular=$2 AND ursprung=$3 AND sitzung IS NULL AND code IS NULL AND bis>clock_timestamp()`,
+    [anfrage,formular,ursprung])
+    if (f && Number(f.build)>=minimum()) return {...f,ziel,anfrage,formular,ursprung}
   }
 
-  async function bestaetigen({req,headers,lesen,keks,weiter,zulaessig}) {
-    pruefe(headers['content-type']?.split(';')[0]==='application/x-www-form-urlencoded',415)
-    const profil=await konto.sitzung(keks)
-    pruefe(profil,401)
-    const f=wahl.parse(felder(new URLSearchParams(await lesen(req,1024))))
-    const start=f.aktion==='erlauben'?neu():null
-    const a=await transaktion(pool,async db=>{
-      await sitzungPruefen(db,profil)
-      const where='WHERE formular=$1 AND sitzung=$2 AND ursprung=$3 AND bis>now() RETURNING zustand,build'
-      const werte=[hash(f.formular),profil.kennung,ursprung]
-      const r=start
-        ?await db.query(`UPDATE mitte.mobil_freigabe SET code=$4,formular=NULL,bis=now()+interval '90 seconds' ${where}`,
-          [...werte,hash(start)])
-        :await db.query('DELETE FROM mitte.mobil_freigabe '+where,werte)
-      pruefe(r.rowCount===1,403)
-      return r.rows[0]
-    })
-    if (!zulaessig(a.build)) return
-    const parameter=new URLSearchParams({iss:ursprung,state:a.zustand,...(start?{code:start}:{error:'access_denied'})})
-    return weiter(callback+'?'+parameter)
+  // Ein abgelaufenes oder vertauschtes Ticket bricht auch die neue Sitzung ab.
+  async function verbinden(db,f,sitzung) {
+    pruefe(f.ursprung===ursprung && Number(f.build)>=minimum(),403)
+    const code=neu()
+    const r=await db.query(`UPDATE mitte.mobil_freigabe SET sitzung=$1,code=$2,formular=NULL,bis=clock_timestamp()+interval '90 seconds'
+      WHERE anfrage=$3 AND formular=$4 AND ursprung=$5 AND nachweis=$6 AND zustand=$7 AND build=$8
+        AND sitzung IS NULL AND code IS NULL AND bis>clock_timestamp()`,
+    [sitzung,hash(code),f.anfrage,f.formular,ursprung,f.nachweis,f.zustand,f.build])
+    pruefe(r.rowCount===1,401)
+    return ruecksprung(f.zustand,code)
   }
 
   async function einloesen(f,build) {
@@ -190,5 +172,5 @@ export function mobilZugang({pool,konto,ursprung,testbetrieb}) {
     pruefe(r.rowCount===1,404)
   }
 
-  return {beginnen,anzeigen,bestaetigen,tauschen,widerrufen,anmelden,liste,entfernen}
+  return {beginnen,anmeldeziel,verbinden,tauschen,widerrufen,anmelden,liste,entfernen}
 }

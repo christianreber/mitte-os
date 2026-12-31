@@ -53,8 +53,8 @@ for (const [worker,host,praefix] of [
         cookies.set(name.replace(/^mitte-/,praefix),wert)
       }
       assert.equal(r.headers.get('Cache-Control'),'private, no-store')
-      if (weg.startsWith('/os/iphone/') && r.status===200) assert.equal(r.headers.get('Referrer-Policy'),'strict-origin')
-      if (felder && weg==='/api/v1/auth/authorize') rueckweg=r.headers.get('location')
+      if (weg.startsWith('/anmelden?weiter=') && r.status===200) assert.equal(r.headers.get('Referrer-Policy'),'strict-origin')
+      if (felder && weg==='/zweiter-faktor') rueckweg=r.headers.get('location')
       return r
     }
   }

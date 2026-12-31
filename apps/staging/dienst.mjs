@@ -182,9 +182,13 @@ export function dienst({pool,weiterleitung,postschluessel,terminschluessel,anbie
       }
       const wert=name=>headers.cookie?.split(/;\s*/).find(k=>k.startsWith(praefix+name+'='))?.split('=')[1]||''
       const keks=wert('sitzung'),vorstufe=wert('anmeldung')
+      if (pfad==='/anmelden' && url.searchParams.get('weiter')?.startsWith('/os/iphone/')) {
+        res.setHeader('Referrer-Policy','strict-origin')
+      }
       if (pfad.startsWith('/api/v1/') || pfad.startsWith('/os/iphone/')) {
         pruefe(mobil && anbieter,404)
-        return await mobil({req,res,url,pfad,method,headers,lesen,keks,ip,weiter,html,json,antwort})
+        const anmeldungMerken=konto.webAnmeldungLaeuft(vorstufe)?null:kennung=>res.setHeader('Set-Cookie',cookie('anmeldung',kennung,600))
+        return await mobil({req,res,url,pfad,method,headers,lesen,keks,ip,weiter,html,json,antwort,anmeldungMerken})
       }
       if (maschine || pfad.startsWith('/oauth/') || pfad.startsWith('/os/verbinden/') || pfad==='/os/verbindungen') {
         pruefe(anbieter,403)
@@ -238,9 +242,20 @@ export function dienst({pool,weiterleitung,postschluessel,terminschluessel,anbie
       }
       if (pfad==='/api/passkeys/anmelden') {
         pruefe(method==='PUT')
-        const {optionen,vorstufe}=await konto.passkeyBeginnen(ip)
+        // Automatische Passkey-Vorschläge senden kein Ziel. Nur der Knopf
+        // für dieses iPhone fordert eine dafür gebundene Abfrage an.
+        let iphone
+        if (mobil && vorstufe && headers['content-type']?.split(';')[0]==='application/json') {
+          const inhalt=await lesen(req,1024)
+          if (inhalt) {
+            let daten
+            try { daten=JSON.parse(inhalt) } catch { pruefe(false) }
+            if (daten?.iphone) iphone=await mobil.anmeldeziel(daten.iphone,vorstufe)
+          }
+        }
+        const {optionen,vorstufe:abfrage}=await konto.passkeyBeginnen(ip,iphone,vorstufe)
         // Passkey-Vorschläge dürfen einen bereits angeforderten App-Code nicht verdrängen.
-        res.setHeader('Set-Cookie',cookie('passkey',vorstufe,300))
+        res.setHeader('Set-Cookie',cookie('passkey',abfrage,300))
         return json(optionen)
       }
       if (pfad==='/api/termine/kalenderantwort') {
@@ -641,9 +656,16 @@ export function dienst({pool,weiterleitung,postschluessel,terminschluessel,anbie
       pruefe(lesenAnfrage || method==='POST')
       const mitBild=pfad==='/einladung/abschliessen' && headers['content-type']?.startsWith('multipart/form-data')
       if (mitBild && !lesenAnfrage) pruefe(wert('bestaetigung'),401)
-      const felder=lesenAnfrage?null:Object.fromEntries(mitBild?await profilFormular(req):new URLSearchParams(await lesen(req,8192)))
+      const eingabe=lesenAnfrage?null:mitBild?await profilFormular(req):new URLSearchParams(await lesen(req,8192))
+      const felder=eingabe?Object.fromEntries(eingabe):null
+      if (felder?.iphone!==undefined) {
+        pruefe(pfad==='/zweiter-faktor' && headers['content-type']?.split(';')[0]==='application/x-www-form-urlencoded')
+        pruefe(eingabe.size===Object.keys(felder).length && (felder.passkey!==undefined
+          ?eingabe.size===3 && felder.weiter!==undefined:eingabe.size===2 && felder.code!==undefined))
+      }
       if (felder && pfad==='/verwaltung') pruefe((await konto.sitzung(keks))?.verwaltung,403)
-      const ergebnis=await konto.bearbeiten({url,profil,felder,keks,vorstufe,passkeyAbfrage:wert('passkey'),nachweis:wert('bestaetigung'),ip,browser:headers['user-agent']})
+      const ergebnis=await konto.bearbeiten({url,profil,felder,keks,vorstufe,passkeyAbfrage:wert('passkey'),nachweis:wert('bestaetigung'),
+        ip,browser:headers['user-agent'],mobil})
       if (profil && pfad==='/abmelden' && method==='POST') online.entfernen(profil.id)
       if (typeof ergebnis==='string') return html(ergebnis)
       const cookies=[]
