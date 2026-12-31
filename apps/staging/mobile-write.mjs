@@ -109,7 +109,7 @@ function groupState({profil: profile,daten: data},message) {
   return {art:'gruppe',start:group.start,anzahl: count}
 }
 
-export async function change({pool,live,profil: profile,versand: delivery,speicher: storage,senden: send,konto: account,headers,pfad: path,method},route,id,part,content) {
+export async function change({pool,live,profil: profile,versand: delivery,speicher: storage,senden: send,messagesChanged,konto: account,headers,pfad: path,method},route,id,part,content) {
   const action=part??(id?'aendern':'neu')
   assertThat(Object.hasOwn(commands[route],action) && (!part || !['aendern','neu'].includes(part)),404)
   const schema=commands[route][action]
@@ -143,6 +143,7 @@ export async function change({pool,live,profil: profile,versand: delivery,speich
       const value=entry(area,reply.id,old,action,data,profile.name)
       await save(pool,profile,{aenderungen:[{bereich: area,wert: value,fassung: revision}],bilder: images},storage,delivery,beforeChange)
       void send?.()
+      messagesChanged?.([{bereich: area,wert: value}],profile.id)
     }
     return reply
   } catch (error) {

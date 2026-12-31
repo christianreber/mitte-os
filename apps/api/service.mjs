@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { localEvents, calendar, eventPreview } from './events.mjs'
 import { calls, callPath } from './calls.mjs'
+import { chat, chatPath } from './chat.mjs'
 import { conferenceAccess, conferenceHeader, roomPage, admission, waitingArea } from './conference.mjs'
 import { evaluate, localPolls, pollPlace } from './polls.mjs'
 import { appDownloads } from './app-download.mjs'
@@ -21,6 +22,7 @@ import { supplementContact } from './contact.mjs'
 import { presence } from './presence.mjs'
 import { formatMatches, mediaKind, sendMedium } from './media.mjs'
 import { createServer } from 'node:http'
+import { ZodError } from 'zod'
 import { DatabaseSync } from 'node:sqlite'
 import { accountService } from './accounts.mjs'
 import { signOutPath } from './session.mjs'
@@ -75,6 +77,7 @@ export function localService(file,website=siblingSite) {
     CREATE TABLE IF NOT EXISTS persoenlich (konto INTEGER PRIMARY KEY, wert TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS vorschau (konto INTEGER,art TEXT,ziel TEXT,zeit INTEGER);
     CREATE INDEX IF NOT EXISTS vorschau_konto ON vorschau(konto);
+    CREATE TABLE IF NOT EXISTS reaktionen (nachricht TEXT,konto INTEGER,zeichen TEXT,zeit INTEGER,PRIMARY KEY(nachricht,konto,zeichen));
   `)
   const readPrivate=db.prepare('SELECT wert FROM persoenlich WHERE konto=?')
   const isPrivate=id=>JSON.parse(readPrivate.get(id)?.wert||'{}')
@@ -209,6 +212,34 @@ export function localService(file,website=siblingSite) {
   }
 
   const online=presence()
+  const readMessages=()=>JSON.parse(state.get().inhalt)?.nachrichten??[]
+  function accountsOf(m) {
+    const numbers=new Map(accounts.mitglieder().map(k=>[k.name,k.konto]))
+    return [m.von,...recipient(m)].map(name=>numbers.get(name)).filter(Boolean).sort((a,b)=>a-b)
+  }
+  const chatRoom=chat({
+    circle(profile,id) {
+      const m=readMessages().find(m=>m.id===id)
+      if (!m || !involved(m,profile.name)) throw Object.assign(new Error('Gespräch nicht verfügbar.'),{status:404})
+      return accountsOf(m)
+    },
+    read(circle) {
+      const history=readMessages().filter(m=>m.id && accountsOf(m).join()===circle.join())
+      const reactions={}
+      for (const r of db.prepare('SELECT nachricht,zeichen,konto FROM reaktionen WHERE nachricht IN (SELECT value FROM json_each(?)) ORDER BY zeit,rowid')
+        .all(JSON.stringify(history.map(m=>m.id)))) {
+        const list=reactions[r.nachricht]??=[]
+        const existing=list.find(([emoji])=>emoji===r.zeichen)
+        if (existing) existing[1].push(r.konto)
+        else list.push([r.zeichen,[r.konto]])
+      }
+      return {verlauf:history.length+'-'+history.filter(m=>m.gelesen.length).length,reaktionen: reactions}
+    },
+    set(profile,{nachricht: message,zeichen: emoji,aktiv: active}) {
+      if (active) db.prepare('INSERT OR IGNORE INTO reaktionen VALUES (?,?,?,?)').run(message,profile.id,emoji,Date.now())
+      else db.prepare('DELETE FROM reaktionen WHERE nachricht=? AND konto=? AND zeichen=?').run(message,profile.id,emoji)
+    }
+  })
   const events=localEvents(db)
   const access=conferenceAccess()
   const receiver=waitingArea(access,events.raum)
@@ -278,6 +309,24 @@ export function localService(file,website=siblingSite) {
         if (request.method==='PUT') online.melden(profile.id)
         else if (request.method!=='GET') return send(405)
         return json(online.liste())
+      }
+      const conversation=chatPath.exec(path)
+      if (conversation) {
+        if (request.headers['x-mitte-profil']!==String(profile.id)) return send(401)
+        if (conversation[1]) {
+          if (request.method!=='PUT') return send(405)
+          if (request.headers['content-type']!=='application/json') return send(415)
+          const command=JSON.parse(await read(request,256))
+          if (!session.gueltig()) return send(401)
+          if (conversation[1]==='reaktion') return json(await chatRoom.react(profile,command))
+          await chatRoom.reportTyping(profile,command)
+          return send(204)
+        }
+        if (request.method!=='GET') return send(405)
+        const abort=new AbortController()
+        reply.once('close',()=>abort.abort())
+        const live=await chatRoom.follow(profile,url.searchParams.get('nachricht'),url.searchParams.get('kennt'),abort.signal)
+        return session.gueltig()?json(live):send(401)
       }
       const call=callPath.exec(path)
       if (call) {
@@ -419,7 +468,11 @@ export function localService(file,website=siblingSite) {
           if (bytes.length>10*1024*1024) return send(413)
           if (!await formatMatches(file.format,bytes)) return send(400)
         }
+        const before=new Map(readMessages().map(m=>[m.id,m.gelesen.length]))
         const status=write(pkg,profile)
+        if (status===200) for (const m of pkg.daten.nachrichten) {
+          if (m.id && before.get(m.id)!==m.gelesen.length) chatRoom.changed(accountsOf(m),profile.id)
+        }
         return status===200?json({version:pkg.version+1}):send(status)
       }
       if (request.method!=='GET' && !(request.method==='HEAD' && /^\/api\/bilder\/[a-f0-9]{16}$/.test(path))) return send(405)
@@ -457,6 +510,7 @@ export function localService(file,website=siblingSite) {
         if (request.headers['x-mitte-profil'] && request.headers['x-mitte-profil']!==String(profile.id)) return send(401)
         profile.konferenz=access?(access.lokal?'lokal':'cloud'):'fehlt'
         profile.persoenlich=isPrivate(profile.id)
+        profile.chat=true
         const read=url.searchParams.get('privat')
         if ((read===null || read===String(profile.persoenlich.stand||0)) &&
             url.searchParams.get('seit')===String(version.get().version)) return send(204)
@@ -489,7 +543,7 @@ export function localService(file,website=siblingSite) {
     } catch (error) {
       if (error.code==='ENOENT') return send(404)
       if ([403,404,409,429].includes(error.status)) return send(error.status)
-      if (error instanceof SyntaxError || error.status===400) return send(400)
+      if (error instanceof SyntaxError || error instanceof ZodError || error.status===400) return send(400)
       if (error instanceof RangeError) return send(413)
       send(500)
     }
@@ -497,6 +551,7 @@ export function localService(file,website=siblingSite) {
   const closeEntry=service.close.bind(service)
   service.close=done=>{
     direct?.stoppen()
+    chatRoom.stop()
     return closeEntry(done)
   }
   service.on('close',()=>db.close())
