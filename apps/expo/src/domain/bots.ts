@@ -12,7 +12,8 @@ export const isBotName = (name: string, members: Member[], profile: Pick<Profile
 
 /** A session belongs to exactly one set of people. The service sorts their accounts. */
 export function sessionsOfCircle(sessions: BotSession[] = [], accounts: number[]): BotSession[] {
-  const circle = accounts.toSorted((a, b) => a - b).join()
+  // Hermes on phones has no toSorted.
+  const circle = [...accounts].sort((a, b) => a - b).join()
   return sessions.filter(session => session.kreis?.join() === circle)
 }
 export const sessionsOfDiscussion = (sessions: BotSession[] = [], id: string) =>
