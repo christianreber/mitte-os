@@ -88,9 +88,9 @@ async function load(everything: boolean): Promise<void> {
     if (started !== generation) return
     if (response.status === 401) return signedOut()
     if (response.status === 412) {
-      const { nurKonto } = await response.json() as { nurKonto?: ConsentAccount }
-      if (!nurKonto) throw new Error('The account is not accessible.')
-      return reset({ phase: 'consent', account: nurKonto })
+      const { nurKonto: account } = await response.json() as { nurKonto?: ConsentAccount }
+      if (!account) throw new Error('The account is not accessible.')
+      return reset({ phase: 'consent', account })
     }
     if (response.status !== 204) {
       if (!response.ok) throw new Error(`Unexpected status ${response.status}`)

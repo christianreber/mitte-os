@@ -178,9 +178,9 @@ try {
   await call.waitForSelector('.freigabe.gross')
   await call.evaluate(async()=>{
     const r=window.testRoom
-    await r.empfang(['Fremd'],{identity:'mitglied-999'})
-    await r.empfang(['a'.repeat(2001)],{identity:'mitglied-2'})
-    await r.empfang(['Hallo ','<img src=x>'],{identity:'mitglied-2'})
+    await r.receive(['Fremd'],{identity:'mitglied-999'})
+    await r.receive(['a'.repeat(2001)],{identity:'mitglied-2'})
+    await r.receive(['Hallo ','<img src=x>'],{identity:'mitglied-2'})
   })
   assert.equal(await call.innerText('#ungelesen'),'1')
   await call.click('#chat')
