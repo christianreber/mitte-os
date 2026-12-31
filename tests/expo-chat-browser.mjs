@@ -21,7 +21,12 @@ const u=await testEnvironment({after:fn=>end.push(fn)},port)
 const browser=await chromium.launch({executablePath:process.env.CHROME_PATH,channel:process.env.CHROME_PATH?undefined:'chrome'})
 const password=randomUUID(),accounts={}
 if (shots) await mkdir(shots,{recursive:true})
-const shot=(page,name)=>shots && page.screenshot({path:`${shots}/web-chat-${name}.png`,animations:'disabled'})
+const shot=async(page,name)=>{
+  if (!shots) return
+  // Dialogs and icons need a moment until they are fully visible.
+  await page.waitForTimeout(250)
+  await page.screenshot({path:`${shots}/web-chat-${name}.png`,animations:'disabled'})
+}
 const step=async(name,run)=>{ await run(); console.log('✔ '+name) }
 
 async function createAccount(name) {
@@ -362,6 +367,8 @@ try {
   })
 
   await step('A conversation with a former member is closed for new messages',async()=>{
+    // Her open window is signed out and may notice that at any time.
+    lea.expectsErrors=true
     await u.pool.query('UPDATE mitte.konto SET aktiv=false WHERE id=$1',[accounts['Lea Probe']])
     await u.pool.query('UPDATE mitte.stand SET version=version+1')
     await kim.reload()

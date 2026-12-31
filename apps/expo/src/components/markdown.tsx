@@ -67,12 +67,12 @@ function Attachment({ block }: { block: Extract<Block, { type: 'attachment' }> }
   )
 }
 
-function BlockView({ block }: { block: Block }) {
+function BlockView({ block, selectable }: { block: Block; selectable: boolean }) {
   switch (block.type) {
-    case 'paragraph': return <T selectable><InlineText nodes={block.children} /></T>
-    case 'heading': return <T selectable variant="heading" role="heading" aria-level={Math.min(6, block.level + 2)}><InlineText nodes={block.children} /></T>
-    case 'code': return <ScrollView horizontal style={styles.code}><T selectable style={styles.codeText}>{block.text}</T></ScrollView>
-    case 'quote': return <View style={styles.quote}><Blocks blocks={block.children} /></View>
+    case 'paragraph': return <T selectable={selectable}><InlineText nodes={block.children} /></T>
+    case 'heading': return <T selectable={selectable} variant="heading" role="heading" aria-level={Math.min(6, block.level + 2)}><InlineText nodes={block.children} /></T>
+    case 'code': return <ScrollView horizontal style={styles.code}><T selectable={selectable} style={styles.codeText}>{block.text}</T></ScrollView>
+    case 'quote': return <View style={styles.quote}><Blocks blocks={block.children} selectable={selectable} /></View>
     case 'rule': return <View style={styles.rule} />
     case 'attachment': return <Attachment block={block} />
     case 'list': return (
@@ -80,7 +80,7 @@ function BlockView({ block }: { block: Block }) {
         {block.items.map((item, index) => (
           <View key={index} role="listitem" style={styles.item}>
             <T muted style={styles.marker}>{block.start === null ? '•' : `${block.start + index}.`}</T>
-            <View style={styles.shrink}><Blocks blocks={item} /></View>
+            <View style={styles.shrink}><Blocks blocks={item} selectable={selectable} /></View>
           </View>
         ))}
       </View>
@@ -101,10 +101,13 @@ function BlockView({ block }: { block: Block }) {
   }
 }
 
-const Blocks = ({ blocks }: { blocks: Block[] }) => blocks.map((block, index) => <BlockView key={index} block={block} />)
+type BlocksProps = { blocks: Block[]; selectable: boolean }
+const Blocks = ({ blocks, selectable }: BlocksProps) =>
+  blocks.map((block, index) => <BlockView key={index} block={block} selectable={selectable} />)
 
-export function Markdown({ content }: { content: string }) {
-  return <View style={styles.root}><Blocks blocks={parseMarkdown(content)} /></View>
+/** `selectable` has to be off where a long press opens actions, otherwise the phone shows its own menu as well. */
+export function Markdown({ content, selectable = true }: { content: string; selectable?: boolean }) {
+  return <View style={styles.root}><Blocks blocks={parseMarkdown(content)} selectable={selectable} /></View>
 }
 
 const emphasis: Record<'strong' | 'em' | 'strike', TextStyle> = {

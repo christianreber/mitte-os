@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { FlatList, Pressable, StyleSheet, View } from 'react-native'
 import { useReducedMotion } from 'react-native-reanimated'
 
@@ -27,7 +27,18 @@ export function MessageList({ rows, name, group, features, typing, account, ...h
   const { highlighted, highlight } = useHighlight()
   const newestFirst = rows.toReversed()
   const lastId = rows.at(-1)?.message.id
+  const lastOwn = !!rows.at(-1)?.own
   const fresh = countNew(rows, leftAt)
+
+  // The list keeps its place when a message arrives. After sending, the own message has to be visible.
+  const sent = useRef(lastId)
+  useEffect(() => {
+    if (sent.current === lastId) return
+    sent.current = lastId
+    if (!lastOwn) return
+    const frame = requestAnimationFrame(() => list.current?.scrollToOffset({ offset: 0, animated: !still }))
+    return () => cancelAnimationFrame(frame)
+  }, [lastId, lastOwn, still])
 
   function jump(id: string) {
     const index = newestFirst.findIndex(row => row.message.id === id)
@@ -61,17 +72,21 @@ export function MessageList({ rows, name, group, features, typing, account, ...h
         }}
         renderItem={({ item }) => {
           const open = () => { if (!item.message.anruf && !item.hidden) setSelected({ row: item, view: 'actions' }) }
+          const press = () => { longPressFeedback(); open() }
+          const original = item.quoted?.message.id
           return (
             <View>
               {item.newDay && <DaySeparator time={item.message.zeit} />}
               {item.firstUnread && <UnreadLine />}
               <Pressable
-                onLongPress={() => { longPressFeedback(); open() }} delayLongPress={280}
-                accessibilityActions={[{ name: 'longpress', label: 'Aktionen anzeigen' }]} onAccessibilityAction={open}
+                onLongPress={press} delayLongPress={280}
+                // VoiceOver reads the message as one element, so the quote inside needs its own action.
+                accessibilityActions={[{ name: 'longpress', label: 'Aktionen anzeigen' }, ...(original ? [{ name: 'original', label: 'Original anzeigen' }] : [])]}
+                onAccessibilityAction={({ nativeEvent }) => { if (nativeEvent.actionName === 'original' && original) jump(original); else open() }}
               >
                 <Bubble
                   row={item} group={group} account={account} highlighted={highlighted === item.message.id}
-                  onJump={jump} onNames={() => { longPressFeedback(); setSelected({ row: item, view: 'details' }) }} {...handlers}
+                  onJump={jump} onActions={press} onNames={() => { longPressFeedback(); setSelected({ row: item, view: 'details' }) }} {...handlers}
                 />
               </Pressable>
             </View>

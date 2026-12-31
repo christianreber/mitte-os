@@ -41,10 +41,12 @@ type Props = Pick<ChatHandlers, 'onReact' | 'onRetry' | 'onDiscard'> & {
   row: ChatMessage; group: boolean; account: number; highlighted: boolean
   onJump: (id: string) => void
   onNames: () => void
+  /** Long press on parts that react to a tap themselves. Only phones use it. */
+  onActions?: () => void
 }
 
 /** One message with its quote, reactions and delivery state. */
-export function Bubble({ row, group, account, highlighted, onJump, onNames, onReact, onRetry, onDiscard }: Props) {
+export function Bubble({ row, group, account, highlighted, onJump, onNames, onActions, onReact, onRetry, onDiscard }: Props) {
   const { message, own, hidden, first, last, delivery, reactions, quoted } = row
   const nameOf = useNames()
   const { profile: { name: me } } = useWorkspace()
@@ -71,6 +73,7 @@ export function Bubble({ row, group, account, highlighted, onJump, onNames, onRe
           {quoted && (
             <Pressable
               accessibilityRole="button" accessibilityHint="Springt zur ursprünglichen Nachricht" onPress={() => onJump(quoted.message.id)}
+              onLongPress={onActions} delayLongPress={280}
               style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [styles.quote, (pressed || hovered) && styles.quoteActive]}
             >
               <T variant="small" style={styles.quoteName}>{quoted.message.von === me ? 'Du' : quoted.message.von}</T>
@@ -79,7 +82,7 @@ export function Bubble({ row, group, account, highlighted, onJump, onNames, onRe
           )}
           {quoted === null && <View style={styles.quote}><T variant="small" muted>Nicht mehr verfügbar</T></View>}
           {hidden ? <T muted style={styles.hidden}>{hiddenText}</T>
-            : <Markdown content={long && !expanded ? shorten(message.inhalt) : message.inhalt} />}
+            : <Markdown selectable={isWeb} content={long && !expanded ? shorten(message.inhalt) : message.inhalt} />}
           {long && !hidden && (
             <Pressable accessibilityRole="button" aria-expanded={expanded} onPress={() => setExpanded(!expanded)} hitSlop={8}>
               <T variant="small" color={colors.accent}>{expanded ? 'Weniger anzeigen' : 'Mehr anzeigen'}</T>

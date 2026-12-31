@@ -234,3 +234,15 @@ test('A local AI app needs its own approval and admins, and write permission for
   await signOut(place,Kim.sitzung)
   assert.equal((await pool.query('SELECT * FROM mitte.bewerbungsentwurf')).rowCount,0)
 })
+
+test('A reply names the number of its message and no internal id',async t=>{
+  const {Kim,Kai,pool}=await launch(t)
+  await Kai.call('nachricht_senden',{an:'Kim',inhalt:'Passt Donnerstag?'})
+  await Kim.call('nachricht_senden',{an:'Kai',inhalt:'Ja, gern'})
+  // Only the app can reply to a certain message, so set the reference as its service does.
+  const {rows}=await pool.query("SELECT id FROM mitte.eintrag WHERE bereich='nachrichten' ORDER BY erstellt")
+  await pool.query('UPDATE mitte.eintrag SET antwort_auf=$2 WHERE id=$1',[rows[1].id,rows[0].id])
+  const {nachrichten:{eintraege: list}}=await Kai.call('lesen',{bereich:'gespraeche',id:'Kim'})
+  assert.deepEqual(list.map(n=>[n.inhalt,n.antwort_auf]),[['Passt Donnerstag?',undefined],['Ja, gern',1]])
+  assert.ok(!JSON.stringify(list).includes(rows[0].id))
+})

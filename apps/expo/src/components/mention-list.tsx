@@ -18,7 +18,7 @@ export function MentionList({ members, active, onPick }: Props) {
     <View nativeID="mention-list" {...listbox} aria-label="Person erwähnen" style={styles.list}>
       {members.map((member, index) => (
         <Pressable
-          key={member.account} nativeID={mentionOptionId(member.account)} role="option" aria-selected={index === active} tabIndex={-1}
+          key={member.account} nativeID={mentionOptionId(member.account)} testID={mentionOptionId(member.account)} role="option" aria-selected={index === active} tabIndex={-1}
           onPress={() => onPick(member)}
           style={({ hovered, pressed }: { hovered?: boolean; pressed: boolean }) => [styles.option, (index === active || hovered || pressed) && styles.active]}
         >

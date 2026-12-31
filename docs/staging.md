@@ -183,6 +183,17 @@ Bestehende Verbindungen behalten ihre bisherigen Rechte. Für Umfragen braucht d
 
 Die App registriert ihre Rücksprungadressen selbst. Die Oberfläche zeigt das tatsächliche Ziel. Die Freigabeanfrage liegt zehn Minuten im Arbeitsspeicher der einzelnen Instanz. Bei einem Neustart beginnt die Verbindung erneut. Vor einer Verteilung auf mehrere Instanzen diese Anfragen gemeinsam speichern. Für den einmaligen Code gelten 90 Sekunden und der Nachweis PKCE mit S256. Der Zugriff läuft nach einer Stunde ab. Bei Erneuerung ersetzt ein neuer Schlüssel den alten. Geht die Antwort verloren oder erneuern zwei Fenster gleichzeitig, liefert der alte Schlüssel eine Minute lang denselben Nachfolger. Jede spätere Verwendung entzieht die Freigabe. Der einmalige Freigabecode ist von dieser Wiederholung ausgeschlossen. Neue Freigaben gehören zum Konto und gelten ab dem ersten Austausch sowie nach jeder Erneuerung jeweils 90 Tage. Frühere Freigaben enden weiterhin mit der Browsersitzung oder spätestens nach 31 Tagen. Nur eine neue Zustimmung wechselt auf die längere Laufzeit. Passwortwechsel, Ersatz der Authenticator-App und Kontosperre beenden sie sofort. Dafür ist die [achte Datenbankerweiterung](approval.md) nötig. Die Sicherung enthält keine KI-Verbindungen. Nach einer Wiederherstellung müssen die Mitglieder ihre Apps neu verbinden.
 
+## Antworten, Reaktionen und Schreibanzeige im Chat
+
+[Erweiterung 013](approval.md) muss angewendet sein. Vorher blendet der Dienst diese Funktionen aus. Die Oberfläche dazu enthält die [Expo-App](../apps/expo/README.md). Die bisherige Weboberfläche zeigt Antworten als normale Nachrichten.
+
+- **Abgleich.** Ein geöffnetes Gespräch hält eine Anfrage an `/api/chat` bis zu 25 Sekunden offen. Bei einer neuen Nachricht, einer Reaktion oder einer Schreibanzeige antwortet der Dienst sofort. Der regelmäßige Abgleich über `/api/stand` bleibt bestehen. Reaktionen ändern keine Fassung einer Nachricht und lösen keine E-Mail aus.
+- **Schreibanzeige.** Sie liegt nur im Arbeitsspeicher und verfällt nach sechs Sekunden. Die App meldet höchstens alle drei Sekunden eine Eingabe, ohne deren Text zu übertragen.
+- **Zwei Dienste.** Staging und mitte.de teilen die Datenbank, aber nicht den Arbeitsspeicher. Zwischen beiden erscheint keine Schreibanzeige. Reaktionen kommen spätestens mit der nächsten Anfrage an.
+- **Zugriff.** Nur Beteiligte sehen Reaktionen und Schreibanzeige. KI-Apps erhalten keinen Zugang zu `/api/chat`.
+
+Auf Staging sind Gespräche echt. Senden, Reagieren und Löschen ausschließlich [lokal](local-test.md#chat-mit-zwei-konten-testen) testen.
+
 ## Stimmen und Karma in Diskussionen
 
 In der Liste gehören die Pfeile zur ursprünglichen Frage. Die Zahl der ungelesenen Antworten steht neben dem Titel. In der Diskussion hat jede Antwort ihre eigenen Pfeile. Ein zweiter Klick auf denselben Pfeil nimmt die Stimme zurück, der andere Pfeil wechselt die Richtung. Der Server erlaubt nur Änderungen der eigenen Stimme. Bei abgeschlossenen Diskussionen bleibt der Stand unverändert.

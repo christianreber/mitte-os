@@ -1,6 +1,6 @@
 import { BottomSheet, RNHostView } from '@expo/ui'
 import { useState } from 'react'
-import { Pressable, StyleSheet, View } from 'react-native'
+import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native'
 
 import { tapFeedback } from '@/components/haptics'
 import { Icon } from '@/components/icon'
@@ -18,10 +18,12 @@ type Props = ChatHandlers & { row: ChatMessage | null; start: SheetView; feature
 
 /** The sheet of the operating system: SwiftUI on iOS and Material 3 on Android. */
 export function MessageSheet({ row, onClose, ...props }: Props) {
+  // The sheet takes the size of its content, so the content needs a width. Tablets keep it narrow.
+  const { width } = useWindowDimensions()
   return (
     <BottomSheet isPresented={!!row} onDismiss={onClose}>
       <RNHostView matchContents>
-        <View style={styles.sheet}>{row && <SheetContent key={row.message.id} row={row} onClose={onClose} {...props} />}</View>
+        <View style={[styles.sheet, { width: Math.min(width - sheetInset, 600) }]}>{row && <SheetContent key={row.message.id} row={row} onClose={onClose} {...props} />}</View>
       </RNHostView>
     </BottomSheet>
   )
@@ -63,6 +65,7 @@ function SheetContent({ row, start, features, account, onClose, onReply, onReact
     </>
   )
 }
+const sheetInset = 24
 const styles = StyleSheet.create({
   sheet: { paddingVertical: spacing.md, minHeight: 80 },
   page: { gap: spacing.md, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm },
