@@ -23,7 +23,7 @@ export function openNotices(profile: NoticeProfile): Notice[] {
   const known = new Set(personal?.post)
   const readBefore = personal?.frueherGelesen ?? personal?.gelesen
   return (profile.hinweise ?? [])
-    .map(({ id, art, ziel }) => ({ id: String(id), art, ziel }))
+    .map(notice => ({ id: String(notice.id), art: notice.art, ziel: notice.ziel }))
     .filter(notice => {
       if (!(notice.art in subjects) || known.has(notice.id)) return false
       if (notice.art !== 'antwort' && notice.art !== 'diskussion') return true

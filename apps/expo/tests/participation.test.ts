@@ -138,8 +138,8 @@ test('Ballots respect close time, anonymous results, concurrent changes and with
   assert.deepEqual(ballots([entry, base], true, deadline), [entry])
   const votes = {}
   const names = new Map([[reader.id, reader.name]])
-  const submit = (auswahl: number[], vorher: number[], time = now) =>
-    evaluate(entry.umfrage, entry.verlauf, votes, reader.id, { auswahl, vorher }, names, time)
+  const submit = (selection: number[], previous: number[], time = now) =>
+    evaluate(entry.umfrage, entry.verlauf, votes, reader.id, { auswahl: selection, vorher: previous }, names, time)
   assert.deepEqual(submit([1], []).ergebnis, [{ anzahl: 0 }, { anzahl: 1 }])
   assert.equal(submit([1], []).teilnahmen, 1)
   assert.throws(() => submit([0], []), { status: 409 })

@@ -127,14 +127,14 @@ test('A retry keeps its cursor across server timestamps and navigation, while a 
 })
 
 test('Comments and messages match immutable content even if the server updates timestamps and read receipts', () => {
-  const umfrage = { titel: 'Wann?', mehrfach: false, ohneNamen: true, optionen: ['Mo', 'Di'], frist: null }
-  const message: Message = { id: 'm', an: 'Kim', von: 'Max', inhalt: 'Text', gelesen: [], zeit: 1, umfrage }
+  const poll = { titel: 'Wann?', mehrfach: false, ohneNamen: true, optionen: ['Mo', 'Di'], frist: null }
+  const message: Message = { id: 'm', an: 'Kim', von: 'Max', inhalt: 'Text', gelesen: [], zeit: 1, umfrage: poll }
   const stored = { ...message, zeit: 99, gelesen: ['Kim'], umfrage: { frist: null, mehrfach: false, ohneNamen: true, titel: 'Wann?', optionen: ['Mo', 'Di'] } }
   assert.ok(sameMessage(message, stored))
   for (const change of [{ id: 'other' }, { an: 'Lea' }, { von: 'Lea' }, { inhalt: 'Neu' }, { antwortAuf: 'x' }, { umfrage: undefined }]) {
     assert.equal(sameMessage(message, { ...stored, ...change }), false)
   }
-  const comment = { ...first, umfrage }
+  const comment = { ...first, umfrage: poll }
   const posted = addComment(ticket, comment, 1)!
   assert.equal(addComment(posted, { ...first, umfrage: stored.umfrage }, 1), posted)
   assert.equal(addComment(posted, first, 1)?.kommentare.length, 3)

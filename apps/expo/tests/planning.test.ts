@@ -21,7 +21,7 @@ const project: Project = { id: 'one', titel: 'Labor', team: team.id, phase: 0, z
 const task = newTask({ id: 'issue', nummer: 101, titel: 'Korrektur', inhalt: '', projekt: project.id, person: '', erstelltVon: 'Max' })
 const data = {
   teams: [team], projekte: [project],
-  konten: [lead, member, admin].map(({ name }, konto) => ({ konto: konto + 1, name, status: 'aktiv' }))
+  konten: [lead, member, admin].map(({ name }, index) => ({ konto: index + 1, name, status: 'aktiv' }))
 }
 
 test('Only members and administrators edit teams. Creating a team requires a member and a unique name', () => {

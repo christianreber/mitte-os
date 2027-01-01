@@ -81,8 +81,8 @@ function ResolutionForm({ id }: { id: string }) {
   const current = data.fragen.find(item => item.id === id)!
   const navigation = useNavigation()
   const key = 'resolution/' + profile.id + '/' + id
-  const [basis] = useState({ steps: current.verlauf.length, reopen: !!decisionOf(current) })
-  const [draft, set, clear] = useFormDraft(key, { ...basis, result: '', reason: '', by: profile.name })
+  const [initial] = useState({ steps: current.verlauf.length, reopen: !!decisionOf(current) })
+  const [draft, set, clear] = useFormDraft(key, { ...initial, result: '', reason: '', by: profile.name })
   const { images } = useDraft(key)
   const [busy, setBusy] = useState(false)
   const [picking, setPicking] = useState(false)

@@ -58,10 +58,10 @@ function ReleaseEditor({ project, release, close }: EditorProps) {
       <T variant="heading" role="heading" aria-level={2}>{release ? 'Release bearbeiten' : 'Neues Release'}</T>
       <Field label="Version" value={value.version} placeholder="v0.4" autoCapitalize="none" maxLength={20} autoCorrect={false}
         editable={!saving} onChangeText={version => change({ version })} />
-      <Field label="Name" value={value.titel} maxLength={80} editable={!saving} onChangeText={titel => change({ titel })} />
+      <Field label="Name" value={value.titel} maxLength={80} editable={!saving} onChangeText={title => change({ titel: title })} />
       <Choice label="Status" options={statuses} value={value.status} onChange={status => change({ status })} />
-      <Field label="Ziel (optional)" multiline maxLength={500} value={value.ziel} editable={!saving} onChangeText={ziel => change({ ziel })} />
-      <DateField label="Zieltermin (optional)" maximum="9999-12-31" disabled={saving} value={value.datum} onChange={datum => change({ datum })} />
+      <Field label="Ziel (optional)" multiline maxLength={500} value={value.ziel} editable={!saving} onChangeText={goal => change({ ziel: goal })} />
+      <DateField label="Zieltermin (optional)" maximum="9999-12-31" disabled={saving} value={value.datum} onChange={date => change({ datum: date })} />
       {!!issue && !!value.version.trim() && <T color={colors.warning} role="alert">{issue}</T>}
       {conflict && (
         <>

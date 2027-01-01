@@ -72,7 +72,7 @@ export function ProjectEditor({ id, decision, team }: { id?: string; decision?: 
 
   return (
     <Page title={id ? 'Projekt bearbeiten' : 'Neues Projekt'}>
-      <Field label="Projektname" value={fields.titel} maxLength={60} editable={!saving} onChangeText={titel => update({ titel })} />
+      <Field label="Projektname" value={fields.titel} maxLength={60} editable={!saving} onChangeText={title => update({ titel: title })} />
       <View style={styles.symbol}>
         <ProjectSymbol value={fields.symbol} />
         <View style={styles.picker}>
@@ -86,7 +86,7 @@ export function ProjectEditor({ id, decision, team }: { id?: string; decision?: 
             value={fields.team} onChange={team => update({ team })} />}
       <Choice label="Verantwortlich" options={[unassigned, ...leads]} value={fields.person} onChange={person => update({ person })} />
       <Choice label="Status" options={phases} value={String(fields.phase)} onChange={phase => update({ phase: Number(phase) })} />
-      <Field label="Projektbeschreibung" value={fields.ziel} multiline editable={!saving} onChangeText={ziel => update({ ziel })} />
+      <Field label="Projektbeschreibung" value={fields.ziel} multiline editable={!saving} onChangeText={description => update({ ziel: description })} />
       <EditorImages draftKey={key} disabled={saving} onPicking={setPicking} />
       {!next && current && (
         <View style={styles.review}>

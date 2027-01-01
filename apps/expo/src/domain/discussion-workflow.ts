@@ -48,11 +48,11 @@ export function discussionProblem(draft: DiscussionDraft, now = Date.now()) {
 /** A retry after a lost response must preserve replies and concurrent votes. */
 export function writeDiscussion(current: Discussion | undefined, draft: DiscussionDraft, profile: Profile, now: number): Discussion | null {
   if (discussionProblem(draft, now)) return null
-  const titel = draft.title.trim()
-  const grund = draft.body.trim()
+  const title = draft.title.trim()
+  const body = draft.body.trim()
   if (current) {
     if (current.id !== draft.id || current.person !== profile.name || current.projekt !== draft.project || !!current.vorstellung !== draft.introduction) return null
-    if (current.titel === titel && current.grund === grund) {
+    if (current.titel === title && current.grund === body) {
       if (draft.original || (!current.umfrage && !draft.poll)) return current
       if (!draft.poll || !current.umfrage) return null
       const poll = buildPoll(draft.poll)
@@ -61,11 +61,11 @@ export function writeDiscussion(current: Discussion | undefined, draft: Discussi
         JSON.stringify(current.umfrage.optionen) === JSON.stringify(poll.optionen) ? current : null
     }
     if (!canEdit(current, profile) || draft.original?.titel !== current.titel || draft.original.grund !== current.grund) return null
-    return { ...current, titel, grund, bearbeitet: true }
+    return { ...current, titel: title, grund: body, bearbeitet: true }
   }
   if (draft.original) return null
   return {
-    ...newDiscussion({ id: draft.id, titel, grund, projekt: draft.project, person: profile.name, zeit: now }),
+    ...newDiscussion({ id: draft.id, titel: title, grund: body, projekt: draft.project, person: profile.name, zeit: now }),
     ...(draft.introduction && { vorstellung: true }),
     ...(draft.poll && { umfrage: buildPoll(draft.poll) })
   }

@@ -105,9 +105,9 @@ export function TaskEditor({ id, project, release, discussion, mine, help }: Pro
   }
   return (
     <Page title={id ? 'Aufgabe bearbeiten' : 'Neue Aufgabe'}>
-      <Field label="Titel" value={fields.titel} maxLength={160} editable={!saving} onChangeText={titel => update({ titel })} />
+      <Field label="Titel" value={fields.titel} maxLength={160} editable={!saving} onChangeText={title => update({ titel: title })} />
       {source && <T muted>Aus „{source.titel}“</T>}
-      <Field label="Beschreibung" value={fields.inhalt} multiline maxLength={100000} editable={!saving} onChangeText={inhalt => update({ inhalt })} />
+      <Field label="Beschreibung" value={fields.inhalt} multiline maxLength={100000} editable={!saving} onChangeText={description => update({ inhalt: description })} />
       <EditorImages draftKey={key} disabled={saving} onPicking={setPicking} />
       {projectOptions.length > 10
         ? <Choice label="Projekt" options={projectOptions} value={fields.projekt} onChange={changeProject} />
@@ -129,12 +129,12 @@ export function TaskEditor({ id, project, release, discussion, mine, help }: Pro
       </View>
       {fields.hilfe && (
         <>
-          <Field label="Gesuchte Fähigkeiten" maxLength={120} value={fields.hilfe.faehigkeiten} editable={!saving} onChangeText={faehigkeiten => updateHelp({ faehigkeiten })} />
-          <Field label="Aufwand" maxLength={60} value={fields.hilfe.aufwand} editable={!saving} onChangeText={aufwand => updateHelp({ aufwand })} />
-          <Choice label="Kontakt" options={choices(fields.hilfe.kontakt)} value={fields.hilfe.kontakt} onChange={kontakt => updateHelp({ kontakt })} />
+          <Field label="Gesuchte Fähigkeiten" maxLength={120} value={fields.hilfe.faehigkeiten} editable={!saving} onChangeText={skills => updateHelp({ faehigkeiten: skills })} />
+          <Field label="Aufwand" maxLength={60} value={fields.hilfe.aufwand} editable={!saving} onChangeText={effort => updateHelp({ aufwand: effort })} />
+          <Choice label="Kontakt" options={choices(fields.hilfe.kontakt)} value={fields.hilfe.kontakt} onChange={contact => updateHelp({ kontakt: contact })} />
           <View style={styles.toggle}>
             <T style={styles.name}>Für den Einstieg geeignet</T>
-            <Switch accessibilityLabel="Für den Einstieg geeignet" value={fields.hilfe.einstieg} disabled={saving} onValueChange={einstieg => updateHelp({ einstieg })} />
+            <Switch accessibilityLabel="Für den Einstieg geeignet" value={fields.hilfe.einstieg} disabled={saving} onValueChange={beginnerFriendly => updateHelp({ einstieg: beginnerFriendly })} />
           </View>
         </>
       )}
