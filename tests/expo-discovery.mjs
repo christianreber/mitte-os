@@ -16,7 +16,10 @@ export async function runDiscovery({kim,step,shot}) {
   for (const [label,width,height] of [['desktop',1424,716],['duo',900,632],['phone',402,874]]) {
     const capture=async(panel,name)=>{
       assert.equal(kim.url(),home)
-      const box=await panel.getByTestId('morning-panel').boundingBox()
+      const surface=panel.getByTestId('morning-panel')
+      // The entrance translates the sheet by 4 px. Measure its final bounds even on fast runners.
+      await surface.evaluate(node=>Promise.all(node.getAnimations().map(animation=>animation.finished)))
+      const box=await surface.boundingBox()
       assert.ok(box.width>=280 && box.height>=80 &&
         box.x>=-1 && box.x+box.width<=width+1 && box.y>=-1 && box.y+box.height<=height+1,
         name+' fits the '+label+' viewport')
