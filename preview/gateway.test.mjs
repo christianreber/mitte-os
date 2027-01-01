@@ -9,7 +9,7 @@ const host='dev.mitte.de', origin='https://'+host
 const code=randomUUID()
 const hash=createHash('sha256').update(code).digest('hex')
 
-async function fixture(t) {
+async function fixture(t,sso) {
   const calls=[]
   const upstream=createServer((req,res)=>{
     calls.push({path:req.url,headers:req.headers})
@@ -26,11 +26,12 @@ async function fixture(t) {
     t.after(()=>server.close())
     return server.address().port
   }
-  const proxy=await port(createGateway(hash,'preview.onrender.com',await port(upstream)))
+  const proxy=await port(createGateway(hash,'preview.onrender.com',await port(upstream),sso))
   const send=(path,headers={},body)=>new Promise((resolve,reject)=>{
     const req=request({host:'127.0.0.1',port:proxy,path,headers:{host,...headers},method:body?'POST':'GET'},res=>{
-      res.resume()
-      res.on('end',()=>resolve({status:res.statusCode,...res.headers}))
+      let html=''
+      res.on('data',chunk=>{html+=chunk})
+      res.on('end',()=>resolve({status:res.statusCode,...res.headers,html}))
     })
     req.on('error',reject)
     req.end(body)
@@ -79,4 +80,51 @@ test('Isolate cookies, prevent cross-site writes and disable downloads and exter
   assert.match(calls[2].headers.origin,/^http:\/\/127\.0\.0\.1:/)
   const out=await send('/abmelden',{cookie,origin},'x')
   assert.ok(out['set-cookie'].every(value=>value.includes('Max-Age=0')))
+})
+
+test('The gateway binds each grant to one dev session and immediately revokes it on logout',async t=>{
+  const {send,login}=await fixture(t)
+  const open=async()=> (await login(code))['set-cookie'].map(c=>c.split(';')[0]).join('; ')
+  const cookie=await open()
+  assert.notEqual(await open(),cookie)
+  assert.equal((await send('/api/stand',{cookie:cookie.replace('second','changed')})).status,401)
+  assert.equal((await send('/api/stand',{cookie})).status,200)
+  await send('/abmelden',{cookie,origin},'x')
+  assert.equal((await send('/api/stand',{cookie})).status,401)
+})
+
+test('Dev invites are required once and cannot authorize an arbitrary external redirect',async t=>{
+  let verified,created=false
+  const {send,calls}=await fixture(t,{
+    begin(next){return {state:'first',challenge:next}},
+    async finish(state,proof){
+      return state==='first' && proof==='verified'?{subject:'example',next:'/os/projekte'}:null
+    },
+    invite(v){verified=v;return 'second'},
+    activate(state){return state==='second'?verified:null},
+    async account(subject,activate){
+      assert.equal(subject,'example')
+      if (activate) created=true
+      return created?{mail:'private@example.org',password:randomUUID()}:null
+    }
+  })
+  const post=(path,from,state,body)=>send('/__preview/'+path,{
+    origin:from,cookie:'__Host-preview-state='+state,'content-type':'application/x-www-form-urlencoded'
+  },body)
+  const provider='https://mitte.de'
+  assert.equal((await send('/os/projekte')).location,'/?next=%2Fos%2Fprojekte')
+  const welcome=await send('/?next=https%3A%2F%2Fexample.org')
+  assert.ok(welcome.html.includes('value="/os/home"'))
+  assert.ok(!welcome.html.includes('example.org'))
+  assert.equal((await post('finish',origin,'first','proof=verified')).status,403)
+  assert.equal((await post('finish',provider,'other','proof=verified')).status,400)
+  const activation=await post('finish',provider,'first','proof=verified')
+  assert.equal(activation.status,200)
+  assert.ok(activation.html.includes('Testprofil freischalten'))
+  assert.equal((await post('activate',origin,'second','code=wrong')).status,403)
+  assert.equal((await post('activate',origin,'unknown','code='+code)).status,400)
+  assert.equal(calls.length,0)
+  assert.equal((await post('activate',origin,'second','code='+code)).location,'/os/projekte')
+  assert.equal((await post('finish',provider,'first','proof=verified')).location,'/os/projekte')
+  assert.equal(calls.length,4)
 })

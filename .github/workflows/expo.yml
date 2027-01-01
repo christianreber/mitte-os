@@ -37,6 +37,12 @@ jobs:
           package-manager-cache: false
       - name: Check development isolation and routing
         run: node --test preview/*.test.mjs
+      - name: Verify the development database across a restart
+        run: |
+          npm ci --ignore-scripts
+          npm --prefix preview ci --ignore-scripts
+          node preview/node_modules/@embedded-postgres/linux-x64/scripts/hydrate-symlinks.js
+          node preview/storage-restart.mjs
       - name: Check Expo and export for the web
         working-directory: apps/expo
         env:
@@ -56,7 +62,6 @@ jobs:
         env:
           MITTE_WEBSITE: ${{ github.workspace }}/sources/mitte.de/website
         run: |
-          npm ci --ignore-scripts
           export PATH="$(pg_config --bindir):$PATH"
           export MITTE_TEST_SOCKET="$(mktemp -d)" MITTE_TEST_PORT=55892
           export PGDATA="$RUNNER_TEMP/mitte-test"

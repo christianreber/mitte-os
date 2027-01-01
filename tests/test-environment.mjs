@@ -7,7 +7,7 @@ import { readFile } from 'node:fs/promises'
 import { once } from 'node:events'
 import { service } from '../apps/staging/service.mjs'
 
-export async function testEnvironment(t,port=0,closed=false,testMode=false,machine='127.0.0.1',mailKey,video,testDelivery=false,localPreview=false,liveEvents=false,recording,ios,redirect) {
+export async function testEnvironment(t,port=0,closed=false,testMode=false,machine='127.0.0.1',mailKey,video,testDelivery=false,localPreview=false,liveEvents=false,recording,ios,redirect,persistence) {
   const host=process.env.MITTE_TEST_SOCKET
   const windows=process.platform==='win32'
   const portTest=Number(process.env.MITTE_TEST_PORT||5432)
@@ -15,27 +15,34 @@ export async function testEnvironment(t,port=0,closed=false,testMode=false,machi
   if (windows ? host!=='127.0.0.1' || portTest!==55892 || !process.env.MITTE_TEST_PASSWORT : !host?.startsWith('/')) {
     throw new Error('Eine isolierte lokale PostgreSQL-Testinstanz ist erforderlich.')
   }
-  const name='mitte_test_'+randomUUID().replaceAll('-','')
+  if (persistence && (!localPreview || windows || process.env.USER!=='preview' ||
+      !/^\/tmp\/mitte-preview\.[A-Za-z0-9]{8}$/.test(host) || portTest!==55892)) {
+    throw new Error('Persistent preview requires its own local database socket.')
+  }
+  const name=persistence?.name ?? 'mitte_test_'+randomUUID().replaceAll('-','')
   const connection={host,port:portTest,...(windows?
     {user:'mitte_test',password:process.env.MITTE_TEST_PASSWORT}:{user:process.env.USER})}
   const instance=new pg.Client({...connection,database:'postgres'})
   await instance.connect()
-  await instance.query('CREATE DATABASE '+name)
+  if (persistence) await persistence.connect(instance)
+  else await instance.query('CREATE DATABASE '+name)
   const pool=new pg.Pool({...connection,database:name})
   let server
   t.after(async()=>{
     await server?.postausgang.warten()
     await server?.aufnahmen?.warten()
     await pool.end()
-    await instance.query('DROP DATABASE '+name)
+    if (!persistence) await instance.query('DROP DATABASE '+name)
     await instance.end()
   })
-  const schema=await readFile(new URL('../apps/staging/schema.sql',import.meta.url),'utf8')
-  await pool.query(schema)
-  await pool.query(schema)
+  if (!persistence?.existing) {
+    const schema=await readFile(new URL('../apps/staging/schema.sql',import.meta.url),'utf8')
+    await pool.query(schema)
+    await pool.query(schema)
+  }
   await migrations(pool,{anwenden:true})
   const mails=[],accounts=new Map(),files=new Map(),factors=new Set()
-  const storage={
+  const storage=persistence?await persistence.files(pool):{
     // Only the local check database. No file goes to external services.
     async pruefen(){return 'NO_THREATS_FOUND'},
     async schreiben(b){files.set(b.pfad,b.puffer)},
