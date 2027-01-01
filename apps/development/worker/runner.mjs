@@ -3,10 +3,10 @@ import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
-import { text } from 'node:stream/consumers'
+import { frames, replyLimit, requestLimit, requireFrame, send } from './transport.mjs'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { OpenCode } from '@opencode/client'
-import { startModel } from './model.mjs'
+import { startBridge } from './bridge.mjs'
 
 // Executed only in the worker's private network and temporary filesystem.
 const directory = '/tmp/project'
@@ -29,11 +29,14 @@ const config = {
 }
 
 async function run() {
-  const { source, prompt, baseCommit } = JSON.parse(await text(process.stdin))
+  const commands = frames(process.stdin, replyLimit, 4)
+  const { value: job } = await commands.next()
+  requireFrame(job?.type === 'start' && typeof job.channel === 'string')
+  const { channel, source, prompt, baseCommit } = job
   await mkdir(dirname(file), { recursive: true })
   await writeFile(file, source)
   await writeFile('/tmp/opencode.json', JSON.stringify(config))
-  const model = await startModel(file)
+  const bridge = await startBridge(channel, commands)
   const password = randomUUID()
   const child = spawn('/worker/node_modules/@opencode/cli-linux-x64/bin/opencode', [
     'serve', '--hostname', '127.0.0.1', '--port', '4567', '--log-level', 'none'
@@ -51,7 +54,7 @@ async function run() {
       info = await client.server.info().catch(() => sleep(150))
     }
     if (info?.version !== '2.7.0') throw new Error('OpenCode unavailable')
-    console.log('ready')
+    await send(process.stdout, { channel, type: 'ready' }, requestLimit)
     const { id } = await client.session.create({
       title: 'MITTE OS', location: { directory }, model: { id: 'fixture', providerID: 'rehearsal' }
     })
@@ -61,17 +64,18 @@ async function run() {
     const messages = await client.session.context(session)
     if (messages.at(-1)?.outcome !== 'succeeded') throw new Error('OpenCode job failed')
   } finally {
-    model.close()
+    bridge.close()
+    process.stdin.destroy()
     if (child.exitCode === null && child.kill('SIGKILL')) await once(child, 'exit')
   }
 
-  console.log('verify')
+  await send(process.stdout, { channel, type: 'verify' }, requestLimit)
   const content = await readFile(file, 'utf8')
   const preview = execFileSync(process.execPath, [
     '--permission', '--allow-fs-read=/worker/verify.mjs', '--allow-fs-read=' + file,
     '/worker/verify.mjs', baseCommit
   ], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 5000, maxBuffer: 1024 })
-  console.log(JSON.stringify({ content, preview }))
+  await send(process.stdout, { channel, type: 'result', content, preview }, requestLimit)
 }
 
 run().catch(() => process.exit(1))

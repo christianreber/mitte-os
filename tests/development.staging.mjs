@@ -11,25 +11,29 @@ const baseCommit='a'.repeat(40),candidateCommit='b'.repeat(40)
 const result={patch:'-seven\n+Ausgangscommit seven',tests:['passed'],candidateCommit,preview:'Ausgangscommit aaaaaaa'}
 const prompt='Private instructions'
 const plan=()=>({operationId:randomUUID(),baseCommit,prompt})
-const command=(action,options={})=>({operationId:randomUUID(),action,...options})
+const command=(action,options={})=>({operationId:randomUUID(),action,...(action==='approve'?{connectionRevision:1}:{}),...options})
+const connect=(revision=0)=>command('connect',{connectionRevision:revision})
+const disconnect=(revision=1)=>command('disconnect',{connectionRevision:revision})
 
-async function pilot(t,options={}) {
+async function pilot(t,{connected=true,...options}={}) {
   const people=new Map(Array.from({length:6},(_,i)=>[randomUUID(),'Test '+i]))
   const ids=[...people.keys()],jobs=[],stopped=[]
   let manager
   t.after(async()=>manager?.close())
   const open=await pilotDatabase(t)
   const config={baseCommit,invites:async()=>people,stopWorker:async id=>{stopped.push(id)},
-    runWorker:async({sessionId,onProgress,signal})=>{
+    runWorker:async({sessionId,onProgress,signal,authorizeModel})=>{
       const {promise,resolve,reject}=Promise.withResolvers()
       signal.addEventListener('abort',()=>resolve(result),{once:true}) // simulates a late result
-      jobs.push({sessionId,resolve,reject,signal})
+      jobs.push({sessionId,resolve,reject,signal,authorizeModel})
+      for (let i=0;i<3;i++) await authorizeModel({signal})
       await onProgress('Running tests')
       return promise
     },...options}
   const start=async store=>{manager=await createManager({...config,store})}
   await start(await open())
   const request=(actor,id,body,after)=>manager.request({actor,id,body,after})
+  if (connected) for (const actor of ids) await request(actor,undefined,connect())
   const wait=async(actor,id,status)=>{
     for (let count=0;count<200;count++) {
       const session=await request(actor,id)
@@ -92,6 +96,8 @@ test('Only a named reviewer sees one immutable revision and a revoked reviewer l
   assert.equal(shared.prompt,undefined)
   assert.equal(shared.plan,undefined)
   assert.equal(shared.sharedWith,undefined)
+  assert.equal(shared.modelRequests,undefined)
+  assert.equal(shared.connectionRevision,undefined)
   assert.deepEqual(shared.events,[])
   assert.equal(JSON.stringify(await request(reviewer)).includes(prompt),false)
   for (const action of ['approve','stop','share','revoke']) {
@@ -206,4 +212,121 @@ test('A slow container shutdown keeps its slot without locking out another owner
     await assert.rejects(request(actor,duplicate.id,command('approve')),{status:409})
   } finally {clearTimeout(timer);removal.resolve()}
   await wait(actor,id,'stopped')
+})
+
+test('A connection is private, expires without renewal and never silently switches on replay',async t=>{
+  let time=Date.now()
+  const {request,wait,restart,jobs,ids:[actor,other]}=await pilot(t,{connected:false,now:()=>time})
+  const read=async user=>(await request(user)).connection
+  const send=body=>request(actor,undefined,body)
+  const {id}=await send(plan())
+  assert.deepEqual(await read(actor),{status:'disconnected',revision:0,maxRequests:3})
+  await assert.rejects(request(actor,id,command('approve')),{status:409})
+  await assert.rejects(send({...connect(),token:'never submitted to the provider'}),{status:400})
+  const link=connect()
+  const [a,b]=await Promise.all([send(link),send(link)])
+  assert.deepEqual(a.connection,b.connection)
+  assert.equal(a.connection.revision,1)
+  assert.equal(a.connection.remainingMs,900000)
+  assert.equal(a.connection.status,'connected')
+  assert.equal((await read(other)).status,'disconnected')
+  await assert.rejects(request(other,undefined,disconnect()),{status:409})
+  await assert.rejects(send(connect()),{status:409})
+  await assert.rejects(send({...disconnect(),operationId:link.operationId}),{status:409})
+  await assert.rejects(request(actor,id,command('approve',{connectionRevision:undefined})),{status:409})
+  time+=60000
+  await restart()
+  assert.equal((await read(actor)).remainingMs,840000)
+  time+=840000
+  assert.equal((await read(actor)).status,'expired')
+  assert.equal((await send(link)).connection.status,'expired')
+  await assert.rejects(request(actor,id,command('approve')),{status:409})
+  assert.equal(jobs.length,0)
+  assert.equal((await send(connect(1))).connection.revision,2)
+  await assert.rejects(request(actor,id,command('approve')),{status:409})
+  await request(actor,id,command('approve',{connectionRevision:2}))
+  await wait(actor,id,'running')
+  jobs[0].resolve(result)
+  assert.equal((await wait(actor,id,'completed')).modelRequests,3)
+})
+
+test('Disconnect is durable before cancellation, and a late worker cannot use the next grant',async t=>{
+  const {request,wait,ids:[actor,other],jobs,stopped}=await pilot(t)
+  const {id}=await request(actor,undefined,plan())
+  const approve=command('approve')
+  await request(actor,id,approve)
+  await wait(actor,id,'running')
+  const unlink=disconnect()
+  const [left,right]=await Promise.all([request(actor,undefined,unlink),request(actor,undefined,unlink)])
+  assert.equal(left.connection.status,'disconnected')
+  assert.equal(right.connection.revision,2)
+  assert.equal((await request(other)).connection.status,'connected')
+  assert.equal(jobs[0].signal.aborted,true)
+  const final=await wait(actor,id,'stopped')
+  assert.equal(final.patch,undefined)
+  await request(actor,undefined,connect(2))
+  assert.equal((await request(actor,undefined,unlink)).connection.revision,3)
+  assert.equal((await request(actor,id,approve)).status,'stopped')
+  await assert.rejects(jobs[0].authorizeModel({signal:new AbortController().signal}))
+  assert.deepEqual(stopped,[id])
+  assert.equal(jobs.length,1)
+})
+
+test('Expiry is enforced between calls, on the heartbeat and at the final result',async t=>{
+  let time=Date.now()
+  const {request,wait,jobs,manager,ids}=await pilot(t,{now:()=>time})
+  const runs=[]
+  for (const actor of ids.slice(0,3)) {
+    const {id}=await request(actor,undefined,plan())
+    await request(actor,id,command('approve'))
+    await wait(actor,id,'running')
+    runs.push({actor,id})
+  }
+  time+=900000
+  await assert.rejects(jobs[0].authorizeModel({signal:jobs[0].signal}),{status:403})
+  jobs[1].resolve(result)
+  await wait(runs[1].actor,runs[1].id,'stopped')
+  await manager.reconcile()
+  for (const [index,{actor,id}] of runs.entries()) {
+    const final=await wait(actor,id,'stopped')
+    assert.ok(jobs[index].signal.aborted)
+    assert.equal(final.candidateCommit,undefined)
+    assert.ok(final.events.some(e=>e.message.includes('abgelaufen')))
+  }
+})
+
+test('Concurrent model requests stop at the job limit even with an uncooperative adapter',async t=>{
+  const ready=Promise.withResolvers()
+  const {request,wait,ids:[actor]}=await pilot(t,{runWorker:async({authorizeModel,signal})=>{
+    const decisions=await Promise.allSettled(Array.from({length:5},()=>authorizeModel({signal})))
+    ready.resolve(decisions)
+    return result
+  }})
+  const {id}=await request(actor,undefined,plan())
+  await request(actor,id,command('approve'))
+  assert.deepEqual((await ready.promise).map(item=>item.status),['fulfilled','fulfilled','fulfilled','rejected','rejected'])
+  const final=await wait(actor,id,'stopped')
+  assert.equal(final.modelRequests,3)
+  assert.equal(final.candidateCommit,undefined)
+})
+
+test('A result without the expected model authorizations is discarded',async t=>{
+  const {request,wait,ids:[actor]}=await pilot(t,{runWorker:async()=>result})
+  const {id}=await request(actor,undefined,plan())
+  await request(actor,id,command('approve'))
+  const final=await wait(actor,id,'failed')
+  assert.equal(final.modelRequests,0)
+  assert.equal(final.candidateCommit,undefined)
+})
+
+test('An observed withdrawal invalidates a grant even if access returns before the heartbeat',async t=>{
+  const {request,people,ids:[actor]}=await pilot(t)
+  const {id}=await request(actor,undefined,plan())
+  people.delete(actor)
+  await assert.rejects(request(actor,id),{status:403})
+  people.set(actor,'Test 0')
+  const {connection}=await request(actor)
+  assert.equal(connection.status,'disconnected')
+  assert.equal(connection.revision,2)
+  await assert.rejects(request(actor,id,command('approve')),{status:409})
 })

@@ -19,8 +19,14 @@ export async function openStore({socket,port,user,database='mitte_development',o
       );
       CREATE TABLE IF NOT EXISTS development_operations (
         actor uuid NOT NULL, operation uuid NOT NULL, fingerprint text NOT NULL,
-        session_id uuid NOT NULL REFERENCES development_sessions(id) ON DELETE CASCADE,
+        session_id uuid REFERENCES development_sessions(id) ON DELETE CASCADE,
         PRIMARY KEY (actor,operation)
+      );
+      ALTER TABLE development_operations ALTER COLUMN session_id DROP NOT NULL;
+      ALTER TABLE development_operations ADD COLUMN IF NOT EXISTS created timestamptz NOT NULL DEFAULT now();
+      CREATE TABLE IF NOT EXISTS development_connections (
+        owner uuid PRIMARY KEY, revision integer NOT NULL CHECK (revision>0),
+        expires timestamptz, updated timestamptz NOT NULL DEFAULT now()
       )`)
   } catch (error) {
     await client.end()
@@ -32,6 +38,23 @@ export async function openStore({socket,port,user,database='mitte_development',o
     },
     async operation(actor,id) {
       return (await client.query('SELECT * FROM development_operations WHERE actor=$1 AND operation=$2',[actor,id])).rows[0]
+    },
+    async connection(actor) {
+      return (await client.query('SELECT revision,expires FROM development_connections WHERE owner=$1',[actor])).rows[0]
+    },
+    // The test provider has no secrets. A revision identifies a particular
+    // permission, never a credential. A retry cannot reopen a revoked grant.
+    async setConnection({actor,id,fingerprint},expires) {
+      await client.query(`WITH changed AS (
+        INSERT INTO development_connections(owner,revision,expires) VALUES($1,1,$2)
+        ON CONFLICT(owner) DO UPDATE SET revision=development_connections.revision+1,expires=$2,updated=now()
+        RETURNING owner
+      ) INSERT INTO development_operations(actor,operation,fingerprint) SELECT owner,$3,$4 FROM changed`,
+        [actor,expires,id,fingerprint])
+    },
+    async revokeAbsent(actors) {
+      await client.query(`UPDATE development_connections SET revision=revision+1,expires=NULL,updated=now()
+        WHERE expires IS NOT NULL AND NOT (owner=ANY($1::uuid[]))`,[actors])
     },
     async list(actor) {
       const result=await client.query(`SELECT data FROM development_sessions
@@ -56,6 +79,9 @@ export async function openStore({socket,port,user,database='mitte_development',o
     async expire() {
       await client.query(`DELETE FROM development_sessions WHERE created < now()-interval '24 hours'
         AND data->>'status' NOT IN ('queued','running','stopping')`)
+      await client.query(`DELETE FROM development_operations WHERE session_id IS NULL AND created < now()-interval '24 hours'`)
+      await client.query(`DELETE FROM development_connections WHERE updated < now()-interval '24 hours'
+        AND NOT EXISTS(SELECT 1 FROM development_sessions WHERE owner=development_connections.owner)`)
     },
     close:()=>client.end()
   }

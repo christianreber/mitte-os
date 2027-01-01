@@ -15,8 +15,9 @@ import { WorkspaceHeader } from '@/components/workspace-header'
 import { useDevelopment } from '@/data/development'
 import { useFormDraft } from '@/data/drafts'
 import { useWorkspace } from '@/data/workspace'
-import { hasCommitPreview, isActive, isSessionId, statusLabel, type Detail, type Development, type Session } from '@/domain/development'
+import { approval, currentConnection, hasCommitPreview, isActive, isSessionId, statusLabel, type Detail, type Development, type Session } from '@/domain/development'
 import { commitLabel } from '@/domain/development-commit'
+import { clock } from '@/domain/time'
 import { morning, useMorning } from '@/theme/morning'
 import { colors, isWeb, radius, spacing } from '@/theme/tokens'
 
@@ -103,11 +104,47 @@ function Status({ item }: { item: Session }) {
   return <PhaseBadge label={statusLabel[item.status]} active={item.status === 'completed' || item.status === 'running'} />
 }
 
-function Settings({ project }: { project: Development }) {
+function Settings({ project, used }: { project: Development; used?: number }) {
+  const limit = project.connection?.maxRequests
+  return (
+    <View style={styles.settings}>
+      <View style={styles.row}>
+        <Icon name="cloud" size={16} color={morning.muted} />
+        <T muted variant="small" style={styles.shrink}>{project.provider} · max. {project.timeoutSeconds} s · 0 €</T>
+      </View>
+      {limit !== undefined && <T muted variant="small">
+        {used === undefined ? limit + ' Modellanfragen pro Lauf' : used + ' von ' + limit + ' Modellanfragen'}
+      </T>}
+    </View>
+  )
+}
+
+function Connection({ project, submit, busy }: ProjectProps) {
+  const [confirming, setConfirming] = useState(false)
+  const connection = project.connection
+  if (!connection) return null
+  const { status, revision, expiresAt } = connection
+  if (status !== 'connected' || !expiresAt) return (
+    <View style={styles.row}>
+      <Button label="Testmodell verbinden" variant="secondary" disabled={busy}
+        onPress={() => submit({ action: 'connect', connectionRevision: revision })} />
+      <T variant="small" role="status" muted>{status === 'expired' ? 'Abgelaufen · ' : ''}15 Min. nur für dich</T>
+    </View>
+  )
+  if (confirming) return (
+    <View style={styles.group}>
+      <T role="alert">Beim Trennen wird dein laufender Auftrag gestoppt. Deine Pläne bleiben erhalten.</T>
+      <View style={styles.row}>
+        <Button label="Jetzt trennen" variant="secondary" disabled={busy}
+          onPress={() => submit({ action: 'disconnect', connectionRevision: revision })} />
+        <Button label="Abbrechen" variant="plain" disabled={busy} onPress={() => setConfirming(false)} />
+      </View>
+    </View>
+  )
   return (
     <View style={styles.row}>
-      <Icon name="cloud" size={16} color={morning.muted} />
-      <T muted variant="small" style={styles.shrink}>{project.provider} · max. {project.timeoutSeconds} s · 0 €</T>
+      <T variant="small" color={morning.green} role="status">Verbunden bis {clock(Date.parse(expiresAt))} Uhr</T>
+      <Button label="Verbindung trennen" variant="plain" disabled={busy} onPress={() => setConfirming(true)} />
     </View>
   )
 }
@@ -140,8 +177,11 @@ function Overview({ project, submit, busy }: ProjectProps) {
           <Button label="Abbrechen" variant="plain" disabled={busy} onPress={() => setSection('sessions')} />
         </View>
       </> : <>
-        <View style={styles.row}>
-          <Icon name="code" /><T variant="label">MITTE OS</T><Settings project={project} />
+        <View style={styles.group}>
+          <View style={styles.row}>
+            <Icon name="code" /><T variant="label">MITTE OS</T><Settings project={project} />
+          </View>
+          <Connection key={project.connection?.revision} project={project} submit={submit} busy={busy} />
         </View>
         <Chips label="Entwicklung" options={sections} value={section} onChange={setSection} />
         {section === 'sessions' ? (
@@ -195,6 +235,11 @@ function SessionView(props: DetailProps) {
 
 function Timeline({ session, project, busy, submit }: DetailProps) {
   if (!session.owned) return <T muted>Du kannst diese Änderung prüfen und kommentieren. Der Auftrag und der Verlauf bleiben privat.</T>
+  const planned = session.status === 'planned'
+  function approve() {
+    const command = approval(currentConnection(project.connection, Date.now()))
+    if (command) void submit(command)
+  }
   return (
     <>
       <View style={styles.prompt}>
@@ -203,10 +248,12 @@ function Timeline({ session, project, busy, submit }: DetailProps) {
       </View>
       <View style={styles.group}>
         <View style={styles.row}><Icon name="code" /><T role="heading" variant="heading">Plan</T></View>
-        <Settings project={project} />
+        <Settings project={project} used={planned ? undefined : session.modelRequests} />
         <T selectable>{session.plan}</T>
-        {session.status === 'planned' && <View style={styles.row}>
-          <Button label="Plan freigeben" icon="check" disabled={!session.plan} busy={busy} onPress={() => submit({ action: 'approve' })} />
+        {(planned || session.status === 'queued' || session.status === 'running') &&
+          <Connection key={project.connection?.revision} project={project} submit={submit} busy={busy} />}
+        {planned && <View style={styles.row}>
+          <Button label="Plan freigeben" icon="check" disabled={busy || !session.plan || !approval(project.connection)} onPress={approve} />
           <Button label="Plan verwerfen" variant="plain" disabled={busy} onPress={() => submit({ action: 'stop' })} />
         </View>}
       </View>
@@ -330,6 +377,7 @@ const styles = StyleSheet.create({
   gutter: { paddingRight: spacing.xl },
   content: { paddingTop: spacing.lg, paddingBottom: spacing.xxl, gap: spacing.xl },
   group: { gap: spacing.sm },
+  settings: { gap: spacing.xs, flexShrink: 1 },
   prompt: { gap: spacing.xs, padding: spacing.lg, borderRadius: radius.lg, backgroundColor: morning.sidebar },
   banner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, backgroundColor: colors.warningSoft, padding: spacing.sm },
   event: { flexDirection: 'row', gap: spacing.sm },

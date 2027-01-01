@@ -1,8 +1,9 @@
-import { execFile } from 'node:child_process'
+import { execFile, spawn } from 'node:child_process'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { createInterface } from 'node:readline'
+import { once } from 'node:events'
+import { exchange } from './provider.mjs'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { promisify } from 'node:util'
 
@@ -18,13 +19,13 @@ const messages = new Map([
 ])
 
 const execute = promisify(execFile)
-const dockerEnv = { ...process.env }
-for (const key of ['DOCKER_HOST', 'DOCKER_CONTEXT', 'DOCKER_TLS', 'DOCKER_TLS_VERIFY', 'DOCKER_CERT_PATH']) {
-  delete dockerEnv[key]
-}
+const { PATH, HOME, USER, DOCKER_CONFIG } = process.env
+const toolsEnv = { PATH, HOME, USER }
+const dockerEnv = { ...toolsEnv, DOCKER_CONFIG }
+const socket = '--host=unix:///var/run/docker.sock'
 
 function docker(args, options = {}) {
-  return execute('docker', ['--host=unix:///var/run/docker.sock', ...args], {
+  return execute('docker', [socket, ...args], {
     timeout: 10000, maxBuffer: 32768, killSignal: 'SIGKILL', ...options, env: dockerEnv
   })
 }
@@ -62,8 +63,39 @@ export function stopWorker(sessionId) {
   return stopping.get(sessionId)
 }
 
-async function isolatedJob({ sessionId, signal, onProgress }, input) {
-  const mounts = ['node_modules', 'agent.mjs', 'model.mjs', 'verify.mjs'].flatMap(name => [
+// Never capture model traffic in execFile buffers, child errors or Docker logs.
+// Cancel independently of a provider callback that is slow or never resolves.
+async function attach(container, input, { signal, authorizeModel, onProgress }) {
+  const cancel = new AbortController()
+  const active = AbortSignal.any([signal, cancel.signal])
+  active.throwIfAborted()
+  const child = spawn('docker', [socket, 'start', '-ai', container], {
+    env: dockerEnv, signal: active, killSignal: 'SIGKILL', stdio: ['pipe', 'pipe', 'ignore']
+  })
+  child.stdin.on('error', () => cancel.abort())
+  const closed = once(child, 'close').then(([code]) => {
+    if (code !== 0) throw new Error('Worker disconnected')
+  })
+  const aborted = once(active, 'abort').then(() => { throw new Error('Job cancelled') })
+  const work = exchange(child, input, {
+    signal: active, authorizeModel, progress: event => onProgress(messages.get(event))
+  })
+  try {
+    const [result] = await Promise.race([Promise.all([work, closed]), aborted])
+    active.throwIfAborted()
+    return result
+  } catch {
+    // Drop callback errors, malformed frames and child diagnostics at this boundary.
+    throw new DOMException('Worker interrupted', 'AbortError')
+  } finally {
+    cancel.abort()
+    child.stdin.destroy()
+  }
+}
+
+async function isolatedJob(options, input) {
+  const { sessionId, signal } = options
+  const mounts = ['node_modules', 'runner.mjs', 'bridge.mjs', 'transport.mjs', 'verify.mjs'].flatMap(name => [
     '--mount', 'type=bind,src=' + join(import.meta.dirname, name) + ',dst=/worker/' + name + ',readonly'
   ])
   signal.throwIfAborted()
@@ -74,34 +106,13 @@ async function isolatedJob({ sessionId, signal, onProgress }, input) {
     '--user=1000:1000', '--security-opt=no-new-privileges', '--log-driver=none',
     '--tmpfs', '/tmp:rw,noexec,nosuid,nodev,size=128m,mode=1777',
     '--pids-limit=96', '--memory=768m', '--memory-swap=768m', '--cpus=1', ...mounts,
-    '--entrypoint=/usr/bin/timeout', image, '--signal=KILL', '85s', 'node', '/worker/agent.mjs'
+    '--entrypoint=/usr/bin/timeout', image, '--signal=KILL', '85s', 'node', '/worker/runner.mjs'
   ], { timeout: 85000 })
   creating.set(sessionId, creation)
   try {
     const { stdout } = await creation
     signal.throwIfAborted()
-    const events = new AbortController()
-    const active = AbortSignal.any([signal, events.signal])
-    const attached = docker(['start', '-ai', stdout.trim()], { signal: active, timeout: 90000 })
-    const child = attached.child
-    child.stdin.on('error', () => {}) // docker also exits nonzero on startup failure
-    child.stdin.end(JSON.stringify(input))
-    let progress = Promise.resolve()
-    const lines = createInterface({ input: child.stdout })
-    lines.on('line', line => {
-      const message = messages.get(line)
-      if (!message) return
-      progress = progress.then(() => {
-        active.throwIfAborted()
-        return onProgress(message)
-      }).catch(error => events.abort(error))
-    })
-    const result = await attached
-    await progress
-    active.throwIfAborted()
-    const output = result.stdout.trim().split('\n')
-    if (output.slice(0, -1).join() !== [...messages.keys()].join()) throw new Error('Missing worker events')
-    const { content, preview } = JSON.parse(output.at(-1))
+    const { content, preview } = await attach(stdout.trim(), input, options)
     if (content !== candidate || preview !== 'Ausgangscommit ' + input.baseCommit.slice(0, 7)) {
       throw new Error('Unexpected worker output')
     }
@@ -112,7 +123,7 @@ async function isolatedJob({ sessionId, signal, onProgress }, input) {
   }
 }
 
-async function git(args, signal, env = process.env, input) {
+async function git(args, signal, env = toolsEnv, input) {
   const result = execute('git', args, { env, signal, timeout: 5000, maxBuffer: 65536 })
   result.child.stdin.on('error', () => {})
   result.child.stdin.end(input)
@@ -124,7 +135,7 @@ async function makeCandidate(baseCommit, content, signal) {
   // moves, even if a different commit is checked out during the job.
   const path = await mkdtemp(join(tmpdir(), 'mitte-development-'))
   const env = {
-    ...process.env, GIT_INDEX_FILE: join(path, 'index'),
+    ...toolsEnv, GIT_INDEX_FILE: join(path, 'index'),
     GIT_AUTHOR_NAME: 'MITTE OS Test', GIT_COMMITTER_NAME: 'MITTE OS Test',
     GIT_AUTHOR_EMAIL: 'test@example.invalid', GIT_COMMITTER_EMAIL: 'test@example.invalid'
   }
@@ -142,15 +153,16 @@ async function makeCandidate(baseCommit, content, signal) {
   }
 }
 
-export async function runWorker({ sessionId, baseCommit, prompt, signal, onProgress }) {
+export async function runWorker({ sessionId, baseCommit, prompt, signal, onProgress, authorizeModel }) {
   label(sessionId)
+  if (typeof authorizeModel !== 'function') throw new Error('Model authorization required')
   if (!/^[a-f0-9]{40}$/.test(baseCommit) || typeof prompt !== 'string' || !prompt.trim() || prompt.length > 2000) {
     throw new Error('Invalid worker input')
   }
   signal = AbortSignal.any([signal, AbortSignal.timeout(90000)])
   const source = await git(['cat-file', 'blob', baseCommit + ':' + file], signal)
   if (source !== original) throw new Error('Unexpected source revision')
-  const { content, preview } = await isolatedJob({ sessionId, signal, onProgress }, { baseCommit, source, prompt })
+  const { content, preview } = await isolatedJob({ sessionId, signal, onProgress, authorizeModel }, { baseCommit, source, prompt })
   const result = await makeCandidate(baseCommit, content, signal)
   return {
     ...result, preview,

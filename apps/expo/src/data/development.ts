@@ -1,7 +1,7 @@
 import { randomUUID } from 'expo-crypto'
 import { useEffect, useRef, useState } from 'react'
 
-import { isActive, operation, type Command, type Detail, type Development } from '@/domain/development'
+import { currentConnection, isActive, operation, type Command, type Detail, type Development } from '@/domain/development'
 
 import { useFormDraft } from './drafts'
 import { connectionError, request, writeError } from './http'
@@ -24,6 +24,11 @@ async function read<T>(response: Response): Promise<T> {
   return response.json()
 }
 
+function currentProject(project: Development): Development {
+  const connection = currentConnection(project.connection, Date.now())
+  return connection === project.connection ? project : { ...project, connection }
+}
+
 /** One mounted viewer per MITTE account and route. Aborting a read never stops a worker. */
 export function useDevelopment(account: number, id?: string) {
   const path = id ? endpoint + '/' + id : endpoint
@@ -35,6 +40,7 @@ export function useDevelopment(account: number, id?: string) {
   const [revision, refresh] = useState(0)
   const [busy, setBusy] = useState(false)
   const mutation = useRef<AbortController | null>(null)
+  const reading = useRef<AbortController | null>(null)
   const [last, remember, clear] = useFormDraft<ReturnType<typeof operation> | null>(['development', account, id ?? 'new', 'operation'].join('/'), null)
 
   function reject(error: unknown) {
@@ -47,18 +53,24 @@ export function useDevelopment(account: number, id?: string) {
   }
 
   useEffect(() => () => mutation.current?.abort(), [])
+  const expiresAt = project?.connection?.status === 'connected' ? project.connection.expiresAt : undefined
+  useEffect(() => {
+    if (!expiresAt) return
+    const timer = setTimeout(() => setProject(value => value && currentProject(value)), Math.max(0, Date.parse(expiresAt) - Date.now()))
+    return () => clearTimeout(timer)
+  }, [expiresAt])
+
   useEffect(() => {
     if (busy || denied) return
     let timer: ReturnType<typeof setTimeout>
-    let controller: AbortController | undefined
     let nextProjectRead = 0
 
     async function poll() {
       clearTimeout(timer)
-      controller?.abort()
+      reading.current?.abort()
       if (document.hidden || mutation.current) return
-      controller = new AbortController()
-      const { signal } = controller
+      reading.current = new AbortController()
+      const { signal } = reading.current
       const options = { account, signal, timeout: 10_000 }
       let delay = 5000
       try {
@@ -68,8 +80,8 @@ export function useDevelopment(account: number, id?: string) {
         ])
         if (signal.aborted || mutation.current) return
         if (workspace) {
-          setProject(workspace)
-          if (id) nextProjectRead = Date.now() + 30_000
+          setProject(currentProject(workspace))
+          if (detail) nextProjectRead = Date.now() + (detail.status === 'planned' || isActive(detail) ? 5000 : 30_000)
         }
         if (detail) setSession(detail)
         if (detail ? isActive(detail) : workspace?.sessions.some(isActive)) delay = 1000
@@ -85,7 +97,7 @@ export function useDevelopment(account: number, id?: string) {
     document.addEventListener('visibilitychange', poll)
     window.addEventListener('online', poll)
     return () => {
-      controller?.abort()
+      reading.current?.abort()
       clearTimeout(timer)
       document.removeEventListener('visibilitychange', poll)
       window.removeEventListener('online', poll)
@@ -96,13 +108,24 @@ export function useDevelopment(account: number, id?: string) {
     if (mutation.current || denied) return
     const controller = new AbortController()
     mutation.current = controller
+    // Cancel older reads synchronously, including a poll in another render.
+    reading.current?.abort()
     setBusy(true)
     setFailure('')
     try {
       const attempt = operation(command, last, randomUUID)
       remember(attempt)
       const json = { ...command, operationId: attempt.id }
-      const result = await read<Detail>(await request(path, { method: 'POST', json, account, signal: controller.signal }))
+      const options = { method: 'POST' as const, json, account, signal: controller.signal }
+      if ('action' in command && (command.action === 'connect' || command.action === 'disconnect')) {
+        const workspace = await read<Development>(await request(endpoint, options))
+        if (controller.signal.aborted) return
+        clear()
+        setProject(currentProject(workspace))
+        setOffline(false)
+        return
+      }
+      const result = await read<Detail>(await request(path, options))
       if (controller.signal.aborted) return
       clear()
       if (id) setSession(result)
@@ -113,6 +136,7 @@ export function useDevelopment(account: number, id?: string) {
     } finally {
       mutation.current = null
       setBusy(false)
+      refresh(n => n + 1)
     }
   }
 

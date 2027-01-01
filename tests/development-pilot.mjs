@@ -8,6 +8,7 @@ import {createServer} from 'node:net'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import pg from 'pg'
+import {startAccess} from '../apps/development/access.mjs'
 
 const {MITTE_TEST_SOCKET:host,MITTE_TEST_PORT,USER:user}=process.env
 if (!host?.startsWith('/') || process.env.RENDER || process.env.PREVIEW_DATA_DIR || process.env.DATABASE_URL) {
@@ -19,18 +20,19 @@ await instance.connect()
 const database='mitte_development_'+randomUUID().replaceAll('-','')
 const dir=await mkdtemp(join(tmpdir(),'mitte-development-'))
 const path=join(dir,'invites.json')
-const token=randomUUID()
+const token=randomUUID(),accessToken=randomUUID()
 const probe=createServer().listen(0,'127.0.0.1')
 await once(probe,'listening')
 const listen=String(probe.address().port)
 await new Promise(resolve=>probe.close(resolve))
-let child,created=false
+let child,authority,created=false
 async function finish() {
   if (child && child.exitCode===null && child.signalCode===null) {
     const ended=once(child,'exit')
     child.kill('SIGTERM')
     await ended
   }
+  if (authority) await new Promise(resolve=>authority.close(resolve))
   if (created) await instance.query('DROP DATABASE '+database)
   await instance.end()
   await rm(dir,{recursive:true,force:true})
@@ -45,10 +47,12 @@ try {
   const {rows}=await preview.pool.query('SELECT uid,name FROM mitte.konto WHERE mail=ANY($1)',[
     ['kim@example.org','max@example.org','lea@example.org']])
   await writeFile(path,JSON.stringify(Object.fromEntries(rows.map(row=>[row.uid,row.name]))),{mode:0o600})
+  authority=await startAccess(preview.pool,accessToken)
   child=spawn(process.execPath,['apps/development/start.mjs'],{
     stdio:['ignore','inherit','inherit'],env:{
       PATH:process.env.PATH,HOME:process.env.HOME,USER:user,DOCKER_CONFIG:process.env.DOCKER_CONFIG,
       DEVELOPMENT_PG_SOCKET:host,DEVELOPMENT_PG_PORT:String(port),DEVELOPMENT_TEST_DATABASE:database,
+      DEVELOPMENT_ACCESS_URL:'http://127.0.0.1:'+authority.address().port,DEVELOPMENT_ACCESS_TOKEN:accessToken,
       DEVELOPMENT_MANAGER_TOKEN:token,DEVELOPMENT_MANAGER_PORT:listen,DEVELOPMENT_INVITES:path
     }
   })

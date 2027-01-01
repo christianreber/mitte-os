@@ -16,12 +16,14 @@ test('Five invited owners can run independent OpenCode jobs on one pilot host',a
   const open=await pilotDatabase(t)
   manager=await createManager({store:await open(),invites:async()=>people,baseCommit,runWorker,stopWorker})
   const sessions=await Promise.all([...people].map(async([actor,name])=>{
+    const {connection}=await manager.request({actor,body:{operationId:randomUUID(),action:'connect',connectionRevision:0}})
     const prompt='Beschriftung für '+name+' prüfen.'
     const {id}=await manager.request({actor,body:{operationId:randomUUID(),baseCommit,prompt}})
-    return {actor,id}
+    return {actor,id,connectionRevision:connection.revision}
   }))
   const start=Date.now()
-  await Promise.all(sessions.map(session=>manager.request({...session,body:{operationId:randomUUID(),action:'approve'}})))
+  await Promise.all(sessions.map(({actor,id,connectionRevision})=>
+    manager.request({actor,id,body:{operationId:randomUUID(),action:'approve',connectionRevision}})))
   const results=await Promise.all(sessions.map(async session=>{
     while (Date.now()-start<120000) {
       const current=await manager.request(session)
@@ -35,6 +37,7 @@ test('Five invited owners can run independent OpenCode jobs on one pilot host',a
   for (const [index,session] of sessions.entries()) {
     assert.equal(results[index].preview,'Ausgangscommit '+baseCommit.slice(0,7))
     assert.ok(results[index].tests.length)
+    assert.equal(results[index].modelRequests,3)
     assert.equal(results[index].id,session.id)
     assert.equal((await manager.request({actor:session.actor})).sessions.length,1)
     const other=sessions[(index+1)%sessions.length]

@@ -3,6 +3,8 @@ import {createHash,randomUUID} from 'node:crypto'
 export const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/
 const revision=/^[a-f0-9]{40}$/
 const provider='OpenCode · Testmodell'
+const connectionDuration=15*60*1000
+const maxRequests=3
 const plan='Ich ergänze vor der siebenstelligen ID „Ausgangscommit“ und prüfe das Ergebnis isoliert. Die vollständige ID bleibt zum Kopieren erhalten. Das Testmodell führt nur diese Änderung aus.'
 const conflict='Der Stand hat sich geändert. Bitte neu laden.'
 const denied='Kein Zugriff auf diese Session.'
@@ -41,7 +43,7 @@ function summary(session,actor) {
 function detail(session,actor,after=0) {
   const result=summary(session,actor)
   const {prompt,plan,events,sharedWith,comments,patch,tests,preview}=session
-  if (result.owned) Object.assign(result,{prompt,plan,sharedWith,events:events.filter(e=>e.id>after)})
+  if (result.owned) Object.assign(result,{prompt,plan,sharedWith,events:events.filter(e=>e.id>after),modelRequests:session.modelRequests??0})
   else result.events=[]
   return {...result,comments,patch,tests,preview}
 }
@@ -59,7 +61,7 @@ function validResult(result) {
 
 // The advisory lock in openStore makes this the only writer. Serialize short
 // decisions, never the worker itself. A stop and a result cannot both win.
-export async function createManager({store,invites,baseCommit,runWorker,stopWorker,timeoutMs=90000}) {
+export async function createManager({store,invites,baseCommit,runWorker,stopWorker,timeoutMs=90000,now=Date.now}) {
   check(revision.test(baseCommit) && timeoutMs>0 && timeoutMs<=90000)
   let tail=Promise.resolve(),closed=false
   const jobs=new Map(),terminations=new Map()
@@ -97,11 +99,39 @@ export async function createManager({store,invites,baseCommit,runWorker,stopWork
     jobs.get(session.id)?.controller.abort()
   }
 
-  async function reconcile() {
+  async function connection(actor) {
+    const {revision=0,expires}=await store.connection(actor)??{}
+    if (!expires) return {status:'disconnected',revision,maxRequests}
+    const remainingMs=Math.max(0,Math.min(connectionDuration,expires.getTime()-now()))
+    return {status:remainingMs?'connected':'expired',revision,maxRequests,expiresAt:expires.toISOString(),remainingMs}
+  }
+
+  // Persist every observed loss of access, even if a new grant arrives
+  // before the next heartbeat. A disconnected viewer is still eligible.
+  async function eligible() {
     const people=await invites()
+    await store.revokeAbsent([...people.keys()])
+    return people
+  }
+
+  // An approval belongs to a particular grant. Reconnecting, including
+  // from another tab, can never authorize an existing worker again.
+  async function authorized(session,people) {
+    if (session.status==='stopping') return false
+    const grant=await connection(session.owner)
+    if (!people.has(session.owner)) await stop(session,'stopped','Pilotzugriff entzogen.')
+    else if (grant.status==='expired') await stop(session,'stopped','Die Modellverbindung ist abgelaufen.')
+    else if (grant.status!=='connected' || session.connectionRevision!==grant.revision) {
+      await stop(session,'stopped','Die Modellverbindung wurde getrennt.')
+    } else return true
+    return false
+  }
+
+  async function reconcile() {
+    const people=await eligible()
     for (const session of await store.active()) {
       if (!jobs.has(session.id)) cleanup(session.id).catch(()=>{ /* Retry on the next heartbeat. */ })
-      else if (!people.has(session.owner)) await stop(session,'stopped','Pilotzugriff entzogen.')
+      else await authorized(session,people)
     }
   }
   const monitor=setInterval(()=>serialize(reconcile).catch(()=>abortAll()),1000)
@@ -122,7 +152,7 @@ export async function createManager({store,invites,baseCommit,runWorker,stopWork
     try {
       const current=await serialize(async()=>{
         const session=await store.read(id)
-        if (signal.aborted || session.status!=='queued' || !(await invites()).has(session.owner)) return
+        if (session.status!=='queued' || !await authorized(session,await eligible()) || signal.aborted) return
         record(session,'OpenCode startet in einem isolierten Worker.','running')
         await store.save(session)
         return session
@@ -132,6 +162,22 @@ export async function createManager({store,invites,baseCommit,runWorker,stopWork
       // Termination must reach the container even if the SDK never settles.
       const cancelled=new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(signal.reason),{once:true}))
       const work=runWorker({sessionId:id,baseCommit:current.baseCommit,prompt:current.prompt,signal,
+        // The adapter gets this job-specific callback, never a user ID,
+        // credential or caller-selected destination. Charge before dispatch.
+        authorizeModel:({signal:requestSignal})=>serialize(async()=>{
+          signal.throwIfAborted()
+          requestSignal.throwIfAborted()
+          const session=await store.read(id)
+          check(session.status==='running' && await authorized(session,await eligible()),403,denied)
+          if (session.modelRequests>=maxRequests) {
+            await stop(session,'stopped','Das Limit für Modellanfragen ist erreicht.')
+            throw new SessionError(429,'Keine weiteren Modellanfragen möglich.')
+          }
+          session.modelRequests++
+          await store.save(session)
+          signal.throwIfAborted()
+          requestSignal.throwIfAborted()
+        }),
         onProgress:message=>serialize(async()=>{
           const session=await store.read(id)
           if (signal.aborted || session.status!=='running' || session.events.length>=100) return
@@ -142,7 +188,8 @@ export async function createManager({store,invites,baseCommit,runWorker,stopWork
       if (!validResult(result)) throw new Error('Invalid worker output')
       await serialize(async()=>{
         const session=await store.read(id)
-        if (signal.aborted || session.status!=='running' || !(await invites()).has(session.owner)) return
+        if (session.status!=='running' || !await authorized(session,await eligible()) || signal.aborted) return
+        check(session.modelRequests===maxRequests)
         const {candidateCommit,patch,tests,preview}=result
         Object.assign(session,{candidateCommit,patch,tests,preview})
         record(session,'Änderung und Prüfergebnisse liegen vor.','completed')
@@ -169,8 +216,15 @@ export async function createManager({store,invites,baseCommit,runWorker,stopWork
     jobs.set(id,{controller,done})
   }
 
+  async function overview(actor,people) {
+    const sessions=(await store.list(actor)).filter(session=>visible(session,actor,people)).map(session=>summary(session,actor))
+    const reviewers=Array.from(people,([id,name])=>({id,name})).filter(person=>person.id!==actor)
+    return {sessions,viewer:{id:actor,name:people.get(actor)},reviewers,baseCommit,provider,
+      connection:await connection(actor),timeoutSeconds:timeoutMs/1000}
+  }
+
   async function handle({actor,id,body,after=0}) {
-    const people=await invites()
+    const people=await eligible()
     check(!closed && people.has(actor),403,denied)
     if (id==='access') {
       check(!body)
@@ -178,11 +232,7 @@ export async function createManager({store,invites,baseCommit,runWorker,stopWork
     }
     check(!id || uuid.test(id))
     check(Number.isSafeInteger(after) && after>=0)
-    if (body===undefined && !id) {
-      const sessions=(await store.list(actor)).filter(session=>visible(session,actor,people)).map(session=>summary(session,actor))
-      const reviewers=Array.from(people,([id,name])=>({id,name})).filter(person=>person.id!==actor)
-      return {sessions,viewer:{id:actor,name:people.get(actor)},reviewers,baseCommit,provider,timeoutSeconds:timeoutMs/1000}
-    }
+    if (body===undefined && !id) return overview(actor,people)
     let session=id && await store.read(id)
     if (id) check(visible(session,actor,people),404,denied)
     if (body===undefined) return detail(session,actor,after)
@@ -192,11 +242,23 @@ export async function createManager({store,invites,baseCommit,runWorker,stopWork
     const previous=await store.operation(actor,operationId)
     if (previous) {
       check(previous.fingerprint===fingerprint,409,conflict)
+      if (previous.session_id===null) return overview(actor,people)
       const saved=await store.read(previous.session_id)
       check(visible(saved,actor,people),404,denied)
       return detail(saved,actor)
     }
 
+    if (!session && (action==='connect' || action==='disconnect')) {
+      check(Object.keys(body).every(key=>['operationId','action','connectionRevision'].includes(key)))
+      const current=await connection(actor)
+      const connect=action==='connect'
+      check(body.connectionRevision===current.revision && connect===(current.status!=='connected'),409,conflict)
+      await store.setConnection({actor,id:operationId,fingerprint},connect?new Date(now()+connectionDuration):null)
+      for (const active of await store.active()) {
+        if (active.owner===actor) await authorized(active,people)
+      }
+      return overview(actor,people)
+    }
     if (!session) {
       check(!action && body.baseCommit===baseCommit,409,conflict)
       check((await store.list(actor)).filter(s=>s.owner===actor).length<50,429,'Das Tageslimit ist erreicht.')
@@ -209,9 +271,14 @@ export async function createManager({store,invites,baseCommit,runWorker,stopWork
       session.changes=(session.changes||0)+1
       if (action==='approve') {
         check(session.status==='planned',409,conflict)
+        const grant=await connection(actor)
+        check(grant.status==='connected' && body.connectionRevision===grant.revision,409,
+          'Bitte prüfe deine Modellverbindung und gib den Plan erneut frei.')
         const active=await store.active()
         check(!active.some(s=>s.owner===actor),409,'Du hast bereits einen aktiven Auftrag.')
         check(active.length<5,429,'Alle fünf Worker sind belegt. Versuche es später erneut.')
+        session.connectionRevision=grant.revision
+        session.modelRequests=0
         record(session,'Plan freigegeben.','queued')
       } else if (action==='stop') {
         check(['planned','queued','running'].includes(session.status),409,conflict)

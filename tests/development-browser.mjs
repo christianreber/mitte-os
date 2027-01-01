@@ -22,6 +22,7 @@ const problems=[]
 const dispose=[]
 const docker=process.env.DEVELOPMENT_DOCKER==='1'
 let server,browser,manager,stopDev,page
+let clockOffset=0
 const activity=[]
 const offline=Promise.withResolvers()
 const token=randomUUID()
@@ -82,10 +83,11 @@ async function plan() {
   return new URL(page.url()).pathname
 }
 
-async function fixtureWorker({signal,onProgress}) {
+async function fixtureWorker({signal,onProgress,authorizeModel}) {
+  for (let turn=0;turn<3;turn++) await authorizeModel({signal})
   await onProgress('Commit prüfen')
   // Release the first result only after the viewer and the site have gone.
-  // Leave the second run pending until the stop actually reaches the worker.
+  // Later jobs wait until a stop or model disconnect actually reaches the worker.
   if (activity.length===1) await offline.promise
   else if (!signal.aborted) await once(signal,'abort')
   signal.throwIfAborted()
@@ -95,7 +97,7 @@ async function fixtureWorker({signal,onProgress}) {
 try {
   const open=await pilotDatabase({after:fn=>dispose.push(fn)})
   const adapter=docker?await import('../apps/development/worker/index.mjs'):{runWorker:fixtureWorker,stopWorker:async()=>{}}
-  manager=await createManager({store:await open(),invites:async()=>invites,baseCommit,stopWorker:adapter.stopWorker,
+  manager=await createManager({store:await open(),invites:async()=>invites,baseCommit,stopWorker:adapter.stopWorker,now:()=>Date.now()+clockOffset,
     runWorker:options=>{
       activity.push(options)
       return adapter.runWorker(options)
@@ -107,6 +109,14 @@ try {
   page=await signIn(origin,'kim',true)
   await page.goto(origin+'/os/entwicklung')
   const path=await plan()
+  assert.equal(activity.length,0)
+  assert.ok(await button('Plan freigeben').isDisabled())
+  await page.getByText(/3 Modellanfragen pro Lauf/).waitFor()
+  await page.getByText(/15 Min. nur für dich/).waitFor()
+  await capture('mobile-disconnected')
+  await button('Testmodell verbinden').tap()
+  await page.getByText(/^Verbunden bis \d\d:\d\d Uhr$/).waitFor()
+  assert.ok(await button('Plan freigeben').isEnabled())
   assert.equal(activity.length,0)
   await capture('mobile-plan')
   await button('Commit-ID kopieren').tap()
@@ -122,6 +132,7 @@ try {
   page=await signIn(origin,'kim')
   await page.goto(origin+path)
   await page.getByText('Abgeschlossen',{exact:true}).waitFor({timeout:95000})
+  await page.getByText(/3 von 3 Modellanfragen/).waitFor()
   assert.equal(activity.length,1)
   assert.equal(activity[0].baseCommit,baseCommit)
   await capture('desktop-result')
@@ -148,13 +159,28 @@ try {
   await reviewer.reload()
   await reviewer.getByText(/Du kannst diese Änderung prüfen/).waitFor()
   assert.equal(await reviewer.getByText(/Ergänze vor der siebenstelligen/).count(),0)
+  assert.equal(await reviewer.getByText(/Modellanfragen/).count(),0)
+  for (const name of ['Plan freigeben','Testmodell verbinden','Verbindung trennen']) assert.equal(await button(name,reviewer).count(),0)
   await reviewer.getByRole('textbox',{name:'Kommentar schreiben'}).fill('Die Beschriftung stimmt.')
   await button('Kommentieren',reviewer).click()
   await page.getByText('Die Beschriftung stimmt.',{exact:true}).waitFor()
   await button('Zugriff entziehen').click()
   await reviewer.getByText('Kein Zugriff',{exact:true}).waitFor()
+  await reviewer.goto(origin+'/os/entwicklung')
+  await button('Testmodell verbinden',reviewer).waitFor()
+  assert.equal(await button('Verbindung trennen',reviewer).count(),0)
   await reviewer.context().close()
   console.log('✔ Direct-link denial, revision sharing, private instructions, comment and revocation.')
+  await page.goto(origin+'/os/entwicklung')
+  await button('Verbindung trennen').press('Enter')
+  await button('Abbrechen').click()
+  await button('Verbindung trennen').click()
+  await button('Jetzt trennen').click()
+  await button('Testmodell verbinden').waitFor()
+  await button('Testmodell verbinden').press('Enter')
+  await button('Verbindung trennen').waitFor()
+  assert.equal(activity.length,1)
+  console.log('✔ Desktop disconnect and keyboard reconnection apply to the owner alone.')
   await page.context().close()
   page=await signIn(origin,'kim',true)
   await page.goto(origin+path)
@@ -168,12 +194,30 @@ try {
   await capture('mobile-diff')
   await page.goto(origin+'/os/entwicklung')
   await plan()
+  assert.ok(await button('Plan freigeben').isEnabled())
+  clockOffset+=16*60*1000
+  await page.getByText(/^Abgelaufen/).waitFor()
+  assert.ok(await button('Plan freigeben').isDisabled())
+  await button('Testmodell verbinden').tap()
+  await button('Verbindung trennen').waitFor()
   await button('Plan freigeben').tap()
   await button('Stoppen').tap()
   await page.getByText('Gestoppt',{exact:true}).waitFor({timeout:95000})
   await page.reload()
   await page.getByText('Gestoppt',{exact:true}).waitFor({timeout:95000})
   assert.ok(activity[1].signal.aborted)
+  await page.goto(origin+'/os/entwicklung')
+  await plan()
+  await button('Plan freigeben').tap()
+  await button('Stoppen').waitFor()
+  await button('Verbindung trennen').tap()
+  await page.getByText(/Beim Trennen wird dein laufender Auftrag gestoppt/).waitFor()
+  await button('Jetzt trennen').tap()
+  await page.getByText('Gestoppt',{exact:true}).waitFor({timeout:95000})
+  assert.ok(activity[2].signal.aborted)
+  await page.goto(origin+'/os/entwicklung')
+  await button('Testmodell verbinden').waitFor()
+  console.log('✔ Expiry blocked approval. Disconnecting stopped the active job and cleared access.')
   assert.deepEqual(problems,[])
   console.log('✔ Copy fallback and mobile stop survived refresh. Worker mode: '+(docker?'Docker with OpenCode and a synthetic model':'fixture'))
 } catch (error) {
