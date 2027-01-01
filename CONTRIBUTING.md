@@ -1,16 +1,39 @@
-# An MITTE OS mitarbeiten
+<a id="an-mitte-os-mitarbeiten"></a>
 
-Beginne mit einem konkreten Anwendungsfall. Was ist heute schwierig, was soll nach der Änderung gelingen und woran erkennt jemand beim Testen den Unterschied? Verlinke die Aufgabe aus MITTE OS, wenn es eine gibt. Beschreibe das Ziel auch für Menschen ohne Zugang zum internen Arbeitsbereich.
+# Contributing to MITTE OS
 
-## Verantwortung für Code
+Start with a specific use case. Who is affected, what is difficult today, and how can a reviewer tell that the change works? Link the MITTE OS task when available. Describe the goal so that someone without workspace access can follow it.
 
-Lies den [Verhaltenskodex](CODE_OF_CONDUCT.md) und die [Sicherheitsrichtlinien](SECURITY.md). Vertrauliche Hinweise gehören in den dort beschriebenen Meldeweg.
+<a id="verantwortung-für-code"></a>
 
-Reiche nur eigene oder passend lizenzierte Beiträge ein und nenne übernommene Quellen und Lizenzen. Verwende erfundene Testdaten. Entferne Schlüssel, personenbezogene Daten und private Protokolle vor dem Einreichen. Versteckte Zugänge und schädliche Funktionen sind unzulässig. Das gilt auch für Code aus KI-Apps. Eine zweite Person soll Änderungen vor der Veröffentlichung prüfen. Verdächtigen Code nicht ausführen und vertraulich über den [Meldeweg](docs/content-protection.md) melden.
+## Contributor responsibilities
 
-## Lokal prüfen
+Read the [code of conduct](CODE_OF_CONDUCT.md) and [security policy](SECURITY.md). Report sensitive issues privately through the channels they describe. If you find suspicious code, avoid running it and use the [confidential reporting process](docs/content-protection.md).
 
-Nutze einen kurzen Arbeitszweig mit einem beschreibenden Namen, etwa `diskussionen-lesestand`. Beschränke einen Pull Request auf eine nachvollziehbare Änderung. Für die Webversion brauchst du Node.js ab Version 24 und Git.
+Submit your own work or code you have permission to use. Credit sources and include the applicable licenses. Hidden access paths and malicious functionality are prohibited. The same rules apply to AI-generated changes. Have a second person review the change before release.
+
+Use fictional accounts and synthetic data. Keep credentials, private logs, personal information and real membership applications out of GitHub, including screenshots and test output.
+
+## Language and compatibility
+
+Use English for source code, identifiers, comments, tests, new file and directory names, branch names, commit messages, pull requests and developer documentation. Keep the interface, member communications, help text and public content in German. Tests should still assert the German text that users see.
+
+Keep existing API routes, payload fields, database names, storage keys, deep links and other published contracts compatible. Introduce a migration and test the transition before renaming a persisted or externally visible identifier. Older clients must keep working during the rollout.
+
+## Branches and pull requests
+
+The only long-lived branches are `dev`, `staging` and `main`. Changes move through them in that order.
+
+1. Create a short-lived topic branch from the latest `dev`, for example `discussion-read-state`. Keep each pull request focused on one change.
+2. Open the pull request against `dev`. Include the [review checklist](#review-checklist), reproducible test steps and results. The team reviews the change and the automated checks before merging.
+3. Delete a topic branch only after its work has been fully merged, no open pull request depends on it and no work remains on the branch.
+4. Promote a tested release candidate from `dev` to `staging`. Follow the [release process](#release-process) before promoting it to `main`.
+
+<a id="lokal-prüfen"></a>
+
+## Local testing
+
+The web app requires Git and Node.js 24 or later. Run these commands from the repository root.
 
 ```sh
 git submodule update --init sources/mitte.de
@@ -18,11 +41,9 @@ npm ci --ignore-scripts
 export MITTE_WEBSITE="$PWD/sources/mitte.de/website"
 ```
 
-Starte für die Entwicklung mit dem betroffenen Ablauf. Bei den Termindetails genügen zum Beispiel `node --test tests/events.test.mjs` für die Terminregeln und `node tests/events-browser.mjs` für die Oberfläche in Chrome. Die [lokale Vorschau](docs/local-test.md) bietet Testkonten zum Ausprobieren.
+Start with the affected flow. For example, run `node --test tests/events.test.mjs` to check event rules and `node tests/events-browser.mjs` with the local database below to test the interface in Chrome. The [local preview](docs/local-test.md) provides test accounts. Follow the [Expo guide](apps/expo/README.md) for the shared app. Point native builds at the isolated test service before signing in.
 
-Für Änderungen an Berechtigungen, E-Mails und Anmeldung führe auch die betroffenen Tests mit PostgreSQL aus. Für einen vollständigen lokalen Lauf verwende `npm test` und die beiden Befehle im folgenden Block. Einen einzelnen Datenbanktest kannst du im selben Block direkt aufrufen, etwa `node --test tests/events.staging.mjs`.
-
-Führe den Block im selben Terminal aus. Die Datenbank läuft kurzzeitig in einem eigenen Ordner und ist nur lokal erreichbar. Die Tests legen eigene Konten an und fangen E-Mails ab.
+For changes to permissions, email or authentication, run the relevant PostgreSQL tests too. For a full local run, use `npm test` followed by the block below in the same terminal. This starts a temporary database on a local socket. Tests create their own accounts and intercept email. To run just one database test, replace the two npm commands inside the block with a command such as `node --test tests/events.staging.mjs`.
 
 ```sh
 (
@@ -30,16 +51,16 @@ Führe den Block im selben Terminal aus. Die Datenbank läuft kurzzeitig in eine
   export PATH="$(pg_config --bindir):$PATH"
   MITTE_TEST_SOCKET="$(mktemp -d /tmp/mitte-test.XXXXXXXX)"
   export MITTE_TEST_SOCKET MITTE_TEST_PORT=55892
-  export PGDATA="$MITTE_TEST_SOCKET/datenbank"
+  export PGDATA="$MITTE_TEST_SOCKET/database"
   initdb -A trust --encoding=UTF8 --locale=C
-  pg_ctl -l "$MITTE_TEST_SOCKET/ablauf.log" -o "-h '' -k $MITTE_TEST_SOCKET -p $MITTE_TEST_PORT" start
+  pg_ctl -l "$MITTE_TEST_SOCKET/server.log" -o "-h '' -k $MITTE_TEST_SOCKET -p $MITTE_TEST_PORT" start
   trap 'pg_ctl -m fast stop && rm -rf "$MITTE_TEST_SOCKET"' EXIT
   npm run test:staging
   npm run test:browser
 )
 ```
 
-Die [automatische Qualitätssicherung](.github/workflows/checks.yml) prüft die aktuelle App mit dem neuen Webdienst auf Apple Silicon, Intel und unter Windows auf x64 und ARM64. Je nach [Prüfumfang](docs/staging.md#automatische-prüfung-und-testversion) kommen frühere Fassungen und die Windows-Installation dazu. Für den Vergleich werden die Git-Markierungen der Veröffentlichungen benötigt. Auf einem Mac mit PostgreSQL kannst du dasselbe lokal ausführen.
+[CI](.github/workflows/checks.yml) tests the desktop app against the new web service on Apple Silicon, Intel Macs and Windows x64 and ARM64. Depending on the [scope of the checks](docs/staging.md#automatische-prüfung-und-testversion), it also covers earlier versions and Windows installation. Fetch the release tags before comparing versions. On a Mac with PostgreSQL, run the compatibility suite locally with these commands.
 
 ```sh
 (
@@ -51,43 +72,52 @@ Die [automatische Qualitätssicherung](.github/workflows/checks.yml) prüft die 
 )
 ```
 
-## Schrift im Arbeitsbereich
+<a id="schrift-im-arbeitsbereich"></a>
 
-- Nutze die Systemschrift aus `apps/web/base.css`. Die gemeinsame Regel `font-synthesis-weight: none` verhindert, dass Chrome auf dem Mac Zeichen künstlich verdickt. Lass sie auch für neue Ansichten, Dialoge und Schaltflächen gelten.
-- Listentitel wie Aufgaben und Releases verwenden die gemeinsame `strong`-Regel mit Gewicht 460. Beschreibungen bleiben bei 400. Nutze 550 für Überschriften. Bewusste Hervorhebungen wie ungelesene Beiträge behalten ihren eigenen Stil.
-- Vergleiche bei Änderungen die Darstellung in Chrome und Safari auf dem Mac mit der Aufgabenliste, jeweils schmal und breit. Prüfe in den Entwicklerwerkzeugen die tatsächlich berechneten Schriftwerte. Ergänze bei neuen Listen den Vergleich in `tests/browser.mjs` und führe diese Datei mit der lokalen Testdatenbank aus.
+## Workspace typography
 
-## Änderungen prüfen
+- Use the system font defined in `apps/web/base.css`. Keep `font-synthesis-weight: none` in effect for new views, dialogs and buttons so Chrome on macOS cannot artificially thicken glyphs.
+- Use the shared `strong` rule at weight 460 for list titles such as tasks and releases. Keep descriptions at 400 and headings at 550. Preserve intentional emphasis such as unread posts.
+- Compare the result with the task list in Chrome and Safari on macOS at narrow and wide widths. Inspect the computed font properties in developer tools. For new lists, extend the comparison in `tests/browser.mjs` and run it against the local test database.
 
-| Bereich | Was sollte ein zweites Mitglied nachvollziehen können? |
+<a id="änderungen-prüfen"></a>
+
+## Review checklist
+
+Describe each relevant case in the pull request with brief steps and results. For visual changes, include before and after screenshots with synthetic data where useful.
+
+| Area | What reviewers should verify |
 | --- | --- |
-| Oberfläche | Schmale und breite Ansicht, Tastaturnavigation, verständliche Schaltflächen, leere Listen und lange Texte |
-| Eingaben | Entwürfe überstehen Datenabgleich und Netzfehler. Eine wiederholte Aktion erzeugt keinen zweiten Eintrag. |
-| Rechte und Versand | Ein Mitglied ohne Berechtigung erhält auch über die Schnittstelle keine Daten. Der Test zeigt Empfänger, Inhalt und Auslöser einer E-Mail. |
-| Gemeinsame Daten | Alte und neue Versionen lesen und ändern dieselben Einträge, ohne unbekannte Felder zu verlieren. Gleichzeitige Änderungen bleiben erhalten oder führen zu einem verständlichen Konflikt. |
-| [KI-Apps über MCP](apps/mcp/) | Prüfe bei jeder Codeänderung beide Zugänge (lokal und per Link). Bleiben Ergebnisse, Links und Rechte korrekt? Teste bei Änderungen auch den reinen Lesezugriff, getrennte Freigaben und den Widerruf. Dokumentiere die Auswirkungen oder begründe kurz, warum es keine gibt. |
-| Desktop | Eine geöffnete App erkennt Änderungen an der Oberfläche. Entwürfe, laufende Übertragungen und die Sitzung bleiben geschützt. |
+| Interface | Narrow and wide layouts, keyboard navigation, clear controls, empty lists and long text. |
+| Input | Drafts survive synchronization and network failures. Repeating an action creates no duplicate entry. |
+| Permissions and email | An unauthorized member cannot read restricted data through the API. Email tests show recipients, contents and the triggering action. |
+| Shared data | Old and new clients can read and update the same records without dropping unfamiliar fields. Concurrent edits are preserved or lead to a clear conflict message. |
+| [AI apps via MCP](apps/mcp/) | Check both local and web access for every code change. Verify results, links, permissions, read-only access, separate grants and revocation as applicable. |
+| Desktop | An open app detects interface changes and protects drafts, transfers in progress and the active session. |
 
-Der Abschnitt **Auswirkungen auf KI-Apps (MCP)** in der [Vorlage](.github/pull_request_template.md) ist bei jeder Codeänderung Pflicht. Nenne für beide Zugänge die Änderung oder kurz den Grund, warum sie unberührt bleiben. Prüfe neue Werkzeuge mit den bisherigen Freigaben und danach mit den neuen. Ergänze bei Bedarf die [Anleitung](apps/mcp/README.md), den [lokalen Test](tests/mcp.test.mjs) und die [Prüfung des Webzugangs](tests/mcp-access.staging.mjs). Die regulären Tests führen diese Prüfungen bei jedem Pull Request aus.
+Complete **Impact on AI apps (MCP)** in the [PR template](.github/pull_request_template.md) for every code change. Explain the effect on each access method, even if neither changes. Check new tools with existing grants first, then with new grants. Existing grants must never silently gain privileges. Update the [guide](apps/mcp/README.md), [local tests](tests/mcp.test.mjs) and [web access tests](tests/mcp-access.staging.mjs) as needed. The standard PR checks cover both access methods.
 
-Beschreibe im Pull Request die zutreffenden Fälle mit kurzen Testschritten und Ergebnis. Ein Vorher-Nachher-Bild mit Beispieldaten hilft bei visuellen Änderungen. Melde Sicherheitsprobleme vertraulich an die Projektverwaltung. Persönliche Daten, Schlüssel und echte Bewerbungen bleiben außerhalb von GitHub.
+<a id="staging-und-veröffentlichung"></a>
 
-## Staging und Veröffentlichung
+## Release process
 
-1. Reiche den Pull Request für `staging` ein. Die automatischen Tests laufen lokal auf den Prüfmaschinen. Das Team prüft die Änderung vor der Übernahme.
-2. Nach erfolgreicher Prüfung des Zweigs `staging` startet die Veröffentlichung auf [staging.mitte.de](https://staging.mitte.de/). Vergleiche die [Versionskennung](https://staging.mitte.de/gesundheit/version) mit dem geprüften Commit. Prüfe die [Betriebsbereitschaft](https://staging.mitte.de/gesundheit) und die betroffenen Ansichten.
-3. **Staging und mitte.de teilen Konten, Dateien und Inhalte.** Schon das Öffnen einer Diskussion kann den Lesestand ändern. Bei aktivem [Staging-Versand](docs/staging.md#echter-mailversand-auf-staging) können alle Mitglieder echte E-Mails erhalten. Versandtests ausschließlich lokal mit erfundenen Konten durchführen. Ein dort erstellter Beitrag kann später im echten E-Mail-Rückblick erscheinen. Nutze für Testeinträge und Löschversuche die lokale Datenbank.
-4. Übernimm nach Freigabe den geprüften Stand in `main`. Prüfe gemäß [Betriebsanleitung](docs/staging.md) die tatsächlich ausgelieferte Version und den betroffenen Weg auf [mitte.de](https://mitte.de/). Plane bei Datenänderungen vorab, wie die bisherige Fassung weiterlaufen kann und welche Sicherung nötig ist.
-5. Danke den Beteiligten im Pull Request und nenne Nachbesserungen, Teststand und Veröffentlichung. Verlinke Commit und vorhandenen Changelog-Eintrag. Aktualisiere die zugehörige Aufgabe und entferne nur vollständig übernommene Arbeitszweige. Dauerhaft bleiben `main` und `staging`.
+1. **Development.** Validate the merged change on [dev.mitte.de](https://dev.mitte.de/). Use only its isolated, disposable database and synthetic accounts. Keep outbound email disabled and production secrets out of this environment. Test delivery, deletion and other destructive scenarios locally.
+2. **Staging.** Promote the release candidate to `staging` for a rehearsal of the exact production release. After the checks and deployment succeed, compare the [deployed revision](https://staging.mitte.de/gesundheit/version) with the tested commit. Check [service health](https://staging.mitte.de/gesundheit) and the affected views. Keep production jobs and public side effects under a single owner. Staging must never run a second copy of a scheduled production job or duplicate a public action.
+3. **Live data.** [Staging](https://staging.mitte.de/) and [production](https://mitte.de/) share real accounts, files and content. Opening a discussion can change its read state. A post may appear in a live digest, and [staging email](docs/staging.md#echter-mailversand-auf-staging) can reach real members. Never use staging for test posts, deletions or delivery tests.
+4. **Database changes.** Add sequential migration files under `apps/staging/migrations/`. Leave released migrations intact. Test both versions with synthetic data and plan how the old client and service will keep working. Before applying a migration to the shared database, obtain separate approval, verify a current backup and confirm the recovery procedure. A branch merge grants no database approval.
+5. **Production.** Obtain explicit production approval for the tested release before merging `staging` into `main`. If the candidate changes, rehearse it again. Follow the [operations guide](docs/staging.md) to verify the deployed revision and the affected flow on [mitte.de](https://mitte.de/).
+6. **Follow-up.** Update the related task and thank contributors in the pull request. Summarize follow-up changes, tests and release status. Link the deployed commit and any changelog entry. Apply the [topic branch cleanup rules](#branches-and-pull-requests).
 
-## Changelog und öffentliche Updates
+<a id="changelog-und-öffentliche-updates"></a>
 
-Die [Versionsbeiträge](apps/web/release-notes.js) versorgen den internen Changelog, den Morgenüberblick und die [öffentliche Website](https://mitte.de/updates/). Bei einer neuen Version zuerst die Reihenfolge festlegen. Erst `oeffentlich:true` gibt alle Beiträge dieser Version einschließlich GitHub-Namen und Verweisen zur Veröffentlichung frei. Texte als Klartext eintragen, Verweise gesondert angeben.
+## Changelog and public updates
 
-Ohne Freigabe für ein Profilfoto kann ein Beitrag unter dem öffentlichen GitHub-Namen mit `nurInitiale:true` erscheinen. Webdienst und Changelog zeigen dann ausschließlich den Anfangsbuchstaben. Entferne die Einstellung erst nach der Freigabe und der Zuordnung des Kontos.
+[Release notes](apps/web/release-notes.js) feed the internal changelog, morning briefing and [public updates](https://mitte.de/updates/). Set the order of versions first. Setting `oeffentlich: true` publishes every entry for a version, including GitHub names and references. Write plain text and store references separately.
 
-Bei der ersten Mitwirkung prüft die Verwaltung gemeinsam mit der Person die Zuordnung zum MITTE-Konto und die Freigabe des Profilfotos. Sie hinterlegt den GitHub-Namen in Kleinbuchstaben einmalig in `mitte.konto.beitragskonto`. Ein selbst eingetragener Profillink reicht dafür nicht aus. Die Website zeigt nur bei einem öffentlichen Beitrag das aktuelle Profilfoto als 96 × 96 Pixel große Vorschau. Die Zuordnung lässt sich mit `NULL` aufheben. Fotografien, Kontonummern und interne Bildadressen gehören nicht ins Repository.
+A contribution can appear under a public GitHub name with `nurInitiale: true` while photo consent is pending. The service and changelog then display only the initial. Remove this flag only after consent and account mapping are confirmed.
 
-Nach der Veröffentlichung auf Staging prüft `node tests/post-images.mjs` jeden Beitrag und jedes Bild ohne Anmeldung. Vor der Übernahme in den Livebetrieb fehlende Zuordnungen klären. Nach dem Wechsel auf `main` mit `node tests/post-images.mjs https://mitte.de` nachprüfen, sobald die öffentliche Versionsliste aktuell ist.
+For a first contribution, an administrator verifies the MITTE account mapping and photo consent with the contributor. Store the lowercase GitHub username once in `mitte.konto.beitragskonto`. A self-reported profile link is insufficient. The website displays the current profile photo as a 96 × 96 pixel thumbnail only for a public contribution. Set the mapping to `NULL` to remove it. Keep photos, account numbers and internal image URLs out of the repository.
 
-Ein Ausblick erhält `vorschau:true`. Für die Versionsmeldung im OS gilt weiterhin `aktuelleVersion`. Nur Gruppen mit Datum und Kurzfassung erscheinen im Morgenüberblick. Die Auswahl der drei hervorgehobenen Beiträge auf der Website erfolgt über die Symbole in `auswahl`. Vergleiche bei Änderungen `/updates/` und `/os/neuigkeiten` und führe `node --test tests/updates.test.mjs tests/personal.test.mjs` aus.
+After staging deployment, run `node tests/post-images.mjs` to check every entry and image without signing in. Resolve missing mappings before promotion. After release, run `node tests/post-images.mjs https://mitte.de` once the public version list is current.
+
+Use `vorschau: true` for previews. The in-app release announcement uses `currentVersion`. Only groups with a date and summary appear in the morning briefing. The icons in `auswahl` select three featured contributions for the website. Compare `/updates/` with `/os/neuigkeiten` and run `node --test tests/updates.test.mjs tests/personal.test.mjs` after changes.

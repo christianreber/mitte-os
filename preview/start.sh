@@ -1,8 +1,16 @@
 #!/usr/bin/env bash
 set -euo pipefail
 umask 077
-: "${PREVIEW_CODE_HASH:?Zugangscode fehlt}"
-: "${PORT:?Port fehlt}"
+if [[ -n "${RENDER_GIT_BRANCH:-}" && "$RENDER_GIT_BRANCH" != dev ]]; then
+  echo 'The hosted preview runs only on dev.' >&2
+  exit 1
+fi
+if compgen -e | grep -E '^(MITTE_(SES|STAGING|SUPABASE|SICHERUNG|TESTVERSAND)|DATABASE_URL|PGHOST)' >/dev/null; then
+  echo 'Remove external data and delivery settings from the preview.' >&2
+  exit 1
+fi
+: "${PREVIEW_CODE_HASH:?Missing access code hash}"
+: "${PORT:?Missing port}"
 pg="$PWD/preview/node_modules/@embedded-postgres/linux-x64/native"
 socket="$(mktemp -d /tmp/mitte-preview.XXXXXXXX)"
 export PGDATA="$socket/db" LD_LIBRARY_PATH="$pg/lib"

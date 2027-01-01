@@ -1,34 +1,34 @@
-## Ziel und Aufgabe
+## Goal and task
 
-<!-- Was verbessert sich für wen? Verlinke die Aufgabe, sofern vorhanden. -->
+<!-- Describe who benefits and how. Link the MITTE OS task when available. Use English for the PR and German for user-facing copy. -->
 
-## So lässt sich die Änderung prüfen
+## How to verify
 
-<!-- Ausgangslage mit Beispieldaten, Schritte, erwartetes Ergebnis und tatsächliches Ergebnis. -->
+<!-- Give the starting state with synthetic data, steps, expected behavior and actual results. Include safe screenshots for visual changes. -->
 
-## Qualitätssicherung
+## Quality checks
 
-<!-- Streiche unzutreffende Punkte. Benenne offene Prüfungen und bekannte Einschränkungen. -->
+<!-- Remove irrelevant checks. List commands, results, skipped checks and known limitations. -->
 
-- [ ] Passende Tests ergänzt oder angepasst. Prüfbefehle und Ergebnis unten festgehalten.
-- [ ] Breite und schmale Ansicht, Tastatur, Fehlerfall und Erhalt von Eingaben geprüft.
-- [ ] Berechtigungen, Empfänger und E-Mails mit erfundenen Daten lokal geprüft.
-- [ ] Gleichzeitige Änderungen, ältere Daten und Desktop-App berücksichtigt.
-- [ ] Keine privaten Daten oder Zugangsdaten in Änderungen und Bildern.
+- [ ] Added or updated relevant tests and recorded the results below.
+- [ ] Checked narrow and wide layouts, keyboard access, error handling and preservation of user input.
+- [ ] Verified permissions, recipients and email locally with fictional accounts.
+- [ ] Checked concurrent updates, older data, client compatibility and desktop behavior.
+- [ ] Reviewed the full diff and images for private data and credentials.
 
-## Auswirkungen auf KI-Apps (MCP)
+## Impact on AI apps (MCP)
 
-<!-- Pflicht bei jeder Codeänderung. Auch bei unverändertem Zugang kurz begründen. -->
+<!-- Required for every code change. Explain what changes for local and web access or why both are unaffected. Include supporting tests. -->
 
-- [ ] Lokalen MCP und Webzugang geprüft. Neue Felder, Statuswerte, Links und Automationen berücksichtigt.
-- [ ] Geänderte Werkzeuge und Anleitungen abgeglichen. Bestehende Freigaben erhalten keine zusätzlichen Rechte.
-- [ ] Falls Rechte betroffen sind, Lesen, Schreiben, private Inhalte und Widerruf mit Testkonten geprüft.
+- [ ] Reviewed both access methods, including new fields, status values, links and automation.
+- [ ] Kept tools and documentation in sync and verified that existing grants gain no privileges.
+- [ ] For permission changes, tested reading, writing, private content and revocation with fictional accounts.
 
-<!-- Was ändert sich, was bleibt gleich und welche Tests belegen das? -->
+## Release notes and rollback
 
-## Hinweise zur Veröffentlichung
+<!-- Describe compatibility, data changes, rollback and a short German changelog suggestion. State which environment you verified. -->
 
-<!-- Änderungen an Daten, Kompatibilität, Rückkehr zur vorherigen Version und kurzer Vorschlag für den Changelog. Staging nutzt echte Daten. -->
+- [ ] Reviewed the README, handbook, public instructions and relevant MITTE OS help articles. Listed updates or explained why none are needed.
+- [ ] For schema changes, tested old and new versions locally and documented the backup, restore path and separate migration approval.
 
-- [ ] README, Handbuch und Hilfe in MITTE OS geprüft. Geänderte Anleitungen oder Grund für unveränderte Texte angegeben.
-- [ ] Bei Änderungen der Datenstruktur alte und neue Fassung lokal geprüft. Sicherung, Rückkehr und gesonderte Freigabe dokumentiert.
+Topic branches target `dev`. Use isolated synthetic data on [dev.mitte.de](https://dev.mitte.de/), with outbound email disabled and no production secrets. Promote the tested candidate through `staging` for an exact release rehearsal. **Staging shares production data.** Avoid test writes, duplicate public actions and extra scheduled jobs. Merging into `main` requires explicit production approval. Delete a merged topic branch only if no open PR depends on it and no work remains.

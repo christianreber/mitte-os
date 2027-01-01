@@ -79,6 +79,16 @@ Unter [Sicherheit](https://mitte.de/os/konto/sicherheit) siehst du die Sitzungen
 
 Unten auf derselben Seite kannst du dein Konto löschen. Du bestätigst das mit Passwort und App-Code oder mit einem Passkey. Profil und Zugänge entfallen. Deine Beiträge bleiben unter „Ehemaliges Mitglied“ erhalten. Beende vorher alle Aufnahmen, die du selbst gestartet hast. Für Aufnahmen, die nur noch du löschen kannst, ist eine gesonderte Bestätigung nötig. [Was gelöscht wird und was bleibt](docs/permissions.md#eigenes-konto-löschen)
 
+## Development and releases
+
+| Branch | URL | Purpose |
+| --- | --- | --- |
+| `dev` | [dev.mitte.de](https://dev.mitte.de) | [Isolated test data](preview/README.md), no outgoing email |
+| `staging` | [staging.mitte.de](https://staging.mitte.de) | Rehearse deployment with the production configuration and real data |
+| `main` | [mitte.de](https://mitte.de) | Approved production releases |
+
+Follow the [release process](CONTRIBUTING.md#release-process). These are the only permanent branches. Write code in English and preserve German product copy.
+
 ## Architektur der geschlossenen Beta
 
 **Stand 28. Dezember 2026 · MITTE OS v0.4** · [Infrastruktur für Mitglieder](https://mitte.de/os/wissen/148b73de-57a6-4068-90b2-b731c49b5f59) · [Datenschutz](https://mitte.de/datenschutz/)

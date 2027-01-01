@@ -1,7 +1,10 @@
-name: Expo-App prüfen
+name: Check Expo
 on:
+  push:
+    branches: [dev]
   pull_request:
     paths:
+      - 'preview/**'
       - 'apps/expo/**'
       - 'apps/api/**'
       - 'apps/staging/**'
@@ -20,7 +23,7 @@ concurrency:
 
 jobs:
   web:
-    name: Typen, Tests und Webexport
+    name: Types, tests and web export
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -32,7 +35,9 @@ jobs:
         with:
           node-version: '24'
           package-manager-cache: false
-      - name: Expo-App prüfen und für das Web exportieren
+      - name: Check development isolation and routing
+        run: node --test preview/*.test.mjs
+      - name: Check Expo and export for the web
         working-directory: apps/expo
         env:
           EXPO_NO_TELEMETRY: '1'
@@ -42,12 +47,12 @@ jobs:
           npm run lint
           npm test
           npm run export:web
-      - name: iOS und Android bündeln
+      - name: Bundle iOS and Android
         working-directory: apps/expo
         env:
           EXPO_NO_TELEMETRY: '1'
         run: npx expo export --platform ios --platform android --output-dir "$RUNNER_TEMP/native"
-      - name: Webexport mit dem Dienst und eigener Testdatenbank prüfen
+      - name: Check the web export against an isolated database
         env:
           MITTE_WEBSITE: ${{ github.workspace }}/sources/mitte.de/website
         run: |

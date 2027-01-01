@@ -1,17 +1,17 @@
-# Geschützte Expo-Testversion
+# Isolated Expo development service
 
-Die Testversion verwendet nur die Beispieldaten aus `tests/collaboration-preview.mjs`. Der Zugangscode öffnet die Auswahl von vier Testkonten. Kim hat Verwaltungsrechte, bei Jonas steht die Einwilligung noch aus. Alle Tester teilen diese Konten. Keine persönlichen Angaben oder echten Dateien eintragen. Der lokale Virenscan ist eine Attrappe. Ein Neustart verwirft alle Änderungen, auch nach einer Ruhephase des kostenlosen Render-Dienstes.
+[dev.mitte.de](https://dev.mitte.de) follows the `dev` branch. Use the private access code and a sample account. Kim can review applications, Max and Lea are members, and Jonas has not yet given consent. Everyone shares these fictional accounts. Never enter real information or upload actual documents. The scanner is a test double. A restart, including a free-tier cold start, resets the data.
 
-## Getrennter Dienst
+## Runtime
 
-Auf einem eigenen Linux-x64-Webdienst unter einem unprivilegierten Benutzer mit Node 24 die Befehle `bash preview/build.sh` und `bash preview/start.sh` verwenden. Der Prozess braucht einen eigenen `PORT` und den SHA-256-Hash eines zufälligen, mindestens 128 Bit starken Zugangscodes als `PREVIEW_CODE_HASH`. Keine Schlüssel oder Umgebungsgruppen aus Staging oder Produktion verbinden. Automatische Deployments ausschalten. Der HTTP-Pfad `/healthz` prüft die eigene Datenbank. Die Anmeldung funktioniert über HTTPS auf dev.mitte.de oder dem vom Anbieter gesetzten `RENDER_EXTERNAL_HOSTNAME`.
+Use a dedicated unprivileged Linux x64 Node 24 web service in Frankfurt. Build with `bash preview/build.sh`, start with `bash preview/start.sh` and check `/healthz`. Set `PORT` and `PREVIEW_CODE_HASH` (the SHA-256 digest of a random access code with at least 128 bits of entropy). Do not link a production or staging environment group. Do not supply mail, video, storage or external database credentials.
 
-Der Start legt eine leere PostgreSQL-Instanz mit privatem Unix-Socket an. Das Schema und die Migrationen werden ausschließlich dort ausgeführt. Nur der vorgeschaltete Zugang ist öffentlich erreichbar. Der interne Vorschaudienst bleibt auf 127.0.0.1. Die Beispiele verwenden lokale Testpost, Dateispeicher im Arbeitsspeicher und keinen Videodienst. Desktop-Downloads, mobile Produktiv-API und MCP sind über diesen Zugang gesperrt. Web und Desktop im regulären Betrieb bleiben unverändert.
+Only the gateway listens publicly. The internal service binds to loopback and uses a private Unix socket for a fresh local PostgreSQL cluster. It applies the schema and migrations there, then seeds the examples from `tests/collaboration-preview.mjs`. Email stays in the test mailbox and files in memory. Desktop downloads, the production mobile API and MCP are blocked on the gateway. TLS is required for the host-only session cookies.
 
-## Prüfen
+The separate Cloudflare Worker `mitte-os-expo-vorschau` runs `preview/worker.mjs`. Bind only `dev.mitte.de`, with no wildcards or overrides. It needs no credentials or other bindings. The worker checks the host and the browser origin before forwarding to the fixed Render hostname. Review and deploy Worker changes separately. If the service is replaced, verify the new destination before changing the Worker.
 
-`node --test preview/gateway.test.mjs` prüft den Zugang, die Herkunft von Schreibanfragen und die Trennung der Cookies. Nach jedem Deployment den gesperrten Zugang ohne Code, die Anmeldung mit einem Beispielkonto, Aufgaben, Nachrichten und Abmeldung prüfen. Zum Abschalten die Zuordnung der Testdomain entfernen und nur den separaten Testdienst anhalten.
+## Checks and promotion
 
-## Domain
+Run `node --test preview/*.test.mjs`. Verify denial without a code, sample login, tasks, messages, applications and sign-out. Deploy only the checked commit from `dev`. Roll back by redeploying a known good commit. To retire the service, detach only the development domain and stop this service.
 
-Der separate Cloudflare Worker `mitte-os-expo-vorschau` verwendet `preview/worker.mjs` als ES-Modul. Er benötigt keine Secrets, Bindungen oder Protokollierung. Ausschließlich die eigene Domain `dev.mitte.de` zuordnen. Keine Wildcard und keine Übernahme bestehender DNS-Einträge. Vor der Weiterleitung zum fest konfigurierten Testdienst prüft der Worker Host und Herkunft. Die Adresse des Testdienstes muss bei einer Neuanlage mit dem Ziel in der Worker-Datei übereinstimmen. Änderungen am Worker getrennt vom Render-Dienst ausrollen. Beide Zugänge mit `node --test preview/*.test.mjs` prüfen.
+Promote the application through `staging` and then `main` using the regular service entry point. Never run this preview or its test fixtures on either branch. Staging shares production data. It is the deployment rehearsal, not a sandbox.
