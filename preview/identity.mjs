@@ -22,10 +22,10 @@ export async function identity(publicKey,clock=Date.now) {
   async function finish(state,proof) {
     if (typeof state!=='string' || typeof proof!=='string' || !field.test(state) || !/^[\w-]{80,640}\.[\w-]{86}$/.test(proof)) return null
     const challenge=digest(state),record=pending.get(challenge)
-    if (!record || record.until<=clock() || record.subject) return null
+    if (!record || record.until<=clock()) return null
     const [data,signature]=proof.split('.').map(value=>Buffer.from(value,'base64url'))
     const valid=await webcrypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},key,signature,data)
-    if (!valid || pending.get(challenge)!==record || record.subject) return null
+    if (!valid || pending.get(challenge)!==record) return null
     let claim
     try {claim=JSON.parse(data.toString('utf8'))} catch {return null}
     const now=Math.floor(clock()/1000)
@@ -36,17 +36,5 @@ export async function identity(publicKey,clock=Date.now) {
     pending.delete(challenge)
     return {next:record.next,subject:claim.sub}
   }
-  function invite(verified) {
-    const {state,challenge}=begin(verified.next)
-    pending.get(challenge).subject=verified.subject
-    return state
-  }
-  function activate(state) {
-    if (typeof state!=='string' || !field.test(state)) return null
-    const id=digest(state),record=pending.get(id)
-    if (!record?.subject || record.until<=clock()) return null
-    pending.delete(id)
-    return {subject:record.subject,next:record.next}
-  }
-  return {begin,finish,invite,activate}
+  return {begin,finish}
 }

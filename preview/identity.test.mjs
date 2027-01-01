@@ -84,7 +84,6 @@ test('Only the live session cookie reaches the bound read-only session endpoint'
   assert.equal(request.headers.get('Authorization'),null)
   assert.equal(request.headers.get('X-Mitte-Profil'),null)
   assert.equal(claim.challenge,challenge)
-  assert.equal(await login.activate(state),null)
   assert.deepEqual(await login.finish(state,proof),{subject:claim.sub,next:'/os/tasks'})
   assert.equal(await login.finish(state,proof),null)
 })
@@ -200,20 +199,11 @@ test('A valid proof expires independently of the ten-minute browser challenge',a
   assert.equal(await login.finish(state,fresh),null)
 })
 
-test('Only one concurrent callback succeeds and its activation is separate, single-use and time-limited',async()=>{
-  const {login,post,advance,signer}=await fixture()
+test('Only one simultaneous callback can claim the subject and destination',async()=>{
+  const {login,post}=await fixture()
   const {challenge,state}=login.begin('/os/messages')
   const {proof,claim}=await extract(await post(challenge))
   const attempts=await Promise.all(Array.from({length:6},()=>login.finish(state,proof)))
-  const verified={next:'/os/messages',subject:claim.sub}
-  assert.deepEqual(attempts.filter(Boolean),[verified])
-  const activation=login.invite(verified)
-  assert.notEqual(activation,state)
-  assert.equal(await login.finish(activation,signer.issue({...claim,challenge:digest(activation)})),null)
-  for (const invalid of [undefined,null,token(),state,[activation]]) assert.equal(login.activate(invalid),null)
-  assert.deepEqual(login.activate(activation),verified)
-  assert.equal(login.activate(activation),null)
-  const expired=login.invite(verified)
-  advance(600001)
-  assert.equal(login.activate(expired),null)
+  assert.deepEqual(attempts.filter(Boolean),[{next:'/os/messages',subject:claim.sub}])
+  assert.equal(await login.finish(state,proof),null)
 })

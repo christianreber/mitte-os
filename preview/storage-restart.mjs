@@ -18,12 +18,11 @@ async function verifySample() {
     assert.equal((await preview.pool.query('SELECT count(*) FROM mitte.bewerbung')).rows[0].count,'3')
     const account=await testAccounts(preview)
     const subject='a'.repeat(43)
-    if (process.env.PREVIEW_DB_MODE==='new') {
-      assert.equal(await account(subject),null)
-      const [a,b]=await Promise.all([account(subject,true),account(subject,true)])
-      assert.equal(a.mail,b.mail)
-    }
-    const {mail,password}=await account(subject)
+    await assert.rejects(account('kim@example.org'),/Invalid dev subject/)
+    const [first,second]=await Promise.all([account(subject),account(subject)])
+    assert.deepEqual(first,second)
+    const {mail,password}=first
+    assert.match(mail,/^dev-[a-f0-9-]+@example\.org$/)
     const {rows:[owner]}=await preview.pool.query('SELECT id,verwaltung FROM mitte.konto WHERE mail=$1',[mail])
     assert.equal(owner.verwaltung,false)
     const test=preview.browser()
@@ -34,10 +33,14 @@ async function verifySample() {
     assert.equal((await preview.pool.query('SELECT COUNT(*) FROM public.preview_identity')).rows[0].count,'1')
     const content=Buffer.from('isolated test')
     if (process.env.PREVIEW_DB_MODE==='new') {
-      await preview.pool.query("UPDATE mitte.konto SET ort='Test City' WHERE id=1")
+      await preview.pool.query("UPDATE mitte.konto SET ort='Test City' WHERE id=$1",[owner.id])
       await preview.speicher.schreiben({pfad:'sample',puffer:content})
     } else {
-      assert.equal((await preview.pool.query('SELECT ort FROM mitte.konto WHERE id=1')).rows[0].ort,'Test City')
+      assert.equal((await preview.pool.query('SELECT ort FROM mitte.konto WHERE id=$1',[owner.id])).rows[0].ort,'Test City')
+      const other=await account('b'.repeat(43))
+      assert.notEqual(other.mail,mail)
+      await preview.pool.query('UPDATE mitte.konto SET aktiv=false WHERE id=$1',[owner.id])
+      await assert.rejects(account(subject),/Inactive development account/)
       assert.deepEqual(await preview.speicher.lesen('sample'),content)
       await preview.speicher.entfernen('sample')
       assert.equal(await preview.speicher.lesen('sample'),undefined)

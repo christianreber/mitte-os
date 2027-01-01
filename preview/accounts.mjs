@@ -8,7 +8,7 @@ export async function testAccounts({pool,konten:accounts,faktoren:factors}) {
     subject text PRIMARY KEY, account integer UNIQUE NOT NULL REFERENCES mitte.konto(id) ON DELETE CASCADE
   )`)
   await pool.query('REVOKE ALL ON public.preview_identity FROM PUBLIC')
-  return async (subject,create=false)=>{
+  return async subject=>{
     if (typeof subject!=='string' || !/^[\w-]{43}$/.test(subject)) throw new Error('Invalid dev subject')
     const user=await transaction(pool,async db=>{
       // Serialize first access on two devices. Never attach an existing account by name or email.
@@ -19,7 +19,6 @@ export async function testAccounts({pool,konten:accounts,faktoren:factors}) {
         if (!current.aktiv || !current.uid) throw new Error('Inactive development account')
         return current
       }
-      if (!create) return null
       const uid=randomUUID(),mail='dev-'+uid+'@example.org'
       const name='Testmitglied '+randomBytes(5).toString('hex')
       const {rows:[{id}]}=await db.query(`INSERT INTO mitte.konto(mail,name,uid,verwaltung)
@@ -28,7 +27,6 @@ export async function testAccounts({pool,konten:accounts,faktoren:factors}) {
       await db.query('UPDATE mitte.stand SET version=version+1')
       return {mail,uid}
     })
-    if (!user) return null
     // Use the ordinary local-only session + consent flow. No MITTE password or
     // underlying session ever enters the preview. Synthetic secrets stay in memory.
     if (!accounts.has(user.uid)) accounts.set(user.uid,randomBytes(32).toString('hex'))

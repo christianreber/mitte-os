@@ -1,6 +1,6 @@
 // One hostname, one preview service. No route on the live or staging domains.
 const site='https://dev.mitte.de'
-const target='https://mitte-os-expo-vorschau.onrender.com'
+const target='https://mitte-os-dev.onrender.com'
 
 export default {
   async fetch(request) {
@@ -21,7 +21,7 @@ export default {
       if (value) headers.set(key,value)
     }
     const cookies=(request.headers.get('Cookie')??'').split(/;\s*/).filter(value=>
-      value.startsWith('__Host-preview=') || value.startsWith('__Host-preview-state=') || value.startsWith('__Host-mitte-'))
+      value.startsWith('__Host-preview=') || value.startsWith('__Host-preview-state='))
     if (cookies.length) headers.set('Cookie',cookies.join('; '))
     headers.set('X-Preview-Site',site)
     if (origin) headers.set('Origin',callback?origin:target)

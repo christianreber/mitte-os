@@ -11,34 +11,18 @@ main{width:min(100%,440px);padding:36px 26px}
 b{font-size:23px;font-weight:900;letter-spacing:-.05em}
 span{color:#bb4525}
 h1{font:400 36px/1.1 Georgia,serif;letter-spacing:-.035em;margin:28px 0 12px}
-p{margin:0 0 17px;color:#625f59}
-select,input,button{width:100%;border-radius:14px;font:inherit;min-height:52px;padding:12px 14px;border:1px solid #dcd9d4;background:white;color:inherit;margin:5px 0 16px}
-label,small{font-size:15px}
-button{color:white;background:#ad3b1e;border:none;font-weight:600;cursor:pointer}
-small{display:block;color:#716b65;margin:5px 0 14px}
-summary{cursor:pointer;padding:12px 0}
-details{border-top:1px solid #e6e3df}
-[role=alert]{color:#a5301b;margin:0 0 12px}
+p{margin:0 0 20px;color:#625f59}
+button{width:100%;border-radius:14px;font:inherit;min-height:52px;padding:12px 14px;color:white;background:#ad3b1e;border:none;font-weight:600;cursor:pointer}
+[role=alert]{color:#a5301b}
 </style>
 <main>
 <b>MITTE<span>.</span></b>
 <h1>Testversion</h1>
+<p>Hier arbeitest du mit einem eigenen Testprofil. Bitte verwende nur erfundene Daten.</p>
 <!-- error -->
-<!-- sso -->
-<!-- examples -->
-<p>Wähle ein Beispielkonto. Bitte verwende nur erfundene Daten.</p>
-<form action="/__preview/login" method="post">
-<input type="hidden" name="next" value="<!-- next -->">
-<label>Testkonto<select name="account">
-<option value="kim">Kim · Verwaltung</option>
-<option value="max">Max · Mitglied</option>
-<option value="lea">Lea · Mitglied</option>
-<option value="jonas">Jonas · Erste Anmeldung</option>
-</select></label>
-<label>Testzugang<input type="password" name="code" autocomplete="off" placeholder="Zugangscode" required maxlength="80"></label>
-<button>Testversion öffnen</button>
+<form method="post" action="https://mitte.de/os/dev-login">
+<input type="hidden" name="challenge" value="<!-- challenge -->">
+<button>Mit mitte.de anmelden</button>
 </form>
-<small>Die Beispielkonten werden von allen Testern gemeinsam genutzt. <!-- storage --></small>
-<!-- end -->
 </main>
 </html>
