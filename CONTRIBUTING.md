@@ -60,7 +60,7 @@ For changes to permissions, email or authentication, run the relevant PostgreSQL
 )
 ```
 
-[CI](.github/workflows/checks.yml) tests the desktop app against the new web service on Apple Silicon, Intel Macs and Windows x64 and ARM64. Depending on the [scope of the checks](docs/staging.md#automatische-prüfung-und-testversion), it also covers earlier versions and Windows installation. Fetch the release tags before comparing versions. On a Mac with PostgreSQL, run the compatibility suite locally with these commands.
+[CI](.github/workflows/checks.yml) tests the desktop app against the new web service on Apple Silicon, Intel Macs and Windows x64 and ARM64. Depending on the [scope of the checks](docs/staging.md#ci-and-deployment), it also covers earlier versions and Windows installation. Fetch the release tags before comparing versions. On a Mac with PostgreSQL, run the compatibility suite locally with these commands.
 
 ```sh
 (
@@ -68,7 +68,7 @@ For changes to permissions, email or authentication, run the relevant PostgreSQL
   cd apps/desktop
   npm ci --ignore-scripts
   ./node_modules/.bin/install-electron
-  npm run test:kompatibilitaet
+  npm run test:compatibility
 )
 ```
 
@@ -95,7 +95,7 @@ Describe each relevant case in the pull request with brief steps and results. Fo
 | [AI apps via MCP](apps/mcp/) | Check both local and web access for every code change. Verify results, links, permissions, read-only access, separate grants and revocation as applicable. |
 | Desktop | An open app detects interface changes and protects drafts, transfers in progress and the active session. |
 
-Complete **Impact on AI apps (MCP)** in the [PR template](.github/pull_request_template.md) for every code change. Explain the effect on each access method, even if neither changes. Check new tools with existing grants first, then with new grants. Existing grants must never silently gain privileges. Update the [guide](apps/mcp/README.md), [local tests](tests/mcp.test.mjs) and [web access tests](tests/mcp-access.staging.mjs) as needed. The standard PR checks cover both access methods.
+Complete **Impact on AI apps (MCP)** in the [PR template](.github/pull_request_template.md) for every code change. Explain the effect on each access method, even if neither changes. Check new tools with existing grants first, then with new grants. Existing grants must never silently gain privileges. Update the [guide](apps/mcp/README.md), [local tests](tests/mcp.test.mjs) and [web access tests](tests/mcp-access.staging.mjs) as needed. The full suite covers both access methods. A documentation-only check verifies the local tool list.
 
 <a id="staging-und-veröffentlichung"></a>
 
@@ -103,7 +103,7 @@ Complete **Impact on AI apps (MCP)** in the [PR template](.github/pull_request_t
 
 1. **Development.** Validate the merged change on [dev.mitte.de](https://dev.mitte.de/). Use only its [isolated database and test profiles](preview/README.md). Keep outbound email disabled and production secrets out of this environment. Test delivery, deletion and other destructive scenarios locally.
 2. **Staging.** Promote the release candidate to `staging` for a rehearsal of the exact production release. After the checks and deployment succeed, compare the [deployed revision](https://staging.mitte.de/gesundheit/version) with the tested commit. Check [service health](https://staging.mitte.de/gesundheit) and the affected views. Keep production jobs and public side effects under a single owner. Staging must never run a second copy of a scheduled production job or duplicate a public action.
-3. **Live data.** [Staging](https://staging.mitte.de/) and [production](https://mitte.de/) share real accounts, files and content. Opening a discussion can change its read state. A post may appear in a live digest, and [staging email](docs/staging.md#echter-mailversand-auf-staging) can reach real members. Never use staging for test posts, deletions or delivery tests.
+3. **Live data.** [Staging](https://staging.mitte.de/) and [production](https://mitte.de/) share real accounts, files and content. Opening a discussion can change its read state. A post may appear in a live digest, and [staging email](docs/staging.md#staging-email) can reach real members. Never use staging for test posts, deletions or delivery tests.
 4. **Database changes.** Add sequential migration files under `apps/staging/migrations/`. Leave released migrations intact. Test both versions with synthetic data and plan how the old client and service will keep working. Before applying a migration to the shared database, obtain separate approval, verify a current backup and confirm the recovery procedure. A branch merge grants no database approval.
 5. **Production.** Obtain explicit production approval for the tested release before merging `staging` into `main`. If the candidate changes, rehearse it again. Follow the [operations guide](docs/staging.md) to verify the deployed revision and the affected flow on [mitte.de](https://mitte.de/).
 6. **Follow-up.** Update the related task and thank contributors in the pull request. Summarize follow-up changes, tests and release status. Link the deployed commit and any changelog entry. Apply the [topic branch cleanup rules](#branches-and-pull-requests).

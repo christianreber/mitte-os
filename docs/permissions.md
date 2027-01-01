@@ -1,108 +1,93 @@
-# Rechte und Verantwortung
+# Permissions and responsibility
 
-[Zur Architektur](../README.md) · [Beta betreiben](staging.md)
+[Architecture](../README.md) · [Operations](staging.md) · [Content reports](content-protection.md)
 
-Diese Übersicht beschreibt die Rechte in dieser Fassung. Maßgeblich sind die [Regeln auf dem Server](../apps/staging/rules.mjs). Der [lokale Dienst](../apps/api/README.md) setzt sie noch nicht durch.
+The [server rules](../apps/staging/rules.mjs) are authoritative. The [local prototype](../apps/api/README.md) lacks full enforcement. See also the [access checks](../apps/staging/access.mjs) for invitations and account blocks.
 
-## Rollen
+## Roles and actions
 
-MITTE OS kennt zwei Rollen:
+An active account makes you a member. On [first startup](../apps/staging/start.mjs), the address in `MITTE_STAGING_VERWALTUNG` receives administrator privileges. The UI cannot grant or remove them. Leading a project confers release planning rights for that project. Editing its other details still depends on the team and administrator rules.
 
-- **Mitglied** ist, wer ein aktives Konto hat.
-- **Verwaltung** ist ein zusätzliches Recht am Konto. Der [erste Start](../apps/staging/start.mjs) vergibt es an die Adresse aus `MITTE_STAGING_VERWALTUNG`. In der Anwendung lässt es sich weder vergeben noch entziehen.
-
-**Verantwortlich** ist keine eigene Kontorolle. Die im Projekt eingetragene Person kann dessen Releases planen. Für die übrigen Projektdaten gelten weiterhin die Regeln für Team und Verwaltung.
-
-## Wer darf was?
-
-| Handlung | Mitglied | Verwaltung |
+| Action | Member | Administrator |
 | --- | --- | --- |
-| Mitglieder einladen | Ja. Eigene offene Einladungen auch erneut | Ja. Offene Einladungen anderer auch erneut |
-| Konten sperren und wieder freigeben | Nein | Ja, außer dem eigenen |
-| [Eigenes Konto löschen](#eigenes-konto-löschen) | Ja, auf mitte.de | Nein |
-| [Bewerbungen](../apps/staging/applications.mjs) einsehen, bearbeiten und löschen | Nein | Ja |
-| [Passkeys](passkeys.md) einrichten, umbenennen und entfernen | Nur eigene | Nur eigene |
-| Team ändern | Nur im eigenen Team | Ja |
-| Projekt mit Team bearbeiten | Nur im Team | Ja |
-| Projekt ohne Team bearbeiten | Nur, wer es erstellt hat | Ja |
-| Projekt aus einem Team nehmen oder einem anderen geben | Nein | Ja |
-| Releases anlegen und bearbeiten | Nur als eingetragene Projektleitung | Ja |
-| Aufgaben einem Release zuordnen, ablehnen oder wieder öffnen | Ja, alle | Ja, alle |
-| Aufgaben bearbeiten | Ja, alle | Ja, alle |
-| Startbeitrag in einer offenen Diskussion ohne Umfrage bearbeiten | Nur eigene | Nur eigene |
-| Kommentare und Antworten bearbeiten | Nur eigene. In Diskussionen, solange sie offen sind | Nur eigene. In Diskussionen, solange sie offen sind |
-| Kommentare und Antworten löschen | Nur eigene. In Diskussionen, solange sie offen sind | Ja, alle. Auch in abgeschlossenen Diskussionen |
-| Diskussion abschließen oder wieder öffnen | Nur, wer sie eröffnet hat | Ja |
-| [Aufnahme eines Termins](staging.md#aufnahmen-von-terminen) starten | Alle im Anruf | Alle im Anruf |
-| Aufnahme ansehen oder als MP4 herunterladen | Nur Eingeladene | Nur Eingeladene |
-| Aufnahme stoppen | Nur die Person, die sie gestartet hat | Nur die Person, die sie gestartet hat |
-| Aufnahme für alle löschen | Nur Aufgezeichnete | Nur Aufgezeichnete |
-| Entscheidung festhalten oder wieder öffnen | Nein | Ja. Zum Festhalten gehört eine Begründung |
+| Invite members | Yes, resend own pending invitations | Yes, resend any pending invitation |
+| Block or unblock accounts | No | Other accounts only |
+| [Delete own account](#delete-your-account) | Yes, on mitte.de | No |
+| Read, edit or delete [applications](../apps/staging/applications.mjs) | No | Yes |
+| Set up, rename or remove [passkeys](passkeys.md) | Own only | Own only |
+| Edit a team or a project with a team | Team members only | Yes |
+| Edit a project without a team | Creator only | Yes |
+| Remove or change a project's team | No | Yes |
+| Plan or edit releases | Project lead only | Yes |
+| Edit, assign to a release, reject or reopen tasks | All tasks | All tasks |
+| Edit an open discussion's initial post without a poll | Own only | Own only |
+| Edit comments and replies | Own only, discussions must be open | Same |
+| Delete comments and replies | Own only, discussions must be open | Any, including closed discussions |
+| Close or reopen a discussion | Author of initial post only | Yes |
+| Start [recording an event](staging.md#aufnahmen-von-terminen) | Anyone in the call | Same |
+| View or download a recording as MP4 | Invitees only | Same |
+| Stop a recording | Person who started it only | Same |
+| Delete a recording for everyone | Recorded participants only | Same |
+| Record or reopen a decision | No | Yes, recording requires reasons |
 
-Vorstellungen lassen sich nicht abschließen. Eine festgehaltene Entscheidung lässt sich nur ändern, indem die Verwaltung sie wieder öffnet und neu festhält. Der bisherige Stand bleibt im Verlauf.
+Introductions stay open. Only administrators can change a recorded decision by reopening and recording it again. The earlier decision stays in the history.
 
-Beim Löschen entfallen Text, Umfrage, Stimmen und Verweise auf Anhänge. Die Stelle im Verlauf bleibt mit einem Hinweis stehen, damit Links auf spätere Beiträge stimmen. Löscht die Verwaltung einen fremden Kommentar, hält das interne Protokoll Zeitpunkt, Konto und Stelle fest, aber keinen Inhalt. Für Startbeiträge, Aufgaben, Artikel und Nachrichten gibt es keine solche Löschfunktion. Der [Entwurf zum Melden von Inhalten](content-protection.md) sieht eine eigene vorläufige Sperre und eine begründete Entscheidung der Verwaltung vor. Wer selbst gemeldet oder den Inhalt verfasst hat, kann den Fall nicht entscheiden.
+Deleting a comment or reply removes its text, poll, votes and attachment references. A placeholder preserves links to later contributions. When administrators delete someone else's comment, the internal log records time, account and location without content. This action is unavailable for initial posts, tasks, articles and messages. The [content protection draft](content-protection.md) provides a separate temporary block and a reasoned decision by an administrator independent of the author and reporter.
 
-Einladungen und Sperren prüft der [Zugang](../apps/staging/access.mjs). Für Bewerbungen und Passkeys gelten die oben verlinkten Regeln. Auf dem gemeinsamen Testdienst sind Bewerbungen gesperrt. Dort kann man sich mit bestehenden Passkeys anmelden. Die übrigen Rechte für gemeinsame Inhalte stehen in den [Regeln](../apps/staging/rules.mjs).
+The shared test service blocks applications and supports sign-in with existing passkeys.
 
-## Welche Rechte haben verbundene KI-Apps?
+<a id="welche-rechte-haben-verbundene-ki-apps"></a>
 
-Über [MCP](../apps/mcp/) kannst du eine KI-App mit MITTE OS verbinden. Für jede App legst du beim Verbinden über `https://mitte.de/mcp` eigene Freigaben fest. Die [Webanbindung](../apps/staging/mcp.mjs) prüft zusätzlich die Rechte deines Kontos. Inhalte, die die App abruft, können an ihren Anbieter gelangen.
+## AI app permissions
 
-| Freigabe im Browser | Was die App damit tun kann |
+Each [MCP connection](../apps/mcp/) to `https://mitte.de/mcp` has its own grants. The [web service](../apps/staging/mcp.mjs) also checks the member's permissions. Retrieved content may reach the AI provider.
+
+| Browser grant | What the app can do |
 | --- | --- |
-| **Verbinden** ohne Zusatz | Gemeinsame Inhalte und Mitgliederprofile lesen, einschließlich freiwilliger Kontaktangaben. |
-| **In meinem Namen schreiben** | Zum Beispiel Aufgaben ändern, Artikel bearbeiten, antworten und Beiträge bewerten. Änderungen sind sofort sichtbar und können E-Mails auslösen. |
-| **Private Nachrichten einbeziehen** | Deine Direkt- und Gruppengespräche lesen. |
-| Schreiben und private Nachrichten | Zusätzlich Nachrichten senden und Gespräche als gelesen markieren. |
-| **Bewerbungen einbeziehen** (v0.4) | Nur für die Verwaltung. Bewerbungstexte, Kontakt und Verlauf mit internen Notizen lesen. Mit Schreibrecht E-Mails zur persönlichen Bestätigung in MITTE OS vorbereiten. |
+| **Verbinden** alone | Read shared content and member profiles, including optional contact details. |
+| **In meinem Namen schreiben** | Edit shared entries, reply and rate posts. Changes are visible immediately and may trigger email. |
+| **Private Nachrichten einbeziehen** | Read direct and group conversations. With write access, also send messages and mark conversations as read. |
+| **Umfragen einbeziehen** | Read polls, results and visible names. Creating polls requires write access. Chat polls also require access to messages. |
+| **Releases planen** | Plan releases with write access as a project lead or administrator. |
+| **Bewerbungen einbeziehen** (v0.4) | Administrators only. Read applications, contact details, history and internal notes. With write access, draft emails for personal confirmation in MITTE OS. |
 
-Für [Bewerbungen](../apps/mcp/README.md#bewerbungen) braucht jede App eine eigene Freigabe. Bestehende Verbindungen erhalten keinen Zugriff. Auch der lokale MCP-Server benötigt die ausdrückliche Einstellung `MITTE_BEWERBUNGEN=1`.
+[Applications](../apps/mcp/README.md#applications) always require a separate grant. Existing connections never gain rights automatically. Web MCP excludes invitations, account management, profile settings, local files, comment deletion and recording or reversing decisions, even for administrators.
 
-Einladungen, Kontoverwaltung, Profileinstellungen und lokale Dateien bleiben über den Webzugang gesperrt. Die App kann dort auch keine Kommentare löschen und keine Entscheidungen festhalten oder aufheben. Das gilt selbst für Verwaltungskonten.
+Disconnect apps individually under [MCP-Verbindungen](https://mitte.de/os/verbindungen). New grants survive browser sign-out and expire 90 days after approval or the latest renewal. Legacy grants remain tied to the browser session for at most 31 days until reconnected. A password change, new authenticator app or account block ends all connections. Turn off the morning email separately under [Benachrichtigungen](https://mitte.de/os/konto/benachrichtigungen).
 
-Unter [MCP-Verbindungen](https://mitte.de/os/verbindungen) kannst du jede App einzeln trennen. Neue Freigaben bleiben beim Abmelden bestehen. Sie gelten 90 Tage ab der Freigabe oder der letzten Erneuerung durch die App. Ältere Freigaben bleiben an die Browsersitzung gebunden und enden spätestens nach 31 Tagen. Die neue Regel gilt für sie erst nach erneutem Verbinden. Ein neues Passwort, eine neue Authenticator-App oder eine Kontosperre beendet alle Verbindungen. Den Morgenüberblick per E-Mail schaltest du unabhängig davon unter [Benachrichtigungen](https://mitte.de/os/konto/benachrichtigungen) aus.
+[Local MCP](../apps/mcp/README.md#local-tools) uses a separate session with the account's rights. Read access includes private messages. `MITTE_SCHREIBEN=1` adds tools including invitations and, for administrators, decisions. Applications require `MITTE_BEWERBUNGEN=1` as well as administrator status.
 
-**Lokal eingerichtete KI-Apps** nutzen eine eigene Sitzung mit deinen Kontorechten. Schon beim Lesen können sie auf deine Nachrichten zugreifen. Die Einstellung `MITTE_SCHREIBEN=1` schaltet zusätzliche Werkzeuge frei, etwa für Einladungen und bei Verwaltungskonten auch für Entscheidungen. Details stehen in der [Anleitung für den lokalen Zugang](../apps/mcp/README.md#was-der-lokale-agent-kann).
+## Assign or return responsibility
 
-## Verantwortung übertragen und zurückgeben
+- **Projects.** Any project editor can assign any active member without their acceptance. Select **Noch offen** to clear the assignment. The project returns to **Geplant** because every other status requires both a team and a lead.
+- **Leads outside the team.** You can plan releases. To change other project details or return responsibility, ask a team member or administrator. For projects without a team, ask the creator or an administrator.
+- **Tasks.** All members can take or reassign tasks. **In Arbeit** requires an active assignee. Set **Offen** or **Erledigt** before removing an assignment.
+- **Blocked accounts.** Names stay on projects, tasks and teams. The team can reassign a project. Only administrators can edit a teamless project whose creator is blocked.
 
-**Projekte.** Wer ein Projekt bearbeiten darf, kann jedes aktive Mitglied als verantwortlich eintragen. Eine Zustimmung ist nicht nötig. Zum Zurückgeben wählst du „Noch offen“. Das Projekt wechselt dann auf „Geplant“, weil jeder andere Status ein Team und eine verantwortliche Person braucht.
+<a id="eigenes-konto-löschen"></a>
 
-**Ohne Teammitgliedschaft.** Bist du verantwortlich, aber nicht im Team, kannst du die Releases planen, aber die übrigen Projektdaten und die Zuständigkeit nicht selbst ändern. Bitte jemanden aus dem Team oder die Verwaltung darum. Bei einem Projekt ohne Team hilft die Person, die es erstellt hat, oder die Verwaltung.
+## Delete your account
 
-**Aufgaben.** Alle Mitglieder können Aufgaben übernehmen und weitergeben. Für „In Arbeit“ muss ein aktives Mitglied verantwortlich sein. Wer die Zuweisung ganz entfernen möchte, setzt die Aufgabe zuerst auf „Offen“ oder „Erledigt“.
+Members confirm deletion under [Sicherheit](https://mitte.de/os/konto/sicherheit) using a password and app code or a passkey. The [service](../apps/staging/account-deletion.mjs) acts immediately. Deletion is irreversible. AI apps cannot delete accounts. Administrators are exempt because startup requires a designated administrator and the UI cannot remove that role.
 
-**Gesperrte Konten.** Wird ein Konto gesperrt, bleibt der Name in Projekten, Aufgaben und Teams stehen. Das Team kann ein Projekt an eine andere Person übertragen. Hat das Projekt kein Team und ist das Konto der Person gesperrt, die es erstellt hat, kann nur die Verwaltung es bearbeiten.
-
-## Eigenes Konto löschen
-
-Mitglieder löschen ihr Konto unter [Sicherheit](https://mitte.de/os/konto/sicherheit). Dafür brauchen sie Passwort und App-Code oder einen Passkey. Der [Dienst](../apps/staging/account-deletion.mjs) führt den Vorgang sofort aus. Er lässt sich nicht rückgängig machen.
-
-| Bereich | Was geschieht? |
+| Area | Effect |
 | --- | --- |
-| Profil und Konto | Name, E-Mail-Adresse, Ort, Foto, Kontaktangaben, Einstellungen und die eigene Bewerbung samt Verlauf werden gelöscht. |
-| Zugänge | Sitzungen, Passkeys, Wiederherstellungscodes, Einladungslink, KI-Apps und die Anmeldung bei Supabase werden entfernt. |
-| Beiträge | Diskussionen, Kommentare, Artikel, Aufgaben, Stimmen und gesendete Nachrichten bleiben samt Anhängen erhalten. Statt des Namens steht „Ehemaliges Mitglied“ mit der Kontonummer. Das gilt auch für @-Verweise. Einen Namen im frei geschriebenen Text ändert der Dienst nicht. |
-| Teams | Das Mitglied scheidet aus. Nur wenn es allein im Team war, bleibt sein Platz ohne Namen stehen. |
-| Projekte und Aufgaben | Die Zuständigkeit bleibt ohne Namen stehen und lässt sich wie bei gesperrten Konten übertragen. |
-| Termine | Eigene kommende Termine werden abgesagt. Wer dazu eine Kalendereinladung per E-Mail hat, erhält auch die Absage. Aus anderen kommenden Terminen scheidet das Mitglied aus. Vergangene bleiben unverändert. |
-| Aufnahmen | Wer die Aufnahme gestartet hat oder als letzte Person löschen kann, muss vor der Kontolöschung das Ende der Aufnahme und der Verarbeitung abwarten. Wenn kein anderes aktives Mitglied mit Löschrecht bleibt, fragt MITTE zusätzlich nach. Ohne diese Bestätigung bleiben Konto und Aufnahmen erhalten. Mit Bestätigung sind die betroffenen Videos sofort gesperrt. Der Aufnahmedienst entfernt die Dateien beim nächsten Abgleich. Heruntergeladene Kopien bleiben bestehen. |
-| Protokoll und Sicherungen | Das interne Protokoll behält die Kontonummer. In [Sicherungen](data-backup.md) können die Angaben noch rund 31 Tage stehen. |
+| Account | Deletes name, email, location, photo, contact details, preferences and the member's application and history. |
+| Access | Removes sessions, passkeys, recovery codes, invitation link, AI connections and Supabase sign-in. |
+| Contributions | Discussions, comments, articles, tasks, votes, sent messages and attachments remain. Names and @ mentions become **Ehemaliges Mitglied** with the account number. Automatically generated discussion quote headers change where the name and source map to the account. Free text, code samples and quoted words remain unchanged. |
+| Teams | Removes the member. A team of one retains an unnamed place. |
+| Projects and tasks | Unnamed assignments remain transferable as for blocked accounts. |
+| Events | Cancels upcoming events the member organized and emails cancellations to calendar invite recipients. Removes the member from other upcoming events. Past events stay unchanged. |
+| Recordings | The initiator or last person able to delete a recording must wait for recording and processing to finish. If no other active member can delete it, MITTE asks for separate confirmation. Without it, the account and recordings remain. Confirmation immediately blocks affected videos. The recording service removes files on its next sync. Downloaded copies remain. |
+| Retention | The internal log retains the account number. [Backups](data-backup.md) may contain data for about 31 days. |
 
-In Diskussionen ersetzt MITTE auch automatisch erzeugte Namen über Zitaten, wenn sich der Name und die Quelle dem Konto zuordnen lassen. Frei geschriebene Namen, Codebeispiele und der zitierte Wortlaut bleiben erhalten.
+If Supabase is unavailable, the account still closes immediately. The primary service removes the photo and sign-in on its next hourly run. Administrators cannot reactivate a deleted account. Reinviting the same address creates an unrelated account.
 
-Ist Supabase gerade nicht erreichbar, ist das Konto trotzdem sofort geschlossen. Der Hauptdienst entfernt Foto und Anmeldung dann beim nächsten stündlichen Lauf. Die Verwaltung kann ein gelöschtes Konto nicht wieder freigeben. Dieselbe Adresse lässt sich neu einladen und erhält ein neues Konto ohne Verbindung zum alten.
+## Open proposals
 
-Verwaltungskonten sind ausgenommen, weil der Dienst ohne die eingetragene Verwaltung nicht startet und sich das Recht in der Anwendung nicht entziehen lässt. KI-Apps können kein Konto löschen.
+The rules above continue to apply pending a decision.
 
-## Vorschläge zur Diskussion
+- Let a project lead outside the team step down independently while leaving other editing rights with the team.
+- Let a proposed lead accept or decline. Keep the current assignment until acceptance.
 
-Die folgenden Änderungen sind noch offen. Bis zu einer Entscheidung gelten die Regeln oben.
-
-| Beispiel | Heutige Regel | Vorschlag |
-| --- | --- | --- |
-| Anna übernimmt die Leitung eines Projekts, ohne im zugehörigen Team zu sein. | Sie kann die Verantwortung nur mit Hilfe des Teams oder der Verwaltung abgeben. | Anna darf sich selbst als Verantwortliche entfernen. Weitere Bearbeitungsrechte bleiben beim Team. |
-| Ben wird als verantwortlich eingetragen, obwohl er die Aufgabe noch nicht zugesagt hat. | Die Zuweisung gilt sofort. | Ben kann eine Projektleitung ausdrücklich annehmen oder ablehnen. Bis zur Annahme bleibt die bisherige Verantwortung bestehen. |
-
-In der [Diskussion zur Entscheidungsfindung](https://mitte.de/os/frage/36e387a5-b5d0-4e7c-bc52-e05c2464c1b3) können wir klären, wie ein Team bei einer Rückgabe informiert wird und wer bei Uneinigkeit entscheidet.
+The [discussion on decision-making](https://mitte.de/os/frage/36e387a5-b5d0-4e7c-bc52-e05c2464c1b3) covers team notification and who decides disputes.

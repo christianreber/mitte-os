@@ -1,4 +1,4 @@
-name: Website, Anwendung und letzte Sicherung prüfen
+name: Check site, service and backup age
 on:
   schedule:
     - cron: '12,42 * * * *'

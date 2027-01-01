@@ -1,99 +1,88 @@
-# Datensicherung und Wiederherstellung
+# Backup and recovery
 
-**Stand 28. Dezember 2026 · MITTE OS v0.4**
+[Production and staging](../README.md) share accounts, database and private storage. A failure can affect both services. Production writes one daily snapshot to a dedicated private S3 bucket in Frankfurt, separate from Supabase, calendar mail and malware scans.
 
-[mitte.de und Staging](../README.md#architektur-der-geschlossenen-beta) teilen sich Konten, Datenbank und Dateispeicher. Ein Fehler kann beide Dienste betreffen. Der Hauptdienst schreibt täglich einen gemeinsamen Stand in einen privaten Speicher bei Amazon S3 in Frankfurt. Dieser Speicher ist unabhängig von Supabase und getrennt von den Speichern für Kalenderpost und Dateiprüfung.
+**Only recovery administrators may read exports.** They include private meetings, applications and direct messages. Keep copies off Git, public storage and chat. Changes since the last successful run can be lost. Arrange a verified snapshot before critical work.
 
-**Der Export enthält private Termine, Direktnachrichten und Bewerbungen.** Nur die für die Wiederherstellung zuständige Verwaltung darf ihn lesen. Keine Kopien in Git, öffentliche Dateien oder Chats übernehmen.
+## Coverage
 
-## Was wird gesichert?
-
-| Inhalt | Umfang des Tagesstands |
+| Included | Recovery details |
 | --- | --- |
-| Konten und Arbeitsbereich | Kontozuordnungen, Profile samt freiwilligen Kontaktangaben, Projekte, Teams, Aufgaben, Diskussionen mit Umfragen und Stimmen, Entscheidungen, Nachrichten, Feedback und Dokumente mit ihren Fassungen. |
-| Dateien | Bilder, PDFs, Markdown-Dateien und Videos aus dem privaten Speicher einschließlich des jeweils aktuellen Profilbilds. Eine [Datenbanksicherung von Supabase](https://supabase.com/docs/guides/platform/backups) allein erfasst die Dateien nicht. |
-| Termine | Die Tabelle `mitte.termin` enthält die privaten Termine beider Dienste mit Eingeladenen, Vorschlägen, Antworten, Zu- und Absagen und gegebenenfalls offenen Versandaufträgen. Das Feld `live` trennt die Termine von mitte.de (`true`) und Staging (`false` oder fehlend). |
-| Meldungen und Teilnahme ab Erweiterung 010 | Fälle in `mitte.meldung`, vorläufig gesperrte Originale einschließlich gemeldeter Profilfotos sowie Nachweise und offene Widerrufe in `konto.teilnahme`. Die Ausnahme für Terminaufnahmen gilt weiterhin. |
-| Bewerbungen | Bewerbungen und ihr Verlauf. Gelöschte Bewerbungen bleiben in älteren Tagesständen, bis diese ablaufen. |
-| Benachrichtigungen | Der Import sperrt offene Aufträge in `mitte.hinweis`. Für Kalenderpost gilt eine [eigene Prüfung vor dem Wiederanlauf](#kalenderpost-vor-dem-wiederanlauf-prüfen). |
+| Accounts and workspace | Account mappings, profiles and optional contacts, projects, teams, tasks, discussions with polls and votes, decisions, messages, feedback and document revisions. |
+| Attachments | Images including current profile photos, PDFs, Markdown files and videos. [Supabase database backups](https://supabase.com/docs/guides/platform/backups) alone omit the files. |
+| Meetings | `mitte.termin` covers both services, invitees, proposals, responses, attendance and pending mail. The `live` flag is true for production, false or absent for staging. |
+| Moderation and consent | From migration 010, `mitte.meldung` includes cases and temporarily hidden originals, including reported profile photos. `konto.teilnahme` holds consent records and pending withdrawals. |
+| Applications | Applications and their history. Deleted applications persist in earlier snapshots until expiry. |
+| Notifications | Restore blocks pending rows in `mitte.hinweis`. Check [calendar mail](#calendar-mail) separately. |
 
-Ab Erweiterung 010 entfernt die nächste erfolgreiche Tagessicherung abgeschlossene Fälle, deren Entscheidung mehr als sechs Monate zurückliegt, aus der Datenbank. Ältere Sicherungen bleiben bis zu ihrem Ablauf geschützt. Vor dem Wiederanlauf spätere Meldungen, Entscheidungen und Widerrufe abgleichen. Ein Stand vor Erweiterung 010 enthält keine Fälle oder Einwilligungen. Bei unklarer Zuordnung die betroffenen Inhalte gesperrt lassen und die [Verwaltung hinzuziehen](content-protection.md).
+The next successful daily backup removes cases decided more than six months ago from the database. Keep older snapshots protected until expiry. Reconcile later reports, decisions and withdrawals before reopening. Pre-010 snapshots lack cases and consent. Leave uncertain content blocked and [involve administrators](content-protection.md).
 
-### Was fehlt nach einer Wiederherstellung?
+### Exclusions
 
-- **Anmeldung und Freigaben.** Passwörter, zweite Faktoren, Passkeys, Einmalcodes, Sitzungen, Einladungslinks und MCP-Verbindungen fehlen im Export. Die Kontodaten enthalten die Zuordnung zum bisherigen Anmeldedienst. Geht auch dieser verloren, müssen Mitglieder nach Identitätsprüfung einen neuen Zugang und einen neuen zweiten Faktor erhalten. [Passkeys](passkeys.md) und Verbindungen zu KI-Apps neu einrichten.
-- **Vorübergehende Daten.** Online-Anzeige, Einlassanfragen, direkte Anrufe, Ton, Bild und Chat aus Videoanrufen, befristete Bewerbungsentwürfe aus KI-Apps, eingegangene Originalmails mit Kalenderantworten und [Prüfkopien von Uploads](virus-scan.md) sind vom Export ausgenommen. Verpasste Anrufe stehen als private Nachricht in der Datenbank. Bereits verarbeitete Kalenderantworten bleiben im Termin erhalten.
-- **Aufnahmen von Terminen.** Videos und Angaben zur Aufnahme aus `mitte.aufnahme` sind bewusst ausgenommen. Fertige Videos bleiben bis zur Löschung im [privaten Aufnahmespeicher](staging.md#aufnahmen-von-terminen). Die tägliche Sicherung enthält keine Kopie. Nach einer Wiederherstellung fehlen daher die Zuordnungen zu den Terminen. Den Zugriff auf den Speicher gesperrt lassen, den Bestand der Dateien mit den noch verfügbaren Einträgen abgleichen und die Entfernung verwaister Dateien nach Freigabe prüfen. Bereits heruntergeladene Kopien liegen außerhalb von MITTE.
-- **Betrieb.** Betriebsprotokolle, E-Mail-Postfächer und die öffentliche Aufrufstatistik sind nicht enthalten. Konfiguration und Zugangsdaten gesondert im freigegebenen Passwortmanager verwalten. Der Quellcode liegt in den beiden Git-Repositories.
+- **Authentication.** No passwords, second factors, [passkeys](passkeys.md), one-time codes, sessions, invitation links or MCP grants. Verify identity before replacing lost sign-in mappings and second factors. Members must reconnect AI apps and set up passkeys again.
+- **Temporary data.** No presence, admission requests, direct call sessions, conference audio, video or chat, short-lived AI application drafts, original calendar reply emails or [scan copies](virus-scan.md). Missed calls remain in messages. Processed calendar responses remain in meetings.
+- **[Recordings](staging.md#recordings).** Neither videos nor `mitte.aufnahme` mappings are included. Completed files stay in a private bucket until deletion. Keep access blocked until you reconcile remaining files with available records. Obtain approval before removing orphans. MITTE cannot control downloaded copies.
+- **Operations.** Store configuration and credentials in the approved password manager. Source code lives in the two Git repositories. Exports exclude operational logs, mailboxes and public traffic statistics.
 
-## Ablauf und Kontrolle
+## Storage and monitoring
 
-1. Der [Sicherungslauf](../apps/staging/backup.mjs) prüft beim Start und alle 30 Minuten, ob für den Berliner Kalendertag bereits ein erfolgreicher Stand vorliegt. Zusätzlich zur Datenbanksperre reserviert er den Tag vor dem ersten Upload. Erst nach vollständiger Übertragung wird dieser Eintrag sichtbar. Bei einem Fehler gibt die Datenbank den Tag wieder frei. So kann auch bei zwei zeitgleichen Starts nur ein Lauf den Stand hochladen.
-2. Er schreibt Dateien einzeln, dann die komprimierte Datei `stand.json.gz` in einen eigenen Ordner unter `mitte/JJJJ-MM-TT/`. S3 bestätigt die SHA-256-Prüfsumme jeder Übertragung. Erst anschließend wird der Eintrag in `mitte.sicherung` für andere sichtbar. Fehlt ein Anhang, schreibt der Dienst die übrigen Daten mit der Kennzeichnung `unvollstaendig.json.gz`. Das zählt als Fehler. Bei einem Abbruch ignorieren wir den Teilstand und starten beim nächsten Lauf neu.
-3. [GitHub prüft zweimal pro Tag](../.github/workflows/backup.yml) um 03:17 und 09:17 Uhr Weltzeit über die Weiterleitung von mitte.de den [Tagesstand](https://mitte.de/gesundheit/sicherung). Der Aufruf weckt bei Bedarf den Dienst. Die Antwort enthält keine Daten. Bei einer fehlgeschlagenen Prüfung die Meldung in GitHub Actions beachten, die Render-Protokolle auf „Datensicherung fehlgeschlagen“ prüfen, Datenbankzugriff, Dateispeicher und Schreibrechte kontrollieren und den Lauf durch Neustart erneut anstoßen. Danach den Tagesstand nochmals prüfen. Benachrichtigungen für fehlgeschlagene Läufe in GitHub aktivieren.
-4. Ziel ist ein Stand je Tag. Änderungen seit dem letzten erfolgreichen Lauf können verloren gehen. Zeitpläne können sich verzögern. Vor kritischen Umbauten einen gesonderten bestätigten Stand einplanen.
+Configure a private, versioned S3 bucket in Frankfurt. Require transport and server-side encryption. Expire objects after 30 days, noncurrent versions after one more day and incomplete uploads after one day. S3 deletes asynchronously. Grant only [conditional creation](https://docs.aws.amazon.com/AmazonS3/latest/userguide/conditional-writes-enforce.html) under `mitte/*` to the service. Deny reads and deletes. Test the separate emergency reader regularly.
 
-## Einrichtung
+Set `MITTE_SICHERUNG_SPEICHER`, `MITTE_SICHERUNG_ID` and `MITTE_SICHERUNG_SCHLUESSEL` on the production Render service. See [schema](../apps/staging/schema.sql) and [roles](../apps/staging/access-rights.sql).
 
-S3 in Frankfurt mit gesperrtem öffentlichem Zugriff, verschlüsselter Übertragung, serverseitiger Verschlüsselung, Versionierung und Ablauf nach 30 Tagen einrichten. Alte Versionen nach einem weiteren Tag entfernen. Die tatsächliche Löschung erfolgt asynchron. Unvollständige Übertragungen nach einem Tag abbrechen. Der Dienst darf unter `mitte/*` nur neue Objekte [mit Schreibbedingung](https://docs.aws.amazon.com/AmazonS3/latest/userguide/conditional-writes-enforce.html) anlegen. Er hat weder Lese- noch Löschzugriff. Den getrennten Lesezugriff für den Notfall regelmäßig prüfen.
+| Check | Expected result |
+| --- | --- |
+| [Backup service](../apps/staging/backup.mjs) at startup and every 30 minutes | A database lock and reservation allow one successful run per Berlin calendar day. Under `mitte/YYYY-MM-DD/<uuid>/`, upload each file under `dateien/`, then `stand.json.gz`. S3 confirms SHA-256 for each write. Only then does the `mitte.sicherung` row commit. Missing files produce `unvollstaendig.json.gz` and a failed run. Ignore partial folders. Failure releases the reservation for retry. |
+| [Daily check](../.github/workflows/backup.yml) at 03:17 and 09:17 UTC | [Today's status](https://mitte.de/gesundheit/sicherung) returns `Gesichert` without exposing data. The request can wake a sleeping service. |
+| [Operations check](../.github/workflows/operations.yml) twice per hour | The site and database respond and the last complete backup is less than 36 hours old. |
+| [Monthly rehearsal](../.github/workflows/recovery.yml) on the first day of the month | Synthetic data covers missing attachments, corruption and blocked notifications. It cannot verify the actual contents of S3. |
 
-Bei Render `MITTE_SICHERUNG_SPEICHER`, `MITTE_SICHERUNG_ID` und `MITTE_SICHERUNG_SCHLUESSEL` hinterlegen. Schema und Rollen sind in [schema.sql](../apps/staging/schema.sql) und [access-rights.sql](../apps/staging/access-rights.sql) beschrieben. Ohne diese Einstellungen bleibt die Tagesprüfung ohne Erfolg.
+Enable GitHub Actions failure notifications and confirm receipt. Schedules may slip. On failure check Actions, Render logs for `Datensicherung fehlgeschlagen`, database access, private storage and S3 write permissions. After resolving the issue, restart the service to retry and recheck today's status.
 
-## Probe und Ernstfall
+## Restore rehearsal and incident response
 
-1. Bei Datenverlust Schreibzugriffe und Mailversand vor der Rückkehr in den Betrieb stoppen. Den letzten intakten Stand vor dem Fehler auswählen. Den aktuellen Stand für eine spätere Klärung erhalten.
-2. Mit einem getrennten Lesezugang den vollständigen Tagesordner einschließlich `dateien/` und `stand.json.gz` auf einen verschlüsselten Rechner kopieren. Für die Probe eine isolierte lokale PostgreSQL-Instanz ohne Netzwerkzugriff starten. Nur die Verwaltung darf die Kopie lesen.
-3. Nach `npm ci` im Projektordner mit dem lokalen Socket der Testinstanz ausführen.
+1. In an incident, stop writes and email on both services. Preserve the current state for investigation. Select the last intact snapshot before the failure.
+2. With the emergency reader, download the complete snapshot folder including `dateien/` and `stand.json.gz` to an encrypted machine accessible only to recovery administrators. Start isolated local PostgreSQL on a Unix socket without network access.
+3. From the repository root, run `npm ci` and then the [rehearsal](../apps/staging/restore.mjs) with the actual socket path, port and snapshot folder.
 
-```sh
-MITTE_TEST_SOCKET=/pfad/zum/socket MITTE_TEST_PORT=5432 npm run sicherung:pruefen -- /pfad/zum/tagesordner
-```
+   ```sh
+   MITTE_TEST_SOCKET=/path/to/socket MITTE_TEST_PORT=5432 npm run backup:verify -- /path/to/snapshot
+   ```
 
-Die [Probe](../apps/staging/restore.mjs) legt eine leere Datenbank mit Präfix `mitte_probe_` und ein eigenes Verzeichnis unter `daten/` an. Sie prüft die Prüfsummen der Dateien und deaktiviert die importierten Konten. Es läuft dabei kein Maildienst. Bei einem Fehler den Versuch abbrechen und die Ursache untersuchen. Auch nach einem Fehler können lokale Kopien vorhanden sein.
+   The rehearsal creates a fresh `mitte_probe_*` database and a private folder under `daten/`. It verifies file checksums and disables imported accounts. It sends no email. Stop and investigate errors. Local copies can persist after failure. For automated checks without manual inspection, append `--aufraeumen` to remove the test database and output even on error. Remove the downloaded source separately after documenting results.
 
-4. Anzahl der Konten, Einträge und Dateien mit dem gewählten Tagesstand vergleichen. Der Kurzbericht enthält keine eigenen Zahlen für Termine und Bewerbungen. Ein erfolgreicher Import reicht als Nachweis nicht aus. Fehlen in älteren Ständen die Listen für Termine, Bewerbungen oder den Bewerbungsverlauf, legt der Import sie leer an.
-5. Zwei Fassungen eines Artikels, eine Umfrage mit Stimmen, eine Bewerbung mit Verlauf und je ein vorhandenes Bild, PDF und Video prüfen. Termine beider Dienste getrennt mit dem Tagesstand abgleichen. Bei Abweichungen die Ursache klären und bei Bedarf einen älteren Stand in einer weiteren leeren Umgebung prüfen.
+4. Compare account, entry and file counts. Check two article revisions, a poll and its votes, an application and its history, an image, a PDF and a video. Verify meetings separately for both services. The summary omits meeting and application counts. Missing lists in older snapshots import as empty. Investigate discrepancies and, if needed, test an earlier snapshot in another empty environment.
 
-### Gelöschte Konten erneut löschen
+### Reapply account deletions
 
-Ein älterer Stand enthält auch Mitglieder, die ihr [Konto](permissions.md#eigenes-konto-löschen) danach gelöscht haben. Diese Konten vor dem Wiederanlauf erneut löschen. In der bisherigen Datenbank stehen ihre Nummern in `mitte.protokoll` unter der Aktion `konto-geloescht`. Das Protokoll gehört nicht zum Tagesstand. Ist auch die bisherige Datenbank verloren, zeigen neuere Tagesstände die Löschung in `mitte.konto` an einer `mail` mit dem Anfang `geloescht:` oder `loeschung-offen:`.
+Re-delete accounts [removed](permissions.md#delete-your-account) after the snapshot. The previous database records their IDs in `mitte.protokoll` under `konto-geloescht`. This log is outside the export. If the database is lost, check later snapshots for `mitte.konto.mail` starting with `geloescht:` or `loeschung-offen:`.
 
-### Kalenderpost vor dem Wiederanlauf prüfen
+<a id="kalenderpost-vor-dem-wiederanlauf-prüfen"></a>
 
-**Den Mailversand beider Dienste gesperrt lassen.** Der Import sperrt offene Benachrichtigungen in `mitte.hinweis`, lässt [Versandaufträge im Termin](../apps/staging/event-mail.mjs) aber unverändert. Eine Einladung oder Absage kann seit dem Tagesstand bereits versandt worden sein. Auch eine vorgemerkte Aktualisierung für die Organisation könnte erneut ausgelöst werden.
+### Calendar mail
 
-Diese Abfrage in der lokalen Prüfdatenbank zählt Termine je Dienst. Sie gibt weder Namen noch Adressen aus.
+**Keep both mail services disabled.** The import leaves [meeting mail jobs](../apps/staging/event-mail.mjs) intact. Invitations, cancellations and organizer updates may already have gone out. In the local rehearsal database count meetings without exposing addresses.
 
 ```sql
-SELECT CASE WHEN inhalt->>'live' = 'true' THEN 'mitte.de' ELSE 'Staging' END AS dienst,
-       count(*) AS termine,
-       count(*) FILTER (WHERE inhalt ? 'post') AS mit_versandauftrag,
-       count(*) FILTER (WHERE inhalt ? 'statusAb') AS mit_statusmeldung
+SELECT CASE WHEN inhalt->>'live' = 'true' THEN 'mitte.de' ELSE 'Staging' END AS service,
+       count(*) AS meetings,
+       count(*) FILTER (WHERE inhalt ? 'post') AS with_delivery,
+       count(*) FILTER (WHERE inhalt ? 'statusAb') AS with_status_update
 FROM mitte.termin
 GROUP BY 1
 ORDER BY 1;
 ```
 
-Ein Termin kann in beiden Spalten vorkommen und mehrere Empfänger haben. Ohne Termine für einen Dienst fehlt dessen Zeile. Offene Vorgänge mit dem zuletzt bekannten Versandstand abgleichen. Unklare oder bereits erledigte Aufträge vor dem Start der Versanddienste zurückhalten. Den Abgleich für beide Dienste dokumentieren.
+A meeting can count in both columns and have multiple recipients. A service with no meetings has no row. Compare pending work with the last known delivery state, hold uncertain or completed jobs and record the result for both services.
 
-### Dienste wieder freigeben
+### Reopen services
 
-1. Erst nach fachlicher Freigabe den geprüften Stand in eine neue Umgebung übernehmen und die Dateien unter den ursprünglichen Pfaden in einen privaten Speicher zurückspielen. Die lokale Probe überschreibt den laufenden Dienst nie.
-2. Anmeldezuordnungen einzeln prüfen. Konten nur entsprechend ihrem vorherigen Status freigeben. Alte Sitzungen und Codes bleiben ungültig. Anmeldung, Zugriff auf private Dateien und die Trennung der Termine prüfen. Erst dann beide Dienste umstellen und zuletzt den Mailversand freigeben.
-3. Zeitpunkt, Ergebnis und Dauer festhalten. Temporäre Kopien anschließend geschützt entfernen. Monatlich und nach Schemaänderungen wiederholen.
+1. After approval, transfer the verified snapshot to a fresh environment and restore files under their original private paths. The local rehearsal never overwrites the active service.
+2. Verify each sign-in mapping and restore only the original account status. Old sessions and codes remain invalid. Check sign-in, private file access and meeting isolation. Switch both services, then enable email last.
+3. Record time, duration and outcome. Securely remove temporary copies. Rehearse monthly and after schema changes.
 
-## Laufende Kontrolle
+## Existing images (MIT-63)
 
-Der [Betriebstest](../.github/workflows/operations.yml) prüft zweimal pro Stunde die öffentliche Seite, die Betriebsbereitschaft mit Datenbank und die letzte vollständige Sicherung. Nach 36 Stunden ohne Erfolg schlägt die Prüfung fehl. Für eine E-Mail bei Fehlern in den persönlichen GitHub-Einstellungen Benachrichtigungen für fehlgeschlagene Actions aktivieren und den Empfang prüfen.
+After a successful rehearsal, use [image inventory](../apps/staging/image-inventory.mjs) with the unpacked snapshot and temporary maintenance access. A dry run compares current images, excluding profile photos, PDFs and videos. The verified backup must be less than 36 hours old. Missing images, changed references or checksum mismatches stop replacement. Wait for a current backup and repeat. `abweichend` counts changed bytes after re-encoding and cannot establish the presence of personal metadata.
 
-Die [monatliche Probe](../.github/workflows/recovery.yml) läuft am ersten Tag des Monats auf GitHub mit erfundenen Daten. Sie prüft auch einen fehlenden Anhang, einen beschädigten Stand und die Sperre für offene Benachrichtigungen in `mitte.hinweis`. Sie kann keine Aussage über den tatsächlichen Inhalt eines S3-Ordners treffen. Der Sicherungsdienst behält reine Schreibrechte.
-
-Für eine rein automatische Prüfung ohne anschließenden Datenabgleich die lokale Probe mit `npm run sicherung:pruefen -- /pfad/zur/kopie --aufraeumen` starten. Diese Option löscht die von der Probe angelegte Datenbank und ihre Ausgabedateien auch bei einem Prüffehler. Die heruntergeladene Quelle gesondert vom verschlüsselten Rechner entfernen, sobald die Prüfung dokumentiert ist.
-
-## Bestehende Bilder prüfen (MIT-63)
-
-Erst nach erfolgreicher Wiederherstellungsprobe den [Bestandsabgleich](../apps/staging/image-inventory.mjs) mit dem entpackten Tagesstand und einem befristeten Wartungszugang aufrufen. Die Vorschau ohne Freigabe schreibt keine Dateien. Sie vergleicht alle aktuellen Bilder mit der Sicherung und prüft, ob sie sich bereinigen lassen. PDFs, Videos und separat aufbereitete Profilfotos bleiben außen vor.
-
-Fehlt ein Bild, hat sich seine Zuordnung geändert oder stimmt eine Prüfsumme nicht, stoppt die Vorprüfung vor dem ersten Austausch. Dann eine aktuelle Sicherung abwarten und erneut prüfen. Der Wert `abweichend` zählt Bilder, deren Dateidaten sich beim erneuten Kodieren ändern. Das allein belegt keine persönlichen Metadaten.
-
-Der Austausch braucht eine gesonderte Freigabe für genau den geprüften Tag. Dabei wird jedes Original nochmals geprüft. Erst wenn die neue Kopie nach dem Speichern unverändert lesbar ist und der bisherige Verweis noch stimmt, wird der Verweis umgestellt und das Original aus dem aktiven Speicher entfernt. Ältere Sicherungen bleiben bis zum regulären Ablauf erhalten.
+Replacement needs separate approval for the exact snapshot date. The tool rechecks originals and verifies the new copy by reading it back. Only an unchanged reference may switch before removal of the active original. Older backups remain until expiry.

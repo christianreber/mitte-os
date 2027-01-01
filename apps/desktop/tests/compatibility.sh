@@ -26,7 +26,7 @@ if [[ "$(node -p 'process.platform')" == win32 ]]; then
     export MITTE_WEBSITE="$(cygpath -w "$PWD/sources/mitte.de/website")"
     node --test tests/storage.test.mjs tests/mcp.test.mjs tests/mcp.staging.mjs tests/mcp-access.staging.mjs
   )
-  npm run symbole:windows
+  npm run icons:windows
   node windows-weblinks.cjs
 else
   initdb -A trust --encoding=UTF8 --locale=C >"$folder/einrichtung"
@@ -35,12 +35,12 @@ fi
 npm test
 npm run test:app
 node tests/video-events.cjs
-npm run test:anrufe
+npm run test:calls
 node tests/passkey.cjs
 
 # The standard run only needs the current app. Earlier revisions need the full run.
 if [[ "${MITTE_PRUEFUMFANG:-voll}" == standard ]]; then
-  echo "Aktuelle App und Passkeys geprüft. Ältere Fassungen folgen im Nachtlauf."
+  echo "Current app and passkeys verified. The nightly run covers previous versions."
   exit 0
 fi
 
@@ -50,7 +50,7 @@ tags="$(git tag --list "$system-v*")"
 count=0
 while IFS= read -r tag; do
   [[ "$tag" =~ ^(mac|windows)-v[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?(-beta\.[0-9]+)?$ ]] || continue
-  echo "Prüfe $tag"
+  echo "Checking $tag"
   target="$folder/$tag"
   mkdir "$target"
   git -C ../.. archive "$tag" apps/desktop apps/windows | tar -xf - -C "$target"
@@ -68,4 +68,4 @@ while IFS= read -r tag; do
   MITTE_TEST_APP="$app" npm run test:app
   count=$((count+1))
 done <<< "$tags"
-if [[ "$count" == 0 ]]; then echo "Frühere Versionen für $system fehlen. Bitte Git-Markierungen abrufen."; exit 1; fi
+if [[ "$count" == 0 ]]; then echo "Missing earlier releases for $system. Fetch the release tags."; exit 1; fi

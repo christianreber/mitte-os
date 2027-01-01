@@ -1,4 +1,4 @@
-name: Datensicherung prüfen
+name: Check daily backup
 on:
   schedule:
     - cron: '17 3,9 * * *'

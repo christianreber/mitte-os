@@ -1,3 +1,3 @@
-# Design
+# Design assets
 
-Für gemeinsam freigegebene Entwürfe der Software. Designstudien als Vorschläge kennzeichnen.
+Keep approved source artwork here and label studies as proposals. The desktop builds use the [selected app icon](app-icon/selected/). Shared UI tokens live in [Expo](../apps/expo/src/theme/tokens.ts).

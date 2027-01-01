@@ -8,7 +8,8 @@
   "scripts": {
     "start": "node apps/api/start.mjs",
     "staging": "node apps/staging/start.mjs",
-    "sicherung:pruefen": "node apps/staging/restore.mjs",
+    "backup:verify": "node apps/staging/restore.mjs",
+    "sicherung:pruefen": "npm run backup:verify --",
     "test:staging": "node --test tests/*.staging.mjs",
     "test:browser": "node tests/reports-browser.mjs && node tests/browser.mjs && node tests/community.mjs && node tests/events-browser.mjs && node tests/recording-browser.mjs && node tests/calls-browser.mjs && node tests/applications.mjs && node tests/dialog.mjs && node tests/passkey.mjs && node tests/mcp-browser.mjs && node tests/iphone-browser.mjs",
     "test:expo": "node tests/expo-browser.mjs",

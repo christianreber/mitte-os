@@ -1,4 +1,4 @@
-name: Monatliche Wiederherstellungsprobe mit Beispieldaten
+name: Rehearse monthly recovery with synthetic data
 on:
   schedule:
     - cron: '23 6 1 * *'

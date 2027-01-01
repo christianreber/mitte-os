@@ -2,16 +2,7 @@ name: Check Expo
 on:
   push:
     branches: [dev]
-  pull_request:
-    paths:
-      - 'preview/**'
-      - 'apps/expo/**'
-      - 'apps/api/**'
-      - 'apps/staging/**'
-      - 'tests/expo-*.mjs'
-      - 'tests/collaboration-preview.mjs'
-      - 'package-lock.json'
-      - '.github/workflows/expo.yml'
+  workflow_call:
   workflow_dispatch:
 
 permissions:
@@ -34,7 +25,11 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '24'
-          package-manager-cache: false
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            preview/package-lock.json
+            apps/expo/package-lock.json
       - name: Check development isolation and routing
         run: node --test preview/*.test.mjs
       - name: Verify the development database across a restart
@@ -53,11 +48,6 @@ jobs:
           npm run lint
           npm test
           npm run export:web
-      - name: Bundle iOS and Android
-        working-directory: apps/expo
-        env:
-          EXPO_NO_TELEMETRY: '1'
-        run: npx expo export --platform ios --platform android --output-dir "$RUNNER_TEMP/native"
       - name: Check the web export against an isolated database
         env:
           MITTE_WEBSITE: ${{ github.workspace }}/sources/mitte.de/website
@@ -68,16 +58,26 @@ jobs:
           initdb -A trust --encoding=UTF8 --locale=C
           pg_ctl -l "$RUNNER_TEMP/database.log" -o "-h '' -k $MITTE_TEST_SOCKET -p $MITTE_TEST_PORT" start
           trap 'pg_ctl -m fast stop' EXIT
+          node --test tests/expo-web.test.mjs
           npm run test:expo
 
-  windows:
-    name: Check Windows signing scripts with fake certificates
-    if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
-    runs-on: windows-2025
-    timeout-minutes: 5
+  native:
+    name: Bundle iOS and Android
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - shell: pwsh
-        run: ./apps/desktop/tests/windows-signature.ps1
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: apps/expo/package-lock.json
+      - name: Export both native bundles
+        working-directory: apps/expo
+        env:
+          EXPO_NO_TELEMETRY: '1'
+        run: |
+          npm ci --ignore-scripts --no-audit
+          npx expo export --platform ios --platform android --output-dir "$RUNNER_TEMP/native"

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {confirmed, proof, scope, workflowOutputs} from '../.github/check-scope.mjs'
+import {confirmed, proof, scope, selectChecks, workflowOutputs} from '../.github/check-scope.mjs'
 
 const project = {full_name: 'christianreber/mitte-os'}
 const pr = {base: {ref: 'main', sha: 'a'}, head: {ref: 'staging', sha: 'b', repo: project}}
@@ -91,4 +91,43 @@ test('Nightly run and manual check are set up, both installation steps stay coup
   assert.match(text, /workflow_dispatch:/)
   assert.equal(text.match(/if: needs\.scope\.outputs\.plan == 'full'/g)?.length, 2)
   assert.match(text, /needs: \[checks, macos, windows\]/)
+})
+
+test('Only development PRs may use the shorter Expo and documentation path', () => {
+  const guide = ['README.md', 'apps/expo/README.md', 'docs/local-test.md', 'SECURITY.md']
+  const client = ['apps/expo/src/screens/home.tsx', 'apps/expo/src/theme/global.css', 'apps/expo/assets/icon.png',
+    'apps/expo/tests/lists.test.ts', 'tests/expo-performance.mjs']
+  assert.deepEqual(selectChecks(guide, 'dev'), {level: 'development', expo: false})
+  assert.deepEqual(selectChecks([...client, ...guide], 'dev'), {level: 'development', expo: true})
+  for (const branch of ['staging', 'main', 'feature', undefined]) {
+    assert.deepEqual(selectChecks(client, branch), {level: 'full', expo: true})
+    assert.notEqual(selectChecks(guide, branch).level, 'development')
+  }
+  assert.equal(workflowOutputs('development', 'tree tags').proof_level, '')
+})
+
+test('Mixed changes keep relevant suites even beyond the first 300 paths', () => {
+  const client = Array.from({length: 301}, (_, i) => 'apps/expo/src/screens/view-' + i + '.tsx')
+  for (const file of ['apps/expo/src/domain/routes.ts', 'apps/expo/app.config.js', 'apps/expo/package-lock.json',
+    'apps/api/service.mjs', 'apps/staging/schema.sql', 'preview/worker.mjs', 'tests/expo-menu2.mjs', 'package.json',
+    'tests/collaboration-preview.mjs', '.github/workflows/checks.yml', '.github/check-scope.mjs']) {
+    assert.deepEqual(selectChecks([file], 'dev'), {level: 'full', expo: true}, file)
+  }
+  for (const file of ['apps/desktop/main.cjs', 'unknown', 'outside\nREADME.md', 'sources/mitte.de']) {
+    assert.deepEqual(selectChecks([...client, file], 'dev'), {level: 'full', expo: true}, file)
+  }
+  assert.deepEqual(selectChecks([], 'dev'), {level: 'full', expo: true})
+  assert.deepEqual(selectChecks(['apps/desktop/main.cjs'], 'dev'), {level: 'full', expo: false})
+})
+
+test('The PR workflow selects Expo once and cancels superseded desktop runs', () => {
+  const checks = readFileSync(new URL('../.github/workflows/checks.yml', import.meta.url), 'utf8')
+  const expo = readFileSync(new URL('../.github/workflows/expo.yml', import.meta.url), 'utf8')
+  assert.match(checks, /if: needs\.scope\.outputs\.expo == 'true'\s+uses: \.\/\.github\/workflows\/expo\.yml/)
+  assert.equal(checks.match(/!cancelled\(\) && needs\.scope\.outputs\.plan != 'development'/g)?.length, 3)
+  assert.doesNotMatch(expo, /pull_request:/)
+  assert.match(expo, /workflow_call:/)
+  assert.match(expo, /branches: \[dev\]/)
+  assert.match(expo, /npm run test:expo/)
+  assert.match(expo, /--platform ios --platform android/)
 })
