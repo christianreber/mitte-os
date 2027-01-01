@@ -1,6 +1,7 @@
 import { randomUUID } from 'expo-crypto'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useRef, useState } from 'react'
+import { Platform } from 'react-native'
 
 import { Anchor } from '@/components/anchor'
 import { Button } from '@/components/button'
@@ -60,11 +61,14 @@ export function FeedbackScreen({ closed = false }: { closed?: boolean }) {
 type Draft = { id: string; version: string; base?: string; title: string; body: string; kind: Feedback['art'] }
 export function EntryEditor({ ticket = false, id }: { ticket?: boolean; id?: string }) {
   const { profile, data } = useWorkspace()
-  const key = [profile.id, ticket ? 'ticket' : 'article', id ?? 'new'].join('/')
+  const { report } = useLocalSearchParams<{ report?: string }>()
+  const reporting = ticket && report === 'screen'
+  const key = [profile.id, reporting ? 'screen-report' : ticket ? 'ticket' : 'article', id ?? 'new'].join('/')
   const latest = data.dokumente.find(article => article.id === id)?.fassungen.at(-1)
   const [ids] = useState(() => ({ id: randomUUID(), version: randomUUID() }))
   const [draft, set, clear] = useFormDraft<Draft>(key, {
-    ...ids, base: latest?.id, title: latest?.titel ?? '', body: latest?.inhalt ?? '', kind: 'fehler'
+    ...ids, base: latest?.id, kind: 'fehler',
+    title: reporting ? 'Anzeigefehler (' + Platform.OS + ')' : latest?.titel ?? '', body: latest?.inhalt ?? ''
   })
   const { images } = useDraft(key)
   const [busy, setBusy] = useState(false)
@@ -103,6 +107,7 @@ export function EntryEditor({ ticket = false, id }: { ticket?: boolean; id?: str
     <Field label="Titel" value={draft.title} maxLength={160} editable={!busy} onChangeText={title => set({ ...draft, title })} />
     {ticket && <Chips label="Art des Feedbacks" value={draft.kind}
       options={[{ value: 'fehler', label: 'Fehler' }, { value: 'wunsch', label: 'Funktionswunsch' }]} onChange={kind => set({ ...draft, kind })} />}
+    {reporting && <T muted>Was hast du vor dem Fehler gemacht? Bitte lass persönliche Daten und private Inhalte weg.</T>}
     <Field label={ticket ? 'Beschreibung' : 'Artikeltext'} value={draft.body} maxLength={100000} multiline editable={!busy}
       onChangeText={body => set({ ...draft, body })} />
     <EditorImages draftKey={key} disabled={busy} onPicking={setPicking} />
