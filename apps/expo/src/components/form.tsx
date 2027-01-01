@@ -3,6 +3,7 @@ import type { TextInputProps } from 'react-native'
 
 import { colors, isWeb, radius, spacing, type } from '@/theme/tokens'
 
+import { noteActivity } from '@/data/polling'
 import { T } from './text'
 
 export function Field({ label, multiline, ...props }: TextInputProps & { label: string }) {
@@ -10,6 +11,7 @@ export function Field({ label, multiline, ...props }: TextInputProps & { label: 
     <View style={styles.field}>
       <T variant="label">{label}</T>
       <TextInput
+        onChange={noteActivity}
         testID={label} aria-label={label} multiline={multiline} placeholderTextColor={colors.textMuted} selectionColor={colors.accent} {...props}
         style={[styles.input, multiline && styles.multiline]}
       />

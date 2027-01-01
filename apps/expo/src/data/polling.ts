@@ -2,12 +2,12 @@ import { useEffect } from 'react'
 import { AppState } from 'react-native'
 
 import { renewSession } from './session'
-import { getWorkspace, synchronize } from './workspace'
+import { getWorkspace, synchronize, type WorkspaceState } from './workspace'
 
 let lastActivity = Date.now()
 let wake: (() => void) | null = null
 
-/** Called for every touch. Someone who is active sees changes sooner. */
+/** Touch and keyboard activity renew a session. A background poll never does. */
 export function noteActivity() {
   const wasIdle = Date.now() - lastActivity > 30_000
   lastActivity = Date.now()
@@ -22,34 +22,53 @@ function pause(failures: number): number {
   return idle < 30_000 ? 2000 : idle < 120_000 ? 10_000 : 30_000
 }
 
-/** Keeps the workspace current while the app is visible. */
-export function usePolling() {
-  useEffect(() => {
-    let timer: ReturnType<typeof setTimeout> | undefined
-    let stopped = false
-    let failures = 0
-    async function run() {
-      clearTimeout(timer)
-      await synchronize()
-      const workspace = getWorkspace()
-      failures = workspace.phase === 'unreachable' || (workspace.phase === 'ready' && workspace.offline) ? failures + 1 : 0
-      clearTimeout(timer)
-      const polls = workspace.phase === 'ready' || workspace.phase === 'unreachable'
-      if (!stopped && polls && AppState.currentState === 'active') timer = setTimeout(run, pause(failures))
+/** The root stays mounted during sign-in and consent, but the timer must restart. */
+export function usePolling(phase: WorkspaceState['phase']) {
+  useEffect(() => startPolling(phase), [phase])
+}
+
+export function startPolling(phase: WorkspaceState['phase']) {
+  if (phase === 'signedOut' || phase === 'consent') return
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let stopped = false
+  let failures = phase === 'unreachable' ? 1 : 0
+  function schedule() {
+    clearTimeout(timer)
+    if (!stopped && AppState.currentState === 'active' && getWorkspace().phase === phase) {
+      timer = setTimeout(run, pause(failures))
     }
-    wake = () => { void run() }
+  }
+  async function run() {
+    clearTimeout(timer)
+    await synchronize()
+    const workspace = getWorkspace()
+    failures = workspace.phase === 'unreachable' || (workspace.phase === 'ready' && workspace.offline) ? failures + 1 : 0
+    schedule()
+  }
+
+  wake = () => { void run() }
+  lastActivity = Date.now()
+  if (phase === 'loading') void run()
+  else schedule()
+  const subscription = AppState.addEventListener('change', next => {
+    if (next !== 'active') return clearTimeout(timer)
+    lastActivity = Date.now()
     void run()
-    const subscription = AppState.addEventListener('change', next => {
-      if (next !== 'active') return clearTimeout(timer)
-      lastActivity = Date.now()
-      void run()
-    })
-    return () => {
-      stopped = true
-      wake = null
-      clearTimeout(timer)
-      subscription.remove()
+  })
+  // React Native Web does not forward onPointerDownCapture to the DOM.
+  if (typeof document !== 'undefined') {
+    document.addEventListener('pointerdown', noteActivity, true)
+    document.addEventListener('keydown', noteActivity, true)
+  }
+  return () => {
+    stopped = true
+    wake = null
+    clearTimeout(timer)
+    subscription?.remove()
+    if (typeof document !== 'undefined') {
+      document.removeEventListener('pointerdown', noteActivity, true)
+      document.removeEventListener('keydown', noteActivity, true)
     }
-  }, [])
+  }
 }
 export const refreshNow = () => wake?.()

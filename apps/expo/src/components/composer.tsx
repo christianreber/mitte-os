@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from 'react-native'
 import type { TextInputKeyPressEvent } from 'react-native'
 
+import { noteActivity } from '@/data/polling'
 import { setDraft, useDraft } from '@/data/drafts'
 import { colors, isWeb, radius, spacing, type } from '@/theme/tokens'
 
@@ -69,6 +70,7 @@ export function Composer({ draftKey, placeholder, sendLabel, onSend, onTyped, bu
         {poll && <AttachPoll poll={poll} disabled={disabled || busy || picking} />}
         {extraAction}
         <TextInput
+          onChange={noteActivity}
           multiline value={draft.text} editable={!disabled} placeholder={placeholder} testID="composer" aria-label={placeholder}
           placeholderTextColor={colors.textMuted} selectionColor={colors.accent} style={styles.input} onKeyPress={onKeyPress}
           rows={isWeb ? Math.min(8, draft.text.split('\n').length) : undefined}

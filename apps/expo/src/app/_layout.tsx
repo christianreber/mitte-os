@@ -22,13 +22,13 @@ void SplashScreen.preventAutoHideAsync()
 export const unstable_settings = { anchor: '(tabs)' }
 
 export default function RootLayout() {
-  usePolling()
   const workspace = useWorkspaceState()
+  usePolling(workspace.phase)
   useEffect(() => { if (workspace.phase !== 'loading') void SplashScreen.hideAsync() }, [workspace.phase])
   return (
     <Providers>
       <StatusBar style="dark" />
-      <View style={styles.root} onPointerDownCapture={noteActivity}>
+      <View style={styles.root} onTouchStart={noteActivity}>
         {workspace.phase === 'loading' && <View style={styles.center}><ActivityIndicator color={colors.accent} /></View>}
         {workspace.phase === 'unreachable' && (
           <View style={styles.center}>
