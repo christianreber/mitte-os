@@ -1,11 +1,11 @@
 import { useLocalSearchParams } from 'expo-router'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 
 import { Icon } from '@/components/icon'
 import { showError } from '@/components/notice'
 import { ReportButton } from '@/components/report-button'
 import { historySize, historyStart, historyStep } from '@/domain/history'
-import { contentWidth } from '@/theme/tokens'
+import { useMorning } from '@/theme/morning'
 
 import { Bubble, DaySeparator, UnreadLine } from './bubble'
 import type { ChatMessage, MessageListProps } from './types'
@@ -18,6 +18,7 @@ export function MessageList(props: MessageListProps) {
 }
 
 function History({ rows, group, features, typing, account, linked, ...handlers }: MessageListProps & { linked?: string }) {
+  const { contentWidth } = useMorning()
   const [popup, setPopup] = useState<Popup>()
   const [report, setReport] = useState<string>()
   const scroller = useRef<HTMLDivElement>(null)
@@ -73,15 +74,23 @@ function History({ rows, group, features, typing, account, linked, ...handlers }
     if (atEnd.current) view.scrollTop = view.scrollHeight
   }, [start, lastId, lastOwn])
 
+  // scrollIntoView can move the app shell as well as the history on WebKit.
+  // Position only our scrollport, synchronously before the first paint.
   useLayoutEffect(() => {
-    if (target !== undefined) content.current?.querySelector<HTMLElement>('[data-target]')?.scrollIntoView({ block: 'center' })
+    const view = scroller.current
+    const row = content.current?.querySelector<HTMLElement>('[data-target]')
+    if (target === undefined || !view || !row) return
+    const box = row.getBoundingClientRect()
+    view.scrollTop += box.top - view.getBoundingClientRect().top - Math.max(0, (view.clientHeight - box.height) / 2)
   }, [target])
 
   // Images and polls can change the height after rendering.
-  useEffect(() => {
+  useLayoutEffect(() => {
     const view = scroller.current
     if (!view || !content.current) return
-    const observer = new ResizeObserver(() => { if (atEnd.current) view.scrollTop = view.scrollHeight })
+    const observer = new ResizeObserver(() => {
+      if (atEnd.current && view.scrollHeight - view.clientHeight - view.scrollTop > 1) view.scrollTop = view.scrollHeight
+    })
     observer.observe(content.current)
     observer.observe(view)
     return () => observer.disconnect()
@@ -121,7 +130,7 @@ function History({ rows, group, features, typing, account, linked, ...handlers }
                     <button type="button" className="action" aria-label="Weitere Aktionen" title="Weitere Aktionen"
                       aria-haspopup="menu" aria-expanded={row === selected} data-popup-open={row === selected ? '' : undefined}
                       onClick={event => void openMenu(row, event.currentTarget)}>
-                      <Icon name={features.reactions ? 'react' : 'more'} size={16} />
+                      <span aria-hidden="true" className="message-more">•••</span>
                     </button>
                   </div>
                 )}

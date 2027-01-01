@@ -23,6 +23,7 @@ import type { Conversation } from '@/domain/conversations'
 import { plainText } from '@/domain/markdown'
 import { buildPoll, pollProblem, type PollDraft } from '@/domain/polls'
 import type { Message } from '@/domain/types'
+import { geist, morning } from '@/theme/morning'
 import { colors, spacing } from '@/theme/tokens'
 
 import { EventSourcePanel } from './events'
@@ -82,7 +83,7 @@ function OpenConversation({ room }: { room: Conversation }) {
   }
   return (
     <ChatFrame
-      title={room.name} subtitle={group ? `${room.members.length + 1} Personen` : undefined} onBack={() => router.replace('/messages')}
+      title={room.name} members={room.members} subtitle={group ? `${room.members.length + 1} Personen` : undefined} onBack={() => router.replace('/messages')}
       list={<MessageList rows={rows} group={group} features={features} typing={typingText(typingNames)} account={profile.id} {...handlers} />}
       composer={<MessageComposer room={room} draftKey={draftKey} anchor={anchor} byId={byId} />}
     />
@@ -90,8 +91,8 @@ function OpenConversation({ room }: { room: Conversation }) {
 }
 
 // Only the composer listens to keystrokes, so editing a draft never rebuilds the history.
-function MessageComposer({ room, draftKey, anchor, byId }: {
-  room: Conversation; draftKey: string; anchor?: string; byId: Map<string, Message>
+export function MessageComposer({ room, draftKey, anchor, byId, afterSend }: {
+  room: Conversation; draftKey: string; anchor?: string; byId: Map<string, Message>; afterSend?: () => void
 }) {
   const { profile } = useWorkspace()
   const group = room.members.length > 1
@@ -112,11 +113,12 @@ function MessageComposer({ room, draftKey, anchor, byId }: {
     void sendMessage(room.members, group, content, toUploads(images), replyTo, poll && buildPoll(poll))
     setDraft(draftKey, { text: '', images: [], replyTo: undefined, poll: undefined })
     typing.stop()
+    afterSend?.()
     tapFeedback()
   }
   return (
     <Composer
-      draftKey={draftKey} placeholder={`Nachricht an ${group ? 'die Gruppe' : room.name}`} sendLabel="Nachricht senden" onSend={send} onTyped={typing.typed}
+      draftKey={draftKey} placeholder={`Nachricht an ${group ? 'die Gruppe' : room.name}`} shortPlaceholder="Nachricht" sendLabel="Nachricht senden" onSend={send} onTyped={typing.typed}
       poll={{ value: poll, onChange: setPoll, optionalText: true, recipient: room.members.join(', ') }}
       extraAction={!!profile.konferenz && !!anchor && !target &&
         <IconButton label="Termine im Gespräch" icon="calendar" selected={events} onPress={() => setEvents(open => !open)} />}
@@ -133,7 +135,7 @@ function MessageComposer({ room, draftKey, anchor, byId }: {
   )
 }
 const styles = StyleSheet.create({
-  target: { flexDirection: 'row', alignItems: 'center', padding: spacing.sm },
+  target: { flexDirection: 'row', alignItems: 'center', backgroundColor: morning.sidebar, borderRadius: 10, paddingLeft: spacing.md, paddingVertical: 5, margin: 3 },
   quote: { flex: 1, minWidth: 0, borderLeftWidth: 3, borderLeftColor: colors.accent, paddingLeft: spacing.sm },
-  name: { fontWeight: '600' }
+  name: { ...geist(615), color: morning.accent }
 })

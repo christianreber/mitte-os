@@ -1,1 +1,1 @@
-export { FeedbackScreen as default } from '@/screens/library'
+export { FeedbackScreen as default } from '@/screens/on-demand'

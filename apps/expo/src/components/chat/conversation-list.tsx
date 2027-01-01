@@ -1,43 +1,73 @@
 import { router, useGlobalSearchParams } from 'expo-router'
-import { FlatList, StyleSheet, View, useWindowDimensions } from 'react-native'
+import { useMemo, useState } from 'react'
+import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native'
 
-import { IconButton } from '@/components/button'
 import { ConversationRow } from '@/components/conversation-row'
-import { T } from '@/components/text'
+import { HomeActions } from '@/components/home-actions'
+import { Empty } from '@/components/list'
+import { MorningIcon } from '@/components/morning-icon'
+import { MenuButton } from '@/components/navigation-layout'
 import { useConversations } from '@/data/use-conversations'
-import { useWorkspace } from '@/data/workspace'
+import { useSelection } from '@/data/workspace'
 import { listConversations, resolveConversation } from '@/domain/conversations'
-import { colors, spacing } from '@/theme/tokens'
+import { geist, morning, useMorning } from '@/theme/morning'
+import { isWeb, sidebarWidthThreshold } from '@/theme/tokens'
 
-export const splitMessagesAt = 1000
+export const splitMessagesAt = sidebarWidthThreshold
 
 /** A sibling of the web slot keeps the same list and scroll position across rooms. */
-export function ConversationList() {
+export function ConversationList({ split = false }: { split?: boolean }) {
   const { conversation } = useGlobalSearchParams<{ conversation?: string }>()
-  const { profile, data } = useWorkspace()
-  const { width } = useWindowDimensions()
+  const { duo, type, header, compact, target } = useMorning()
+  const me = useSelection(state => state.profile.name)
+  const members = useSelection(state => state.data.konten)
   const rooms = useConversations()
-  const { active, idle } = listConversations(rooms)
-  const slug = conversation && resolveConversation(rooms, conversation, data.konten)?.slug
-  const split = width >= splitMessagesAt
+  const [query, setQuery] = useState('')
+  const visible = useMemo(() => {
+    const { active, idle } = listConversations(rooms)
+    const term = query.trim().toLocaleLowerCase('de')
+    return [...active, ...idle].filter(room => !term || room.members.some(name => name.toLocaleLowerCase('de').includes(term)))
+  }, [rooms, query])
+  const slug = conversation && members && resolveConversation(rooms, conversation, members)?.slug
+  const hit = { width: target, height: target }
   return (
-    <View role="navigation" aria-label="Gespräche" style={[styles.list, split ? styles.fixed : styles.full]}>
-      <View style={styles.head}>
-        <T variant="heading" role="heading" aria-level={1} style={styles.title}>Nachrichten</T>
-        <IconButton label="Neue Nachricht" icon="add" onPress={() => router.push('/messages/new')} />
+    <View role="navigation" aria-label="Gespräche" nativeID="conversation-list"
+      style={split ? [styles.fixed, { width: duo ? 274 : 290 }] : styles.full}>
+      {(isWeb || split) && <View style={[styles.head, { minHeight: header + (compact ? 8 : 10) }]}>
+        {isWeb && <MenuButton />}
+        <Text role="heading" aria-level={1} style={[styles.title, { fontSize: type.section }]}>Nachrichten</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="Neue Nachricht" style={[styles.button, hit]}
+          onPress={() => router.push('/messages/new')}>
+          <View style={styles.circle}><MorningIcon name="add" size={17} /></View>
+        </Pressable>
+        {isWeb && !split && <HomeActions />}
+      </View>}
+      <View style={[styles.search, { minHeight: target }]}>
+        <MorningIcon name="search" color={morning.muted} size={15} />
+        <TextInput value={query} onChangeText={setQuery} placeholder="Suchen" accessibilityLabel="Gespräche suchen"
+          autoCorrect={false} returnKeyType="search" selectionColor={morning.accent} placeholderTextColor={morning.muted}
+          style={[styles.input, { fontSize: compact ? type.meta : 16, minHeight: target }]} />
+        {!!query && <Pressable accessibilityRole="button" accessibilityLabel="Suche löschen"
+          style={[styles.button, hit]} onPress={() => setQuery('')}><MorningIcon name="clear" size={15} /></Pressable>}
       </View>
       <FlatList
-        data={[...active, ...idle]} keyExtractor={room => room.slug} contentContainerStyle={styles.rows}
-        renderItem={({ item }) => <ConversationRow room={item} me={profile.name} selected={item.slug === slug} />}
+        data={visible} keyExtractor={room => room.slug} contentContainerStyle={styles.rows}
+        keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
+        ListEmptyComponent={<Empty icon="messages" text={query ? 'Keine Gespräche gefunden.' : 'Hier erscheinen deine Gespräche.'} />}
+        renderItem={({ item }) => <ConversationRow room={item} me={me ?? ''} selected={item.slug === slug} />}
       />
     </View>
   )
 }
 const styles = StyleSheet.create({
-  list: { borderRightWidth: 1, borderRightColor: colors.line },
-  fixed: { width: 300 },
-  full: { flex: 1, borderRightWidth: 0 },
-  head: { flexDirection: 'row', alignItems: 'center', height: 56, paddingHorizontal: spacing.lg },
-  title: { flex: 1 },
-  rows: { paddingHorizontal: spacing.sm, paddingBottom: spacing.lg }
+  fixed: { backgroundColor: '#F9F7F2', borderRightColor: morning.line, borderRightWidth: 1 },
+  full: { flex: 1, backgroundColor: morning.background },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10 },
+  title: { ...geist(615), color: morning.text, flex: 1, marginLeft: 5 },
+  button: { alignItems: 'center', justifyContent: 'center' },
+  circle: { backgroundColor: morning.card, borderColor: morning.line, borderWidth: 1, borderRadius: 17, padding: 6 },
+  search: { marginHorizontal: 12, marginBottom: 10, borderRadius: 24, borderWidth: 1, borderColor: morning.line,
+    backgroundColor: morning.background, paddingLeft: 11, flexDirection: 'row', gap: 6, alignItems: 'center' },
+  input: { ...geist(), color: morning.text, minWidth: 0, flex: 1, paddingVertical: 0 },
+  rows: { paddingHorizontal: 8, paddingBottom: 16, gap: 2 }
 })

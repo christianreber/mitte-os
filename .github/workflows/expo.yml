@@ -22,6 +22,7 @@ jobs:
         with:
           persist-credentials: false
           submodules: true
+          fetch-depth: 2
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '24'
@@ -59,6 +60,12 @@ jobs:
           pg_ctl -l "$RUNNER_TEMP/database.log" -o "-h '' -k $MITTE_TEST_SOCKET -p $MITTE_TEST_PORT" start
           trap 'pg_ctl -m fast stop' EXIT
           node --test tests/expo-web.test.mjs
+          if git rev-parse --verify -q HEAD^ >/dev/null && ! git diff --quiet HEAD^ HEAD -- \
+            apps/expo/src/components/chat apps/expo/src/components/conversation-row.tsx \
+            apps/expo/src/screens/conversation*.tsx tests/expo-chat-history.mjs; then
+            node node_modules/playwright-core/cli.js install --with-deps webkit
+            export MITTE_EXPO_WEBKIT=1
+          fi
           npm run test:expo
 
   native:

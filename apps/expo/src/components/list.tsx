@@ -4,7 +4,7 @@ import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
 
-import { colors, isWeb, listTitleWeight, radius, spacing, useDensity } from '@/theme/tokens'
+import { colors, geist, isWeb, morning, spacing, useDensity } from '@/theme/tokens'
 
 import { tapFeedback } from './haptics'
 import { Icon } from './icon'
@@ -85,21 +85,21 @@ export function Chips<Value extends string>({ label, options, value, onChange }:
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, borderRadius: isWeb ? radius.sm : 0 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, borderBottomColor: colors.line, borderBottomWidth: StyleSheet.hairlineWidth },
   hovered: { backgroundColor: colors.muted },
-  selected: { backgroundColor: colors.field },
+  selected: { backgroundColor: morning.selected },
   texts: { flex: 1, minWidth: 0, gap: 1 },
-  title: { fontWeight: listTitleWeight },
-  strong: { fontWeight: '700' },
+  title: geist('list'),
+  strong: geist(615),
   section: { gap: spacing.sm },
   sectionHead: { flexWrap: 'wrap', gap: spacing.sm, flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', paddingHorizontal: spacing.xs },
-  card: { backgroundColor: colors.card, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line, overflow: 'hidden' },
+  card: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
   empty: { alignItems: 'center', gap: spacing.md, paddingVertical: isWeb ? 32 : 40, paddingHorizontal: spacing.xl },
   centered: { textAlign: 'center' },
   badge: { minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 6, backgroundColor: colors.badge, alignItems: 'center', justifyContent: 'center' },
   badgeText: { fontSize: 12, lineHeight: 16, fontWeight: '600' },
-  chips: { gap: 2, paddingHorizontal: isWeb ? spacing.sm : spacing.lg, paddingVertical: spacing.sm },
-  chip: { paddingHorizontal: spacing.md, justifyContent: 'center', borderRadius: radius.full },
-  chipActive: { backgroundColor: colors.field },
-  chipText: { fontWeight: '600' }
+  chips: { gap: spacing.lg, paddingHorizontal: isWeb ? 0 : spacing.lg, paddingBottom: spacing.sm },
+  chip: { justifyContent: 'center', borderBottomWidth: 2, borderBottomColor: 'transparent' },
+  chipActive: { borderBottomColor: colors.accent },
+  chipText: { ...geist(525), color: colors.accent }
 })

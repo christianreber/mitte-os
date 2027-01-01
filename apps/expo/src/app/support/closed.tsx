@@ -1,3 +1,3 @@
-import { FeedbackScreen } from '@/screens/library'
+import { FeedbackScreen } from '@/screens/on-demand'
 
 export default function ClosedTickets() { return <FeedbackScreen closed /> }

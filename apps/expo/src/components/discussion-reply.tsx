@@ -6,7 +6,8 @@ import { save, useWorkspace } from '@/data/workspace'
 import { correctReply, restricted } from '@/domain/discussion-workflow'
 import { plainText } from '@/domain/markdown'
 import type { Reply } from '@/domain/types'
-import { colors, spacing } from '@/theme/tokens'
+import { geist, morning } from '@/theme/morning'
+import { colors, radius, spacing } from '@/theme/tokens'
 
 import { Button } from './button'
 import { Comment } from './comment'
@@ -50,7 +51,7 @@ export function DiscussionReply({ id, number, entry, quoted, draftKey, closed }:
   const actions = (
     <View style={styles.line}>
       <Votes discussion={id} number={number} item={entry} closed={closed} />
-      {!closed && <Button variant="plain" label="Antworten" accessibilityLabel={entry.person + ' antworten'}
+      {!closed && <Button variant="plain" label="Antworten" icon="reply" accessibilityLabel={entry.person + ' antworten'}
         onPress={() => setDraft(draftKey, { replyTo: String(number) })} />}
       {own && <Button variant="plain" label="Bearbeiten" onPress={() => { set(draft); setDialog('edit') }} />}
       {(own || profile.verwaltung) && <Button variant="plain" label="Löschen" onPress={() => { set(draft); setDialog('delete') }} />}
@@ -76,6 +77,9 @@ export function DiscussionReply({ id, number, entry, quoted, draftKey, closed }:
 }
 const styles = StyleSheet.create({
   line: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
-  quote: { borderLeftWidth: 3, borderLeftColor: colors.line, paddingLeft: spacing.sm },
-  quoteName: { color: colors.accent }
+  quote: {
+    borderLeftWidth: 2, borderLeftColor: morning.accent, paddingVertical: 6, paddingHorizontal: spacing.sm,
+    borderTopRightRadius: radius.sm, borderBottomRightRadius: radius.sm, backgroundColor: morning.sidebar
+  },
+  quoteName: { ...geist(525), color: morning.text }
 })

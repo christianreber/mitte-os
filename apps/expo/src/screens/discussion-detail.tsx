@@ -20,8 +20,9 @@ import { useComment } from '@/data/use-comment'
 import { save, savePersonal, useWorkspace } from '@/data/workspace'
 import { appendReply, canEdit, changeClosed, inTopic, restricted, subscribed } from '@/domain/discussion-workflow'
 import { decisionOf, existingReplies, filterDiscussions, isClosed } from '@/domain/discussions'
-import { fullDate } from '@/domain/time'
-import { colors, isWeb, radius, spacing } from '@/theme/tokens'
+import { fullDate, relativeTime } from '@/domain/time'
+import { geist, morning } from '@/theme/morning'
+import { isWeb, radius, spacing } from '@/theme/tokens'
 
 import { Implementation } from './decision'
 import { EventSourcePanel } from './events'
@@ -37,6 +38,7 @@ export function DiscussionDetailScreen({ id }: { id: string }) {
   const replyTo = useDraftField(draftKey, 'replyTo')
   const discussion = data.fragen.find(entry => entry.id === id)
   const count = discussion?.beitraege.length ?? 0
+  const visibleReplies = discussion ? existingReplies(discussion).length : 0
   const read = profile.persoenlich?.gelesen?.[id] ?? 0
 
   const { busy, send, poll, setPoll } = useComment(draftKey, count, ({ content, now, images, replyTo, poll, offset }) =>
@@ -92,36 +94,36 @@ export function DiscussionDetailScreen({ id }: { id: string }) {
       <View style={styles.opening}>
         {!isWeb && <T variant="title" selectable role="heading">{discussion.titel}</T>}
         <View style={styles.author}>
-          <Avatar name={discussion.person} size={28} />
+          <Avatar morning name={discussion.person} size={28} />
           <T variant="small" muted style={styles.flex}>
-            {author ? <Link href={`/members/${author.konto}`}>{discussion.person}</Link> : discussion.person}
-            {' · '}{project ? <Link href={`/project/${project.id}`}><T variant="small" color={colors.accent}>{project.titel}</T></Link>
+            <T variant="small" style={styles.name}>
+              {author ? <Link href={`/members/${author.konto}`}>{discussion.person}</Link> : discussion.person}
+            </T>
+            {' · '}{project ? <Link href={`/project/${project.id}`}><T variant="small" muted>{project.titel}</T></Link>
               : discussion.vorstellung ? <Link href="/questions/introductions">Vorstellungen</Link> : 'Allgemein'}
             {discussion.bearbeitet ? ' · bearbeitet' : ''}
+            {' · '}{relativeTime(discussion.zeit)}
           </T>
+          <Votes discussion={id} number={0} item={discussion} closed={closed || suppressed} />
         </View>
         <View style={styles.actions}>
-          <Button variant="plain" label={saved ? 'Gespeichert' : 'Speichern'} icon={saved ? 'check' : undefined}
+          <Button variant="secondary" label={saved ? 'Gespeichert' : 'Speichern'} icon={saved ? 'check' : undefined}
             aria-pressed={saved} disabled={privateChange} onPress={() => { void toggle('gemerkt', !saved) }} />
-          <Button variant="plain" icon="bell" label={following ? 'Abonniert' : 'Abonnieren'} aria-pressed={following}
+          <Button variant="secondary" icon="bell" label={following ? 'Abonniert' : 'Abonnieren'} aria-pressed={following}
             disabled={privateChange} onPress={() => { void toggle('abos', !following) }} />
           {canEdit(discussion, profile) && <Button variant="plain" label="Startbeitrag bearbeiten" onPress={() => router.push(`/question/${id}/edit`)} />}
           <ReportButton section="fragen" id={id} author={discussion.person} />
-        </View>
-        {!suppressed && !!discussion.grund && <Markdown content={discussion.grund} />}
-        {!suppressed && discussion.umfrage && <PollCard poll={discussion.umfrage} path={id} closed={closed} />}
-        <View style={styles.actions}>
-          <Votes discussion={id} number={0} item={discussion} closed={closed || suppressed} />
           {mayClose && <Button variant="secondary" label={closed ? 'Wieder öffnen' : 'Abschließen'} icon={closed ? 'clock' : 'check'} onPress={() => { void toggleClosed() }} />}
           {!discussion.vorstellung && !decision && <>
             <Button label="Aufgabe" variant="plain" icon="add" onPress={() => router.push(`/task/new/from-${id}`)} />
-            {profile.verwaltung && <Button label="Entscheidung festhalten" variant="plain" icon="decision" onPress={() => router.push(`/resolution/${id}`)} />}
           </>}
         </View>
+        {!suppressed && !!discussion.grund && <Markdown content={discussion.grund} />}
+        {!suppressed && discussion.umfrage && <PollCard poll={discussion.umfrage} path={id} closed={closed} />}
       </View>
       {decision && !restricted(id, profile, -steps) && (
         <View style={styles.decision}>
-          <Link href={`/decision/${id}`}><T variant="label" color={colors.accent}>Entscheidung ansehen · {fullDate(decision.zeit)}</T></Link>
+          <Link href={`/decision/${id}`}><T variant="label" color={morning.accent}>Entscheidung ansehen · {fullDate(decision.zeit)}</T></Link>
           <T>{decision.ergebnis}</T>
           {!!decision.grund && <Markdown content={decision.grund} />}
           <ReportButton section="fragen" id={id} author={decision.person} index={-steps} />
@@ -137,12 +139,16 @@ export function DiscussionDetailScreen({ id }: { id: string }) {
           {step.ergebnis && <ReportButton section="fragen" id={id} index={-index - 1} author={step.person} />}
         </View>
       ))}
-      {next && <Link href={topic ? `/question/${next.id}/${topic}` : `/question/${next.id}`}><T color={colors.accent}>Nächste offene Frage</T></Link>}
+      {next && <Link href={topic ? `/question/${next.id}/${topic}` : `/question/${next.id}`}><T color={morning.accent}>Nächste offene Frage</T></Link>}
       {!discussion.vorstellung && <Implementation id={id} />}
       <View>
-        <T variant="heading" role="heading" aria-level={2} style={styles.replies}>
-          {count ? `Antworten (${existingReplies(discussion).length})` : 'Noch keine Antwort'}
-        </T>
+        <View style={styles.replies}>
+          <T variant="label" role="heading" aria-level={2} style={styles.name}>
+            {visibleReplies === 0 ? 'Noch keine Antwort' : visibleReplies === 1 ? '1 Antwort' : `${visibleReplies} Antworten`}
+          </T>
+          {!discussion.vorstellung && !decision && profile.verwaltung &&
+            <Button label="Entscheidung festhalten" variant="plain" onPress={() => router.push(`/resolution/${id}`)} />}
+        </View>
         {discussion.beitraege.map((entry, index) => (
           <Anchor key={index} active={Number(comment) === index + 1}>
             <DiscussionReply id={id} number={index + 1} entry={entry} quoted={quote(entry.antwortAuf)} draftKey={draftKey} closed={closed} />
@@ -156,9 +162,10 @@ export function DiscussionDetailScreen({ id }: { id: string }) {
 const styles = StyleSheet.create({
   opening: { gap: spacing.md },
   author: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  flex: { flex: 1 },
+  name: { ...geist(525), color: morning.text },
+  flex: { flex: 1, minWidth: 0 },
   actions: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm },
-  decision: { gap: spacing.sm, padding: spacing.lg, borderRadius: radius.lg, backgroundColor: colors.accentSoft },
-  replies: { paddingBottom: spacing.sm },
+  decision: { gap: spacing.sm, padding: spacing.lg, borderRadius: radius.lg, backgroundColor: morning.sidebar },
+  replies: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
   target: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm }
 })

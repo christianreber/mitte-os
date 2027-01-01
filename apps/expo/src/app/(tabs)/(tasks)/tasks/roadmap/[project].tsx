@@ -1,6 +1,6 @@
 import { useLocalSearchParams } from 'expo-router'
 
-import { RoadmapScreen } from '@/screens/roadmap'
+import { RoadmapScreen } from '@/screens/on-demand'
 
 export default function ProjectRoadmap() {
   const { project } = useLocalSearchParams<{ project: string }>()

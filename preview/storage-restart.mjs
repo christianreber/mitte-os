@@ -6,6 +6,7 @@ import {fileURLToPath} from 'node:url'
 import assert from 'node:assert/strict'
 import {inspectDisk} from './storage.mjs'
 import {testAccounts} from './accounts.mjs'
+import {revision} from '../apps/staging/participation.mjs'
 
 async function verifySample() {
   const {preview}=await import('../tests/collaboration-preview.mjs')
@@ -16,6 +17,9 @@ async function verifySample() {
     assert.equal((await login('/anmelden',{mail:'kim@example.org',passwort:'Mitte-Roadmap-2026!'})).status,303)
     assert.equal((await login('/zweiter-faktor',{code:'123456'})).status,303)
     assert.equal((await preview.pool.query('SELECT count(*) FROM mitte.bewerbung')).rows[0].count,'3')
+    if (process.env.PREVIEW_DB_MODE==='new') {
+      await preview.pool.query("INSERT INTO mitte.konto(mail,name,uid) VALUES ('reserved@example.org','Mila Muster',gen_random_uuid())")
+    }
     const account=await testAccounts(preview)
     const subject='a'.repeat(43)
     await assert.rejects(account('kim@example.org'),/Invalid dev subject/)
@@ -30,6 +34,26 @@ async function verifySample() {
     assert.equal((await test('/zweiter-faktor',{code:'123456'})).status,303)
     assert.equal((await (await test('/api/sitzung')).json()).id,owner.id)
     assert.equal((await test('/api/stand?abgleich=1')).status,412)
+    const snapshot=await (await login('/api/stand?abgleich=1')).json()
+    const shared=snapshot.daten
+    assert.equal(shared.fragen.filter(q=>q.vorstellung).length,5)
+    assert.equal(shared.fragen.filter(q=>q.beitraege.length===32).length,1)
+    assert.ok(!shared.fragen.some(q=>q.person==='Mila Muster'))
+    assert.equal(shared.dokumente.length,5)
+    assert.equal(shared.nachrichten.length,0,'Sample conversations stay private')
+    const {rows:[{name}]}=await preview.pool.query('SELECT name FROM mitte.konto WHERE id=$1',[owner.id])
+    assert.equal(shared.aufgaben.filter(t=>t.person===name).length,7)
+    assert.equal(new Set(shared.aufgaben.map(t=>t.nummer)).size,shared.aufgaben.length)
+    const conversations=async browser=>{
+      const {id}=await (await browser('/api/sitzung')).json()
+      assert.equal((await browser('/api/teilnahme',{fassung:revision,aktiv:true,bisher:null},id)).status,200)
+      const {daten}=await (await browser('/api/stand?abgleich=1')).json()
+      assert.equal(daten.nachrichten.length,9)
+      assert.equal(new Set(daten.nachrichten.map(m=>m.von)).size,5)
+      return new Set(daten.nachrichten.map(m=>m.id))
+    }
+    const count=await preview.pool.query("SELECT id FROM mitte.eintrag WHERE bereich='nachrichten' AND empfang=$1",[owner.id])
+    assert.equal(count.rowCount,9)
     assert.equal((await preview.pool.query('SELECT COUNT(*) FROM public.preview_identity')).rows[0].count,'1')
     const content=Buffer.from('isolated test')
     if (process.env.PREVIEW_DB_MODE==='new') {
@@ -39,6 +63,11 @@ async function verifySample() {
       assert.equal((await preview.pool.query('SELECT ort FROM mitte.konto WHERE id=$1',[owner.id])).rows[0].ort,'Test City')
       const other=await account('b'.repeat(43))
       assert.notEqual(other.mail,mail)
+      const another=preview.browser()
+      assert.equal((await another('/anmelden',{mail:other.mail,passwort:other.password})).status,303)
+      assert.equal((await another('/zweiter-faktor',{code:'123456'})).status,303)
+      const previous=await conversations(test)
+      assert.equal(previous.intersection(await conversations(another)).size,0)
       await preview.pool.query('UPDATE mitte.konto SET aktiv=false WHERE id=$1',[owner.id])
       await assert.rejects(account(subject),/Inactive development account/)
       assert.deepEqual(await preview.speicher.lesen('sample'),content)

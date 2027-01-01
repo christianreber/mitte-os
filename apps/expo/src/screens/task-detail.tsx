@@ -16,6 +16,8 @@ import { showError } from '@/components/notice'
 import { Page } from '@/components/page'
 import { PollCard } from '@/components/poll'
 import { PollEditor } from '@/components/poll-editor'
+import { ProjectSymbol } from '@/components/project-symbol'
+import { PriorityMark, StatusMark } from '@/components/task-row'
 import { ReportButton } from '@/components/report-button'
 import { T } from '@/components/text'
 import { setTaskStatus } from '@/data/actions'
@@ -28,7 +30,8 @@ import { reviseTaskComment } from '@/domain/task-editor'
 import { addComment } from '@/domain/submissions'
 import { isDone, priorityNames, statusNames, taskLabel } from '@/domain/tasks'
 import type { Comment as Entry, TaskStatus } from '@/domain/types'
-import { colors, radius, spacing } from '@/theme/tokens'
+import { georgia, morning, useMorning } from '@/theme/morning'
+import { colors, spacing } from '@/theme/tokens'
 
 import { EventSourcePanel } from './events'
 import { MissingScreen } from './missing'
@@ -84,6 +87,7 @@ function TaskComment({ id, entry, index }: { id: string; entry: Entry; index: nu
 
 export function TaskDetailScreen({ id }: { id: string }) {
   const { data, profile } = useWorkspace()
+  const { desktop, duo, type } = useMorning()
   const comment = Number(useLocalSearchParams().comment)
   const draftKey = `task/${profile.id}/${id}`
   const task = data.aufgaben.find(entry => entry.id === id)
@@ -114,30 +118,58 @@ export function TaskDetailScreen({ id }: { id: string }) {
       title={taskLabel(task)}
       footer={<ComposerDock><Composer draftKey={draftKey} placeholder="Kommentar schreiben" sendLabel="Kommentar senden" busy={busy} onSend={send} /></ComposerDock>}
     >
-      <T variant="title" selectable role="heading" aria-level={2}>{task.titel}</T>
-      <View style={styles.bleed}><Chips label="Status" options={statusOptions} value={task.status} onChange={status => { void changeStatus(status) }} /></View>
+      <T selectable role="heading" aria-level={2} style={[georgia(), { fontSize: type.title, lineHeight: type.titleLine }]}>{task.titel}</T>
+      <View style={styles.fact}>
+        <Avatar morning name={task.erstelltVon} size={22} />
+        <T variant="small" muted style={styles.value}>Erstellt von {task.erstelltVon}</T>
+      </View>
+      <View style={styles.status}>
+        <View style={styles.fact}>
+          <StatusMark status={task.status} />
+          <T variant="small" muted>Status</T>
+        </View>
+        <View style={styles.statusOptions}>
+          <Chips label="Status" options={statusOptions} value={task.status} onChange={status => { void changeStatus(status) }} />
+        </View>
+      </View>
       {!task.person && task.status === 'offen' && <T variant="small" muted>Mit „In Arbeit“ übernimmst du diese Aufgabe.</T>}
-      <View style={styles.facts}>
-        <View style={styles.fact}>
-          <T variant="small" muted style={styles.name}>Verantwortlich</T>
-          {task.person ? <><Avatar name={task.person} size={22} /><T style={styles.value}>{task.person}</T></> : <T muted>Noch niemand</T>}
+      <View style={[styles.overview, desktop && styles.sideBySide]}>
+        <View style={[styles.facts, desktop && !locked && !!task.inhalt.trim() && styles.sidePanel, duo && styles.columns]}>
+          <View style={[styles.group, duo && styles.value]}>
+            <View style={styles.fact}>
+              <T variant="small" muted style={styles.name}>Priorität</T>
+              <PriorityMark priority={task.prioritaet} />
+              <T style={styles.value}>{priorityNames[task.prioritaet]}</T>
+            </View>
+            <View style={styles.fact}>
+              <T variant="small" muted style={styles.name}>Verantwortlich</T>
+              {task.person ? <><Avatar morning name={task.person} size={22} /><T style={styles.value}>{task.person}</T></> : <T muted style={styles.value}>Noch niemand</T>}
+            </View>
+          </View>
+          <View style={[styles.group, duo && styles.value]}>
+            <View style={styles.fact}>
+              <T variant="small" muted style={styles.name}>Projekt</T>
+              {project ? (
+                <>
+                  <ProjectSymbol value={project.symbol} size={18} />
+                  <Link href={`/project/${project.id}`} style={styles.value}><T>{project.titel}</T></Link>
+                </>
+              ) : <T style={styles.value}>Kein Projekt</T>}
+            </View>
+            {project && release && (
+              <View style={styles.fact}>
+                <T variant="small" muted style={styles.name}>Release</T>
+                <Link href={`/tasks/roadmap/${project.id}`} style={styles.value}><T>{release.version} · {release.titel}</T></Link>
+              </View>
+            )}
+          </View>
         </View>
-        <View style={styles.fact}>
-          <T variant="small" muted style={styles.name}>Projekt</T>
-          {project ? <Link href={`/project/${project.id}`} style={styles.value}><T color={colors.accent}>{project.titel}</T></Link> : <T>Kein Projekt</T>}
-        </View>
-        {project && release && (
-          <View style={styles.fact}>
-            <T variant="small" muted style={styles.name}>Release</T>
-            <Link href={`/tasks/roadmap/${project.id}`} style={styles.value}><T color={colors.accent}>{release.version} · {release.titel}</T></Link>
+        {!locked && !!task.inhalt.trim() && (
+          <View style={[styles.group, desktop && styles.value]}>
+            <T variant="heading" role="heading" aria-level={2}>Beschreibung</T>
+            <Markdown content={task.inhalt} />
           </View>
         )}
-        <View style={styles.fact}>
-          <T variant="small" muted style={styles.name}>Priorität</T><T style={styles.value}>{priorityNames[task.prioritaet]}</T>
-        </View>
-        <View style={styles.fact}>
-          <T variant="small" muted style={styles.name}>Erstellt von</T><T style={styles.value}>{task.erstelltVon}</T>
-        </View>
       </View>
       <View style={styles.actions}>
         {!locked && <Button label="Aufgabe bearbeiten" variant="secondary" onPress={() => router.push(`/task/${id}/edit`)} />}
@@ -150,7 +182,6 @@ export function TaskDetailScreen({ id }: { id: string }) {
           {contact && <Link href={`/members/${contact.konto}`}><T color={colors.accent}>Kontakt · {contact.name}</T></Link>}
         </View>
       )}
-      {!locked && task.inhalt.trim() ? <Markdown content={task.inhalt} /> : null}
       {!locked && task.umfrage && <PollCard poll={task.umfrage} path={`aufgaben/${id}`} closed={false} />}
       {source && <Link href={decisionOf(source) ? `/decision/${source.id}` : `/question/${source.id}`}><T color={colors.accent}>Zur Begründung · {source.titel}</T></Link>}
       <EventSourcePanel source={{ art: 'aufgabe', id }} />
@@ -169,11 +200,17 @@ export function TaskDetailScreen({ id }: { id: string }) {
   )
 }
 const styles = StyleSheet.create({
-  bleed: { marginHorizontal: -spacing.lg },
-  facts: { backgroundColor: colors.card, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.line, padding: spacing.lg, gap: spacing.sm },
-  fact: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 24 },
+  status: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, flexWrap: 'wrap' },
+  statusOptions: { flex: 1, minWidth: 200 },
+  overview: { gap: spacing.lg },
+  sideBySide: { flexDirection: 'row-reverse', justifyContent: 'flex-end' },
+  sidePanel: { width: '43%', borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: morning.line, paddingLeft: spacing.lg },
+  columns: { flexDirection: 'row', gap: spacing.lg },
+  facts: { gap: spacing.sm },
+  group: { gap: spacing.sm, minWidth: 0 },
+  fact: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 28 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  name: { width: 112 },
-  value: { flex: 1 },
-  comments: { paddingBottom: spacing.sm }
+  name: { width: 100 },
+  value: { flex: 1, minWidth: 0 },
+  comments: { paddingVertical: spacing.lg, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: morning.line }
 })

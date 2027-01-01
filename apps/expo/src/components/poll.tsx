@@ -6,11 +6,12 @@ import { useNow } from '@/data/use-now'
 import { useWorkspace } from '@/data/workspace'
 import { dateTime } from '@/domain/time'
 import type { Poll } from '@/domain/types'
-import { colors, radius, spacing, useDensity } from '@/theme/tokens'
+import { geist, morning, useMorning } from '@/theme/morning'
+import { radius, spacing } from '@/theme/tokens'
 
 import { Button } from './button'
 import { tapFeedback } from './haptics'
-import { Icon } from './icon'
+import { MorningIcon } from './morning-icon'
 import { showError } from './notice'
 import { T } from './text'
 
@@ -23,7 +24,7 @@ type PollResult = {
 
 /** `path` is the poll address, for example `<id>` or `aufgaben/<id>/2`. */
 export function PollCard({ poll, path, closed }: { poll: Poll; path: string; closed: boolean }) {
-  const { touchTarget } = useDensity()
+  const { target, phone } = useMorning()
   const { profile } = useWorkspace()
   const [result, setResult] = useState<PollResult | null>(null)
   const [failed, setFailed] = useState(false)
@@ -83,15 +84,14 @@ export function PollCard({ poll, path, closed }: { poll: Poll; path: string; clo
   }
   const count = result?.teilnahmen ?? 0
   return (
-    <View style={styles.card}>
+    <View style={[styles.card, phone && styles.narrow]}>
       <View style={styles.head}>
-        <Icon name="poll" size={18} color={colors.accent} />
-        <T variant="heading">{poll.zentral ? 'Abstimmung' : poll.titel || 'Umfrage'}</T>
+        <MorningIcon name="poll" size={18} color={morning.accent} />
+        <T variant="label" style={styles.title}>{poll.zentral ? 'Abstimmung' : poll.titel || 'Umfrage'}</T>
+        {!!result && <T variant="small" muted style={styles.count}>
+          {!count ? 'Noch keine Stimmen' : count === 1 ? '1 Person hat abgestimmt' : `${count} Personen haben abgestimmt`}{ended ? ' · Beendet' : ''}
+        </T>}
       </View>
-      <T variant="small" muted>
-        {poll.mehrfach ? 'Mehrfachauswahl' : 'Eine Antwort'} · {poll.ohneNamen ? 'Ergebnis ohne Namen' : 'Dein Name ist im Ergebnis sichtbar'}
-        {poll.frist ? ` · Bis ${dateTime(poll.frist)} Uhr` : ''}
-      </T>
       {failed && <Button variant="plain" label="Umfrage erneut laden" onPress={() => reload(value => value + 1)} />}
       {!result ? <T variant="small" muted>{failed ? 'Die Umfrage konnte nicht geladen werden.' : 'Umfrage wird geladen …'}</T> : (
         <>
@@ -99,13 +99,17 @@ export function PollCard({ poll, path, closed }: { poll: Poll; path: string; clo
             {poll.optionen.map((option, index) => {
               const votes = result.ergebnis[index]?.anzahl ?? 0
               const share = count ? Math.round((votes / count) * 100) : 0
-              const names = result.ergebnis[index]?.personen?.map(person => person?.name ?? 'Ehemaliges Mitglied').join(', ')
+              const names = !poll.ohneNamen && result.ergebnis[index]?.personen?.map(person => person?.name ?? 'Ehemaliges Mitglied').join(', ')
               if (showsResult) {
+                const own = result.eigene.includes(index)
                 return (
                   <View key={index} style={styles.result}>
-                    <View style={[styles.bar, { width: `${share}%` }]} />
+                    <View style={[styles.bar, own && styles.chosenBar, { width: `${share}%` }]} />
                     <View style={styles.resultLine}>
-                      <T style={styles.flex}>{option}{result.eigene.includes(index) ? '  ✓' : ''}</T>
+                      <View style={[styles.mark, poll.mehrfach && styles.square, own && styles.markActive]}>
+                        {own && <MorningIcon name="check" size={12} color={morning.white} />}
+                      </View>
+                      <T style={styles.flex} accessibilityLabel={own ? option + ', ausgewählt' : option}>{option}</T>
                       <T variant="small" muted>{votes} · {share} %</T>
                     </View>
                     {!!names && <T variant="small" muted>{names}</T>}
@@ -116,10 +120,10 @@ export function PollCard({ poll, path, closed }: { poll: Poll; path: string; clo
               return (
                 <Pressable
                   key={index} role={poll.mehrfach ? 'checkbox' : 'radio'} aria-checked={active} aria-label={option}
-                  disabled={busy || failed} onPress={() => toggle(index)} style={[styles.option, { minHeight: touchTarget + 4 }, active && styles.optionActive]}
+                  disabled={busy || failed} onPress={() => toggle(index)} style={[styles.option, { minHeight: target }, active && styles.optionActive]}
                 >
                   <View style={[styles.mark, poll.mehrfach && styles.square, active && styles.markActive]}>
-                    {active && <Icon name="check" size={12} color={colors.onAccent} />}
+                    {active && <MorningIcon name="check" size={12} color={morning.white} />}
                   </View>
                   <T style={styles.flex}>{option}</T>
                 </Pressable>
@@ -127,8 +131,9 @@ export function PollCard({ poll, path, closed }: { poll: Poll; path: string; clo
             })}
           </View>
           <View style={styles.foot}>
-            <T variant="small" muted style={styles.flex}>
-              {!count ? 'Noch keine Stimmen' : count === 1 ? '1 Person hat abgestimmt' : `${count} Personen haben abgestimmt`}{ended ? ' · Beendet' : ''}
+            <T variant="small" muted style={styles.rules}>
+              {poll.mehrfach ? 'Mehrfachauswahl' : 'Eine Antwort'} · {poll.ohneNamen ? 'Ergebnis ohne Namen' : 'Dein Name ist im Ergebnis sichtbar'}
+              {poll.frist ? ` · Bis ${dateTime(poll.frist)} Uhr` : ''}
             </T>
             {!ended && (showsResult
               ? <Button variant="secondary" label={result.eigene.length ? 'Auswahl ändern' : 'Zur Umfrage'} onPress={() => setMode('vote')} />
@@ -147,17 +152,22 @@ export function PollCard({ poll, path, closed }: { poll: Poll; path: string; clo
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: colors.card, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.line, padding: spacing.lg, gap: spacing.sm },
+  card: { backgroundColor: morning.card, borderRadius: radius.lg, borderWidth: 1, borderColor: morning.line, padding: spacing.lg, gap: spacing.sm },
+  narrow: { padding: spacing.md },
+  title: { ...geist(525), flex: 1, minWidth: 0 },
+  count: { maxWidth: '46%', textAlign: 'right' },
+  rules: { flexGrow: 1, flexShrink: 1, flexBasis: 185 },
   head: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  options: { gap: spacing.sm, marginTop: spacing.xs },
-  option: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: radius.md, borderWidth: 1, borderColor: colors.line },
-  optionActive: { borderColor: colors.accent, backgroundColor: colors.accentSoft },
-  mark: { width: 18, height: 18, borderRadius: 9, borderWidth: 1.5, borderColor: colors.textMuted, alignItems: 'center', justifyContent: 'center' },
+  options: { gap: spacing.xs },
+  option: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: radius.md, borderWidth: 1, borderColor: morning.line },
+  optionActive: { borderColor: morning.accent, backgroundColor: morning.selected },
+  mark: { width: 18, height: 18, borderRadius: 9, borderWidth: 1.5, borderColor: morning.muted, alignItems: 'center', justifyContent: 'center' },
   square: { borderRadius: 5 },
-  markActive: { backgroundColor: colors.accent, borderColor: colors.accent },
-  result: { padding: spacing.md, borderRadius: radius.md, backgroundColor: colors.muted, overflow: 'hidden' },
-  bar: { position: 'absolute', left: 0, top: 0, bottom: 0, backgroundColor: colors.accentSoft },
+  markActive: { backgroundColor: morning.accent, borderColor: morning.accent },
+  result: { paddingVertical: spacing.sm, paddingHorizontal: spacing.md, borderRadius: radius.md, backgroundColor: morning.background, overflow: 'hidden' },
+  bar: { position: 'absolute', left: 0, top: 0, bottom: 0, borderRadius: radius.md, backgroundColor: morning.sidebar },
+  chosenBar: { backgroundColor: morning.selected },
   resultLine: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  flex: { flex: 1 },
+  flex: { flex: 1, minWidth: 0 },
   foot: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.xs }
 })

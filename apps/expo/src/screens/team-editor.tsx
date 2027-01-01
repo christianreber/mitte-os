@@ -10,6 +10,7 @@ import { Field } from '@/components/form'
 import { successFeedback } from '@/components/haptics'
 import { showError } from '@/components/notice'
 import { Page } from '@/components/page'
+import { PlanningActions } from '@/components/planning'
 import { T } from '@/components/text'
 import { useFormDraft } from '@/data/drafts'
 import { save, useWorkspace } from '@/data/workspace'
@@ -60,7 +61,7 @@ export function TeamEditor({ id }: { id?: string }) {
         <T variant="heading" role="heading" aria-level={2}>Mitglieder</T>
         {value.mitglieder.map(name => (
           <View key={name} style={styles.member}>
-            <Avatar name={name} size={28} />
+            <Avatar morning name={name} size={28} />
             <T style={styles.name}>{name}{name === profile.name ? ' (du)' : ''}</T>
             <IconButton label={name + ' entfernen'} icon="close" disabled={saving}
               onPress={() => update({ mitglieder: value.mitglieder.filter(item => item !== name) })} />
@@ -82,7 +83,11 @@ export function TeamEditor({ id }: { id?: string }) {
       <T variant="small" muted>Alle Mitglieder sehen das Team. Wer dazugehört, kann es und seine Projekte bearbeiten.</T>
       {id && !profile.verwaltung && !value.mitglieder.includes(profile.name) &&
         <T color={colors.warning}>Nach dem Speichern kannst du dieses Team nicht mehr bearbeiten.</T>}
-      <Button label={id ? 'Speichern' : 'Team erstellen'} busy={saving} disabled={!!issue || !next} onPress={() => { void submit() }} />
+      <PlanningActions>
+        <Button label="Abbrechen" variant="plain" disabled={saving}
+          onPress={() => router.canGoBack() ? router.back() : router.replace('/team')} />
+        <Button label={id ? 'Speichern' : 'Team erstellen'} busy={saving} disabled={!!issue || !next} onPress={() => { void submit() }} />
+      </PlanningActions>
     </Page>
   )
 }

@@ -1,23 +1,8 @@
-import { Platform, useWindowDimensions, type TextStyle } from 'react-native'
+import { useWindowDimensions } from 'react-native'
 
-import { isWeb, listTitleWeight, sidebarWidthThreshold, useDensity } from './tokens'
+import { sidebarWidthThreshold, useDensity } from './tokens'
 
-/** Morgenlicht 06. Only apply these roles to reviewed surfaces as they migrate. */
-export const morning = {
-  background: '#FCFBF8',
-  sidebar: '#F3F0EA',
-  selected: '#F1DFD1',
-  card: '#FFFDF9',
-  scrim: '#29201824',
-  line: '#E6E2DB',
-  text: '#262420',
-  muted: '#716C65',
-  accent: '#BC4828',
-  green: '#207052',
-  orange: '#C96919',
-  badge: '#E7E2DA',
-  white: '#FFFFFF'
-} as const
+export { geist, georgia, morning } from './tokens'
 
 // Keep typography and line lengths independent of the pointer's target size.
 const layouts = {
@@ -43,18 +28,4 @@ export function useMorning() {
     size, phone: size === 'phone', duo: size === 'duo', desktop: size === 'desktop',
     ...layouts[size], contentWidth: 812, compact, target: touchTarget
   } as const
-}
-
-// Native uses the nearest bundled face for the web workspace's list titles.
-export function geist(weight: 430 | 'list' | 525 | 615 = 430): TextStyle {
-  return isWeb
-    ? { fontFamily: 'Geist, system-ui, sans-serif', fontWeight: weight === 'list' ? listTitleWeight : weight as TextStyle['fontWeight'] }
-    : { fontFamily: 'MitteGeist' + (weight === 'list' ? 430 : weight), fontWeight: 'normal' }
-}
-
-export function georgia(italic = false): TextStyle {
-  return {
-    fontFamily: isWeb ? 'Georgia, "Times New Roman", serif' : Platform.OS === 'ios' ? 'Georgia' : 'serif',
-    fontStyle: italic ? 'italic' : 'normal', fontWeight: 'normal'
-  }
 }

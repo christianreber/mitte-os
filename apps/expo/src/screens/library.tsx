@@ -1,16 +1,21 @@
 import { randomUUID } from 'expo-crypto'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useRef, useState } from 'react'
-import { Platform } from 'react-native'
+import { Platform, StyleSheet, View } from 'react-native'
 
+import { AccountLayout, AccountPage } from '@/components/account-layout'
 import { Anchor } from '@/components/anchor'
+import { Avatar } from '@/components/avatar'
 import { Button } from '@/components/button'
 import { Comment } from '@/components/comment'
 import { Composer } from '@/components/composer'
+import { DiscussionTitle, DiscussionBody } from '@/components/discussion-editor-fields'
+import { DocumentLayout, useDocuments } from '@/components/document-rail'
 import { EditorImages } from '@/components/editor-images'
 import { Field } from '@/components/form'
 import { Chips, Empty, Row, Section } from '@/components/list'
 import { Markdown } from '@/components/markdown'
+import { MorningIcon } from '@/components/morning-icon'
 import { showError, showNotice } from '@/components/notice'
 import { ListPage, Page } from '@/components/page'
 import { ReportButton } from '@/components/report-button'
@@ -21,8 +26,11 @@ import { useComment } from '@/data/use-comment'
 import { save, useWorkspace } from '@/data/workspace'
 import { addComment } from '@/domain/submissions'
 import { appendEdition, canCloseTicket, createTicket } from '@/domain/library'
-import { relativeTime } from '@/domain/time'
+import { fullDate, relativeTime } from '@/domain/time'
 import type { Document, Feedback } from '@/domain/types'
+
+import { morning } from '@/theme/morning'
+import { spacing } from '@/theme/tokens'
 
 import { EventSourcePanel } from './events'
 import { MissingScreen } from './missing'
@@ -31,32 +39,41 @@ type Area = 'dokumente' | 'feedback'
 const missing = <MissingScreen text="Dieser Eintrag ist nicht mehr verfügbar." />
 
 export function LibraryScreen() {
-  const { data } = useWorkspace()
   const [query, setQuery] = useState('')
-  const term = query.trim().toLocaleLowerCase('de')
-  const entries = data.dokumente.flatMap(article => {
-    const current = article.fassungen.at(-1)
-    if (!current || !(current.titel + ' ' + current.inhalt).toLocaleLowerCase('de').includes(term)) return []
-    return [{ ...current, article: article.id }]
-  }).sort((a, b) => b.zeit - a.zeit)
+  const entries = useDocuments(query)
   return <ListPage title="Bibliothek" data={entries} keyOf={item => item.article}
     actions={[{ label: 'Neuer Artikel', icon: 'add', onPress: () => router.push('/library/new') }]}
     top={<Field label="Artikel suchen" value={query} onChangeText={setQuery} />}
     empty={<Empty icon="knowledge" text={query ? 'Keine passenden Artikel.' : 'Noch keine Artikel.'} />}
-    renderItem={({ item }) => <Row title={item.titel} subtitle={item.person + ' · ' + relativeTime(item.zeit)} href={'/library/' + item.article} />} />
+    renderItem={({ item }) => <Row title={item.titel} subtitle={item.person + ' · ' + relativeTime(item.zeit)} href={'/library/' + item.article}
+      leading={<MorningIcon name="book" color={morning.muted} />} trailing={<View style={styles.line}>
+        {item.comments > 0 && <><MorningIcon name="discussions" size={15} color={morning.muted} /><T variant="small" muted>{item.comments}</T></>}
+        <MorningIcon name="next" size={14} color={morning.muted} />
+      </View>} />} />
+}
+
+function FeedbackTabs({ closed = false }: { closed?: boolean }) {
+  return (
+    <Chips label="Ticketstatus" value={closed ? 'closed' : 'open'} options={[{ value: 'open', label: 'Offen' }, { value: 'closed', label: 'Erledigt' }]}
+      onChange={value => router.replace(value === 'closed' ? '/support/closed' : '/support')} />
+  )
 }
 
 export function FeedbackScreen({ closed = false }: { closed?: boolean }) {
   const { data } = useWorkspace()
   const last = (item: Feedback) => item.kommentare.findLast(entry => !entry.geloescht)?.zeit ?? item.zeit
   const entries = data.feedback.filter(ticket => ticket.erledigt === closed).sort((a, b) => last(b) - last(a))
-  return <ListPage title="Feedback" data={entries} keyOf={ticket => ticket.id}
-    actions={[{ label: 'Neues Ticket', icon: 'add', onPress: () => router.push('/support/new') }]}
-    top={<Chips label="Ticketstatus" value={closed ? 'closed' : 'open'} options={[{ value: 'open', label: 'Offen' }, { value: 'closed', label: 'Abgeschlossen' }]}
-      onChange={value => router.replace(value === 'closed' ? '/support/closed' : '/support')} />}
-    empty={<Empty icon="check" text={closed ? 'Keine abgeschlossenen Tickets.' : 'Keine offenen Tickets.'} />}
-    renderItem={({ item }) => <Row title={item.titel} href={'/support/' + item.id}
-      subtitle={(item.art === 'fehler' ? 'Fehler' : 'Funktionswunsch') + ' · ' + relativeTime(last(item))} />} />
+  return (
+    <AccountLayout>
+      <ListPage title="Feedback" data={entries} keyOf={ticket => ticket.id}
+        actions={[{ label: 'Neues Feedback', icon: 'add', onPress: () => router.push('/support/new') }]}
+        top={<FeedbackTabs closed={closed} />}
+        empty={<Empty icon="check" text={closed ? 'Keine abgeschlossenen Tickets.' : 'Keine offenen Tickets.'} />}
+        renderItem={({ item }) => <Row title={item.titel} href={'/support/' + item.id}
+          trailing={<MorningIcon name="next" size={14} color={morning.muted} />}
+          subtitle={(item.art === 'fehler' ? 'Fehler' : 'Funktionswunsch') + ' · ' + relativeTime(last(item))} />} />
+    </AccountLayout>
+  )
 }
 
 type Draft = { id: string; version: string; base?: string; title: string; body: string; kind: Feedback['art'] }
@@ -103,22 +120,32 @@ export function EntryEditor({ ticket = false, id }: { ticket?: boolean; id?: str
       router.replace((ticket ? '/support/' : '/library/') + target)
     } finally { locked.current = false; setBusy(false) }
   }
-  return <Page title={ticket ? 'Neues Ticket' : id ? 'Artikel bearbeiten' : 'Neuer Artikel'}>
+  const EditorPage = ticket ? AccountPage : Page
+  return <EditorPage title={ticket ? 'Feedback' : id ? 'Artikel bearbeiten' : 'Neuer Artikel'}>
     {conflict && <T role="alert">Es gibt eine neue Version. Dein Original bleibt erhalten. Du kannst deinen Entwurf als Kopie speichern.</T>}
-    <Field label="Titel" value={draft.title} maxLength={160} editable={!busy} onChangeText={title => set({ ...draft, title })} />
-    {ticket && <Chips label="Art des Feedbacks" value={draft.kind}
-      options={[{ value: 'fehler', label: 'Fehler' }, { value: 'wunsch', label: 'Funktionswunsch' }]} onChange={kind => set({ ...draft, kind })} />}
+    {ticket ? <>
+      <FeedbackTabs />
+      <T variant="heading" role="heading" aria-level={2}>{draft.kind === 'fehler' ? 'Fehler melden' : 'Funktion vorschlagen'}</T>
+      <Chips label="Art des Feedbacks" value={draft.kind}
+        options={[{ value: 'fehler', label: 'Fehler' }, { value: 'wunsch', label: 'Funktion vorschlagen' }]} onChange={kind => set({ ...draft, kind })} />
+      <Field label="Titel" value={draft.title} maxLength={160} editable={!busy} onChangeText={title => set({ ...draft, title })} />
+    </> : <DiscussionTitle label="Titel" value={draft.title} disabled={busy} change={title => set({ ...draft, title })} />}
     {reporting && <T muted>Was hast du vor dem Fehler gemacht? Bitte lass persönliche Daten und private Inhalte weg.</T>}
-    <Field label={ticket ? 'Beschreibung' : 'Artikeltext'} value={draft.body} maxLength={100000} multiline editable={!busy}
-      onChangeText={body => set({ ...draft, body })} />
-    <EditorImages draftKey={key} disabled={busy} onPicking={setPicking} />
+    {ticket ? <>
+      <Field label="Beschreibung" value={draft.body} maxLength={100000} multiline editable={!busy} onChangeText={body => set({ ...draft, body })} />
+      <EditorImages draftKey={key} disabled={busy} onPicking={setPicking} />
+    </> : <DiscussionBody label="Artikeltext" value={draft.body} disabled={busy} draftKey={key}
+      change={body => set({ ...draft, body })} onPicking={setPicking} />}
     <T muted>Für alle Mitglieder sichtbar</T>
-    <Button label={ticket ? 'Ticket erstellen' : conflict ? 'Als Kopie speichern' : 'Speichern'} busy={busy} disabled={picking || !title || !body} onPress={submit} />
-    <Button label="Entwurf verwerfen" disabled={busy || picking} variant="plain" onPress={() => {
-      discard()
-      router.replace(ticket ? '/support' : id ? '/library/' + id : '/library')
-    }} />
-  </Page>
+    <View style={ticket && styles.ticketActions}>
+      <Button label={ticket ? 'Ticket erstellen' : conflict ? 'Als Kopie speichern' : 'Speichern'} icon={ticket ? 'send' : undefined}
+        busy={busy} disabled={picking || !title || !body} onPress={submit} />
+      <Button label="Entwurf verwerfen" disabled={busy || picking} variant="plain" onPress={() => {
+        discard()
+        router.replace(ticket ? '/support' : id ? '/library/' + id : '/library')
+      }} />
+    </View>
+  </EditorPage>
 }
 
 function Thread({ section, entry }: { section: Area; entry: Feedback | Document }) {
@@ -144,6 +171,12 @@ function Thread({ section, entry }: { section: Area; entry: Feedback | Document 
 
 export function ArticleScreen() {
   const { id, view, comment } = useLocalSearchParams<{ id: string; view?: string; comment?: string }>()
+  return <DocumentLayout id={id}>
+    <ArticleContent id={id} view={view} comment={comment} />
+  </DocumentLayout>
+}
+
+function ArticleContent({ id, view, comment }: { id: string; view?: string; comment?: string }) {
   const { data, profile } = useWorkspace()
   const article = data.dokumente.find(doc => doc.id === id)
   if (!article) return missing
@@ -157,20 +190,28 @@ export function ArticleScreen() {
   const base = '/library/' + id
   const latest = number === revisions.length
   return <Page title={edition.titel}>
-    <T muted>{edition.person} · {relativeTime(edition.zeit)} · Version {number}</T>
-    <Markdown content={edition.inhalt} />
-    <ReportButton section="dokumente" id={id} author={edition.person} index={-number} />
-    {latest && <Row title="Bearbeiten" href={base + '/edit'} />}
-    {view && <Row title="Aktuelle Version" href={base} />}
+    <View style={styles.line}>
+      <Avatar morning name={edition.person} size={28} />
+      <T variant="small">{edition.person}</T>
+      <T muted variant="small">{fullDate(edition.zeit)} · Version {number}</T>
+    </View>
+    {view && <Row title="Aktuelle Version" leading={<MorningIcon name="document" color={morning.accent} />} href={base} />}
     {view === 'history' || version ? (
       <Section title="Versionsverlauf">
         {revisions.map((revision, index) => <Row key={revision.id} selected={number === index + 1} title={'Version ' + (index + 1)}
-          subtitle={revision.person + ' · ' + relativeTime(revision.zeit)} href={base + '/v' + (index + 1)} />).reverse()}
+          leading={<Avatar morning name={revision.person} size={26} />}
+          subtitle={revision.person + ' · ' + fullDate(revision.zeit)}
+          trailing={index + 1 === revisions.length ? <T variant="small" color={morning.green}>Aktuell</T>
+            : <MorningIcon name={number === index + 1 ? 'check' : 'next'} color={morning.muted} size={15} />}
+          href={base + '/v' + (index + 1)} />).reverse()}
       </Section>
-    ) : <Row title="Versionsverlauf" href={base + '/history'} />}
+    ) : <Row title="Versionsverlauf" leading={<MorningIcon name="history" size={16} color={morning.muted} />} href={base + '/history'} />}
+    <Markdown content={edition.inhalt} />
+    <ReportButton section="dokumente" id={id} author={edition.person} index={-number} />
+    {latest && <Row title="Bearbeiten" leading={<MorningIcon name="document" size={16} color={morning.muted} />} href={base + '/edit'} />}
     {latest && <EventSourcePanel source={{ art: 'wissen', id }} />}
     {view === 'comments' || comment ? <Thread section="dokumente" entry={article} />
-      : latest && <Row title={'Kommentare (' + (article.kommentare ?? []).filter(item => !item.geloescht).length + ')'} href={base + '/comments'} />}
+      : latest && <Row leading={<MorningIcon name="discussions" size={16} color={morning.muted} />} title={'Kommentare (' + (article.kommentare ?? []).filter(item => !item.geloescht).length + ')'} href={base + '/comments'} />}
   </Page>
 }
 
@@ -188,11 +229,16 @@ export function TicketScreen() {
     if (!result.ok) return showError(result.message)
     showNotice(ticket.erledigt ? 'Ticket wieder geöffnet.' : 'Ticket abgeschlossen.')
   }
-  return <Page title={entry.titel}>
+  return <AccountPage title={entry.titel}>
     <T muted>{entry.person} · {entry.erledigt ? 'Abgeschlossen' : 'Offen'} · Für alle Mitglieder sichtbar</T>
     {!profile.sperren?.includes('feedback/' + id + '/0') && <Markdown content={entry.inhalt} />}
     {canCloseTicket(entry, profile) && <Button variant="secondary" label={entry.erledigt ? 'Wieder öffnen' : 'Abschließen'} busy={busy} onPress={() => toggle(entry)} />}
     <ReportButton section="feedback" id={entry.id} author={entry.person} />
     <Thread section="feedback" entry={entry} />
-  </Page>
+  </AccountPage>
 }
+
+const styles = StyleSheet.create({
+  ticketActions: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: spacing.sm, alignItems: 'center', justifyContent: 'space-between' },
+  line: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm }
+})

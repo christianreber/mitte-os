@@ -1,50 +1,87 @@
-import { memo } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { Link } from 'expo-router'
+import { memo, useState } from 'react'
+import { Pressable, StyleSheet, View } from 'react-native'
 
 import { useSelection } from '@/data/workspace'
 import { projectById } from '@/domain/project-index'
-import { priorityNames, statusNames, taskLabel } from '@/domain/tasks'
-import type { Task, TaskStatus } from '@/domain/types'
-import { colors } from '@/theme/tokens'
+import { isDone, priorityNames, statusNames, taskLabel } from '@/domain/tasks'
+import type { Task, TaskPriority, TaskStatus } from '@/domain/types'
+import { geist, morning, useMorning } from '@/theme/morning'
+import { spacing } from '@/theme/tokens'
 
 import { Avatar } from './avatar'
-import { Icon } from './icon'
-import { Row } from './list'
+import { MorningIcon } from './morning-icon'
 import { T } from './text'
 
 export function StatusMark({ status }: { status: TaskStatus }) {
-  const filled = status === 'fertig' || status === 'abgelehnt'
   return (
-    <View aria-hidden style={[
-      styles.mark, status === 'arbeit' && styles.active, status === 'fertig' && styles.done, status === 'abgelehnt' && styles.rejected
-    ]}>
-      {filled ? <Icon name={status === 'fertig' ? 'check' : 'close'} size={12} color={colors.onAccent} /> : status === 'arbeit' && <View style={styles.dot} />}
+    <View aria-hidden style={[styles.mark, status === 'offen' && styles.open, status === 'fertig' && styles.done, status === 'abgelehnt' && styles.rejected]}>
+      {status === 'arbeit' && <View style={styles.half} />}
+      {status === 'fertig' && <MorningIcon name="check" size={12} color={morning.white} />}
+      {status === 'abgelehnt' && <MorningIcon name="close" size={12} color={morning.muted} />}
     </View>
   )
 }
 
-export const TaskRow = memo(function TaskRow({ task, showHelp }: { task: Task; showHelp?: boolean }) {
+export function PriorityMark({ priority }: { priority: TaskPriority }) {
+  const color = priority === 'hoch' ? morning.accent : morning.muted
+  return (
+    <View aria-hidden style={styles.priority}>
+      <View style={[styles.bar, { height: 5, backgroundColor: color }]} />
+      <View style={[styles.bar, { height: 9, backgroundColor: priority === 'niedrig' ? morning.line : color }]} />
+      <View style={[styles.bar, { height: 13, backgroundColor: priority === 'hoch' ? color : morning.line }]} />
+    </View>
+  )
+}
+
+type RowProps = { task: Task; showHelp?: boolean; inProject?: boolean; inRelease?: boolean }
+
+export const TaskRow = memo(function TaskRow({ task, showHelp, inProject, inRelease }: RowProps) {
+  const { phone, desktop, compact, type } = useMorning()
+  const [hovered, setHovered] = useState(false)
   const project = useSelection(state => projectById(state.data.projekte, task.projekt))
   const release = project?.releases?.find(entry => entry.id === task.release)
-  const details = [taskLabel(task), statusNames[task.status], task.prioritaet === 'hoch' && `Priorität ${priorityNames.hoch}`, project?.titel, release?.version]
+  const label = taskLabel(task)
+  const details = [label, task.titel, statusNames[task.status], 'Priorität ' + priorityNames[task.prioritaet], project?.titel, release?.version, task.person]
+  const help = showHelp && task.hilfe
+  const avatarSize = phone ? 30 : compact ? 24 : 28
   return (
-    <>
-      <Row
-        title={task.titel} subtitle={details.filter(Boolean).join(' · ')} href={`/task/${task.id}`}
-        leading={<StatusMark status={task.status} />} trailing={task.person ? <Avatar name={task.person} size={26} /> : undefined}
-      />
-      {showHelp && task.hilfe && (
-        <T muted variant="small" style={styles.help}>{[task.hilfe.faehigkeiten, task.hilfe.aufwand,
-          task.hilfe.einstieg && 'Für den Einstieg geeignet', task.hilfe.kontakt].filter(Boolean).join(' · ')}</T>
-      )}
-    </>
+    <Link href={`/task/${task.id}`} asChild>
+      <Pressable accessibilityRole="link" accessibilityLabel={details.filter(Boolean).join(' · ')}
+        onHoverIn={() => setHovered(true)} onHoverOut={() => setHovered(false)}
+        style={StyleSheet.flatten([styles.row, { minHeight: phone ? 62 : compact ? 42 : 48 }, hovered && styles.hovered])}>
+        <StatusMark status={task.status} />
+        {!phone && <T variant="small" muted style={styles.id}>{label}</T>}
+        <View style={styles.content}>
+          <T numberOfLines={2} style={[styles.title, { fontSize: type.body }]} muted={isDone(task)}>{task.titel}</T>
+          {phone && <T variant="small" numberOfLines={1} muted>{[label, !inRelease && release?.version, !inProject && project?.titel].filter(Boolean).join(' · ')}</T>}
+          {help && <T muted variant="small">{[help.faehigkeiten, help.aufwand, help.einstieg && 'Für den Einstieg geeignet', help.kontakt].filter(Boolean).join(' · ')}</T>}
+        </View>
+        {desktop && !inProject && <T muted variant="small" numberOfLines={1} style={styles.project}>{project?.titel}</T>}
+        {!phone && !inRelease && <T muted variant="small" numberOfLines={1} style={styles.version}>{release?.version}</T>}
+        <PriorityMark priority={task.prioritaet} />
+        <View style={{ width: avatarSize }}>{!!task.person && <Avatar morning name={task.person} size={avatarSize} />}</View>
+      </Pressable>
+    </Link>
   )
 })
+
 const styles = StyleSheet.create({
-  help: { paddingLeft: 44, paddingBottom: 8 },
-  mark: { width: 20, height: 20, borderRadius: 10, borderWidth: 1.5, borderColor: colors.textMuted, alignItems: 'center', justifyContent: 'center' },
-  active: { borderColor: colors.warning },
-  dot: { width: 9, height: 9, borderRadius: 5, backgroundColor: colors.warning },
-  done: { borderColor: colors.success, backgroundColor: colors.success },
-  rejected: { borderColor: colors.textMuted, backgroundColor: colors.textMuted }
+  row: {
+    flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 7,
+    borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: morning.line
+  },
+  hovered: { backgroundColor: morning.sidebar },
+  content: { flex: 1, minWidth: 0, gap: 1 },
+  title: { ...geist('list') },
+  id: { width: 62, fontVariant: ['tabular-nums'] },
+  project: { width: '14%' },
+  version: { width: 55 },
+  priority: { flexDirection: 'row', alignItems: 'flex-end', gap: 2, marginHorizontal: spacing.xs },
+  bar: { width: 3, borderRadius: 1 },
+  mark: { width: 15, height: 15, borderRadius: 8, overflow: 'hidden', borderWidth: 1.5, borderColor: morning.green, alignItems: 'center', justifyContent: 'center' },
+  open: { borderColor: morning.orange },
+  half: { position: 'absolute', top: 0, right: 0, bottom: 0, width: '50%', backgroundColor: morning.green },
+  done: { backgroundColor: morning.green },
+  rejected: { borderColor: morning.muted }
 })

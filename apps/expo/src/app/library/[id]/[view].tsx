@@ -1,1 +1,1 @@
-export { ArticleScreen as default } from '@/screens/library'
+export { ArticleScreen as default } from '@/screens/on-demand'

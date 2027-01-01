@@ -3,20 +3,36 @@ import { Platform, type TextStyle } from 'react-native'
 
 export const isWeb = Platform.OS === 'web'
 
+export const morning = {
+  background: '#FCFBF8',
+  sidebar: '#F3F0EA',
+  selected: '#F1DFD1',
+  card: '#FFFDF9',
+  scrim: '#29201824',
+  line: '#E6E2DB',
+  text: '#262420',
+  muted: '#716C65',
+  accent: '#BC4828',
+  green: '#207052',
+  orange: '#C96919',
+  badge: '#E7E2DA',
+  white: '#FFFFFF'
+} as const
+
 /** One semantic palette for native views, the browser and its portalled menus. */
 export const palette = {
-  sidebar: '#f4f1e9',
-  background: '#faf7ef',
-  card: '#fffefa',
-  muted: '#f0ede6',
-  field: '#e8e5dd',
-  line: '#0000001a',
-  text: '#191919',
-  textMuted: '#606060',
-  accent: '#216850',
-  accentSoft: '#dfeae0',
-  onAccent: '#ffffff',
-  success: '#16754c',
+  sidebar: morning.sidebar,
+  background: morning.background,
+  card: morning.card,
+  muted: morning.sidebar,
+  field: morning.badge,
+  line: morning.line,
+  text: morning.text,
+  textMuted: morning.muted,
+  accent: morning.accent,
+  accentSoft: morning.selected,
+  onAccent: morning.white,
+  success: morning.green,
   warning: '#aa4b13',
   warningSoft: '#f3dfd2',
   badge: '#db2b26',
@@ -41,7 +57,20 @@ export const sidebarWidthThreshold = 820
 
 // Variable font weights are available on web. Native Text accepts hundred steps.
 export const listTitleWeight = (isWeb ? 460 : 500) as TextStyle['fontWeight']
-const headingWeight = (isWeb ? 550 : 600) as TextStyle['fontWeight']
+
+// Native uses the nearest bundled face for the web workspace's list titles.
+export function geist(weight: 430 | 'list' | 525 | 615 = 430): TextStyle {
+  return isWeb
+    ? { fontFamily: 'Geist, system-ui, sans-serif', fontWeight: weight === 'list' ? listTitleWeight : weight as TextStyle['fontWeight'] }
+    : { fontFamily: 'MitteGeist' + (weight === 'list' ? 430 : weight), fontWeight: 'normal' }
+}
+
+export function georgia(italic = false): TextStyle {
+  return {
+    fontFamily: isWeb ? 'Georgia, "Times New Roman", serif' : Platform.OS === 'ios' ? 'Georgia' : 'serif',
+    fontStyle: italic ? 'italic' : 'normal', fontWeight: 'normal'
+  }
+}
 
 function metrics(compact: boolean) {
   const touchTarget = compact ? 32 : 44
@@ -52,11 +81,11 @@ function metrics(compact: boolean) {
     compactRow: { minHeight: Math.max(touchTarget, 36), paddingVertical: compact ? 6 : spacing.sm },
     row: { minHeight: compact ? 48 : 60, paddingHorizontal: compact ? spacing.md : spacing.lg, paddingVertical: compact ? spacing.sm : spacing.md },
     type: {
-      title: { fontSize: compact ? 24 : 26, lineHeight: compact ? 32 : 34, fontWeight: headingWeight },
-      heading: { fontSize: compact ? 15 : 18, lineHeight: compact ? 22 : 25, fontWeight: headingWeight },
-      label: { fontSize: compact ? 14 : 16, lineHeight: compact ? 20 : 22, fontWeight: '500' },
-      body: { fontSize: compact ? 14 : 16, lineHeight: compact ? 22 : 23, fontWeight: '400' },
-      small: { fontSize: compact ? 12.5 : 14, lineHeight: compact ? 18 : 19, fontWeight: '400' }
+      title: { fontSize: compact ? 28 : 30, lineHeight: compact ? 34 : 36, ...georgia() },
+      heading: { fontSize: compact ? 16 : 17, lineHeight: compact ? 22 : 24, ...geist(615) },
+      label: { fontSize: compact ? 14 : 16, lineHeight: compact ? 20 : 22, ...geist(525) },
+      body: { fontSize: compact ? 14 : 16, lineHeight: compact ? 22 : 23, ...geist() },
+      small: { fontSize: compact ? 12.5 : 13, lineHeight: compact ? 18 : 19, ...geist() }
     }
   } as const
 }
