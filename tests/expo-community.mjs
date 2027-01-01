@@ -50,8 +50,11 @@ export async function runCommunity({kim,max,origin,step,shot,discussion}) {
   })
 
   await step('A personal invitation can be reviewed and cancelled without sending',async()=>{
+    const link=max.waitForRequest(origin+'/api/einladungslink')
     await max.goto(origin+'/os/mitglieder/einladen')
     await max.waitForURL(origin+'/os/members/invite')
+    assert.equal((await link).method(),'POST')
+    assert.ok(!(await link).postData())
     await button(max,'Link kopieren').waitFor()
     await button(max,'Link erneuern').click()
     await button(max,'Neuen Link erstellen').waitFor()

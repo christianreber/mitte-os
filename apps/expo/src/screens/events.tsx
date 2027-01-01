@@ -9,7 +9,7 @@ import { showNotice } from '@/components/notice'
 import { Page } from '@/components/page'
 import { LoadingState, openServicePage } from '@/components/private-page'
 import { T } from '@/components/text'
-import { usePrivateResource } from '@/data/private-resource'
+import { useMeetings } from '@/data/use-meetings'
 import { useNow } from '@/data/use-now'
 import { useWorkspace } from '@/data/workspace'
 import { eventList, eventStatus, eventTime, relevantEvent } from '@/domain/events'
@@ -27,7 +27,7 @@ function EventRow({ entry, now }: { entry: Meeting; now: number }) {
 
 export function EventListPreview() {
   const { profile } = useWorkspace()
-  const { value } = usePrivateResource<Meeting[]>(profile.konferenz ? '/api/termine' : null, 15_000)
+  const { value } = useMeetings(!!profile.konferenz)
   const now = useNow()
   const entries = eventList(value ?? [], now, false).filter(entry => relevantEvent(entry, profile.id, now)).slice(0, 3)
   if (!entries.length) return null
@@ -43,7 +43,7 @@ export function EventSourcePanel({ source }: { source: EventSource }) {
   const { profile } = useWorkspace()
   const now = useNow()
   const enabled = !!profile.konferenz && !!source.id
-  const { value } = usePrivateResource<Meeting[]>(enabled ? '/api/termine' : null, 15_000)
+  const { value } = useMeetings(enabled)
   if (!enabled) return null
   const meetings = value?.filter(entry => entry.quelle?.art === source.art && entry.quelle.id === source.id) ?? []
   const schedule = <Button label="Termin planen" variant="plain" icon="calendar" onPress={() => router.push({
@@ -74,7 +74,7 @@ export function EventsScreen({ archive = false }: { archive?: boolean }) {
   const source: EventSource | undefined = kind && ['frage', 'aufgabe', 'wissen', 'chat'].includes(kind) && entry && /^[a-z0-9-]{1,80}$/.test(entry)
     ? { art: kind as EventSource['art'], id: entry } : undefined
   const [fixed, setFixed] = useState<boolean | undefined>(source ? false : undefined)
-  const { value, error, reload } = usePrivateResource<Meeting[]>(profile.konferenz && fixed === undefined ? '/api/termine' : null, 15_000)
+  const { value, error, reload } = useMeetings(!!profile.konferenz && fixed === undefined)
   if (!profile.konferenz) return <Page title="Termine"><T muted>Termine sind hier noch nicht verfügbar.</T></Page>
   if (fixed !== undefined) return (
     <Page title="Termin planen">

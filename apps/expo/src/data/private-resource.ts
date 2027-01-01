@@ -6,7 +6,6 @@ import { showError } from '@/components/notice'
 
 import { connectionError, request, writeError } from './http'
 import type { RequestOptions } from './http'
-import { invalidateMeetings, readMeetings } from './meeting-list'
 import { getWorkspace, useSelection, workspaceSession } from './workspace'
 
 type Remote<T> = { key: string; value?: T; error?: string }
@@ -22,8 +21,19 @@ function problem(response: Response) {
   return writeError(response)
 }
 
-/** Applications, invitations and events never enter /api/stand or its optimistic cache. */
-export function usePrivateResource<T>(path: string | null, interval = 0) {
+type Read<T> = (path: string, account: number, signal: AbortSignal, fresh: boolean) =>
+  Promise<ReadResult<T> | undefined>
+
+type ReadResult<T> = { value: T; error?: never } | { error: Response; value?: never }
+
+export async function readPrivate<T>(path: string, account: number, signal: AbortSignal, options: RequestOptions = {}): Promise<ReadResult<T>> {
+  const response = await request(path, { ...options, account, signal })
+  return response.ok ? { value: await response.json() as T } : { error: response }
+}
+
+/** Only the last request in the same session and screen may publish a result. */
+export function usePrivateResource<T>(path: string | null, interval = 0, options: { read?: Read<T>; onDenied?: () => void } = {}) {
+  const { read, onDenied } = options
   const account = useSelection(state => state.profile.id) ?? 0
   const session = workspaceSession()
   const key = session + '/' + account + '/' + path
@@ -36,29 +46,20 @@ export function usePrivateResource<T>(path: string | null, interval = 0) {
     pending.current = controller
     const relevant = () => !controller.signal.aborted && currentAccount(account, session)
     try {
-      if (path === '/api/termine') {
-        const result = await readMeetings(account, signal => request(path, { account, signal }), fresh)
-        if (result && relevant()) set('error' in result ? { key, error: problem(result.error) } : { key, value: result.value as T })
-        return
-      }
-      // The service only returns the signed-in member's invitation link on POST.
-      const options = path === '/api/einladungslink' ? { method: 'POST' as const, form: {} } : {}
-      const response = await request(path, { ...options, account, signal: controller.signal })
-      if (!response.ok) {
-        if (relevant()) {
-          if (path.startsWith('/api/termine/')) invalidateMeetings()
-          set({ key, error: problem(response) })
-        }
-        return
-      }
-      const value = await response.json() as T
-      if (relevant()) set({ key, value })
+      const result = read
+        ? await read(path, account, controller.signal, fresh)
+        : await readPrivate<T>(path, account, controller.signal)
+      if (!result || !relevant()) return
+      if (result.error) {
+        onDenied?.()
+        set({ key, error: problem(result.error) })
+      } else set({ key, value: result.value })
     } catch {
       if (relevant()) set(old => ({ key, value: old.key === key ? old.value : undefined, error: connectionError }))
     } finally {
       if (pending.current === controller) pending.current = null
     }
-  }, [path, account, session, key])
+  }, [path, account, session, key, read, onDenied])
 
   const reload = useCallback(() => load(true), [load])
   useFocusEffect(useCallback(() => {
@@ -84,7 +85,7 @@ export function usePrivateResource<T>(path: string | null, interval = 0) {
   return { ...(path && state.key === key ? state : {}), reload, replace }
 }
 
-export function usePrivateWrite() {
+export function usePrivateWrite(onSettled?: () => void) {
   const account = useSelection(state => state.profile.id) ?? 0
   const session = workspaceSession()
   const navigation = useNavigation()
@@ -106,7 +107,7 @@ export function usePrivateWrite() {
     } catch {
       if (relevant()) showError(connectionError)
     } finally {
-      if (path.startsWith('/api/termine') && currentAccount(account, session)) invalidateMeetings()
+      if (currentAccount(account, session)) onSettled?.()
       lock.current = false
       setBusy(false)
     }

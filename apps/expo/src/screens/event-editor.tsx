@@ -12,7 +12,7 @@ import { showError } from '@/components/notice'
 import { Review } from '@/components/private-page'
 import { T } from '@/components/text'
 import { useFormDraft } from '@/data/drafts'
-import { usePrivateWrite } from '@/data/private-resource'
+import { useMeetingWrite } from '@/data/use-meetings'
 import { useNow } from '@/data/use-now'
 import { useWorkspace } from '@/data/workspace'
 import { eventTime, guestOptions, localTime, nextDay, parseTime, planEvent } from '@/domain/events'
@@ -35,7 +35,7 @@ const locations = [{ value: 'livekit', label: 'MITTE Video' }, { value: 'link', 
 
 export function EventEditor({ meeting, source = meeting?.quelle, fixed, close, saved, refresh }: Props) {
   const { profile, data } = useWorkspace()
-  const { submit, busy } = usePrivateWrite()
+  const { submit, busy } = useMeetingWrite()
   const { members, suggested, title, available } = guestOptions(data, profile, source)
   const now = useNow()
   const [query, setQuery] = useState('')

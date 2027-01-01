@@ -11,12 +11,18 @@ import { Page } from '@/components/page'
 import { LoadingState, openServicePage, Review } from '@/components/private-page'
 import { T } from '@/components/text'
 import { useFormDraft } from '@/data/drafts'
-import { usePrivateResource, usePrivateWrite } from '@/data/private-resource'
+import { readPrivate, usePrivateResource, usePrivateWrite } from '@/data/private-resource'
 import { useWorkspace } from '@/data/workspace'
 import { canInvite } from '@/domain/applications'
 import { spacing } from '@/theme/tokens'
 
 type Invitations = { link: string; einladungen: { name: string; von: string }[] }
+
+// The service returns a personal invitation link only on POST. Never share a cached copy.
+function readInvitations(path: string, account: number, signal: AbortSignal) {
+  return readPrivate<Invitations>(path, account, signal, { method: 'POST', form: {} })
+}
+
 
 export function InvitationPreview() {
   return <Button label="Vorschau der E-Mail" variant="plain" icon="link" onPress={() => openServicePage('/api/einladung')} />
@@ -25,7 +31,7 @@ export function InvitationPreview() {
 export function InviteMemberScreen() {
   const { profile } = useWorkspace()
   const enabled = canInvite(profile)
-  const { value, error, reload, replace } = usePrivateResource<Invitations>(enabled ? '/api/einladungslink' : null)
+  const { value, error, reload, replace } = usePrivateResource<Invitations>(enabled ? '/api/einladungslink' : null, 0, { read: readInvitations })
   const { busy, submit } = usePrivateWrite()
   const [review, setReview] = useState<'mail' | { link: string }>()
   const [mail, setMail, clear] = useFormDraft('invite/' + profile.id, '')

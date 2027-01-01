@@ -7,7 +7,7 @@ import { LoadingState, openServicePage, Review } from '@/components/private-page
 import { RecordingPlayer } from '@/components/recording-player'
 import { ReportButton } from '@/components/report-button'
 import { T } from '@/components/text'
-import { usePrivateResource, usePrivateWrite } from '@/data/private-resource'
+import { useMeetingResource, useMeetingWrite } from '@/data/use-meetings'
 import { eventTime } from '@/domain/events'
 import { spacing } from '@/theme/tokens'
 
@@ -25,8 +25,8 @@ const status = {
 
 export function EventRecordings({ eventId }: { eventId: string }) {
   const path = `/api/termine/${eventId}/aufnahme` as const
-  const { value, error, reload, replace } = usePrivateResource<Recordings>(path, 15_000)
-  const { busy, submit } = usePrivateWrite()
+  const { value, error, reload, replace } = useMeetingResource<Recordings>(path)
+  const { busy, submit } = useMeetingWrite()
   const [deleting, setDeleting] = useState<string>()
   if (error) return <LoadingState error={error} reload={reload} />
   if (!value || (!value.aktiv && !value.aufnahmen.length)) return null
