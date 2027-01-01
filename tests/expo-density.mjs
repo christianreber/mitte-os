@@ -80,6 +80,23 @@ export async function runDensity({max,origin,step}) {
       const trail=tablet.getByRole('navigation',{name:'Seitenpfad'})
       const start=await trail.getByRole('link',{name:'Start',exact:true}).boundingBox()
       assert.ok(start.width>=44 && start.height>=44,'The breadcrumb remains a touch target')
+      await title.tap()
+      await tablet.getByRole('heading',{name:'MITTE OS',level:1,exact:true}).waitFor()
+      await tablet.setViewportSize({width:320,height:680})
+      await tablet.getByRole('button',{name:'Menü öffnen'}).waitFor()
+      assert.equal(await trail.locator('[aria-current=page]').innerText(),'MITTE OS')
+      assert.ok(await trail.locator('[aria-current=page]').evaluate(node=>{
+        const tail=node.parentElement
+        return tail.clientWidth<=1 || node.scrollWidth<=node.clientWidth
+      }),'A narrow path should not leave a stray title fragment')
+      for (const name of ['Start','Projekte']) {
+        const box=await trail.getByRole('link',{name,exact:true}).boundingBox()
+        assert.ok(box.width>=44 && box.height>=44,name+' stays tappable in a narrow detail header')
+      }
+      assert.ok(await trail.evaluate(node=>node.scrollWidth<=node.clientWidth))
+      await trail.getByRole('link',{name:'Projekte',exact:true}).tap()
+      await search.waitFor()
+      await tablet.setViewportSize({width:1180,height:820})
       const nav=tablet.getByRole('navigation',{name:'Hauptnavigation'})
       await nav.getByRole('link',{name:'Start',exact:true}).tap()
       const allTasks=tablet.getByRole('main').getByRole('link',{name:'Meine Aufgaben',exact:true})

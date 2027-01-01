@@ -1,4 +1,5 @@
 import { Link, usePathname, type Href } from 'expo-router'
+import { Fragment } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 
 import { useSelection } from '@/data/workspace'
@@ -36,35 +37,48 @@ function useParent(): [string, Href] | undefined {
   }
 }
 
-export function Breadcrumb({ title, native = false }: { title: string; native?: boolean }) {
+export function Breadcrumb({ title, native = false }: { title?: string; native?: boolean }) {
   const parent = useParent()
   const { phone, compact, type, target } = useMorning()
-  const labelSize = compact ? type.nav : phone ? 14 : 13
+  const labelSize = compact ? type.nav : phone && !parent ? 14 : 13
   if (native && !parent) return <Text numberOfLines={1} style={styles.nativeTitle}>{title}</Text>
-  // Keep the section name even in the drawer layout. Only details shorten to a back link.
-  const [label, href] = parent ?? ['Start', '/home'] as const
-  const backOnly = !!parent && (phone || title === label)
+  // Only the home screen omits its title. A detail title can itself be “Start”.
+  const ancestors: [string, Href][] = []
+  if (!native && title !== undefined) ancestors.push(['Start', '/home'])
+  if (parent) ancestors.push(parent)
+  const sameTitle = parent && title === parent[0]
   return (
-    <View role="navigation" aria-label="Seitenpfad" style={styles.trail}>
-      <Link href={href} asChild replace>
-        <Pressable accessibilityRole="link" accessibilityLabel={label} style={{ ...styles.link, minHeight: target, minWidth: target }}>
-          {backOnly && <MorningIcon name="previous" size={16} color={morning.muted} />}
-          <Text numberOfLines={1} style={[styles.label, { fontSize: labelSize }, backOnly && styles.back]}>{label}</Text>
-        </Pressable>
-      </Link>
-      {!backOnly && <>
-        <MorningIcon name="next" size={13} color={morning.muted} />
-        <Text numberOfLines={1} aria-current="page" style={[styles.current, { fontSize: labelSize }]}>{title}</Text>
-      </>}
+    <View role="navigation" aria-label="Seitenpfad" nativeID={!native && parent ? 'detail-path' : undefined}
+      style={[styles.trail, phone && styles.narrow]}>
+      {ancestors.map(([label, href], i) => (
+        <Fragment key={label}>
+          <Link href={href} asChild replace>
+            <Pressable accessibilityRole="link" accessibilityLabel={label} style={{ ...styles.link, minHeight: target, minWidth: target }}>
+              {native && sameTitle && <MorningIcon name="previous" size={16} color={morning.muted} />}
+              <Text numberOfLines={1} style={[styles.label, { fontSize: labelSize }]}>{label}</Text>
+            </Pressable>
+          </Link>
+          {i < ancestors.length - 1 && <MorningIcon name="next" size={phone ? 10 : 13} color={morning.muted} />}
+        </Fragment>
+      ))}
+      {!sameTitle && <View style={[styles.trail, phone && styles.narrow, !native && styles.rest]}>
+        {!!ancestors.length && <MorningIcon name="next" size={phone ? 10 : 13} color={morning.muted} />}
+        <Text numberOfLines={1} aria-current="page" style={[styles.current, { fontSize: labelSize }, native && styles.nativeCurrent]}>
+          {title ?? 'Start'}
+        </Text>
+      </View>}
     </View>
   )
 }
 
 const styles = StyleSheet.create({
   trail: { flexDirection: 'row', alignItems: 'center', flexShrink: 1, minWidth: 0, gap: 5 },
+  narrow: { gap: 1 },
   link: { flexDirection: 'row', alignItems: 'center', flexShrink: 1, gap: 2 },
   label: { ...geist(), color: morning.muted, flexShrink: 1 },
-  back: { color: morning.text },
-  current: { ...geist('list'), color: morning.text, flexShrink: 1, maxWidth: 310 },
+  current: { ...geist('list'), color: morning.text, flexShrink: 1 },
+  nativeCurrent: { maxWidth: 310 },
+  // Preserve the links before allocating spare width to a potentially long title.
+  rest: { flex: 1 },
   nativeTitle: { ...geist(615), color: morning.text, fontSize: 17 }
 })

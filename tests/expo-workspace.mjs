@@ -34,9 +34,9 @@ export async function runWorkspace({kim,max,origin,step,shot}) {
       await documents.waitFor({state:width>=900?'visible':'hidden'})
       const parent=trail.getByRole('link',{name:'Dokumentation'})
       assert.equal(await parent.evaluate(node=>new URL(node.href).pathname),'/os/library')
+      assert.deepEqual(await trail.getByRole('link').allTextContents(),['Start','Dokumentation'])
+      assert.equal(await trail.locator('[aria-current=page]').innerText(),'Gemeinsamer Leitfaden')
       if (width>=900) {
-        await trail.locator('[aria-current=page]').waitFor()
-        assert.equal(await trail.locator('[aria-current=page]').innerText(),'Gemeinsamer Leitfaden')
         // The article list stays mounted at 960px. Wait for the primary sidebar
         // to switch, then measure both edges in a single layout snapshot.
         await kim.waitForFunction(expected=>
@@ -50,7 +50,7 @@ export async function runWorkspace({kim,max,origin,step,shot}) {
         assert.equal(top,0)
         assert.ok(left>=right,'Article navigation overlaps the breadcrumb at '+width)
       } else {
-        await trail.locator('[aria-current=page]').waitFor({state:'hidden'})
+        assert.ok(await trail.evaluate(node=>node.scrollWidth<=node.clientWidth),'The breadcrumb fits at '+width)
         assert.ok((await parent.boundingBox()).height>=32)
       }
     }

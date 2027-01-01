@@ -45,6 +45,8 @@ export const icons = {
   signOut: { web: 'aus', ios: 'rectangle.portrait.and.arrow.right', android: 'logout' },
   phone: { web: 'telefon', ios: 'phone', android: 'call' },
   bell: { web: 'glocke', ios: 'bell', android: 'notifications' },
+  bookmark: { web: 'lesezeichen', ios: 'bookmark', android: 'bookmark' },
+  edit: { web: 'stift', ios: 'pencil', android: 'edit' },
   clock: { web: 'verlauf', ios: 'clock', android: 'schedule' },
   help: { web: 'team', ios: 'hands.sparkles', android: 'volunteer_activism' },
   warning: { web: 'info', ios: 'exclamationmark.circle', android: 'error' }

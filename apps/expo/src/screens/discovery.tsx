@@ -29,7 +29,7 @@ function DiscoveryPage({ title, children }: { title: string; children: ReactNode
   }, [title, active])
   return (
     <>
-      {isWeb && <WorkspaceHeader />}
+      {isWeb && <WorkspaceHeader title={title} />}
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={[styles.page, { paddingTop: isWeb ? 0 : top, paddingBottom: bottom }]}>
         {!isWeb && <Stack.Screen options={{ title, headerShown: false }} />}

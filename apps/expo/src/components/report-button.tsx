@@ -7,7 +7,7 @@ import type { Profile, Section } from '@/domain/types'
 import { spacing } from '@/theme/tokens'
 
 import { Button } from './button'
-import { DiscussionOptions, type DiscussionOptionsProps } from './discussion-options'
+import { DiscussionOptions } from './discussion-options'
 import { Field } from './form'
 import { showError, showNotice } from './notice'
 import { T } from './text'
@@ -20,25 +20,20 @@ function reportStatus(profile: Profile, { section, id, index = 0, author }: Targ
   return profile.sperren.includes([section, id, index].join('/')) ? 'pending' : 'available'
 }
 
-type HeaderProps = Omit<DiscussionOptionsProps, 'items'> & {
-  items?: DiscussionOptionsProps['items']; report?: Target; children: ReactNode
-}
+type HeaderProps = { label: string; report?: Target; children: ReactNode }
 
-/** Other actions share the same trigger. The form stays in the page after the menu closes. */
-export function ReportableHeader({ label, items = [], busy, report, children }: HeaderProps) {
+/** The form stays in the page after the menu closes. */
+export function ReportableHeader({ label, report, children }: HeaderProps) {
   const status = useSelection(({ profile }) => report && reportStatus(profile, report))
   const target = report && status === 'available' ? [report.section, report.id, report.index ?? 0].join('/') : undefined
   const [openFor, setOpenFor] = useState<string>()
   // A newly published edition must never inherit a report for the preceding one.
   if (openFor && openFor !== target) setOpenFor(undefined)
-  const actions = target ? [...items, {
-    label: 'Melden', icon: 'warning' as const, toggle: () => setOpenFor(target)
-  }] : items
-  if (!actions.length && status !== 'pending') return children
+  if (!target && status !== 'pending') return children
   return <>
     <View style={styles.header}>
       <View style={styles.details}>{children}</View>
-      {!!actions.length && <DiscussionOptions label={label} busy={busy} items={actions} />}
+      {target && <DiscussionOptions label={label} onReport={() => setOpenFor(target)} />}
     </View>
     {status === 'pending' && <T muted>In Prüfung</T>}
     {report && openFor && openFor === target && <ReportButton {...report} onClose={() => setOpenFor(undefined)} />}

@@ -18,9 +18,9 @@ The wordmark opens the public site on the current host. Use the magnifier next t
 
 Lists, forms and detail screens share the Morgenlicht palette, Geist weights and Georgia headings. In the browser, less frequent screens such as editors, applications and documentation load on first use. Native stacks include them synchronously. Keep the web and native exports in `src/screens/on-demand` aligned.
 
-Home section headings open their destination directly. My tasks opens the personal filter. On the web, the page owns the header so secondary navigation can use the full height. Section pages keep a Home link and the current section in the header. Detail pages link to their parent and include the visible page title where space permits. Home and the dedicated conversation header need no extra path. Native phones use the system back button.
+Home section headings open their destination directly. My tasks opens the personal filter. On the web, Home shows “Start” as the current page. Section pages keep the Home link. Detail pages retain both Home and the parent section, with the current title using the remaining width. Conversations keep their dedicated header. Native phones use the system back button.
 
-Use the existing options menu for reporting a discussion, reply, article revision or comment. Omit unavailable actions and empty menus. The report form still requires a reason and explicit confirmation. Web menus and pickers support keyboard navigation and Escape.
+Keep Save and Subscribe beside the author, with icons on narrow screens. Place votes and permitted actions below the opening post, before the replies. Use the options menu for reporting a discussion, reply, article revision or comment. Omit unavailable actions and empty menus. The report form still requires a reason and explicit confirmation. Web menus and pickers support keyboard navigation and Escape.
 
 ### Responsive desktop layout
 
