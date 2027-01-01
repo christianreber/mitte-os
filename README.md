@@ -193,11 +193,9 @@ Für jede Einfachauswahl im Arbeitsbereich gilt derselbe Standard wie für „Te
 
 ## Mitmachen
 
-In der [Anleitung für Beiträge](CONTRIBUTING.md) findest du die lokalen Tests, die Prüfung der Desktop-App und den Ablauf von der ersten Änderung bis zur Veröffentlichung. Für Assistenzsysteme gelten ergänzend die [Hinweise im Repository](AGENTS.md).
+Read the [contribution guide](CONTRIBUTING.md) and [repository instructions](AGENTS.md). Start topic branches from `dev`, target `dev` in pull requests, and delete branches when they have landed and no other work depends on them.
 
-Die dauerhaften Zweige sind `main` und `staging`. Benenne kurzlebige Arbeitszweige nach der Änderung, ohne Werkzeugpräfix. Übernimm geprüfte Änderungen zeitnah aus `staging` in `main` und entferne vollständig übernommene Arbeitszweige. Offene Beiträge bleiben bis zur Prüfung getrennt.
-
-[GitHub Actions](.github/workflows/checks.yml) wählt den [Prüfumfang](docs/staging.md#automatische-prüfung-und-testversion) anhand der geänderten Dateien. Die Zusammenfassung des Laufs zeigt, welche Tests nötig sind oder von welchem identischen Stand die Ergebnisse stammen. Erst nach erfolgreicher Prüfung auf `staging` wird die Testversion veröffentlicht. Für `main` und [offizielle Releases](docs/approval.md#veröffentlichung) gelten eigene Freigabeschritte.
+[GitHub Actions](.github/workflows/checks.yml) selects the [checks](docs/staging.md#automatische-prüfung-und-testversion) based on the files changed. The summary describes the tests or links the identical tree that was checked. Rehearse the release candidate on `staging` with production data. Obtain explicit approval before promoting that tree to `main` or publishing an [official release](docs/approval.md#veröffentlichung).
 
 Welche Aufgabe würdest du mit MITTE OS gern gemeinsam lösen? [Teile deine Idee oder deinen Einwand auf GitHub.](https://github.com/christianreber/mitte-os/issues)
 

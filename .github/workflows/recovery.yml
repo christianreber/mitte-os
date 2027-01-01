@@ -19,15 +19,15 @@ jobs:
         with:
           node-version: '24'
           package-manager-cache: false
-      - name: Sichern und in eine leere lokale Datenbank zurückspielen
+      - name: Back up and restore into an empty local database
         env:
           MITTE_WEBSITE: ${{ github.workspace }}/sources/mitte.de/website
         run: |
           npm ci --ignore-scripts
           export PATH="$(pg_config --bindir):$PATH"
           export MITTE_TEST_SOCKET="$(mktemp -d)" MITTE_TEST_PORT=55892
-          export PGDATA="$MITTE_TEST_SOCKET/daten"
+          export PGDATA="$MITTE_TEST_SOCKET/data"
           initdb -A trust --encoding=UTF8 --locale=C
-          pg_ctl -l "$MITTE_TEST_SOCKET/probe.log" -o "-h '' -k $MITTE_TEST_SOCKET -p $MITTE_TEST_PORT" start
+          pg_ctl -l "$MITTE_TEST_SOCKET/recovery.log" -o "-h '' -k $MITTE_TEST_SOCKET -p $MITTE_TEST_PORT" start
           trap 'pg_ctl -m fast stop && rm -rf "$MITTE_TEST_SOCKET"' EXIT
           node --test tests/backup.staging.mjs tests/transition.staging.mjs

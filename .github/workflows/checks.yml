@@ -25,7 +25,8 @@ jobs:
       actions: read
     outputs:
       plan: ${{ steps.selection.outputs.plan }}
-      lauf: ${{ steps.selection.outputs.lauf }}
+      proof_level: ${{ steps.selection.outputs.proof_level }}
+      run_id: ${{ steps.selection.outputs.run_id }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -35,20 +36,20 @@ jobs:
         with:
           node-version: '24'
           package-manager-cache: false
-      - name: Geänderte Dateien und vorhandene Ergebnisse vergleichen
+      - name: Compare changed files with previous results
         id: selection
         env:
           GH_TOKEN: ${{ github.token }}
         run: node .github/check-scope.mjs
-      - name: Prüfvorschlag ${{ github.event.pull_request.base.sha }} ${{ steps.selection.outputs.stufe }} ${{ steps.selection.outputs.stand }}
+      - name: Prüfvorschlag ${{ github.event.pull_request.base.sha }} ${{ steps.selection.outputs.proof_level }} ${{ steps.selection.outputs.state }}
         if: github.event_name == 'pull_request' && github.base_ref == 'staging' && github.event.pull_request.head.repo.full_name == github.repository
-        run: echo "Prüfnachweis für die Übernahme auf Staging."
-      - name: Freigabe ${{ steps.selection.outputs.stand }}
-        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && steps.selection.outputs.plan == 'voll'
-        run: echo "Vollständiger Prüflauf vor der Veröffentlichung."
-      - name: Testzweig ${{ steps.selection.outputs.stufe }} ${{ steps.selection.outputs.stand }}
+        run: echo "Record the check for promotion to staging."
+      - name: Freigabe ${{ steps.selection.outputs.state }}
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && steps.selection.outputs.plan == 'full'
+        run: echo "Record the full check before release."
+      - name: Testzweig ${{ steps.selection.outputs.proof_level }} ${{ steps.selection.outputs.state }}
         if: github.event_name == 'push' && github.ref == 'refs/heads/staging'
-        run: echo "Prüfnachweis für die Übernahme auf main."
+        run: echo "Record the check for promotion to main."
 
   checks:
     needs: scope
@@ -57,39 +58,39 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - &abgleich
-        name: Prüfumfang oder Nachweis bestätigen
+      - &verify_scope
+        name: Verify the check scope or previous run
         shell: bash
         env:
-          ERGEBNIS: ${{ needs.scope.result }}
+          SCOPE_RESULT: ${{ needs.scope.result }}
           PLAN: ${{ needs.scope.outputs.plan }}
-          LAUF: ${{ needs.scope.outputs.lauf }}
+          PRIOR_RUN_ID: ${{ needs.scope.outputs.run_id }}
         run: |
           set -eu
-          test "$ERGEBNIS" = success
+          test "$SCOPE_RESULT" = success
           case "$PLAN" in
-            klein|standard|voll) echo "Prüfumfang $PLAN" ;;
-            uebernahme)
-              [[ "$LAUF" =~ ^[0-9]+$ ]] || exit 1
-              echo "Identischer Stand aus https://github.com/$GITHUB_REPOSITORY/actions/runs/$LAUF" >> "$GITHUB_STEP_SUMMARY"
+            small|standard|full) echo "Check scope $PLAN" ;;
+            reuse)
+              [[ "$PRIOR_RUN_ID" =~ ^[0-9]+$ ]] || exit 1
+              echo "Reusing identical revision from https://github.com/$GITHUB_REPOSITORY/actions/runs/$PRIOR_RUN_ID" >> "$GITHUB_STEP_SUMMARY"
               ;;
             *) exit 1 ;;
           esac
-      - name: Quelltext und Website abrufen
-        if: needs.scope.outputs.plan != 'uebernahme'
+      - name: Check out the repository and website
+        if: needs.scope.outputs.plan != 'reuse'
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
           submodules: true
-      - name: Node.js einrichten
-        if: needs.scope.outputs.plan != 'uebernahme'
+      - name: Set up Node.js
+        if: needs.scope.outputs.plan != 'reuse'
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '24'
           package-manager-cache: false
       - &packages
-        name: Ausschließlich heruntergeladene Pakete zwischenspeichern
-        if: needs.scope.outputs.plan != 'uebernahme' && (github.job == 'checks' || runner.os != 'Linux')
+        name: Cache downloaded packages only
+        if: needs.scope.outputs.plan != 'reuse' && (github.job == 'checks' || runner.os != 'Linux')
         uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
           path: |
@@ -98,22 +99,22 @@ jobs:
             ${{ runner.temp }}/Postgres-2.9.7-17.dmg
             ${{ runner.temp }}/postgres-17.12.0-beta.19.tgz
           key: pakete-1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json', 'apps/desktop/package-lock.json', 'apps/windows/package-lock.json') }}
-      - name: Anwendung prüfen
-        if: needs.scope.outputs.plan != 'uebernahme'
+      - name: Test the application
+        if: needs.scope.outputs.plan != 'reuse'
         env:
           npm_config_cache: ${{ runner.temp }}/npm
           MITTE_WEBSITE: ${{ github.workspace }}/sources/mitte.de/website
         run: |
           npm ci --ignore-scripts
           npm test
-      - name: Mit eigener Testdatenbank und Chrome prüfen
-        if: needs.scope.outputs.plan != 'uebernahme'
+      - name: Run tests with an isolated database and Chrome
+        if: needs.scope.outputs.plan != 'reuse'
         run: |
           export PATH="$(pg_config --bindir):$PATH"
           export MITTE_TEST_SOCKET="$(mktemp -d)" MITTE_TEST_PORT=55892
           export PGDATA="$RUNNER_TEMP/mitte-test"
           initdb -A trust --encoding=UTF8 --locale=C
-          pg_ctl -l "$RUNNER_TEMP/datenbank.log" -o "-h '' -k $MITTE_TEST_SOCKET -p $MITTE_TEST_PORT" start
+          pg_ctl -l "$RUNNER_TEMP/database.log" -o "-h '' -k $MITTE_TEST_SOCKET -p $MITTE_TEST_PORT" start
           trap 'pg_ctl -m fast stop' EXIT
           npm run test:staging
           npm run test:browser
@@ -126,34 +127,34 @@ jobs:
       fail-fast: false
       matrix:
         system: [macos-15, macos-15-intel]
-    runs-on: ${{ (needs.scope.outputs.plan == 'voll' || (needs.scope.outputs.plan == 'standard' && matrix.system == 'macos-15')) && matrix.system || 'ubuntu-24.04' }}
+    runs-on: ${{ (needs.scope.outputs.plan == 'full' || (needs.scope.outputs.plan == 'standard' && matrix.system == 'macos-15')) && matrix.system || 'ubuntu-24.04' }}
     timeout-minutes: 20
     steps:
-      - *abgleich
-      - &desktop_spaeter
-        name: Desktop-Prüfung dem vollständigen Lauf zuordnen
-        if: runner.os == 'Linux' && needs.scope.outputs.plan != 'uebernahme'
-        run: echo "Diese Plattform wird im vollständigen Lauf geprüft." >> "$GITHUB_STEP_SUMMARY"
-      - name: Quelltext, Website und bisherige Mac-Versionen abrufen
+      - *verify_scope
+      - &defer_desktop
+        name: Defer desktop checks to the full run
+        if: runner.os == 'Linux' && needs.scope.outputs.plan != 'reuse'
+        run: echo "The full run checks this platform." >> "$GITHUB_STEP_SUMMARY"
+      - name: Check out the repository, website and previous Mac releases
         if: runner.os == 'macOS'
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
           submodules: true
           fetch-depth: 0
-      - name: Node.js einrichten
+      - name: Set up Node.js
         if: runner.os == 'macOS'
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '24'
           package-manager-cache: false
       - *packages
-      - name: Desktop und Dienst mit isolierten Daten prüfen
+      - name: Test the desktop app and service with isolated data
         if: runner.os == 'macOS'
         env: &desktop
           npm_config_cache: ${{ runner.temp }}/npm
           electron_config_cache: ${{ runner.temp }}/electron
-          MITTE_PRUEFUMFANG: ${{ needs.scope.outputs.plan }}
+          MITTE_PRUEFUMFANG: ${{ needs.scope.outputs.proof_level }}
         run: |
           npm ci --ignore-scripts
           cd apps/desktop
@@ -179,26 +180,26 @@ jobs:
       fail-fast: false
       matrix:
         system: [windows-2025, windows-11-arm]
-    runs-on: ${{ (needs.scope.outputs.plan == 'voll' || (needs.scope.outputs.plan == 'standard' && matrix.system == 'windows-2025')) && matrix.system || 'ubuntu-24.04' }}
+    runs-on: ${{ (needs.scope.outputs.plan == 'full' || (needs.scope.outputs.plan == 'standard' && matrix.system == 'windows-2025')) && matrix.system || 'ubuntu-24.04' }}
     timeout-minutes: 30
     steps:
-      - *abgleich
-      - *desktop_spaeter
-      - name: Quelltext, Website und bisherige Windows-Versionen abrufen
+      - *verify_scope
+      - *defer_desktop
+      - name: Check out the repository, website and previous Windows releases
         if: runner.os == 'Windows'
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
           submodules: true
           fetch-depth: 0
-      - name: Node.js einrichten
+      - name: Set up Node.js
         if: runner.os == 'Windows'
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '24'
           package-manager-cache: false
       - *packages
-      - name: Windows-Versionen mit isoliertem Dienst und Passkeys prüfen
+      - name: Test Windows versions with an isolated service and passkeys
         if: runner.os == 'Windows'
         shell: bash
         env: *desktop
@@ -218,8 +219,8 @@ jobs:
           tar -xzf "$package" -C "$folder"
           export PATH="$folder/package/native/bin:$PATH"
           bash tests/compatibility.sh
-      - name: Beide Installationspakete prüfen
-        if: needs.scope.outputs.plan == 'voll'
+      - name: Check both installation packages
+        if: needs.scope.outputs.plan == 'full'
         shell: bash
         env: *desktop
         run: |
@@ -227,8 +228,8 @@ jobs:
           cd apps/desktop
           npm run paket:windows
           npm run test:windows-paket
-      - name: Installation und Deinstallation prüfen
-        if: needs.scope.outputs.plan == 'voll'
+      - name: Test installation and uninstallation
+        if: needs.scope.outputs.plan == 'full'
         shell: pwsh
         run: ./apps/windows/installation-check.ps1
 
@@ -240,48 +241,48 @@ jobs:
     timeout-minutes: 12
     concurrency: mitte-staging
     steps:
-      - name: Nur den aktuellen Stand des Testzweigs veröffentlichen
+      - name: Deploy only the current staging commit
         env:
-          AUSLOESER: ${{ secrets.MITTE_STAGING_DEPLOY_HOOK }}
+          DEPLOY_HOOK: ${{ secrets.MITTE_STAGING_DEPLOY_HOOK }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          aktuell() {
-            local spitze
-            spitze=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/staging" --jq .object.sha) || exit 1
-            if [[ "$spitze" != "$GITHUB_SHA" ]]; then
-              echo "Ein neuerer Stand hat Vorrang."
+          ensure_current() {
+            local head_sha
+            head_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/staging" --jq .object.sha) || exit 1
+            if [[ "$head_sha" != "$GITHUB_SHA" ]]; then
+              echo "A newer commit is available. Skipping this deployment."
               exit 0
             fi
           }
-          stand() {
+          deployed_version() {
             curl -fsS --max-time 15 https://staging.mitte.de/gesundheit/version || true
           }
-          aktuell
-          if [[ "$(stand)" == "$GITHUB_SHA" ]]; then
+          ensure_current
+          if [[ "$(deployed_version)" == "$GITHUB_SHA" ]]; then
             curl -fsS --max-time 20 https://staging.mitte.de/gesundheit | grep -Fxq 'Bereit'
             exit 0
           fi
-          if [[ ! "$AUSLOESER" =~ ^https://api\.render\.com/deploy/srv-dclp7ec0916s73a2unrg\?key=[a-zA-Z0-9_-]+$ ]]; then
-            echo "Der Auslöser des Testdienstes fehlt oder passt nicht."
+          if [[ ! "$DEPLOY_HOOK" =~ ^https://api\.render\.com/deploy/srv-dclp7ec0916s73a2unrg\?key=[a-zA-Z0-9_-]+$ ]]; then
+            echo "The staging deploy hook is missing or invalid."
             exit 1
           fi
-          curl --silent --fail --max-time 30 --output /dev/null --request POST "$AUSLOESER&ref=$GITHUB_SHA"
-          for versuch in {1..24}; do
+          curl --silent --fail --max-time 30 --output /dev/null --request POST "$DEPLOY_HOOK&ref=$GITHUB_SHA"
+          for attempt in {1..24}; do
             sleep 10
-            aktuell
-            if [[ "$(stand)" == "$GITHUB_SHA" ]]; then
+            ensure_current
+            if [[ "$(deployed_version)" == "$GITHUB_SHA" ]]; then
               curl -fsS --max-time 20 https://staging.mitte.de/gesundheit | grep -Fxq 'Bereit'
-              echo "staging.mitte.de liefert den geprüften Stand aus."
+              echo "staging.mitte.de serves the verified commit."
               exit 0
             fi
           done
-          echo "Die veröffentlichte Version stimmt noch nicht mit dem Testzweig überein."
+          echo "The deployed revision still differs from the staging branch."
           exit 1
-      - name: Prüfskript und öffentliche Versionsbeiträge abrufen
+      - name: Check out the test script and public release notes
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - name: Alle Beitragsbilder ohne Anmeldung prüfen
+      - name: Check all post images without signing in
         run: |
           version=$(curl -fsS --max-time 20 https://staging.mitte.de/gesundheit/version)
           if [[ "$version" == "$GITHUB_SHA" ]]; then

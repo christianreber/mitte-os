@@ -10,9 +10,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Öffentliche Seite, Datenbank und Alter der Sicherung kontrollieren
+      - name: Check the public site, database and backup age
         run: |
-          for versuch in {1..3}; do
+          for attempt in {1..3}; do
             if curl -fsS --max-time 15 https://mitte.de/ > "$RUNNER_TEMP/page" &&
                grep -qi '<title>.*mitte' "$RUNNER_TEMP/page" &&
                curl -fsS --max-time 25 https://mitte.de/gesundheit | grep -Fxq 'Bereit' &&
@@ -21,5 +21,5 @@ jobs:
             fi
             sleep 10
           done
-          echo 'Website oder Datenbank nicht bereit oder seit 36 Stunden keine vollständige Sicherung.'
+          echo 'The site or database is unavailable, or there has been no full backup for 36 hours.'
           exit 1

@@ -1,7 +1,7 @@
 param(
-  [Parameter(Mandatory)][string]$Ordner,
+  [Parameter(Mandatory)][Alias('Ordner')][string]$Folder,
   [Parameter(Mandatory)][string]$Version,
-  [Parameter(Mandatory)][string]$Herausgeber
+  [Parameter(Mandatory)][Alias('Herausgeber')][string]$Publisher
 )
 $ErrorActionPreference = 'Stop'
 $files = @(
@@ -12,13 +12,13 @@ $files = @(
   "arm64\Mitte-$Version-arm64.exe"
 )
 foreach ($file in $files) {
-  $signature = Get-AuthenticodeSignature -LiteralPath (Join-Path $Ordner $file)
+  $signature = Get-AuthenticodeSignature -LiteralPath (Join-Path $Folder $file)
   if ($signature.Status -ne 'Valid' -or !$signature.TimeStamperCertificate) {
-    throw "Signatur oder Zeitstempel fehlt oder ist ungueltig: $file"
+    throw "Missing or invalid signature or timestamp for $file"
   }
   $name = $signature.SignerCertificate.GetNameInfo([System.Security.Cryptography.X509Certificates.X509NameType]::SimpleName, $false)
-  if ($name -cne $Herausgeber) { throw "Unerwarteter Herausgeber: $file" }
+  if ($name -cne $Publisher) { throw "Unexpected publisher for $file" }
   if ($env:MITTE_WINDOWS_ZERTIFIKAT -and $signature.SignerCertificate.Thumbprint -ne $env:MITTE_WINDOWS_ZERTIFIKAT) {
-    throw "Unerwartetes Signaturzertifikat: $file"
+    throw "Unexpected signing certificate for $file"
   }
 }

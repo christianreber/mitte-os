@@ -36,18 +36,18 @@ test('Missing files, links and invisible characters stop the preview', () => {
 })
 
 test('Only the approved job gets database access', () => {
-  const expiry = readFileSync(new URL('../.github/workflows/migration.yml', import.meta.url), 'utf8')
-  const [before, apply] = expiry.split('\n  anwenden:\n')
+  const workflow = readFileSync(new URL('../.github/workflows/migration.yml', import.meta.url), 'utf8')
+  const [before, apply] = workflow.split('\n  apply:\n')
   assert.doesNotMatch(before, /secrets\./)
   assert.match(before, /github\.ref == 'refs\/heads\/main'/)
-  assert.match(apply, /needs: vorschau\n[\s\S]*environment: datenbank\n/)
-  assert.doesNotMatch(apply.split('- name: Sicherung prüfen')[0], /secrets\./)
+  assert.match(apply, /needs: preview\n[\s\S]*environment: datenbank\n/)
+  assert.doesNotMatch(apply.split('- name: Verify the backup')[0], /secrets\./)
   // Inputs reach the commands only as environment values.
-  assert.doesNotMatch(expiry, /run:[^\n]*\$\{\{/)
-  assert.doesNotMatch(expiry, /pull_request|push:|schedule/)
+  assert.doesNotMatch(workflow, /run:[^\n]*\$\{\{/)
+  assert.doesNotMatch(workflow, /pull_request|push:|schedule/)
   assert.match(before, /if: inputs.stand != '' \|\| inputs.migrationen != ''/)
   assert.match(apply, /secrets\.MITTE_WARTUNG_TOKEN/)
-  assert.doesNotMatch(expiry, /MITTE_WARTUNG_DATENBANK/)
+  assert.doesNotMatch(workflow, /MITTE_WARTUNG_DATENBANK/)
   assert.match(apply, /if \[\[ -z "\$MITTE_FREIGABE" \]\]; then\s+node apps\/staging\/maintenance\.mjs --pruefen\s+else\s+node apps\/staging\/maintenance\.mjs --anwenden/)
 })
 
