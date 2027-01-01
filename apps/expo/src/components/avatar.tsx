@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native'
 import { attachmentUrl } from '@/data/config'
 import { useMembers } from '@/data/workspace'
 import { geist } from '@/theme/morning'
-import { colors } from '@/theme/tokens'
+import { colors, desktopLayout, useDensity } from '@/theme/tokens'
 
 import { Photo } from './photo'
 import { T } from './text'
@@ -16,7 +16,8 @@ const monogramColors = [
   ['#F3E9CB', '#83621A'], ['#E0EAF5', '#426487']
 ]
 
-export function Avatar({ name, size = 36, morning = true }: { name: string; size?: number; morning?: boolean }) {
+export function Avatar({ name, size: customSize, morning = true }: { name: string; size?: number; morning?: boolean }) {
+  const size = useAvatarSize(customSize)
   const members = useMembers()
   const photo = members.find(member => member.name === name && member.status === 'aktiv')?.foto
   const shape = { width: size, height: size, borderRadius: size / 2 }
@@ -40,7 +41,13 @@ export function Avatar({ name, size = 36, morning = true }: { name: string; size
   )
 }
 
-export function AvatarPair({ names, size = 36 }: { names: string[]; size?: number }) {
+function useAvatarSize(size?: number) {
+  const { compact } = useDensity()
+  return size ?? (compact ? desktopLayout.avatar : 36)
+}
+
+export function AvatarPair({ names, size: customSize }: { names: string[]; size?: number }) {
+  const size = useAvatarSize(customSize)
   const small = Math.round(size * 0.68)
   return (
     <View style={{ width: size, height: size }}>

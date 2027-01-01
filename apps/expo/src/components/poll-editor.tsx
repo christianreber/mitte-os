@@ -4,7 +4,7 @@ import { noteActivity } from '@/data/polling'
 import { pollProblem, startPoll } from '@/domain/polls'
 import type { PollDraft } from '@/domain/polls'
 import { geist, morning, useMorning } from '@/theme/morning'
-import { colors, radius, spacing } from '@/theme/tokens'
+import { colors, desktop, radius, spacing } from '@/theme/tokens'
 
 import { Button, IconButton } from './button'
 import { Choice } from './choice'
@@ -21,7 +21,7 @@ type Props = {
 }
 
 export function PollEditor({ value, onChange, opening, central, removable = true }: Props) {
-  const { type, target } = useMorning()
+  const { type, target, compact } = useMorning()
   if (!value) return (
     <View style={styles.start}>
       <Button label="Umfrage hinzufügen" icon="poll" variant="secondary" onPress={() => onChange(startPoll(opening, central))} />
@@ -39,7 +39,7 @@ export function PollEditor({ value, onChange, opening, central, removable = true
           <View key={index} style={styles.line}>
             <TextInput testID={label} aria-label={label} placeholder={label} placeholderTextColor={morning.muted}
               value={option} maxLength={100} onChange={noteActivity} selectionColor={morning.accent}
-              style={[styles.field, { minHeight: Math.max(36, target), fontSize: type.body }]}
+              style={[styles.field, compact ? desktop.field : { minHeight: target }, { fontSize: type.body }]}
               onChangeText={text => update({ options: value.options.with(index, text) })} />
             {value.options.length > 2 && <IconButton label={label + ' entfernen'} icon="close" size={15}
               onPress={() => update({ options: value.options.filter((_, n) => n !== index) })} />}

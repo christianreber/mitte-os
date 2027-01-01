@@ -10,7 +10,7 @@ import { plainText } from '@/domain/markdown'
 import { projectById } from '@/domain/project-index'
 import type { Discussion } from '@/domain/types'
 import { geist, morning, useMorning } from '@/theme/morning'
-import { radius, spacing } from '@/theme/tokens'
+import { desktopLayout, radius, spacing } from '@/theme/tokens'
 
 import { Avatar } from './avatar'
 import { MorningIcon } from './morning-icon'
@@ -27,7 +27,8 @@ function PollTag() {
 }
 
 export const DiscussionRow = memo(function DiscussionRow({ discussion, topicPath }: { discussion: Discussion; topicPath?: string }) {
-  const { phone, type } = useMorning()
+  const { phone, compact, type } = useMorning()
+  const stacked = phone && !compact
   const [hover, setHover] = useState(false)
   const name = useSelection(state => state.profile.name)
   const suppressed = useSelection(state => restricted(discussion.id, state.profile))
@@ -45,24 +46,24 @@ export const DiscussionRow = memo(function DiscussionRow({ discussion, topicPath
   const href = topicPath ? `/question/${discussion.id}/${topicPath}` as const : `/question/${discussion.id}` as const
   const avatar = (
     <View>
-      <Avatar morning name={person} size={phone ? 28 : 34} />
+      <Avatar morning name={person} size={compact ? desktopLayout.avatar : phone ? 28 : 34} />
       {unread > 0 && <View style={styles.dot} />}
     </View>
   )
   const heading = (
-    <T numberOfLines={phone ? 3 : 2} style={[styles.title, unread > 0 && geist(615), { fontSize: type.body, lineHeight: type.body + 6 }]}>
+    <T numberOfLines={compact ? undefined : stacked ? 3 : 2} style={[styles.title, unread > 0 && geist(compact ? desktopLayout.sectionWeight : 615), { fontSize: type.body, lineHeight: type.body + 6 }]}>
       {discussion.titel}
     </T>
   )
   if (discussion.vorstellung) return (
     <Link href={href} asChild>
-      <Pressable accessibilityRole="link" style={styles.introduction}>
+      <Pressable accessibilityRole="link" style={StyleSheet.flatten([styles.introduction, compact && styles.compactIntro])}>
         <View style={styles.meta}>
           {avatar}
           <T variant="label" style={styles.flex}>{discussion.person}</T>
           <T variant="small" muted>{when}</T>
         </View>
-        <View style={phone ? styles.preview : styles.summary}>
+        <View style={compact ? styles.compactSummary : phone ? styles.preview : styles.summary}>
           {heading}
           {!suppressed && <T muted numberOfLines={3}>{plainText(discussion.grund)}</T>}
           <View style={styles.meta}>
@@ -74,12 +75,12 @@ export const DiscussionRow = memo(function DiscussionRow({ discussion, topicPath
     </Link>
   )
   return (
-    <View style={[styles.row, phone && styles.phone, hover && styles.hover]}>
+    <View style={[styles.row, stacked && styles.phone, compact && styles.compact, hover && styles.hover]}>
       <Link href={href} asChild>
         <Pressable accessibilityRole="link" accessibilityLabel={[discussion.titel, meta, when, count, unread ? unread + ' neu' : ''].filter(Boolean).join(', ')}
           onHoverIn={() => setHover(true)} onHoverOut={() => setHover(false)}
-          style={phone ? styles.phoneLink : styles.link}>
-          {phone ? <>
+          style={stacked ? styles.phoneLink : compact ? styles.compactLink : styles.link}>
+          {stacked ? <>
             <View style={styles.meta}>
               {avatar}
               <T variant="small" muted numberOfLines={1} style={styles.flex}>{meta}</T>
@@ -88,7 +89,7 @@ export const DiscussionRow = memo(function DiscussionRow({ discussion, topicPath
             {heading}
           </> : <>
             {avatar}
-            <View style={styles.body}>
+            <View style={[styles.body, compact && styles.compactBody]}>
               <View style={styles.meta}>
                 {heading}
                 {!!discussion.umfrage && <PollTag />}
@@ -98,32 +99,39 @@ export const DiscussionRow = memo(function DiscussionRow({ discussion, topicPath
           </>}
         </Pressable>
       </Link>
-      <View style={[styles.actions, phone && styles.phoneActions]}>
+      <View style={[styles.actions, stacked && styles.phoneActions, compact && styles.compactActions]}>
         <Votes discussion={discussion.id} number={0} item={discussion} closed={closed || !!suppressed} />
         <View style={styles.comments} accessible accessibilityLabel={count}>
           <MorningIcon name="discussions" color={morning.muted} size={15} />
-          <T variant="small" muted>{phone ? count : replies.length}</T>
+          <T variant="small" muted>{stacked ? count : replies.length}</T>
         </View>
-        {phone && !!discussion.umfrage && <PollTag />}
+        {stacked && !!discussion.umfrage && <PollTag />}
       </View>
     </View>
   )
 })
+const link = { flexDirection: 'row', alignItems: 'center', minWidth: 0, gap: spacing.md } as const
 const styles = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, borderBottomWidth: 1, borderBottomColor: morning.line },
+  compact: { flexWrap: 'wrap', minHeight: desktopLayout.discussionHeight, rowGap: spacing.xs, paddingVertical: 6 },
   phone: { flexDirection: 'column', alignItems: 'stretch', paddingVertical: spacing.lg, gap: spacing.sm },
   introduction: { paddingVertical: spacing.lg, borderBottomWidth: 1, borderBottomColor: morning.line, gap: spacing.sm },
+  compactIntro: { paddingVertical: spacing.sm },
+  compactSummary: { paddingLeft: desktopLayout.avatar + spacing.sm, gap: spacing.xs },
   preview: { gap: 6 },
   summary: { paddingLeft: 42, gap: spacing.xs },
   hover: { backgroundColor: morning.sidebar },
-  link: { flexDirection: 'row', alignItems: 'center', flex: 1, minWidth: 0, gap: spacing.md, paddingVertical: 14 },
+  link: { ...link, flex: 1, paddingVertical: 14 },
+  compactLink: { ...link, flexGrow: 1, flexShrink: 1, flexBasis: 280 },
+  compactBody: { gap: 1 },
   phoneLink: { gap: spacing.sm },
   body: { flex: 1, minWidth: 0, gap: spacing.xs },
   meta: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   title: { ...geist('list'), color: morning.text, flexShrink: 1, minWidth: 0 },
   dot: { position: 'absolute', top: -1, right: -1, width: 9, height: 9, borderRadius: 5, borderColor: morning.background, borderWidth: 1, backgroundColor: morning.accent },
   actions: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg },
+  compactActions: { marginLeft: 'auto', gap: spacing.sm },
   phoneActions: { flexWrap: 'wrap', gap: spacing.md },
   comments: { flexDirection: 'row', alignItems: 'center', gap: 6, minWidth: 36 },
   tag: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: spacing.sm, paddingVertical: 3, borderRadius: radius.full, backgroundColor: morning.selected },

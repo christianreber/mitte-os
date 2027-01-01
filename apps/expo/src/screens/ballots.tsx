@@ -26,18 +26,18 @@ const pages = [
 ] as const
 
 function BallotRow({ item, project, ended, now }: { item: Discussion; project: string; ended: boolean; now: number }) {
-  const { phone } = useMorning()
+  const { phone, compact } = useMorning()
   const deadline = endsAt(item)
   const today = !ended && dayKey(deadline) === dayKey(now)
   const end = today ? 'Bis heute, ' + clock(deadline) : (ended ? 'Beendet am ' : 'Bis ') + dateTime(deadline)
   const names = item.umfrage?.ohneNamen ? 'Namen ausgeblendet' : 'Namen sichtbar'
-  const icon = <MorningIcon name="poll" size={phone ? 14 : 18} color={today ? morning.accent : morning.muted} />
+  const icon = <MorningIcon name="poll" size={compact ? 16 : phone ? 14 : 18} color={today ? morning.accent : morning.muted} />
   const time = <T variant="small" color={today ? morning.accent : morning.muted} style={styles.time}>{end} Uhr</T>
   const next = <MorningIcon name="next" size={14} color={morning.muted} />
-  if (!phone) return (
+  if (compact || !phone) return (
     <Row title={item.titel} subtitle={project + ' · ' + names} href={`/question/${item.id}`}
-      leading={<View style={[styles.icon, today && styles.today]}>{icon}</View>}
-      trailing={<View style={styles.line}>{time}{next}</View>} />
+      leading={compact ? icon : <View style={[styles.icon, today && styles.today]}>{icon}</View>}
+      trailing={<View style={[styles.line, compact && styles.deadline]}>{time}{next}</View>} />
   )
   return (
     <Link href={`/question/${item.id}`} asChild>
@@ -93,5 +93,6 @@ const styles = StyleSheet.create({
   mobile: { paddingVertical: spacing.lg, gap: spacing.sm, borderBottomWidth: 1, borderBottomColor: morning.line },
   icon: { backgroundColor: morning.sidebar, width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   today: { backgroundColor: morning.selected },
+  deadline: { maxWidth: '42%' },
   time: { flexShrink: 1, textAlign: 'right', fontVariant: ['tabular-nums'] }
 })

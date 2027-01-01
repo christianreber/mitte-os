@@ -1,5 +1,5 @@
 import { Link, type Href } from 'expo-router'
-import { useMemo, useState } from 'react'
+import { useId, useMemo, useState } from 'react'
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 
 import { useOnline } from '@/data/presence'
@@ -8,7 +8,7 @@ import { useMembers, useSelection } from '@/data/workspace'
 import { directSlug } from '@/domain/conversations'
 import { inbox } from '@/domain/discovery'
 import { georgia, geist, morning, useMorning } from '@/theme/morning'
-import { isWeb } from '@/theme/tokens'
+import { desktopLayout, isWeb } from '@/theme/tokens'
 
 import { Avatar } from './avatar'
 import { MorningIcon } from './morning-icon'
@@ -29,9 +29,10 @@ function useOnlineMembers() {
 export function HomeActions() {
   const { phone, compact, target } = useMorning()
   const { active, open, hover } = usePanels()
+  const description = useId()
   const alerts = useSelection(({ profile, data }) => inbox(profile, data).length) ?? 0
   const people = useOnlineMembers()
-  const size = compact ? 22 : 26
+  const size = compact ? desktopLayout.avatar : 26
   const button = [styles.button, { minWidth: target, minHeight: target }]
   const label = people.length + ' online'
   return (
@@ -41,7 +42,7 @@ export function HomeActions() {
           aria-expanded={active === 'online' || hover.visible} onPointerMove={hover.move} onPointerLeave={hover.leave}
           onPress={() => open('online')} style={[styles.trigger, { minHeight: target, minWidth: target }]}>
           <View style={styles.dot} />
-          {phone ? <Text style={styles.count}>{label}</Text> : (
+          {phone && !compact ? <Text style={styles.count}>{label}</Text> : (
             <View style={styles.stack}>
               {people.slice(0, 4).map(person => (
                 <View key={person.konto} style={styles.frame}><Avatar morning name={person.name} size={size} /></View>
@@ -54,9 +55,10 @@ export function HomeActions() {
         </Pressable>
       )}
       <Pressable accessibilityRole="button" accessibilityLabel="Posteingang"
-        accessibilityHint={alerts + ' ungelesen'} aria-expanded={active === 'inbox'} style={button} onPress={() => open('inbox')}>
+        aria-describedby={description} accessibilityHint={alerts + ' ungelesen'} aria-expanded={active === 'inbox'} style={button} onPress={() => open('inbox')}>
+        {isWeb && <Text nativeID={description} style={styles.hidden}>{alerts} ungelesen</Text>}
         <View style={[styles.bell, compact && styles.smallBell]}>
-          <MorningIcon name="bell" size={compact ? 16 : 18} />
+          <MorningIcon name="bell" size={compact ? desktopLayout.navIcon : 18} />
           {alerts > 0 && <Text maxFontSizeMultiplier={1} style={styles.counter}>{alerts > 99 ? '99+' : alerts}</Text>}
         </View>
       </Pressable>
@@ -83,7 +85,7 @@ export function OnlineList({ close, dismiss }: { close: () => void; dismiss: () 
   return (
     <View style={[styles.content, { paddingVertical: compact ? 6 : 12 }]}>
       <View style={styles.line}>
-        <Text accessibilityRole="header" style={[styles.title, { fontSize: phone ? 24 : 20 }]}>Gerade online</Text>
+        <Text accessibilityRole="header" style={[styles.title, { fontSize: phone && !compact ? 24 : 20 }]}>Gerade online</Text>
         <View style={styles.dot} /><Text style={[styles.count, styles.grow]}>{people.length}</Text>
         <PanelClose onPress={dismiss} />
       </View>
@@ -95,7 +97,7 @@ export function OnlineList({ close, dismiss }: { close: () => void; dismiss: () 
             <Link href={('/members/' + konto) as Href} asChild>
               <Pressable style={StyleSheet.flatten([styles.line, styles.grow, { minHeight: compact ? 42 : phone ? 64 : 54 }])}
                 accessibilityRole="link" accessibilityLabel={name + (konto === account ? ' (du)' : '')} onPress={close}>
-                <Avatar morning name={name} size={compact ? 28 : phone ? 36 : 32} />
+                <Avatar morning name={name} size={compact ? desktopLayout.avatar : phone ? 36 : 32} />
                 <Text style={[styles.name, { fontSize: type.body }]}>{name}{konto === account && <Text style={styles.count}> (du)</Text>}</Text>
               </Pressable>
             </Link>
@@ -118,6 +120,7 @@ export function OnlineList({ close, dismiss }: { close: () => void; dismiss: () 
 }
 
 const styles = StyleSheet.create({
+  hidden: { display: 'none' },
   actions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   trigger: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: morning.green },
@@ -127,8 +130,7 @@ const styles = StyleSheet.create({
   rest: { ...geist(525), backgroundColor: morning.badge, color: morning.muted, fontSize: 11,
     textAlign: 'center', borderRadius: 30, overflow: 'hidden', paddingHorizontal: 3 },
   button: { alignItems: 'center', justifyContent: 'center' },
-  bell: { width: 34, height: 34, borderRadius: 18, backgroundColor: morning.card, borderColor: morning.line,
-    borderWidth: 0.8, alignItems: 'center', justifyContent: 'center', boxShadow: '0px 1px 5px #341e0810' },
+  bell: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center' },
   smallBell: { width: 29, height: 29 },
   counter: { ...geist(615), fontSize: 10, lineHeight: 14, minWidth: 14, textAlign: 'center', color: morning.white,
     position: 'absolute', top: -4, right: -3, backgroundColor: morning.accent, borderRadius: 10, overflow: 'hidden' },

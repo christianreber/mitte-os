@@ -35,7 +35,7 @@ function EventRow({ entry, now, reload }: { entry: Meeting; now: number; reload:
   const location = entry.ort.art === 'livekit' ? 'MITTE Video' : entry.ort.art === 'link' ? 'Videolink' : entry.ort.wert
   const meta = { fontSize: type.meta, lineHeight: type.meta + 5 }
   return (
-    <View style={[styles.event, today && styles.today]}>
+    <View style={[styles.event, today && !compact && styles.today]}>
       <Link href={`/events/${entry.id}`} asChild>
         <Pressable accessibilityRole="link" style={StyleSheet.flatten([styles.link, { minHeight: compact ? 62 : 74 }])}>
           {date ? <View style={styles.date}>
@@ -44,16 +44,16 @@ function EventRow({ entry, now, reload }: { entry: Meeting; now: number; reload:
           </View> : <View style={styles.poll}><MorningIcon name="calendar" size={18} color={morning.accent} /></View>}
           <View style={styles.description}>
             <View style={styles.line}>
-              <Text numberOfLines={2} style={[styles.title, { fontSize: type.body }]}>{entry.titel}</Text>
+              <Text numberOfLines={compact ? undefined : 2} style={[styles.title, compact && geist('list'), { fontSize: type.body }]}>{entry.titel}</Text>
               {phone ? <MorningIcon name="lock" size={12} color={morning.muted} /> : <PrivateBadge />}
             </View>
-            <Text style={[styles.meta, meta]} numberOfLines={2}>
+            <Text style={[styles.meta, meta]} numberOfLines={compact ? undefined : 2}>
               {when}{start ? ' · ' + location : ''}{status !== 'Geantwortet' ? ' · ' + status : ''}
             </Text>
           </View>
           {!ready && <>
             {status === 'Geantwortet' ? <Text style={[styles.answered, meta]}>{status}</Text>
-              : !phone && <GuestStack accounts={entry.kreis} />}
+              : (compact || !phone) && <GuestStack accounts={entry.kreis} />}
             <MorningIcon name="next" size={14} color={morning.muted} />
           </>}
         </Pressable>

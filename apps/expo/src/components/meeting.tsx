@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { useMembers, useSelection } from '@/data/workspace'
 import { joinTarget, type Meeting } from '@/domain/events'
 import { geist, morning, useMorning } from '@/theme/morning'
+import { desktopLayout } from '@/theme/tokens'
 
 import { Avatar } from './avatar'
 import { MorningIcon } from './morning-icon'
@@ -22,7 +23,7 @@ export function PrivateBadge() {
 export function GuestStack({ accounts }: { accounts: number[] }) {
   const members = useMembers()
   const { compact } = useMorning()
-  const size = compact ? 26 : 30
+  const size = compact ? desktopLayout.avatar : 30
   return (
     <View style={styles.stack}>
       {accounts.slice(0, 4).map(id => (
@@ -37,7 +38,8 @@ export function GuestStack({ accounts }: { accounts: number[] }) {
 /** Recheck the window on press. The conference always opens in its authenticated browser session. */
 export function JoinButton({ meeting, now, reload }: { meeting: Meeting; now: number; reload: () => void }) {
   const conference = useSelection(state => state.profile.konferenz)
-  const { type, phone, target } = useMorning()
+  const { type, phone, target, compact } = useMorning()
+  const smallTouch = phone && !compact
   if (!joinTarget(meeting, conference, now)) return null
   function enter() {
     const link = joinTarget(meeting, conference, Date.now())
@@ -48,8 +50,8 @@ export function JoinButton({ meeting, now, reload }: { meeting: Meeting; now: nu
   return (
     <Pressable role="button" accessibilityLabel="Videoanruf beitreten" onPress={enter}
       style={({ pressed }) => [styles.hit, { minHeight: target }, pressed && styles.pressed]}>
-      <View style={[styles.pill, { minHeight: phone ? 36 : 32 }]}>
-        {!phone && <MorningIcon name="video" size={15} color={morning.white} />}
+      <View style={[styles.pill, { minHeight: smallTouch ? 36 : desktopLayout.target }]}>
+        {!smallTouch && <MorningIcon name="video" size={15} color={morning.white} />}
         <Text style={[styles.join, { fontSize: type.action }]}>Beitreten</Text>
       </View>
     </Pressable>

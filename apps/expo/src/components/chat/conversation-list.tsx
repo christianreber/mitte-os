@@ -11,12 +11,10 @@ import { useConversations } from '@/data/use-conversations'
 import { useSelection } from '@/data/workspace'
 import { listConversations, resolveConversation } from '@/domain/conversations'
 import { geist, morning, useMorning } from '@/theme/morning'
-import { isWeb, sidebarWidthThreshold } from '@/theme/tokens'
+import { desktopLayout, isWeb } from '@/theme/tokens'
 
-export const splitMessagesAt = sidebarWidthThreshold
-
-/** A sibling of the web slot keeps the same list and scroll position across rooms. */
-export function ConversationList({ split = false }: { split?: boolean }) {
+/** Keep the same list, filter and scroll position across rooms and layout changes. */
+export function ConversationList({ split = false, hidden = false }: { split?: boolean; hidden?: boolean }) {
   const { conversation } = useGlobalSearchParams<{ conversation?: string }>()
   const { duo, type, header, compact, target } = useMorning()
   const me = useSelection(state => state.profile.name)
@@ -32,21 +30,21 @@ export function ConversationList({ split = false }: { split?: boolean }) {
   const hit = { width: target, height: target }
   return (
     <View role="navigation" aria-label="Gespräche" nativeID="conversation-list"
-      style={split ? [styles.fixed, { width: duo ? 274 : 290 }] : styles.full}>
-      {(isWeb || split) && <View style={[styles.head, { minHeight: header + (compact ? 8 : 10) }]}>
+      style={[split ? [styles.fixed, { width: compact ? 256 : duo ? 274 : 290 }] : styles.full, hidden && styles.hidden]}>
+      {(isWeb || split) && <View style={[styles.head, { minHeight: compact ? header : header + 10 }]}>
         {isWeb && <MenuButton />}
-        <Text role="heading" aria-level={1} style={[styles.title, { fontSize: type.section }]}>Nachrichten</Text>
+        <Text role="heading" aria-level={1} style={[styles.title, compact && geist(desktopLayout.sectionWeight), { fontSize: type.section }]}>Nachrichten</Text>
         <Pressable accessibilityRole="button" accessibilityLabel="Neue Nachricht" style={[styles.button, hit]}
           onPress={() => router.push('/messages/new')}>
-          <View style={styles.circle}><MorningIcon name="add" size={17} /></View>
+          <View style={!compact && styles.circle}><MorningIcon name="add" size={compact ? desktopLayout.navIcon : 17} /></View>
         </Pressable>
-        {isWeb && !split && <HomeActions />}
+        {isWeb && !split && !hidden && <HomeActions />}
       </View>}
       <View style={[styles.search, { minHeight: target }]}>
         <MorningIcon name="search" color={morning.muted} size={15} />
         <TextInput value={query} onChangeText={setQuery} placeholder="Suchen" accessibilityLabel="Gespräche suchen"
           autoCorrect={false} returnKeyType="search" selectionColor={morning.accent} placeholderTextColor={morning.muted}
-          style={[styles.input, { fontSize: compact ? type.meta : 16, minHeight: target }]} />
+          style={[styles.input, { fontSize: compact ? type.body : 16, minHeight: target }]} />
         {!!query && <Pressable accessibilityRole="button" accessibilityLabel="Suche löschen"
           style={[styles.button, hit]} onPress={() => setQuery('')}><MorningIcon name="clear" size={15} /></Pressable>}
       </View>
@@ -62,6 +60,7 @@ export function ConversationList({ split = false }: { split?: boolean }) {
 const styles = StyleSheet.create({
   fixed: { backgroundColor: '#F9F7F2', borderRightColor: morning.line, borderRightWidth: 1 },
   full: { flex: 1, backgroundColor: morning.background },
+  hidden: { display: 'none' },
   head: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10 },
   title: { ...geist(615), color: morning.text, flex: 1, marginLeft: 5 },
   button: { alignItems: 'center', justifyContent: 'center' },

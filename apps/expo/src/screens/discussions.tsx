@@ -25,7 +25,7 @@ export function TopicFilter({ label, path, topic }: { label: string; path: strin
 
 export function DiscussionsScreen({ initialFilter: filter = 'open' }: { initialFilter?: Filter }) {
   const { topic = '', member } = useLocalSearchParams<{ topic?: string; member?: string }>()
-  const { phone } = useMorning()
+  const { split } = useMorning()
   const id = useSelection(state => state.profile.id)
   const person = useSelection(state => member ? state.data.konten.find(entry => String(entry.konto) === member) : undefined)
   const visible = useQuestions(filter, topic, person?.name)
@@ -42,9 +42,9 @@ export function DiscussionsScreen({ initialFilter: filter = 'open' }: { initialF
     <ListPage
       title={other ? 'Diskussionen von ' + person.name : 'Diskussionen'} large data={visible} keyOf={entry => entry.id}
       actions={[{ ...action, icon: 'add' }]}
-      top={<View style={[styles.filters, !phone && styles.wide]}>
-        <View style={[styles.tabs, !phone && styles.flex]}>
-          {phone ? <FilterChoice {...control} /> : <Chips {...control} />}
+      top={<View style={[styles.filters, split && styles.wide]}>
+        <View style={[styles.tabs, split && styles.flex]}>
+          {split ? <Chips {...control} /> : <FilterChoice {...control} />}
         </View>
         {!intro && filter !== 'mine' && (
           <View style={styles.topic}><TopicFilter label="Thema" topic={topic} path={questionsPath(filter, id, '')} /></View>

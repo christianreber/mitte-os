@@ -33,7 +33,7 @@ export function ApplicationsScreen() {
       <Chips label="Bewerbungsstatus" options={filters} value={filter} onChange={setFilter} />
       {entries?.map(entry => (
         <Row key={entry.id} title={entry.name} subtitle={'Eingang ' + day(entry.eingang)}
-          leading={<ApplicationAvatar name={entry.name} />} href={`/applications/${entry.id}`}
+          leading={<ApplicationAvatar list name={entry.name} />} href={`/applications/${entry.id}`}
           trailing={<PhaseBadge label={applicationStatus(entry)} active={entry.zustand === 'zugesagt'} />} />
       ))}
       {entries?.length === 0 && <Empty icon="members" text={filter === 'open' ? 'Keine offenen Bewerbungen.' : 'Noch keine Entscheidungen.'} />}

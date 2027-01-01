@@ -30,7 +30,7 @@ export function DiscussionBody({ label, value, disabled, change, draftKey, onPic
 }) {
   const input = useRef<ComponentRef<typeof TextInput>>(null)
   const selection = useRef({ start: 0, end: 0 })
-  const { type, target, phone } = useMorning()
+  const { type, target, phone, compact } = useMorning()
   const format = (kind: typeof formats[number]) => {
     const { start, end } = selection.current
     const selected = value.slice(start, end)
@@ -61,7 +61,7 @@ export function DiscussionBody({ label, value, disabled, change, draftKey, onPic
         onChange={noteActivity} selectionColor={morning.accent} multiline textAlignVertical="top"
         onSelectionChange={({ nativeEvent }) => { selection.current = nativeEvent.selection }}
         value={value} maxLength={maxLength} editable={!disabled} onChangeText={change}
-        style={[styles.body, { minHeight: phone ? 140 : 164, fontSize: type.body }]} />
+        style={[styles.body, { minHeight: phone && !compact ? 140 : 164, fontSize: type.body }]} />
       <View style={styles.tools}>
         <EditorImages draftKey={draftKey} disabled={disabled} onPicking={onPicking} />
         <View style={styles.buttons}>

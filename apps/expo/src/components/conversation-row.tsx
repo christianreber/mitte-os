@@ -5,6 +5,7 @@ import type { Conversation } from '@/domain/conversations'
 import { plainText } from '@/domain/markdown'
 import { clock, dayLabel } from '@/domain/time'
 import { geist, morning, useMorning } from '@/theme/morning'
+import { desktopLayout } from '@/theme/tokens'
 
 import { Avatar } from './avatar'
 
@@ -37,12 +38,12 @@ export function ConversationRow({ room, me, selected }: { room: Conversation; me
   return (
     <Link href={('/messages/' + encodeURIComponent(room.slug)) as Href} asChild>
       <Pressable accessibilityRole="link" aria-current={selected ? 'page' : undefined}
-        style={StyleSheet.flatten([styles.row, { minHeight: compact ? 58 : 68 }, selected && styles.selected])}>
-        <ConversationAvatar members={room.members} size={compact ? 34 : phone ? 42 : 38} />
+        style={StyleSheet.flatten([styles.row, compact && styles.compact, selected && styles.selected])}>
+        <ConversationAvatar members={room.members} size={compact ? desktopLayout.avatar : phone ? 42 : 38} />
         <View style={styles.main}>
           <View style={styles.line}>
-            <Text numberOfLines={1} style={[styles.name, { fontSize: type.body }]}>{room.name}</Text>
-            {last && <Text style={[styles.text, { fontSize: type.meta - 1 }]}>{shortTime(last.zeit)}</Text>}
+            <Text numberOfLines={1} style={[styles.name, compact && !count && geist('list'), { fontSize: type.body }]}>{room.name}</Text>
+            {last && <Text style={[styles.text, { fontSize: compact ? type.meta : type.meta - 1 }]}>{shortTime(last.zeit)}</Text>}
           </View>
           {last && <View style={styles.line}>
             <Text numberOfLines={1} style={[styles.text, meta, styles.grow]}>
@@ -56,7 +57,8 @@ export function ConversationRow({ room, me, selected }: { room: Conversation; me
   )
 }
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 10, paddingVertical: 7, borderRadius: 12 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 10, paddingVertical: 7, minHeight: 68, borderRadius: 12 },
+  compact: { minHeight: desktopLayout.discussionHeight, paddingVertical: 5, borderRadius: 8 },
   selected: { backgroundColor: morning.selected },
   main: { flex: 1, minWidth: 0, gap: 2 },
   grow: { flex: 1, minWidth: 0 },

@@ -8,6 +8,7 @@ import { useMeetings } from '@/data/use-meetings'
 import { useWorkspace } from '@/data/workspace'
 import { searchWorkspace, type SearchResult } from '@/domain/discovery'
 import { geist, georgia, morning, useMorning } from '@/theme/morning'
+import { desktopLayout } from '@/theme/tokens'
 
 import { MorningIcon } from './morning-icon'
 import { PanelClose } from './morning-panel'
@@ -21,7 +22,9 @@ const icons: Record<SearchResult['kind'], IconProps['name']> = {
 type Props = { close: () => void; dismiss?: () => void }
 
 export function WorkspaceSearch({ close, dismiss = close }: Props) {
-  const { phone, desktop, compact, type, target } = useMorning()
+  const { phone, desktop, compact, header, type, target } = useMorning()
+  const touchPhone = phone && !compact
+  const iconSize = compact ? desktopLayout.navIcon : phone ? 19 : 17
   const { fontScale } = useWindowDimensions()
   const { data, profile } = useWorkspace()
   const rooms = useConversations()
@@ -34,7 +37,8 @@ export function WorkspaceSearch({ close, dismiss = close }: Props) {
   const scroll = useRef({ offset: 0, height: 0 })
   const [selection, select] = useState<string>()
   const active = Math.max(0, selection ? results.findIndex(item => item.href === selection) : 0)
-  const rowHeight = Math.max(phone ? 74 : desktop ? 61 : 58, Math.ceil((type.body + type.meta + 10) * fontScale) + 10)
+  const minimum = compact ? desktopLayout.discussionHeight : phone ? 74 : desktop ? 61 : 58
+  const rowHeight = Math.max(minimum, Math.ceil((type.body + type.meta + 10) * fontScale) + 10)
   const meta = [styles.meta, { fontSize: type.meta }]
 
   function change(text: string) {
@@ -66,17 +70,17 @@ export function WorkspaceSearch({ close, dismiss = close }: Props) {
   }
 
   return (
-    <View style={[styles.panel, phone && styles.phone]}>
-      {phone && <View style={styles.heading}>
+    <View style={[styles.panel, touchPhone && styles.phone]}>
+      {touchPhone && <View style={styles.heading}>
         <Text accessibilityRole="header" style={[styles.title, { fontSize: type.title, lineHeight: type.titleLine }]}>Suche</Text>
         <PanelClose onPress={dismiss} />
       </View>}
-      <View nativeID="workspace-search-field" style={[styles.field, phone ? styles.phoneField : styles.border]}>
-        <MorningIcon name="search" color={morning.muted} size={phone ? 19 : 17} />
+      <View nativeID="workspace-search-field" style={[styles.field, touchPhone ? styles.phoneField : styles.border, compact && { minHeight: header }]}>
+        <MorningIcon name="search" color={morning.muted} size={iconSize} />
         <TextInput
           ref={input} autoFocus autoCorrect={false} autoCapitalize="none" returnKeyType="search" blurOnSubmit={false}
           aria-label="Arbeitsbereich durchsuchen" placeholder="Name, Thema oder MIT-Nummer" placeholderTextColor={morning.muted}
-          selectionColor={morning.accent} style={[styles.input, { minHeight: target, fontSize: compact ? type.body + 1 : 16 }]}
+          selectionColor={morning.accent} style={[styles.input, { minHeight: target, fontSize: compact ? type.body : 16 }]}
           value={query} onChange={noteActivity} onChangeText={change} onKeyPress={onKeyPress}
           onSubmitEditing={event => submit(event.nativeEvent.text)}
         />
@@ -84,13 +88,13 @@ export function WorkspaceSearch({ close, dismiss = close }: Props) {
           accessibilityRole="button" accessibilityLabel="Suchtext löschen"
           onPress={() => { change(''); input.current?.focus() }} style={[styles.control, { width: target, minHeight: target }]}
         ><MorningIcon name="clear" size={17} color={morning.muted} /></Pressable>}
-        {desktop && <Pressable
+        {(compact || desktop) && <Pressable
           accessibilityRole="button" accessibilityLabel="Schließen" onPress={dismiss}
           style={[styles.control, { minWidth: target, minHeight: target }]}
         ><Text style={styles.esc}>esc</Text></Pressable>}
-        {!phone && !desktop && <PanelClose onPress={dismiss} />}
+        {!compact && !phone && !desktop && <PanelClose onPress={dismiss} />}
       </View>
-      <Text accessibilityLiveRegion="polite" style={[meta, styles.count, phone && styles.phoneCount]}>
+      <Text accessibilityLiveRegion="polite" style={[meta, styles.count, touchPhone && styles.phoneCount]}>
         {term ? results.length ? results.length + ' Treffer' : 'Keine Treffer.' : 'Finde Aufgaben, Projekte, Personen, Beiträge und Nachrichten.'}
       </Text>
       <FlatList
@@ -110,12 +114,12 @@ export function WorkspaceSearch({ close, dismiss = close }: Props) {
                 onPointerMove={event => { if (!selected && event.nativeEvent.pointerType === 'mouse') select(item.href) }}
                 style={StyleSheet.flatten([styles.row, { height: rowHeight }, selected && styles.selected])}
               >
-                <MorningIcon name={icons[item.kind]} color={color} size={phone ? 19 : 17} />
+                <MorningIcon name={icons[item.kind]} color={color} size={iconSize} />
                 <View style={styles.texts}>
                   <Text numberOfLines={1} style={[styles.result, { fontSize: type.body }]}>{item.title}</Text>
                   <Text numberOfLines={1} style={meta}>{item.subtitle}</Text>
                 </View>
-                <MorningIcon name={selected && !phone ? 'return' : 'next'} color={phone ? morning.muted : color} size={14} />
+                <MorningIcon name={selected && !touchPhone ? 'return' : 'next'} color={touchPhone ? morning.muted : color} size={14} />
               </Pressable>
             </Link>
           )

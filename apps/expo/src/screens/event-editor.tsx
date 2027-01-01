@@ -22,7 +22,7 @@ import { eventTime, guestOptions, localTime, nextDay, parseTime, planEvent } fro
 import type { EventDraft, EventSource, Meeting, Place } from '@/domain/events'
 import type { Profile } from '@/domain/types'
 import { geist, morning, useMorning } from '@/theme/morning'
-import { colors, spacing } from '@/theme/tokens'
+import { colors, desktopLayout, spacing } from '@/theme/tokens'
 
 type Props = {
   meeting?: Meeting; source?: EventSource; fixed: boolean; close: () => void; saved: (meeting: Meeting) => void; refresh?: () => void
@@ -39,7 +39,7 @@ const locations = [{ value: 'livekit', label: 'MITTE Video' }, { value: 'link', 
 
 export function EventEditor({ meeting, source = meeting?.quelle, fixed, close, saved, refresh }: Props) {
   const { profile, data } = useWorkspace()
-  const { target, type } = useMorning()
+  const { target, type, compact } = useMorning()
   const { submit, busy } = useMeetingWrite()
   const { members, suggested, title, available } = guestOptions(data, profile, source)
   const now = useNow()
@@ -131,7 +131,7 @@ export function EventEditor({ meeting, source = meeting?.quelle, fixed, close, s
               return (
                 <Pressable key={mode.value} role="tab" aria-selected={active} disabled={busy}
                   onPress={() => update({ fixed: mode.value === 'fixed' })}
-                  style={[styles.mode, { minHeight: target }, active && styles.active]}>
+                  style={[styles.mode, { minHeight: target }, active && styles.active, active && !compact && styles.shadow]}>
                   <Text style={[styles.option, { fontSize: type.action }, active && styles.chosen]}>{mode.label}</Text>
                 </Pressable>
               )
@@ -199,7 +199,7 @@ export function EventEditor({ meeting, source = meeting?.quelle, fixed, close, s
           return (
             <Pressable key={id} accessibilityRole="button" disabled={busy} accessibilityLabel={name + ' entfernen'}
               onPress={() => select(draft.guests.filter(guest => guest !== id))} style={[styles.chip, { minHeight: target }]}>
-              <Avatar morning name={name} size={24} />
+              <Avatar morning name={name} size={compact ? desktopLayout.avatar : 24} />
               <Text numberOfLines={1} style={[styles.guest, { fontSize: type.meta }]}>{name}</Text>
               <MorningIcon name="close" size={13} color={morning.muted} />
             </Pressable>
@@ -209,7 +209,7 @@ export function EventEditor({ meeting, source = meeting?.quelle, fixed, close, s
       </View>}
       <Field label="Mitglied suchen" placeholder="Mitglied suchen" autoCorrect={false} value={query} onChangeText={setQuery} />
       {search && <View>{matches.map(member => <Row key={member.konto} title={member.name} subtitle={member.ort}
-        leading={<Avatar morning name={member.name} size={30} />} onPress={() => select([...draft.guests, member.konto])} />)}
+        leading={<Avatar morning name={member.name} size={compact ? desktopLayout.avatar : 30} />} onPress={() => select([...draft.guests, member.konto])} />)}
         {!matches.length && <T muted>Keine weiteren Treffer.</T>}</View>}
       {stale && (
         <Anchor active>
@@ -233,7 +233,8 @@ const styles = StyleSheet.create({
   spread: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'space-between', alignItems: 'center' },
   modes: { flexDirection: 'row', padding: 3, borderRadius: 25, backgroundColor: morning.sidebar },
   mode: { flex: 1, borderRadius: 22, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
-  active: { backgroundColor: morning.card, boxShadow: '0px 1px 5px #34241418' },
+  active: { backgroundColor: morning.card },
+  shadow: { boxShadow: '0px 1px 5px #34241418' },
   option: { ...geist(), color: morning.muted },
   chosen: { ...geist(615), color: morning.text },
   fields: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },

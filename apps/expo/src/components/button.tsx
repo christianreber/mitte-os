@@ -16,7 +16,7 @@ type Props = Omit<PressableProps, 'children' | 'style'> & {
 
 export function Button({ label, variant = 'primary', icon, busy, disabled, ...props }: Props) {
   const { compact, touchTarget } = useDensity()
-  const color = variant === 'primary' ? colors.onAccent : variant === 'plain' ? colors.accent : colors.text
+  const color = variant === 'primary' ? colors.onAccent : variant === 'plain' ? (compact ? colors.textMuted : colors.accent) : colors.text
   const inactive = disabled || busy
   return (
     <Pressable

@@ -33,22 +33,49 @@ export async function runHome({kim,step,shot}) {
       const loaded=[...document.fonts].some(face=>face.family==='Geist' && face.status==='loaded')
       return [loaded,style.fontFamily.split(',')[0],style.fontWeight,style.fontSynthesisWeight]
     })
-    assert.deepEqual(sectionFont,[true,'Geist','615','none'])
-    for (const [label,width,height,sidebar,inset,size,taskCount] of [
-      ['desktop',1440,900,255,186.5,32,3],
-      ['laptop',1424,716,255,178.5,32,3],
-      ['duo',900,632,250,36,28,2],
-      ['phone',402,874,0,20,30,2]
+    assert.deepEqual(sectionFont,[true,'Geist','525','none'])
+    const topic=kim.getByRole('main').getByText('Was brauchen wir für unser nächstes Treffen?',{exact:true})
+    const row=topic.locator('xpath=ancestor::a[1]')
+    const typeOf=locator=>locator.evaluate(node=>{
+      const style=getComputedStyle(node)
+      return [style.fontSize,style.fontWeight,style.fontSynthesisWeight]
+    })
+    for (const [width,height] of [
+      [1920,1080],[1440,900],[1424,716],[1280,800],[1200,800],[1199,800],[1100,800],[1024,768],
+      [960,720],[959,720],[820,720],[819,720],[768,720],[640,720],[639,720],[480,720],[390,844]
     ]) {
+      const label=width+'x'+height
+      const sidebar=width>=960?224:width>=640?60:0
+      const inset=Math.max(sidebar?20:16,(width-sidebar-780)/2)
       await kim.setViewportSize({width,height})
       await kim.waitForFunction(expected=>{
-        const title=document.querySelector('[role=main] [aria-level="1"]')
-        return title && Math.abs(parseFloat(getComputedStyle(title).fontSize)-expected)<0.6
-      },size)
+        const nav=document.querySelector('[aria-label="Hauptnavigation"][role=navigation]')
+        return (nav?.getBoundingClientRect().width??0)===expected
+      },sidebar)
+      assert.equal((await typeOf(title))[0],'28px',label)
+      assert.deepEqual(await typeOf(tasks),['16px','525','none'],label)
+      assert.deepEqual(await typeOf(topic),['14px','460','none'],label)
+      assert.equal(await row.evaluate(node=>getComputedStyle(node).minHeight),'52px',label)
+      assert.equal(await row.evaluate(node=>node.firstElementChild.getBoundingClientRect().width),26,label)
       if (sidebar) {
         await checkToolbar()
         assert.equal((await navigation.boundingBox()).width,sidebar)
         assert.equal(await link('Start').getAttribute('aria-current'),'page')
+        assert.equal((await link('Start').locator('svg').boundingBox()).width,16,label)
+        assert.equal((await link('Start').boundingBox()).height,32,label)
+        for (const name of ['Alle Projekte','Alle Teams','Nachrichten','Einstellungen']) assert.ok(await link(name).isVisible(),name)
+        if (width===768) {
+          const start=link('Start')
+          // A pseudo-element can be present but hidden behind the content pane.
+          const box=await start.boundingBox()
+          const hint=()=>kim.screenshot({clip:{x:sidebar+10,y:Math.floor(box.y+8),width:28,height:16}})
+          await kim.mouse.move(160,20)
+          const background=await hint()
+          await start.hover()
+          assert.match(await start.evaluate(node=>getComputedStyle(node,'::after').content),/Start/)
+          assert.ok(!background.equals(await hint()),'The hint is painted over the main pane')
+          await kim.mouse.move(160,20)
+        }
       } else {
         await button('Menü öffnen').waitFor()
         assert.equal(await navigation.isVisible(),false)
@@ -61,43 +88,38 @@ export async function runHome({kim,step,shot}) {
       for (const [name,path] of [['Meine Aufgaben','tasks/mine'],['Diskussionen','questions'],['Offene Abstimmung','polls']]) {
         const sectionLink=main.getByRole('link',{name,exact:true})
         assert.equal(await sectionLink.evaluate(node=>new URL(node.href).pathname),'/os/'+path)
-        assert.ok((await sectionLink.boundingBox()).height>=(sidebar?32:44))
+        assert.ok((await sectionLink.boundingBox()).height>=32)
       }
       const taskRows=main.locator('a[href*="/task/"]')
-      assert.equal(await taskRows.count(),taskCount)
-      assert.equal(await main.getByText(/^MIT-\d+$/).count(),sidebar?taskCount:0)
+      assert.equal(await taskRows.count(),3)
+      assert.equal(await main.getByText(/^MIT-\d+$/).count(),3)
       await button('Posteingang').waitFor()
       assert.ok(Math.abs(heading.x-sidebar-inset)<2,label+' greeting alignment')
       assert.ok(Math.abs(heading.x-section.x)<2,label+' section alignment')
       assert.ok(heading.y<meeting.y && meeting.y<section.y,label+' event comes before tasks')
       assert.ok(await fits(),label+' horizontal overflow')
-      if (label==='laptop') {
+      assert.equal(await taskRows.first().evaluate(node=>getComputedStyle(node).minHeight),'40px',label)
+      assert.equal((await button('Posteingang').boundingBox()).height,32,label)
+      if (width===1424) {
         const start=await link('Start').boundingBox()
         const next=await link('Termine').boundingBox()
         assert.ok(start.y<100 && start.height>=32 && next.y-start.y<=35,'Compact navigation below the brand and search')
         const task=await taskRows.first().boundingBox()
         assert.ok(task.height>=40 && task.height<=44,'Compact single-line task')
-        const topic=main.getByText('Was brauchen wir für unser nächstes Treffen?',{exact:true})
-        const type=await topic.evaluate(node=>{
-          const style=getComputedStyle(node)
-          return [style.fontSize,style.fontWeight,style.fontSynthesisWeight]
-        })
-        assert.deepEqual(type,['14px','460','none'])
         const vote=await main.getByText('Abstimmen',{exact:true}).boundingBox()
         assert.ok(vote.y+vote.height<=height,'The poll follows the discussions within the first viewport')
       }
-      if (!sidebar) assert.ok((await taskRows.first().boundingBox()).height>=44,'Phone task touch target')
-      await shot(kim,'home-'+label)
+      if ([1440,1024,820,640,390].includes(width)) await shot(kim,'home-'+label)
     }
   })
 
-  await step('The phone menu expands both groups and closes on Escape or a fold',async()=>{
+  await step('The desktop drawer expands both groups and switches back to a rail or a full sidebar',async()=>{
     await button('Menü öffnen').click()
     await button('Menü schließen').waitFor()
-    assert.equal((await navigation.boundingBox()).width,402)
+    assert.equal((await navigation.boundingBox()).width,224)
     await checkToolbar()
     for (const name of ['Start','Termine','Abstimmungen','Diskussionen','Aufgaben','Dokumentation','Mitglieder','Nachrichten','Suche']) {
-      assert.ok((await link(name).boundingBox()).height>=44,name+' phone touch target')
+      assert.ok((await link(name).boundingBox()).height>=32,name+' desktop target')
     }
     for (const [group,entry] of [['Projekte','MITTE OS'],['Teams','Technik']]) {
       const toggle=navigation.getByRole('button',{name:group,exact:true})
@@ -114,7 +136,15 @@ export async function runHome({kim,step,shot}) {
     await button('Menü öffnen').click()
     await button('Menü schließen').waitFor()
     await kim.setViewportSize({width:900,height:632})
-    await button('Seitenleiste ausblenden').waitFor()
+    await button('Seitenleiste ausklappen').waitFor()
+    await button('Seitenleiste ausklappen').click()
+    await button('Seitenleiste einklappen').click()
+    await kim.setViewportSize(original)
+    await button('Seitenleiste einklappen').click()
+    await button('Seitenleiste ausklappen').waitFor()
+    assert.equal((await navigation.boundingBox()).width,60)
+    await button('Seitenleiste ausklappen').click()
+    assert.equal((await navigation.boundingBox()).width,224)
     await kim.setViewportSize({width:402,height:874})
     await button('Menü öffnen').waitFor()
     assert.equal(await navigation.isVisible(),false)

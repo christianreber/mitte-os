@@ -19,7 +19,7 @@ import { useWorkspace } from '@/data/workspace'
 import { admission, answerCommand, answerNames, attendanceNames, eventStatus, eventTime, expired, joinTarget, placeName } from '@/domain/events'
 import type { Answer, EventSource, Meeting } from '@/domain/events'
 import { geist, morning, useMorning } from '@/theme/morning'
-import { spacing } from '@/theme/tokens'
+import { desktopLayout, spacing } from '@/theme/tokens'
 
 import { deliveryNotice, EventEditor } from './event-editor'
 import { EventRecordings } from './event-recordings'
@@ -68,7 +68,7 @@ function Answers({ selected, busy, onSelect, attendance = false, choices }: {
 
 export function EventDetailScreen({ id }: { id: string }) {
   const { profile, data } = useWorkspace()
-  const { phone } = useMorning()
+  const { phone, compact } = useMorning()
   const path = `/api/termine/${id}` as const
   const now = useNow()
   const valid = !!profile.konferenz && /^[a-z0-9-]{1,80}$/i.test(id)
@@ -184,7 +184,7 @@ export function EventDetailScreen({ id }: { id: string }) {
         <T variant="heading" role="heading">Teilnehmende · {meeting.kreis.length}</T>
         {meeting.kreis.map(account => (
           <View key={account} style={styles.person}>
-            <Avatar morning name={name(account)} size={phone ? 36 : 32} />
+            <Avatar morning name={name(account)} size={compact ? desktopLayout.avatar : phone ? 36 : 32} />
             <View style={styles.details}>
               <T variant="label">{name(account)}{(meeting.zeit || account === meeting.von) && ' · ' + participant(account)}</T>
               {!!meeting.teilnehmerMails?.[account] && <T variant="small" muted selectable>{meeting.teilnehmerMails[account]}</T>}

@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { morning, useMorning } from '@/theme/morning'
+import { desktopLayout } from '@/theme/tokens'
 
 import { Breadcrumb } from './breadcrumb'
 import { HomeActions } from './home-actions'
@@ -11,13 +12,15 @@ import { MorningIcon, Wordmark } from './morning-icon'
 export const OpenMenu = createContext<(() => void) | null>(null)
 
 export function MenuButton() {
-  const { phone, target } = useMorning()
+  const { phone, compact, target } = useMorning()
   const open = useContext(OpenMenu)
   if (!open) return null
   return (
-    <Pressable onPress={open} accessibilityRole="button" accessibilityLabel={phone ? 'Menü öffnen' : 'Seitenleiste einblenden'}
+    <Pressable nativeID="workspace-menu" onPress={open} accessibilityRole="button" accessibilityLabel={phone ? 'Menü öffnen' : 'Seitenleiste einblenden'}
       style={[styles.button, { width: target, height: target }]}>
-      <View style={phone && styles.circle}><MorningIcon name={phone ? 'menu' : 'sidebar'} size={phone ? 18 : 16} /></View>
+      <View style={phone && !compact && styles.circle}>
+        <MorningIcon name={phone ? 'menu' : 'sidebar'} size={compact ? desktopLayout.navIcon : phone ? 18 : 16} />
+      </View>
     </Pressable>
   )
 }
