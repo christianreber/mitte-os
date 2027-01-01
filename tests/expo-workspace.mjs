@@ -37,9 +37,18 @@ export async function runWorkspace({kim,max,origin,step,shot}) {
       if (width>=900) {
         await trail.locator('[aria-current=page]').waitFor()
         assert.equal(await trail.locator('[aria-current=page]').innerText(),'Gemeinsamer Leitfaden')
-        const rail=await documents.boundingBox()
-        assert.equal(rail.y,0)
-        assert.ok((await trail.boundingBox()).x>=rail.x+rail.width)
+        // The article list stays mounted at 960px. Wait for the primary sidebar
+        // to switch, then measure both edges in a single layout snapshot.
+        await kim.waitForFunction(expected=>
+          document.querySelector('[aria-label="Hauptnavigation"]')?.getBoundingClientRect().width===expected,
+        width>=960?224:60)
+        const {top,right,left}=await documents.evaluate(node=>{
+          const rail=node.getBoundingClientRect()
+          const trail=document.querySelector('[aria-label="Seitenpfad"]').getBoundingClientRect()
+          return {top:rail.top,right:rail.right,left:trail.left}
+        })
+        assert.equal(top,0)
+        assert.ok(left>=right,'Article navigation overlaps the breadcrumb at '+width)
       } else {
         await trail.locator('[aria-current=page]').waitFor({state:'hidden'})
         assert.ok((await parent.boundingBox()).height>=32)
@@ -87,6 +96,15 @@ export async function runWorkspace({kim,max,origin,step,shot}) {
     assert.equal(await field(kim,'Kommentar schreiben').inputValue(),'Nächster Entwurf')
     await max.goto(article+'/comments?comment=1')
     await max.getByRole('article').getByText('Ein Testkommentar',{exact:true}).waitFor()
+    for (const label of ['Artikeloptionen','Kommentaroptionen']) {
+      assert.equal(await button(kim,label).count(),0,'No report action on own content')
+      const trigger=button(max,label)
+      await trigger.press('Enter')
+      await max.getByRole('menu',{name:label}).getByRole('menuitem',{name:'Melden',exact:true}).waitFor()
+      await max.keyboard.press('Escape')
+      await trigger.and(max.locator(':focus')).waitFor()
+    }
+    assert.equal(await button(max,'Melden').count(),0)
     await shot(max,'library')
   })
   await step('Members can search and respond to tickets, only owners and administrators can close them',async()=>{

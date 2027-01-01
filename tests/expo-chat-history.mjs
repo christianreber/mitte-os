@@ -10,7 +10,8 @@ export async function runChatHistory({max,origin,step}) {
   await step('A long web conversation retains its viewport with a bounded number of messages',async()=>{
     entries=await max.evaluate(async()=>{
       const changes=Array.from({length:75},(_,i)=>({bereich:'nachrichten',fassung:0,wert:{
-        id:crypto.randomUUID(),von:'Max Beispiel',an:'Lea Beispiel',zeit:Date.now(),gelesen:[],inhalt:'Langer Verlauf '+i
+        id:crypto.randomUUID(),von:'Max Beispiel',an:'Lea Beispiel',zeit:Date.now(),gelesen:[],
+        inhalt:'Langer Verlauf '+i+' – Wir besprechen die Vorbereitung und die Aufgaben beim nächsten Treffen.'
       }}))
       const result=await fetch('/api/stand',{method:'PUT',headers:{'X-Mitte-Profil':'2','Content-Type':'application/json'},
         body:JSON.stringify({aenderungen:changes,bilder:[]})})
@@ -28,6 +29,37 @@ export async function runChatHistory({max,origin,step}) {
     await log.evaluate(el=>{el.scrollTop=el.scrollHeight})
     await log.getByText(entries.at(-1).inhalt,{exact:true}).waitFor()
     assert.ok(await rows.count()<entries.length)
+  })
+  await step('Reflow keeps the same message in view and still follows the end of the chat',async()=>{
+    await max.bringToFront()
+    const original=max.viewportSize()
+    const painted=()=>max.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))
+    const resize=async width=>{
+      await max.setViewportSize({...original,width})
+      await painted()
+    }
+    const row=log.locator('[data-row]').nth(32)
+    const position=()=>row.evaluate(node=>node.getBoundingClientRect().top-node.closest('[role=log]').getBoundingClientRect().top)
+    try {
+      await log.evaluate(el=>{el.scrollTop=el.scrollHeight})
+      await painted()
+      for (const width of [390,1280]) {
+        await resize(width)
+        assert.ok(await log.evaluate(el=>el.scrollHeight-el.scrollTop-el.clientHeight<2),'pinned at '+width)
+      }
+      await row.evaluate(node=>{
+        const view=node.closest('[role=log]')
+        view.scrollTop+=node.getBoundingClientRect().top-view.getBoundingClientRect().top-12
+      })
+      await painted()
+      const top=await position()
+      const height=(await row.boundingBox()).height
+      for (const width of [1024,960,959,820,819,640,639,480,390,480,640,820,960,1280]) {
+        await resize(width)
+        if (width===390) assert.ok((await row.boundingBox()).height>height,'the message wrapped')
+        assert.ok(Math.abs(await position()-top)<2,'same reading position at '+width)
+      }
+    } finally { await max.setViewportSize(original) }
   })
   await runChatTransitions({max,step})
   if (process.env.MITTE_EXPO_WEBKIT==='1') {

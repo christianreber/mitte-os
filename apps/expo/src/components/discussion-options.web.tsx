@@ -17,7 +17,7 @@ export function DiscussionOptions(props: DiscussionOptionsProps) {
 
   return (
     <>
-      <button type="button" className="action" aria-label="Diskussionsoptionen" title="Diskussionsoptionen"
+      <button type="button" className="action discussion-options" aria-label={props.label} title={props.label}
         aria-haspopup="menu" aria-expanded={!!popup} disabled={props.busy}
         onClick={event => popup ? setPopup(undefined) : void show(event.currentTarget)}>
         <span aria-hidden="true" className="message-more">•••</span>

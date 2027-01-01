@@ -46,7 +46,7 @@ export function Composer({ draftKey, placeholder, shortPlaceholder, sendLabel, o
     if (ready) onSend()
   }
   return (
-    <View style={[styles.frame, !compact && styles.shadow]}>
+    <View nativeID={compact ? 'desktop-composer' : undefined} style={[styles.frame, compact ? styles.desktop : styles.shadow]}>
       {above}
       {poll?.value && <View style={styles.summary}>
         <Icon name="poll" color={colors.accent} />
@@ -84,10 +84,10 @@ export function Composer({ draftKey, placeholder, shortPlaceholder, sendLabel, o
         />
         <Pressable
           accessibilityRole="button" testID="send" accessibilityLabel={sendLabel} accessibilityState={{ disabled: !ready }} disabled={!ready}
-          onPress={onSend} hitSlop={6} style={({ pressed }) => [styles.send, iconButton, !ready && styles.inactive, pressed && styles.pressed]}
+          onPress={onSend} hitSlop={6} style={({ pressed }) => [styles.send, iconButton, !ready && (compact ? styles.idle : styles.inactive), pressed && styles.pressed]}
         >
-          {busy ? <ActivityIndicator size="small" color={colors.onAccent} />
-            : <MorningIcon name="arrowUp" size={18} color={morning.white} />}
+          {busy ? <ActivityIndicator size="small" color={compact ? colors.textMuted : colors.onAccent} />
+            : <MorningIcon name="arrowUp" size={18} color={compact && !ready ? morning.muted : morning.white} />}
         </Pressable>
       </View>
     </View>
@@ -96,6 +96,7 @@ export function Composer({ draftKey, placeholder, shortPlaceholder, sendLabel, o
 
 const styles = StyleSheet.create({
   frame: { backgroundColor: morning.card, borderRadius: 22, borderWidth: 1, borderColor: morning.line, padding: spacing.xs },
+  desktop: { borderRadius: radius.lg },
   shadow: { boxShadow: '0px 2px 9px #32221015' },
   row: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.xs },
   input: {
@@ -105,6 +106,7 @@ const styles = StyleSheet.create({
   },
   compact: { paddingVertical: 6 },
   send: { borderRadius: radius.full, backgroundColor: morning.accent, alignItems: 'center', justifyContent: 'center' },
+  idle: { backgroundColor: morning.sidebar },
   inactive: { opacity: 0.35 },
   pressed: { opacity: 0.7 },
   images: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, padding: spacing.sm },

@@ -18,7 +18,9 @@ The wordmark opens the public site on the current host. Use the magnifier next t
 
 Lists, forms and detail screens share the Morgenlicht palette, Geist weights and Georgia headings. In the browser, less frequent screens such as editors, applications and documentation load on first use. Native stacks include them synchronously. Keep the web and native exports in `src/screens/on-demand` aligned.
 
-Home section headings open their destination directly. My tasks opens the personal filter. On the web, the page owns the header so secondary navigation can use the full height. Detail screens show a clickable parent and the visible page title. Narrow screens keep just the parent. Native phones use the system back button. Save and subscription controls live in the discussion menu. Web pickers support typing, arrow keys, Enter and Escape.
+Home section headings open their destination directly. My tasks opens the personal filter. On the web, the page owns the header so secondary navigation can use the full height. Section pages keep a Home link and the current section in the header. Detail pages link to their parent and include the visible page title where space permits. Home and the dedicated conversation header need no extra path. Native phones use the system back button.
+
+Use the existing options menu for reporting a discussion, reply, article revision or comment. Omit unavailable actions and empty menus. The report form still requires a reason and explicit confirmation. Web menus and pickers support keyboard navigation and Escape.
 
 ### Responsive desktop layout
 
@@ -44,7 +46,7 @@ Use `split` for secondary panes that need at least 820 px. Keep form controls mo
 | Task and discussion rows | At least 40 and 52 respectively |
 | Buttons | At least 32 on desktop and 44 on touch |
 
-Use the shared cream surfaces, a neutral active row and restrained secondary actions. Keep the bell unframed. Provide a label and a hover and keyboard hint for each icon-only destination.
+Use the shared cream surfaces, a neutral active row and restrained secondary actions. Keep the bell unframed. Provide a label and a hover and keyboard hint for each icon-only destination. Group actions appear on hover, keyboard focus or expansion and remain visible on touch. Align the chat composer with the message column. When text wraps, preserve the current reading position or follow the latest message if the reader is at the bottom.
 
 The [desktop screenshots](screenshots/desktop/) show the same fictional workspace across window sizes. Files starting with `before-` show the previous layout. The number in each filename is the viewport width in CSS pixels.
 

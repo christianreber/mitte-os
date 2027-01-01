@@ -5,7 +5,7 @@ import { useSelection } from '@/data/workspace'
 import { isClosed } from '@/domain/discussions'
 import { geist, morning, useMorning } from '@/theme/morning'
 
-import { MorningIcon, Wordmark } from './morning-icon'
+import { MorningIcon } from './morning-icon'
 
 // Reuse the screen's visible title. The path never needs to look up private
 // records (e.g. moderated article revisions) or remember browser history.
@@ -40,17 +40,19 @@ export function Breadcrumb({ title, native = false }: { title: string; native?: 
   const parent = useParent()
   const { phone, compact, type, target } = useMorning()
   const labelSize = compact ? type.nav : phone ? 14 : 13
-  if (!parent) return native ? <Text numberOfLines={1} style={styles.nativeTitle}>{title}</Text> : phone && <Wordmark width={70} />
-  const [label, href] = parent
+  if (native && !parent) return <Text numberOfLines={1} style={styles.nativeTitle}>{title}</Text>
+  // Keep the section name even in the drawer layout. Only details shorten to a back link.
+  const [label, href] = parent ?? ['Start', '/home'] as const
+  const backOnly = !!parent && (phone || title === label)
   return (
     <View role="navigation" aria-label="Seitenpfad" style={styles.trail}>
       <Link href={href} asChild replace>
-        <Pressable accessibilityRole="link" accessibilityLabel={label} style={{ ...styles.link, minHeight: target }}>
-          {phone && <MorningIcon name="previous" size={16} color={morning.muted} />}
-          <Text numberOfLines={1} style={[styles.label, { fontSize: labelSize }, phone && styles.phone]}>{label}</Text>
+        <Pressable accessibilityRole="link" accessibilityLabel={label} style={{ ...styles.link, minHeight: target, minWidth: target }}>
+          {backOnly && <MorningIcon name="previous" size={16} color={morning.muted} />}
+          <Text numberOfLines={1} style={[styles.label, { fontSize: labelSize }, backOnly && styles.back]}>{label}</Text>
         </Pressable>
       </Link>
-      {!phone && <>
+      {!backOnly && <>
         <MorningIcon name="next" size={13} color={morning.muted} />
         <Text numberOfLines={1} aria-current="page" style={[styles.current, { fontSize: labelSize }]}>{title}</Text>
       </>}
@@ -62,7 +64,7 @@ const styles = StyleSheet.create({
   trail: { flexDirection: 'row', alignItems: 'center', flexShrink: 1, minWidth: 0, gap: 5 },
   link: { flexDirection: 'row', alignItems: 'center', flexShrink: 1, gap: 2 },
   label: { ...geist(), color: morning.muted, flexShrink: 1 },
-  phone: { color: morning.text },
+  back: { color: morning.text },
   current: { ...geist('list'), color: morning.text, flexShrink: 1, maxWidth: 310 },
   nativeTitle: { ...geist(615), color: morning.text, fontSize: 17 }
 })

@@ -7,13 +7,12 @@ import { Avatar } from '@/components/avatar'
 import { Button, IconButton } from '@/components/button'
 import { Composer } from '@/components/composer'
 import { ComposerDock } from '@/components/composer-dock'
-import { DiscussionOptions } from '@/components/discussion-options'
 import { DiscussionReply, Quote } from '@/components/discussion-reply'
 import { Markdown } from '@/components/markdown'
 import { showError } from '@/components/notice'
 import { Page } from '@/components/page'
 import { PollCard } from '@/components/poll'
-import { ReportButton } from '@/components/report-button'
+import { ReportableHeader } from '@/components/report-button'
 import { T } from '@/components/text'
 import { Votes } from '@/components/votes'
 import { setDraft, useDraftField } from '@/data/drafts'
@@ -94,26 +93,27 @@ export function DiscussionDetailScreen({ id }: { id: string }) {
     <Page title={isWeb ? discussion.titel : 'Diskussion'} footer={footer}>
       <View style={styles.opening}>
         {!isWeb && <T variant="title" selectable role="heading">{discussion.titel}</T>}
-        <View style={styles.author}>
-          <Avatar morning name={discussion.person} size={28} />
-          <T variant="small" muted style={styles.flex}>
-            <T variant="small" style={styles.name}>
-              {author ? <Link href={`/members/${author.konto}`}>{discussion.person}</Link> : discussion.person}
-            </T>
-            {' · '}{project ? <Link href={`/project/${project.id}`}><T variant="small" muted>{project.titel}</T></Link>
-              : discussion.vorstellung ? <Link href="/questions/introductions">Vorstellungen</Link> : 'Allgemein'}
-            {discussion.bearbeitet ? ' · bearbeitet' : ''}
-            {' · '}{relativeTime(discussion.zeit)}
-          </T>
-          <Votes discussion={id} number={0} item={discussion} closed={closed || suppressed} />
-          <DiscussionOptions busy={privateChange} items={[
+        <ReportableHeader label="Diskussionsoptionen" report={{ section: 'fragen', id, author: discussion.person }}
+          busy={privateChange} items={[
             { label: saved ? 'Aus „Gespeichert“ entfernen' : 'Speichern', icon: 'document', toggle: () => { void toggle('gemerkt', !saved) } },
             { label: following ? 'Abonnement beenden' : 'Abonnieren', icon: 'bell', toggle: () => { void toggle('abos', !following) } }
-          ]} />
-        </View>
+          ]}>
+          <View style={styles.author}>
+            <Avatar morning name={discussion.person} size={28} />
+            <T variant="small" muted style={styles.flex}>
+              <T variant="small" style={styles.name}>
+                {author ? <Link href={`/members/${author.konto}`}>{discussion.person}</Link> : discussion.person}
+              </T>
+              {' · '}{project ? <Link href={`/project/${project.id}`}><T variant="small" muted>{project.titel}</T></Link>
+                : discussion.vorstellung ? <Link href="/questions/introductions">Vorstellungen</Link> : 'Allgemein'}
+              {discussion.bearbeitet ? ' · bearbeitet' : ''}
+              {' · '}{relativeTime(discussion.zeit)}
+            </T>
+            <Votes discussion={id} number={0} item={discussion} closed={closed || suppressed} />
+          </View>
+        </ReportableHeader>
         <View style={styles.actions}>
           {canEdit(discussion, profile) && <Button variant="plain" label="Startbeitrag bearbeiten" onPress={() => router.push(`/question/${id}/edit`)} />}
-          <ReportButton section="fragen" id={id} author={discussion.person} />
           {mayClose && <Button variant="secondary" label={closed ? 'Wieder öffnen' : 'Abschließen'} icon={closed ? 'clock' : 'check'} onPress={() => { void toggleClosed() }} />}
           {!discussion.vorstellung && !decision && <>
             <Button label="Aufgabe" variant="plain" icon="add" onPress={() => router.push(`/task/new/from-${id}`)} />
@@ -124,20 +124,23 @@ export function DiscussionDetailScreen({ id }: { id: string }) {
       </View>
       {decision && !restricted(id, profile, -steps) && (
         <View style={styles.decision}>
-          <Link href={`/decision/${id}`}><T variant="label" color={morning.accent}>Entscheidung ansehen · {fullDate(decision.zeit)}</T></Link>
+          <ReportableHeader label="Entscheidungsoptionen" report={{ section: 'fragen', id, author: decision.person, index: -steps }}>
+            <Link href={`/decision/${id}`}><T variant="label" color={morning.accent}>Entscheidung ansehen · {fullDate(decision.zeit)}</T></Link>
+          </ReportableHeader>
           <T>{decision.ergebnis}</T>
           {!!decision.grund && <Markdown content={decision.grund} />}
-          <ReportButton section="fragen" id={id} author={decision.person} index={-steps} />
         </View>
       )}
       {closed && !decision && <T muted>Abgeschlossen von {discussion.verlauf.at(-1)!.person} · {fullDate(discussion.verlauf.at(-1)!.zeit)}</T>}
       {prior.length > 0 && <Button variant="plain" label={history ? 'Verlauf ausblenden' : 'Verlauf'} onPress={() => setHistory(!history)} />}
       {history && prior.map((step, index) => restricted(id, profile, -index - 1) ? <T key={index} muted>In Prüfung</T> : (
         <View key={index} style={styles.opening}>
-          <T muted>{step.ergebnis ? 'Entscheidung' : step.abgeschlossen ? 'Abgeschlossen' : 'Wieder geöffnet'} von {step.person} · {fullDate(step.zeit)}</T>
+          <ReportableHeader label="Entscheidungsoptionen"
+            report={step.ergebnis ? { section: 'fragen', id, author: step.person, index: -index - 1 } : undefined}>
+            <T muted>{step.ergebnis ? 'Entscheidung' : step.abgeschlossen ? 'Abgeschlossen' : 'Wieder geöffnet'} von {step.person} · {fullDate(step.zeit)}</T>
+          </ReportableHeader>
           {step.ergebnis && <T variant="label">{step.ergebnis}</T>}
           {step.grund && <Markdown content={step.grund} />}
-          {step.ergebnis && <ReportButton section="fragen" id={id} index={-index - 1} author={step.person} />}
         </View>
       ))}
       {next && <Link href={topic ? `/question/${next.id}/${topic}` : `/question/${next.id}`}><T color={morning.accent}>Nächste offene Frage</T></Link>}

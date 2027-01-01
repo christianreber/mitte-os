@@ -1,5 +1,5 @@
 import { Link, usePathname, type Href } from 'expo-router'
-import { useId, useState, type ReactNode } from 'react'
+import { useId, type ReactNode } from 'react'
 import { Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
@@ -31,14 +31,12 @@ type MenuLinkProps = {
 }
 
 function MenuLink({ href, label, selected, hint, children, onPress, style }: MenuLinkProps) {
-  const [hover, setHover] = useState(false)
   const description = useId()
   return (
     <Link href={href} asChild>
       <Pressable
         accessibilityRole="link" accessibilityLabel={label} accessibilityHint={hint} aria-describedby={hint ? description : undefined} aria-current={selected ? 'page' : undefined}
-        onPress={onPress} onHoverIn={() => setHover(true)} onHoverOut={() => setHover(false)}
-        style={StyleSheet.flatten([styles.row, style, hover && styles.hover, selected && styles.selected])}
+        onPress={onPress} style={StyleSheet.flatten([styles.row, style, selected && styles.selected])}
       >
         {children}
         {isWeb && hint && <Text nativeID={description} style={styles.hidden}>{hint}</Text>}
@@ -87,7 +85,7 @@ function Directory({ group, groups, toggle, close, rail }: Pick<MenuProps, 'grou
   const icon = compact ? desktopLayout.navIcon : phone ? 18 : 16
   return (
     <>
-      <View style={[!rail && styles.group, { minHeight: target }]}>
+      <View nativeID={compact && !rail && !phone ? 'directory-' + group : undefined} style={[!rail && styles.group, { minHeight: target }]}>
         {!rail && <Pressable
           accessibilityRole="button" accessibilityLabel={label} aria-expanded={expanded}
           onPress={() => toggle(group)} style={styles.disclosure}
@@ -136,7 +134,7 @@ export function NavigationMenu({ drawer, rail, close, resize, groups, toggle }: 
   const toggleLabel = drawer ? 'Menü schließen' : !compact ? 'Seitenleiste ausblenden'
     : rail ? 'Seitenleiste ausklappen' : 'Seitenleiste einklappen'
   return (
-    <View role="navigation" aria-label="Hauptnavigation" nativeID={rail ? 'navigation-rail' : undefined}
+    <View role="navigation" aria-label="Hauptnavigation" nativeID={rail ? 'navigation-rail' : 'navigation-sidebar'}
       style={[styles.menu, fullScreen ? { flex: 1, paddingLeft: left, paddingRight: right } : { width: rail ? desktopLayout.rail : sidebar },
         { paddingTop: top, paddingBottom: bottom + (desktop || compact ? 0 : 6) }]}>
       <ScrollView nativeID={rail ? 'rail-links' : undefined} showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
@@ -157,7 +155,7 @@ export function NavigationMenu({ drawer, rail, close, resize, groups, toggle }: 
           return (
             <MenuLink key={href} href={href} label={label} selected={selected} onPress={close} style={row}
               hint={count ? count + ' offen' : undefined}>
-              <MorningIcon name={icon} size={iconSize} color={rail && !selected ? morning.muted : morning.text} />
+              <MorningIcon name={icon} size={iconSize} color={compact && !selected ? morning.muted : morning.text} />
               {!rail && <Text style={[labelStyle, selected && styles.active]} numberOfLines={1}>{label}</Text>}
               {!rail && <Count value={count} />}
             </MenuLink>
@@ -170,7 +168,7 @@ export function NavigationMenu({ drawer, rail, close, resize, groups, toggle }: 
       </ScrollView>
       <MenuLink href="/messages" label="Nachrichten" hint={unread ? unread + ' ungelesen' : undefined}
         onPress={close} selected={path.startsWith('/messages')} style={row}>
-        <MorningIcon name="messages" size={iconSize} color={rail && !path.startsWith('/messages') ? morning.muted : morning.text} />
+        <MorningIcon name="messages" size={iconSize} color={compact && !path.startsWith('/messages') ? morning.muted : morning.text} />
         {!rail && <Text style={labelStyle} numberOfLines={1}>Nachrichten</Text>}
         {rail ? unread > 0 && <View style={styles.dot} /> : <Count value={unread} />}
       </MenuLink>
@@ -201,7 +199,6 @@ const styles = StyleSheet.create({
   circle: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center', borderRadius: 16,
     borderWidth: 0.75, borderColor: morning.line, backgroundColor: morning.card },
   row: { flexDirection: 'row', alignItems: 'center', borderRadius: 8 },
-  hover: { backgroundColor: morning.background },
   selected: { backgroundColor: morning.selected },
   link: { marginHorizontal: 8, paddingHorizontal: 9, gap: 9 },
   railLink: { marginHorizontal: 10, justifyContent: 'center' },
@@ -211,7 +208,7 @@ const styles = StyleSheet.create({
   badge: { backgroundColor: morning.badge, borderRadius: 9, paddingHorizontal: 5, minWidth: 18, minHeight: 18, alignItems: 'center', justifyContent: 'center' },
   number: { ...geist(525), fontSize: 11.5, lineHeight: 15, color: morning.text },
   group: { flexDirection: 'row', alignItems: 'stretch', marginHorizontal: 8 },
-  disclosure: { flex: 1, flexDirection: 'row', alignItems: 'center', paddingLeft: 9, gap: 6 },
+  disclosure: { flex: 1, flexDirection: 'row', alignItems: 'center', paddingLeft: 9, gap: 6, borderRadius: 8 },
   groupTitle: { ...geist(525), color: morning.muted, lineHeight: 20, flexShrink: 1 },
   current: { color: morning.text },
   action: { justifyContent: 'center' },
