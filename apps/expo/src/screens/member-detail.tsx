@@ -31,7 +31,7 @@ export function MemberDetailScreen({ id }: { id: string }) {
   const { data, profile } = useWorkspace()
   const karma = useKarma()
   const online = useOnline()
-  const { phone } = useMorning()
+  const { phone, compact } = useMorning()
   const [calling, setCalling] = useState(false)
   const member = data.konten.find(entry => String(entry.konto) === id)
   if (!member) return <MissingScreen text="Dieses Mitglied gibt es nicht mehr." />
@@ -53,7 +53,7 @@ export function MemberDetailScreen({ id }: { id: string }) {
   return (
     <Page title={member.name}>
       <View style={styles.head}>
-        <Avatar morning name={member.name} size={phone ? 70 : 76} />
+        <Avatar morning name={member.name} size={phone && !compact ? 70 : 76} />
         <View style={styles.details}>
           {!!member.ort && <T muted>{member.ort}</T>}
           <View style={styles.meta}>

@@ -4,14 +4,14 @@ import { Platform, type TextStyle } from 'react-native'
 export const isWeb = Platform.OS === 'web'
 
 export const morning = {
-  background: '#FCFBF8',
-  sidebar: '#F3F0EA',
-  selected: '#F1DFD1',
+  background: isWeb ? '#F9F7F0' : '#FCFBF8',
+  sidebar: isWeb ? '#F3F0E9' : '#F3F0EA',
+  selected: isWeb ? '#E6E3DB' : '#F1DFD1',
   card: '#FFFDF9',
   scrim: '#29201824',
   line: '#E6E2DB',
   text: '#262420',
-  muted: '#716C65',
+  muted: isWeb ? '#6C6861' : '#716C65',
   accent: '#BC4828',
   green: '#207052',
   orange: '#C96919',
@@ -52,7 +52,14 @@ export const colors = isWeb
 
 export const spacing = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 }
 export const radius = { sm: 8, md: 10, lg: 14, xl: 18, full: 999 }
-export const contentWidth = 760
+export const desktopLayout = {
+  sidebar: 224, rail: 60, contentWidth: 780, header: 44, target: 32,
+  avatar: 26, navIcon: 16, taskHeight: 40, discussionHeight: 52,
+  sectionWeight: 525,
+  type: { title: 28, titleLine: 34, section: 16, nav: 13, body: 14, meta: 12.5, action: 12.5 }
+} as const
+
+// Contextual columns (messages, documents, settings) need more room than the icon rail.
 export const sidebarWidthThreshold = 820
 
 // Variable font weights are available on web. Native Text accepts hundred steps.
@@ -73,19 +80,20 @@ export function georgia(italic = false): TextStyle {
 }
 
 function metrics(compact: boolean) {
-  const touchTarget = compact ? 32 : 44
+  const touchTarget = compact ? desktopLayout.target : 44
+  const { type, sectionWeight } = desktopLayout
   return {
     compact, touchTarget,
     iconButton: { width: touchTarget, height: touchTarget },
-    field: { minHeight: compact ? 38 : 48 },
+    field: { minHeight: compact ? 34 : 48 },
     compactRow: { minHeight: Math.max(touchTarget, 36), paddingVertical: compact ? 6 : spacing.sm },
     row: { minHeight: compact ? 48 : 60, paddingHorizontal: compact ? spacing.md : spacing.lg, paddingVertical: compact ? spacing.sm : spacing.md },
     type: {
-      title: { fontSize: compact ? 28 : 30, lineHeight: compact ? 34 : 36, ...georgia() },
-      heading: { fontSize: compact ? 16 : 17, lineHeight: compact ? 22 : 24, ...geist(615) },
-      label: { fontSize: compact ? 14 : 16, lineHeight: compact ? 20 : 22, ...geist(525) },
-      body: { fontSize: compact ? 14 : 16, lineHeight: compact ? 22 : 23, ...geist() },
-      small: { fontSize: compact ? 12.5 : 13, lineHeight: compact ? 18 : 19, ...geist() }
+      title: { fontSize: compact ? type.title : 30, lineHeight: compact ? type.titleLine : 36, ...georgia() },
+      heading: { fontSize: compact ? type.section : 17, lineHeight: compact ? 22 : 24, ...geist(compact ? sectionWeight : 615) },
+      label: { fontSize: compact ? type.body : 16, lineHeight: compact ? 20 : 22, ...geist(525) },
+      body: { fontSize: compact ? type.body : 16, lineHeight: compact ? 21 : 23, ...geist() },
+      small: { fontSize: compact ? type.meta : 13, lineHeight: compact ? 18 : 19, ...geist() }
     }
   } as const
 }

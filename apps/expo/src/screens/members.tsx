@@ -13,7 +13,7 @@ import { noteActivity } from '@/data/polling'
 import { useWorkspace } from '@/data/workspace'
 import { applicationRestriction } from '@/domain/applications'
 import { geist, morning, useMorning } from '@/theme/morning'
-import { radius, spacing } from '@/theme/tokens'
+import { desktop, radius, spacing } from '@/theme/tokens'
 
 const collation = new Intl.Collator('de', { sensitivity: 'base' })
 const ordering = columns.flatMap(({ label, value }) => [
@@ -23,7 +23,7 @@ const ordering = columns.flatMap(({ label, value }) => [
 
 export function MembersScreen() {
   const { data, profile } = useWorkspace()
-  const { phone, type, target } = useMorning()
+  const { phone, type, target, compact } = useMorning()
   const [search, setSearch] = useState('')
   const [order, setOrder] = useState('name')
   const reverse = order.startsWith('-')
@@ -57,11 +57,11 @@ export function MembersScreen() {
       top={(
         <View style={styles.top}>
           <View style={styles.actions}>
-            <View style={[styles.search, phone && styles.full, { minHeight: Math.max(target, 38) }]}>
+            <View style={[styles.search, phone && styles.full, compact ? desktop.field : { minHeight: target }]}>
               <MorningIcon name="search" size={15} color={morning.muted} />
               <TextInput testID="Mitglieder suchen" aria-label="Mitglieder suchen" placeholder="Name oder Ort suchen"
                 autoCorrect={false} value={search} onChange={noteActivity} onChangeText={setSearch}
-                placeholderTextColor={morning.muted} style={[styles.input, { fontSize: type.body }]} />
+                placeholderTextColor={morning.muted} style={[styles.input, compact && styles.compact, { fontSize: type.body }]} />
             </View>
             {!applicationRestriction(profile) && <Button variant="secondary" label="Bewerbungen" onPress={() => router.push('/applications')} />}
             {profile.verwaltung && !profile.testbetrieb && <Button variant="plain" label="Mitglieder verwalten" onPress={() => router.push('/account/members')} />}
@@ -83,5 +83,6 @@ const styles = StyleSheet.create({
   search: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.md, backgroundColor: morning.card,
     borderRadius: radius.full, borderWidth: 1, borderColor: morning.line, gap: spacing.sm, width: 280, maxWidth: '100%' },
   full: { width: '100%' },
+  compact: { paddingVertical: spacing.xs },
   input: { ...geist(), color: morning.text, flex: 1, minWidth: 0, paddingVertical: spacing.sm }
 })

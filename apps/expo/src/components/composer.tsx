@@ -46,7 +46,7 @@ export function Composer({ draftKey, placeholder, shortPlaceholder, sendLabel, o
     if (ready) onSend()
   }
   return (
-    <View style={styles.frame}>
+    <View style={[styles.frame, !compact && styles.shadow]}>
       {above}
       {poll?.value && <View style={styles.summary}>
         <Icon name="poll" color={colors.accent} />
@@ -95,8 +95,8 @@ export function Composer({ draftKey, placeholder, shortPlaceholder, sendLabel, o
 }
 
 const styles = StyleSheet.create({
-  frame: { backgroundColor: morning.card, borderRadius: 22, borderWidth: 1, borderColor: morning.line,
-    boxShadow: '0px 2px 9px #32221015', padding: spacing.xs },
+  frame: { backgroundColor: morning.card, borderRadius: 22, borderWidth: 1, borderColor: morning.line, padding: spacing.xs },
+  shadow: { boxShadow: '0px 2px 9px #32221015' },
   row: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.xs },
   input: {
     ...geist(), flex: 1, minWidth: 0, color: morning.text, maxHeight: 180,

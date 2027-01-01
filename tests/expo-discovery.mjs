@@ -139,7 +139,7 @@ export async function runDiscovery({kim,step,shot}) {
       await second.waitFor()
       const destination=new URL(await second.getAttribute('href'),home)
       assert.match(destination.pathname,/^\/os\/task\//)
-      for (const [width,height,size] of [[402,874,16],[900,632,14]]) {
+      for (const [width,height,size] of [[402,874,14],[900,632,14]]) {
         await page.setViewportSize({width,height})
         await page.waitForFunction(size=>getComputedStyle(document.body).fontSize===size+'px',size)
         assert.equal(await field.inputValue(),'MIT-0')

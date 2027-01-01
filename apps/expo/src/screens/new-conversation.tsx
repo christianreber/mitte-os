@@ -10,7 +10,7 @@ import { useConversations } from '@/data/use-conversations'
 import { useWorkspace } from '@/data/workspace'
 import { directSlug, listConversations, resolveConversation } from '@/domain/conversations'
 import { georgia, geist, morning, useMorning } from '@/theme/morning'
-import { isWeb } from '@/theme/tokens'
+import { desktopLayout, isWeb } from '@/theme/tokens'
 
 import { MessageComposer } from './conversation'
 
@@ -77,9 +77,9 @@ export function NewConversationScreen() {
                 </Text>}
                 <Pressable accessibilityRole="button" onPress={() => select(item.konto)}
                   style={({ pressed }) => [styles.person, { minHeight: compact ? 48 : 56 }, (pressed || index === 0) && styles.top]}>
-                  <Avatar morning name={item.name} size={compact ? 30 : 34} />
+                  <Avatar morning name={item.name} size={compact ? desktopLayout.avatar : 34} />
                   <View style={styles.details}>
-                    <Text style={[styles.name, { fontSize: type.body }]} numberOfLines={1}>{item.name}</Text>
+                    <Text style={[styles.name, compact && geist('list'), { fontSize: type.body }]} numberOfLines={1}>{item.name}</Text>
                     {!!item.ort && <Text style={[styles.label, meta]} numberOfLines={1}>{item.ort}</Text>}
                   </View>
                   {index === 0 && <MorningIcon name="return" size={15} color={morning.accent} />}

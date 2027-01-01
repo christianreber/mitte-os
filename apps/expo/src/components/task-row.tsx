@@ -7,7 +7,7 @@ import { projectById } from '@/domain/project-index'
 import { isDone, priorityNames, statusNames, taskLabel } from '@/domain/tasks'
 import type { Task, TaskPriority, TaskStatus } from '@/domain/types'
 import { geist, morning, useMorning } from '@/theme/morning'
-import { spacing } from '@/theme/tokens'
+import { desktopLayout, spacing } from '@/theme/tokens'
 
 import { Avatar } from './avatar'
 import { MorningIcon } from './morning-icon'
@@ -37,28 +37,28 @@ export function PriorityMark({ priority }: { priority: TaskPriority }) {
 type RowProps = { task: Task; showHelp?: boolean; inProject?: boolean; inRelease?: boolean }
 
 export const TaskRow = memo(function TaskRow({ task, showHelp, inProject, inRelease }: RowProps) {
-  const { phone, desktop, compact, type } = useMorning()
+  const { phone, desktop, split, compact, type } = useMorning()
   const [hovered, setHovered] = useState(false)
   const project = useSelection(state => projectById(state.data.projekte, task.projekt))
   const release = project?.releases?.find(entry => entry.id === task.release)
   const label = taskLabel(task)
   const details = [label, task.titel, statusNames[task.status], 'Priorität ' + priorityNames[task.prioritaet], project?.titel, release?.version, task.person]
   const help = showHelp && task.hilfe
-  const avatarSize = phone ? 30 : compact ? 24 : 28
+  const avatarSize = compact ? desktopLayout.avatar : phone ? 30 : 28
   return (
     <Link href={`/task/${task.id}`} asChild>
       <Pressable accessibilityRole="link" accessibilityLabel={details.filter(Boolean).join(' · ')}
         onHoverIn={() => setHovered(true)} onHoverOut={() => setHovered(false)}
-        style={StyleSheet.flatten([styles.row, { minHeight: phone ? 62 : compact ? 42 : 48 }, hovered && styles.hovered])}>
+        style={StyleSheet.flatten([styles.row, compact ? styles.compact : { minHeight: phone ? 62 : 48 }, hovered && styles.hovered])}>
         <StatusMark status={task.status} />
-        {!phone && <T variant="small" muted style={styles.id}>{label}</T>}
+        {split && <T variant="small" muted style={styles.id}>{label}</T>}
         <View style={styles.content}>
-          <T numberOfLines={2} style={[styles.title, { fontSize: type.body }]} muted={isDone(task)}>{task.titel}</T>
-          {phone && <T variant="small" numberOfLines={1} muted>{[label, !inRelease && release?.version, !inProject && project?.titel].filter(Boolean).join(' · ')}</T>}
+          <T numberOfLines={compact ? undefined : 2} style={[styles.title, { fontSize: type.body }]} muted={isDone(task)}>{task.titel}</T>
+          {!split && <T variant="small" numberOfLines={1} muted>{[label, !inRelease && release?.version, !inProject && project?.titel].filter(Boolean).join(' · ')}</T>}
           {help && <T muted variant="small">{[help.faehigkeiten, help.aufwand, help.einstieg && 'Für den Einstieg geeignet', help.kontakt].filter(Boolean).join(' · ')}</T>}
         </View>
-        {desktop && !inProject && <T muted variant="small" numberOfLines={1} style={styles.project}>{project?.titel}</T>}
-        {!phone && !inRelease && <T muted variant="small" numberOfLines={1} style={styles.version}>{release?.version}</T>}
+        {(desktop || (compact && split)) && !inProject && <T muted variant="small" numberOfLines={1} style={styles.project}>{project?.titel}</T>}
+        {split && !inRelease && <T muted variant="small" numberOfLines={1} style={styles.version}>{release?.version}</T>}
         <PriorityMark priority={task.prioritaet} />
         <View style={{ width: avatarSize }}>{!!task.person && <Avatar morning name={task.person} size={avatarSize} />}</View>
       </Pressable>
@@ -71,6 +71,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 7,
     borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: morning.line
   },
+  compact: { minHeight: desktopLayout.taskHeight, paddingVertical: spacing.xs },
   hovered: { backgroundColor: morning.sidebar },
   content: { flex: 1, minWidth: 0, gap: 1 },
   title: { ...geist('list') },

@@ -24,7 +24,7 @@ type PollResult = {
 
 /** `path` is the poll address, for example `<id>` or `aufgaben/<id>/2`. */
 export function PollCard({ poll, path, closed }: { poll: Poll; path: string; closed: boolean }) {
-  const { target, phone } = useMorning()
+  const { target, phone, compact } = useMorning()
   const { profile } = useWorkspace()
   const [result, setResult] = useState<PollResult | null>(null)
   const [failed, setFailed] = useState(false)
@@ -84,7 +84,7 @@ export function PollCard({ poll, path, closed }: { poll: Poll; path: string; clo
   }
   const count = result?.teilnahmen ?? 0
   return (
-    <View style={[styles.card, phone && styles.narrow]}>
+    <View style={[styles.card, (compact || phone) && styles.narrow]}>
       <View style={styles.head}>
         <MorningIcon name="poll" size={18} color={morning.accent} />
         <T variant="label" style={styles.title}>{poll.zentral ? 'Abstimmung' : poll.titel || 'Umfrage'}</T>

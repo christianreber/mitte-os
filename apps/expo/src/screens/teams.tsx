@@ -54,7 +54,7 @@ export function TeamsScreen() {
 
 export function TeamDetailScreen({ id }: { id: string }) {
   const { data, profile } = useWorkspace()
-  const { phone, compact } = useMorning()
+  const { phone, target } = useMorning()
   const team = data.teams.find(item => item.id === id)
   if (!team) return <MissingScreen text="Dieses Team gibt es nicht mehr oder du kannst es nicht sehen." />
   const projects = data.projekte.filter(project => project.team === id)
@@ -72,7 +72,7 @@ export function TeamDetailScreen({ id }: { id: string }) {
             <View key={name} style={styles.member}>
               <View style={styles.profile}>
                 <Row title={own ? name + ' (du)' : name} subtitle={phone ? member.ort : undefined} href={`/members/${member.konto}`}
-                  leading={<Avatar morning name={name} size={compact ? 30 : 36} />}
+                  leading={<Avatar morning name={name} />}
                   trailing={
                     <View style={styles.city}>
                       {!phone && <T variant="small" muted style={styles.location} numberOfLines={1}>{member.ort}</T>}
@@ -80,7 +80,7 @@ export function TeamDetailScreen({ id }: { id: string }) {
                     </View>
                   } />
               </View>
-              <View style={{ width: compact ? 32 : 44 }}>
+              <View style={{ width: target }}>
                 {!own && <IconButton icon="messages" label={'Nachricht an ' + name} size={17}
                   onPress={() => router.push(`/messages/${encodeURIComponent(directSlug(name))}` as Href)} />}
               </View>

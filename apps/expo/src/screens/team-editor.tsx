@@ -16,12 +16,13 @@ import { useFormDraft } from '@/data/drafts'
 import { save, useWorkspace } from '@/data/workspace'
 import { applyTeamDraft, canEditTeam, teamProblem } from '@/domain/teams'
 import type { Team } from '@/domain/types'
-import { colors, spacing } from '@/theme/tokens'
+import { colors, desktopLayout, spacing, useDensity } from '@/theme/tokens'
 
 import { MissingScreen } from './missing'
 
 export function TeamEditor({ id }: { id?: string }) {
   const { data, profile, pending } = useWorkspace()
+  const { compact } = useDensity()
   const navigation = useNavigation()
   const [newId] = useState(() => id ?? randomUUID())
   const [busy, setBusy] = useState(false)
@@ -61,7 +62,7 @@ export function TeamEditor({ id }: { id?: string }) {
         <T variant="heading" role="heading" aria-level={2}>Mitglieder</T>
         {value.mitglieder.map(name => (
           <View key={name} style={styles.member}>
-            <Avatar morning name={name} size={28} />
+            <Avatar morning name={name} size={compact ? desktopLayout.avatar : 28} />
             <T style={styles.name}>{name}{name === profile.name ? ' (du)' : ''}</T>
             <IconButton label={name + ' entfernen'} icon="close" disabled={saving}
               onPress={() => update({ mitglieder: value.mitglieder.filter(item => item !== name) })} />

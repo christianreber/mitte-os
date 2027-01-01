@@ -1,21 +1,40 @@
 import { CSPProvider } from '@base-ui/react/csp-provider'
 import { useLayoutEffect, useSyncExternalStore, type ReactNode } from 'react'
 
-import { Density, desktop, palette, sidebarWidthThreshold, touch } from '@/theme/tokens'
+import { Layout, pointerSteps, touchSteps } from '@/theme/morning'
+import { Density, desktop, palette, touch } from '@/theme/tokens'
 
-// One subscription for the entire workspace. A large touch screen still needs large targets.
+// Observe input separately so a large touch screen still has large targets.
 const touchScreen = typeof window !== 'undefined'
-  ? window.matchMedia(`(width < ${sidebarWidthThreshold}px), (any-pointer: coarse), (hover: none)`)
+  ? window.matchMedia('(any-pointer: coarse)')
   : null
-function subscribe(changed: () => void) {
+function subscribeInput(changed: () => void) {
   touchScreen?.addEventListener('change', changed)
   return () => touchScreen?.removeEventListener('change', changed)
 }
-const current = () => touchScreen?.matches === false ? desktop : touch
+function watchLayout(steps: number[]) {
+  const columns = typeof window === 'undefined' ? [] : steps.map(width => ({
+    width, query: window.matchMedia(`(min-width: ${width}px)`)
+  }))
+  return {
+    subscribe(changed: () => void) {
+      for (const { query } of columns) query.addEventListener('change', changed)
+      return () => {
+        for (const { query } of columns) query.removeEventListener('change', changed)
+      }
+    },
+    current: () => columns.find(({ query }) => query.matches)?.width ?? 0
+  }
+}
+const pointerLayout = watchLayout(pointerSteps)
+const touchLayout = watchLayout(touchSteps)
+const input = () => touchScreen?.matches || navigator.maxTouchPoints > 0 ? touch : desktop
 
 /** The content security policy forbids inline style elements, including those from Base UI. */
 export function Providers({ children }: { children: ReactNode }) {
-  const density = useSyncExternalStore(subscribe, current, () => touch)
+  const density = useSyncExternalStore(subscribeInput, input, () => touch)
+  const { subscribe, current } = density.compact ? pointerLayout : touchLayout
+  const layout = useSyncExternalStore(subscribe, current, () => 0)
   useLayoutEffect(() => {
     const { style } = document.documentElement
     for (const [key, value] of Object.entries(palette)) style.setProperty('--mitte-' + key, value)
@@ -30,7 +49,9 @@ export function Providers({ children }: { children: ReactNode }) {
   }, [density])
   return (
     <CSPProvider disableStyleElements>
-      <Density.Provider value={density}>{children}</Density.Provider>
+      <Density.Provider value={density}>
+        <Layout.Provider value={layout}>{children}</Layout.Provider>
+      </Density.Provider>
     </CSPProvider>
   )
 }

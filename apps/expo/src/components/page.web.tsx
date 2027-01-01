@@ -2,6 +2,7 @@ import { useEffect, useRef, type ComponentRef, type ReactElement, type ReactNode
 import { FlatList, ScrollView, StyleSheet, View } from 'react-native'
 import type { ListRenderItem } from 'react-native'
 
+import { useMorning } from '@/theme/morning'
 import { colors, spacing } from '@/theme/tokens'
 
 import { PageScroll } from './anchor'
@@ -23,17 +24,18 @@ export function PageHeader({ title, actions = [] }: HeaderProps) {
 }
 
 export function Page({ children, footer, ...header }: HeaderProps & { children: ReactNode; footer?: ReactNode }) {
+  const column = useColumn()
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null)
   return (
     <View style={styles.page}>
       <WorkspaceHeader title={header.title} />
       <PageScroll.Provider value={scroll}>
-        <ScrollView ref={scroll} contentContainerStyle={styles.content}>
+        <ScrollView ref={scroll} contentContainerStyle={[styles.content, column]}>
           <PageHeader {...header} />
           {children}
         </ScrollView>
       </PageScroll.Provider>
-      {footer && <View style={styles.footer}>{footer}</View>}
+      {footer && <View style={[styles.footer, column]}>{footer}</View>}
     </View>
   )
 }
@@ -46,23 +48,30 @@ type ListPageProps<Item> = HeaderProps & {
   empty: ReactElement
 }
 export function ListPage<Item>({ data, keyOf, renderItem, top, empty, ...header }: ListPageProps<Item>) {
+  const column = useColumn()
   return (
     <View style={styles.page}>
       <WorkspaceHeader title={header.title} />
       <FlatList
         style={styles.page} data={data} keyExtractor={keyOf} renderItem={renderItem} ListEmptyComponent={empty}
-        ListHeaderComponent={<><PageHeader {...header} />{top}</>} contentContainerStyle={styles.list}
+        ListHeaderComponent={<><PageHeader {...header} />{top}</>} contentContainerStyle={[styles.list, column]}
       />
     </View>
   )
 }
 
-const column = { width: '100%', maxWidth: 844, marginHorizontal: 'auto' } as const
+function useColumn() {
+  const { compact, contentWidth, inset } = useMorning()
+  const paddingHorizontal = compact ? inset : spacing.lg
+  return { maxWidth: contentWidth + 2 * paddingHorizontal, paddingHorizontal }
+}
+
+const column = { width: '100%', marginHorizontal: 'auto' } as const
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.background },
   header: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.md, paddingTop: spacing.lg, paddingBottom: spacing.md },
   title: { flexGrow: 1, flexShrink: 1, minWidth: 132, letterSpacing: -0.75 },
-  content: { ...column, paddingHorizontal: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xxl },
-  list: { ...column, paddingHorizontal: spacing.lg, paddingBottom: spacing.xxl },
-  footer: { ...column, paddingHorizontal: spacing.lg, paddingBottom: spacing.md }
+  content: { ...column, gap: spacing.lg, paddingBottom: spacing.xxl },
+  list: { ...column, paddingBottom: spacing.xxl },
+  footer: { ...column, paddingBottom: spacing.md }
 })

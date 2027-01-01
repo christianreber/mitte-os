@@ -7,7 +7,7 @@ import { directSlug } from '@/domain/conversations'
 import { scoreText } from '@/domain/discussions'
 import type { Member } from '@/domain/types'
 import { geist, morning, useMorning } from '@/theme/morning'
-import { spacing } from '@/theme/tokens'
+import { desktopLayout, spacing } from '@/theme/tokens'
 
 import { Avatar } from './avatar'
 import { MorningIcon } from './morning-icon'
@@ -60,7 +60,8 @@ export function MemberColumns({ by, reverse, sort }: { by: Sort; reverse: boolea
 }
 
 export function MemberRow({ member, own, teams, points }: { member: Member; own: boolean; teams: string; points: number }) {
-  const { phone, desktop, target } = useMorning()
+  const { compact, phone, desktop, target } = useMorning()
+  const metadata = compact ? 'small' : 'body'
   const url = `/members/${member.konto}` as Href
   const destination = own ? '/account/profile' : '/messages/' + encodeURIComponent(directSlug(member.name))
   const action = StyleSheet.flatten([styles.button, { width: target, height: target }])
@@ -69,20 +70,20 @@ export function MemberRow({ member, own, teams, points }: { member: Member; own:
       <Link href={url} asChild>
         <Pressable style={styles.main} accessibilityRole="link">
           <View style={[styles.inline, styles.name]}>
-            <Avatar morning name={member.name} size={phone ? 38 : 34} />
+            <Avatar morning name={member.name} size={compact ? desktopLayout.avatar : phone ? 38 : 34} />
             <View style={styles.details}>
-              <T numberOfLines={2} style={styles.title}>
+              <T numberOfLines={2} style={compact ? geist('list') : styles.title}>
                 {member.name}{own && <T muted variant="small"> (du)</T>}
               </T>
               {phone && !!member.ort && <T numberOfLines={1} variant="small" muted>{member.ort}</T>}
             </View>
           </View>
           {!phone && <>
-            <T numberOfLines={1} muted style={styles.place}>{member.ort || '–'}</T>
-            {desktop && <T numberOfLines={2} muted style={styles.team}>{teams || '–'}</T>}
+            <T numberOfLines={1} variant={metadata} muted style={styles.place}>{member.ort || '–'}</T>
+            {desktop && <T numberOfLines={2} variant={metadata} muted style={styles.team}>{teams || '–'}</T>}
             <View style={[styles.inline, styles.karma]}>
               <MorningIcon name="arrowUp" size={14} color={morning.muted} />
-              <T muted style={styles.number}>{scoreText(points)}</T>
+              <T variant={metadata} muted style={styles.number}>{scoreText(points)}</T>
             </View>
           </>}
         </Pressable>

@@ -11,7 +11,7 @@ import { deliveryNames, isLong, reactionNames, shorten } from '@/domain/chat'
 import { plainText } from '@/domain/markdown'
 import { clock, dayLabel } from '@/domain/time'
 import { geist, morning } from '@/theme/morning'
-import { colors, radius, spacing, useDensity } from '@/theme/tokens'
+import { colors, desktopLayout, radius, spacing, useDensity } from '@/theme/tokens'
 
 import type { ChatHandlers, ChatMessage } from './types'
 
@@ -47,7 +47,7 @@ export function Bubble({ row, group, account, onReact, onRetry, onDiscard }: Pro
   }
   return (
     <View style={[styles.line, own && styles.lineOwn, first && styles.lineFirst]}>
-      {group && !own && <View style={styles.avatar}>{first && <Avatar morning name={message.von} size={compact ? 24 : 28} />}</View>}
+      {group && !own && <View style={styles.avatar}>{first && <Avatar morning name={message.von} size={compact ? desktopLayout.avatar : 28} />}</View>}
       <View style={[styles.column, own && styles.columnOwn]}>
         {group && !own && first && <View style={styles.sender}>
           <T variant="small" numberOfLines={1} style={styles.author}>{message.von}</T>
@@ -96,7 +96,7 @@ export function Bubble({ row, group, account, onReact, onRetry, onDiscard }: Pro
             </View>
           </View>
         ) : last && (!group || own || !first) && (
-          <T variant="small" muted style={styles.meta}>
+          <T variant="small" muted style={[styles.meta, !compact && styles.touchMeta]}>
             {clock(message.zeit)}{delivery ? ` · ${deliveryNames[delivery]}` : ''}
           </T>
         )}
@@ -134,7 +134,8 @@ const styles = StyleSheet.create({
   reactionsOwn: { marginLeft: 0, marginRight: spacing.sm },
   reaction: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: 7, paddingVertical: 1, borderRadius: radius.full, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line },
   reactionActive: { borderColor: colors.accent, backgroundColor: colors.accentSoft },
-  meta: { marginTop: 2, marginHorizontal: spacing.xs, fontSize: 12, lineHeight: 16 },
+  meta: { marginTop: 2, marginHorizontal: spacing.xs },
+  touchMeta: { fontSize: 12, lineHeight: 16 },
   failed: { marginTop: 4, gap: 2, alignItems: 'flex-end' },
   failedActions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.lg }
 })

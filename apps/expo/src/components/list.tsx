@@ -15,7 +15,7 @@ type RowProps = {
   title: string; subtitle?: string; leading?: ReactNode; trailing?: ReactNode; href?: Href; onPress?: () => void
   strong?: boolean; selected?: boolean; lines?: number; compact?: boolean
 }
-export function Row({ title, subtitle, leading, trailing, href, onPress, strong, selected, lines = 2, compact }: RowProps) {
+export function Row({ title, subtitle, leading, trailing, href, onPress, strong, selected, lines, compact }: RowProps) {
   // A link passes only plain styles on to its child, so the states cannot come from a style function.
   const density = useDensity()
   const [hovered, setHovered] = useState(false)
@@ -29,7 +29,7 @@ export function Row({ title, subtitle, leading, trailing, href, onPress, strong,
     >
       {leading}
       <View style={styles.texts}>
-        <T variant="label" numberOfLines={lines} style={strong ? styles.strong : styles.title}>{title}</T>
+        <T variant="label" numberOfLines={lines ?? (density.compact ? undefined : 2)} style={strong ? styles.strong : styles.title}>{title}</T>
         {!!subtitle && <T variant="small" muted numberOfLines={1}>{subtitle}</T>}
       </View>
       {trailing}
@@ -66,20 +66,22 @@ export function Badge({ count }: { count: number }) {
 
 type ChipsProps<Value extends string> = { label: string; options: { value: Value; label: string }[]; value: Value; onChange: (value: Value) => void }
 export function Chips<Value extends string>({ label, options, value, onChange }: ChipsProps<Value>) {
-  const { touchTarget } = useDensity()
+  const { compact, touchTarget } = useDensity()
+  const tabs = options.map(option => {
+    const active = option.value === value
+    return (
+      <Pressable
+        key={option.value} role="tab" aria-selected={active} onPress={() => { tapFeedback(); onChange(option.value) }}
+        style={[styles.chip, { minHeight: touchTarget }, active && (compact ? styles.current : styles.chipActive)]}
+      >
+        <T variant="small" color={active ? colors.text : colors.textMuted} style={active && (compact ? styles.currentText : styles.chipText)}>{option.label}</T>
+      </Pressable>
+    )
+  })
+  if (compact) return <View style={[styles.chips, styles.wrapping]} role="tablist" aria-label={label}>{tabs}</View>
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} role="tablist" aria-label={label}>
-      {options.map(option => {
-        const active = option.value === value
-        return (
-          <Pressable
-            key={option.value} role="tab" aria-selected={active} onPress={() => { tapFeedback(); onChange(option.value) }}
-            style={[styles.chip, { minHeight: touchTarget }, active && styles.chipActive]}
-          >
-            <T variant="small" color={active ? colors.text : colors.textMuted} style={active && styles.chipText}>{option.label}</T>
-          </Pressable>
-        )
-      })}
+      {tabs}
     </ScrollView>
   )
 }
@@ -99,7 +101,10 @@ const styles = StyleSheet.create({
   badge: { minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 6, backgroundColor: colors.badge, alignItems: 'center', justifyContent: 'center' },
   badgeText: { fontSize: 12, lineHeight: 16, fontWeight: '600' },
   chips: { gap: spacing.lg, paddingHorizontal: isWeb ? 0 : spacing.lg, paddingBottom: spacing.sm },
+  wrapping: { flexDirection: 'row', flexWrap: 'wrap', rowGap: spacing.xs },
   chip: { justifyContent: 'center', borderBottomWidth: 2, borderBottomColor: 'transparent' },
+  current: { borderBottomColor: colors.text },
+  currentText: geist(525),
   chipActive: { borderBottomColor: colors.accent },
   chipText: { ...geist(525), color: colors.accent }
 })
