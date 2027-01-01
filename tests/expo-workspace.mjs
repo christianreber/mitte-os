@@ -85,6 +85,8 @@ export async function runWorkspace({kim,max,origin,step,shot}) {
     assert.equal(await field(max,'Ort').inputValue(),'Teststadt')
     await max.goto(origin+'/os/konto/sicherheit')
     await max.getByText('Diese Sitzung',{exact:true}).waitFor()
+    await max.getByText(/Passkeys und Kontowiederherstellung verwaltest du/).waitFor()
+    assert.equal(await max.getByText('Verbundene KI-Apps',{exact:true}).count(),0)
     await max.goto(origin+'/os/konto/benachrichtigungen')
     await title(max,'Benachrichtigungen')
     await max.goto(origin+'/os/posteingang')
