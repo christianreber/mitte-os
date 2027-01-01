@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 
 import { request, writeError } from '@/data/http'
+import { useNow } from '@/data/use-now'
 import { useWorkspace } from '@/data/workspace'
 import { dateTime } from '@/domain/time'
 import type { Poll } from '@/domain/types'
@@ -25,6 +26,9 @@ export function PollCard({ poll, path, closed }: { poll: Poll; path: string; clo
   const { profile } = useWorkspace()
   const [result, setResult] = useState<PollResult | null>(null)
   const [failed, setFailed] = useState(false)
+  const [version, reload] = useState(0)
+  const now = useNow()
+  const expired = !!poll.frist && poll.frist <= now
   const [choice, setChoice] = useState<number[] | null>(null)
   const [mode, setMode] = useState<'auto' | 'vote' | 'result'>('auto')
   const [busy, setBusy] = useState(false)
@@ -33,24 +37,34 @@ export function PollCard({ poll, path, closed }: { poll: Poll; path: string; clo
     const controller = new AbortController()
     request(`/api/umfragen/${path}`, { account: profile.id, signal: controller.signal })
       .then(async response => {
-        if (!response.ok) throw new Error(`Unexpected status ${response.status}`)
-        setResult(await response.json() as PollResult)
+        if (!response.ok) throw new Error('Poll unavailable')
+        const fresh = await response.json() as PollResult
+        if (!controller.signal.aborted) {
+          setResult(fresh)
+          setFailed(false)
+        }
       })
       .catch(() => { if (!controller.signal.aborted) setFailed(true) })
     return () => controller.abort()
-  }, [path, profile.id])
+  }, [path, profile.id, version, closed, expired])
 
-  const ended = closed || !!result?.beendet
+  const ended = closed || expired || !!result?.beendet
   const showsResult = ended || mode === 'result' || (mode === 'auto' && !!result?.eigene.length)
   const selected = choice ?? result?.eigene ?? []
 
   async function submit(next: number[]) {
-    if (!result) return
+    if (!result || busy || ended || failed) return
     setBusy(true)
     try {
       const response = await request(`/api/umfragen/${path}`, {
         method: 'PUT', account: profile.id, json: { auswahl: next, vorher: result.eigene }
       })
+      if (response.status === 409) {
+        setChoice(null)
+        setMode('auto')
+        reload(value => value + 1)
+        return showError('Die Abstimmung wurde inzwischen geändert oder beendet. Prüfe den aktuellen Stand.')
+      }
       if (!response.ok) return showError(writeError(response))
       setResult(await response.json() as PollResult)
       setChoice(null)
@@ -77,6 +91,7 @@ export function PollCard({ poll, path, closed }: { poll: Poll; path: string; clo
         {poll.mehrfach ? 'Mehrfachauswahl' : 'Eine Antwort'} · {poll.ohneNamen ? 'Ergebnis ohne Namen' : 'Dein Name ist im Ergebnis sichtbar'}
         {poll.frist ? ` · Bis ${dateTime(poll.frist)} Uhr` : ''}
       </T>
+      {failed && <Button variant="plain" label="Umfrage erneut laden" onPress={() => reload(value => value + 1)} />}
       {!result ? <T variant="small" muted>{failed ? 'Die Umfrage konnte nicht geladen werden.' : 'Umfrage wird geladen …'}</T> : (
         <>
           <View role={poll.mehrfach ? 'group' : 'radiogroup'} style={styles.options}>
@@ -100,7 +115,7 @@ export function PollCard({ poll, path, closed }: { poll: Poll; path: string; clo
               return (
                 <Pressable
                   key={index} role={poll.mehrfach ? 'checkbox' : 'radio'} aria-checked={active} aria-label={option}
-                  onPress={() => toggle(index)} style={[styles.option, active && styles.optionActive]}
+                  disabled={busy || failed} onPress={() => toggle(index)} style={[styles.option, active && styles.optionActive]}
                 >
                   <View style={[styles.mark, poll.mehrfach && styles.square, active && styles.markActive]}>
                     {active && <Icon name="check" size={12} color="#ffffff" />}
@@ -120,7 +135,7 @@ export function PollCard({ poll, path, closed }: { poll: Poll; path: string; clo
                 <>
                   <Button variant="plain" label="Ergebnis ansehen" onPress={() => setMode('result')} />
                   {result.eigene.length > 0 && <Button variant="plain" label="Zurückziehen" disabled={busy} onPress={() => { void submit([]) }} />}
-                  <Button label={result.eigene.length ? 'Speichern' : 'Abstimmen'} busy={busy} disabled={!selected.length} onPress={() => { void submit(selected) }} />
+                  <Button label={result.eigene.length ? 'Speichern' : 'Abstimmen'} busy={busy} disabled={!selected.length || failed} onPress={() => { void submit(selected) }} />
                 </>
               ))}
           </View>

@@ -9,7 +9,7 @@ import { Icon } from './icon'
 import { Badge, Row } from './list'
 import { T } from './text'
 
-export function DiscussionRow({ discussion }: { discussion: Discussion }) {
+export function DiscussionRow({ discussion, topicPath }: { discussion: Discussion; topicPath?: string }) {
   const { data, profile } = useWorkspace()
   const replies = existingReplies(discussion)
   const read = profile.persoenlich?.gelesen?.[discussion.id] ?? 0
@@ -21,7 +21,7 @@ export function DiscussionRow({ discussion }: { discussion: Discussion }) {
     : latest ? `Antwort von ${latest.person}` : `Von ${discussion.person}`
   return (
     <Row
-      title={discussion.titel} strong={unread > 0} href={`/question/${discussion.id}`}
+      title={discussion.titel} strong={unread > 0} href={topicPath ? `/question/${discussion.id}/${topicPath}` : `/question/${discussion.id}`}
       subtitle={[discussion.umfrage && 'Umfrage', topic, activity, relativeTime(latestActivity(discussion))].filter(Boolean).join(' · ')}
       leading={isClosed(discussion) ? <Icon name="check" color={colors.success} /> : <Avatar name={latest?.person ?? discussion.person} />}
       trailing={unread ? <Badge count={unread} /> : <T variant="small" muted>{replies.length || ''}</T>}

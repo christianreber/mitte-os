@@ -4,6 +4,7 @@ type SystemSymbols = Extract<SymbolViewProps['name'], object>
 
 /** `web` is the id in the icon sprite of the web app, `path` replaces a missing one. The others are system symbols. */
 export const icons = {
+  search: { web: 'suche', ios: 'magnifyingglass', android: 'search' },
   home: { web: 'start', ios: 'house', android: 'home' },
   tasks: { web: 'aufgaben', ios: 'checkmark.circle', android: 'task_alt' },
   discussions: { web: 'diskussion', ios: 'bubble.left.and.bubble.right', android: 'forum' },
@@ -29,6 +30,15 @@ export const icons = {
   calendar: { web: 'kalender', ios: 'calendar', android: 'calendar_today' },
   decision: { web: 'entscheidung', ios: 'signpost.right', android: 'signpost' },
   knowledge: { web: 'buch', ios: 'book', android: 'menu_book' },
+  interface: { web: 'maske', ios: 'rectangle.split.2x1', android: 'web' },
+  code: { web: 'code', ios: 'chevron.left.forwardslash.chevron.right', android: 'code' },
+  idea: { web: 'produkt', ios: 'lightbulb', android: 'lightbulb' },
+  research: { web: 'forschung', ios: 'magnifyingglass', android: 'science' },
+  database: { web: 'daten', ios: 'cylinder', android: 'storage' },
+  cloud: { web: 'wolke', ios: 'cloud', android: 'cloud' },
+  security: { web: 'zugang', ios: 'lock', android: 'lock' },
+  finance: { web: 'finanzen', ios: 'eurosign.circle', android: 'euro' },
+  location: { web: 'ort', ios: 'mappin', android: 'place' },
   projects: { web: 'projekte', ios: 'folder', android: 'folder' },
   teams: { web: 'teams', ios: 'person.3', android: 'groups' },
   settings: { web: 'einstellungen', ios: 'gearshape', android: 'settings' },

@@ -7,7 +7,11 @@ export function resolveLink(href: string, origin = 'https://mitte.de'): LinkTarg
   let path = href
   if (href.startsWith(`${origin}/`)) path = href.slice(origin.length)
   if (/^(https?:\/\/|mailto:)/i.test(path)) return { kind: 'external', url: path }
-  if (!path.startsWith('/os/')) return null
+  if (path === '/os/' || path === '/os') return { kind: 'app', path: '/home' }
+  if (/^\/(?:teilnahme\/|datenschutz\/|registrieren|impressum\/|api\/bilder\/[a-zA-Z0-9-]+)$/.test(path)) {
+    return { kind: 'external', url: origin + path }
+  }
+  if (!path.startsWith('/os/') || /[\\\r\n]/.test(path)) return null
   const route = currentRoute(path.slice('/os/'.length))
   return route === null ? { kind: 'web', path } : { kind: 'app', path: `/${route}` }
 }

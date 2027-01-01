@@ -6,21 +6,21 @@ import type { IconName } from '@/components/icon-names'
 import { Row, Section } from '@/components/list'
 import { showError } from '@/components/notice'
 import { NotificationSetting } from '@/components/notification-setting'
-import { openLink } from '@/components/open-link'
 import { Page } from '@/components/page'
 import { T } from '@/components/text'
+import { applicationRestriction } from '@/domain/applications'
 import { clearDrafts } from '@/data/drafts'
 import { signOut } from '@/data/session'
 import { useWorkspace } from '@/data/workspace'
 import { colors, isWeb, spacing } from '@/theme/tokens'
 
-/** Pages that are not part of this app yet. They open in the existing web app. */
-export const webAreas: { label: string; icon: IconName; path: string }[] = [
-  { label: 'Abstimmungen', icon: 'poll', path: '/os/abstimmungen' },
-  { label: 'Entscheidungen', icon: 'decision', path: '/os/entscheidungen' },
-  { label: 'Termine', icon: 'calendar', path: '/os/termine' },
-  { label: 'Teams', icon: 'teams', path: '/os/teams' },
-  { label: 'Bibliothek', icon: 'knowledge', path: '/os/wissen' }
+export const extraAreas: { label: string; icon: IconName; href: string }[] = [
+  { label: 'Abstimmungen', icon: 'poll', href: '/polls' },
+  { label: 'Entscheidungen', icon: 'decision', href: '/decisions' },
+  { label: 'Termine', icon: 'calendar', href: '/events' },
+  { label: 'Teams', icon: 'teams', href: '/team' },
+  { label: 'Bibliothek', icon: 'knowledge', href: '/library' },
+  { label: 'Gespeichert', icon: 'document', href: '/saved' }
 ]
 const arrow = <Icon name="next" size={14} color={colors.textMuted} />
 
@@ -45,14 +45,25 @@ export function MoreScreen() {
       {offline && <T variant="small" color={colors.warning}>Der Dienst ist nicht erreichbar. Du siehst den letzten Stand.</T>}
       {!isWeb && (
         <Section title="Arbeitsbereich">
+          <Row title="Suche" leading={<Icon name="search" />} trailing={arrow} href="/search" />
+          <Row title="Posteingang" leading={<Icon name="bell" />} trailing={arrow} href="/inbox" />
           <Row title="Mitglieder" leading={<Icon name="members" />} trailing={arrow} href="/members" />
           <Row title="Projekte" leading={<Icon name="projects" />} trailing={arrow} href="/projects" />
-          {webAreas.map(area => <Row key={area.path} title={area.label} leading={<Icon name={area.icon} />} trailing={<Icon name="link" size={16} color={colors.textMuted} />} onPress={() => { void openLink(area.path) }} />)}
+          {extraAreas.map(area => <Row key={area.href} title={area.label} leading={<Icon name={area.icon} />} trailing={arrow} href={area.href} />)}
         </Section>
       )}
       <Section title="Konto">
-        <Row title="Profil und Sicherheit" leading={<Icon name="settings" />} trailing={<Icon name="link" size={16} color={colors.textMuted} />} onPress={() => { void openLink('/os/konto/sicherheit') }} />
+        <Row title="Mein Profil" leading={<Icon name="account" />} href="/account/profile" trailing={arrow} />
+        <Row title="Sicherheit" leading={<Icon name="settings" />} href="/account/security" trailing={arrow} />
+        <Row title="Benachrichtigungen" leading={<Icon name="bell" />} href="/account/notifications" trailing={arrow} />
+        {!applicationRestriction(profile) && <Row title="Bewerbungen" leading={<Icon name="members" />} href="/applications" trailing={arrow} />}
+        {profile.verwaltung && <Row title="Verwaltung" leading={<Icon name="settings" />} href="/account/admin" trailing={arrow} />}
         <NotificationSetting />
+      </Section>
+      <Section title="MITTE OS">
+        <Row title="Feedback" href="/support" trailing={arrow} />
+        <Row title="Neuigkeiten" href="/updates" trailing={arrow} />
+        <Row title="Info" href="/about" trailing={arrow} />
         <Row title="Abmelden" leading={<Icon name="signOut" />} onPress={confirmLeave} />
       </Section>
     </Page>

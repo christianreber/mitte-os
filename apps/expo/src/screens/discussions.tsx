@@ -1,37 +1,67 @@
-import { router } from 'expo-router'
+import { router, useLocalSearchParams } from 'expo-router'
 import type { Href } from 'expo-router'
-import { useState } from 'react'
+import { StyleSheet, View } from 'react-native'
 
+import { Choice } from '@/components/choice'
 import { DiscussionRow } from '@/components/discussion-row'
 import { Chips, Empty } from '@/components/list'
 import { ListPage } from '@/components/page'
 import { useWorkspace } from '@/data/workspace'
-import { filterDiscussions } from '@/domain/discussions'
-import type { DiscussionFilter } from '@/domain/discussions'
-import { isWeb } from '@/theme/tokens'
+import { inTopic, savedDiscussions } from '@/domain/discussion-workflow'
+import { filterDiscussions, type DiscussionFilter } from '@/domain/discussions'
+import { spacing } from '@/theme/tokens'
 
-const filters: { value: DiscussionFilter; label: string; path?: string }[] = [
-  { value: 'open', label: 'Offene Fragen', path: '/questions' },
-  { value: 'mine', label: 'Von mir erstellt' },
-  { value: 'closed', label: 'Abgeschlossen', path: '/closed' },
-  { value: 'introductions', label: 'Vorstellungen', path: '/questions/introductions' }
-]
+import { MissingScreen } from './missing'
 
-export function DiscussionsScreen({ initialFilter = 'open' }: { initialFilter?: DiscussionFilter }) {
+type Filter = DiscussionFilter | 'saved'
+
+export function TopicFilter({ label, path, topic }: { label: string; path: string; topic: string }) {
+  const { data } = useWorkspace()
+  const options = [{ label: 'Alle Themen', value: '' }, { label: 'Allgemein', value: 'general' },
+    ...data.projekte.map(project => ({ label: project.titel, value: project.id }))]
+  return (
+    <Choice label={label} options={options} value={topic}
+      onChange={value => router.replace((path + (value ? '/' + value : '')) as Href)} />
+  )
+}
+
+export function DiscussionsScreen({ initialFilter: filter = 'open' }: { initialFilter?: Filter }) {
   const { data, profile } = useWorkspace()
-  const [filter, setFilter] = useState(initialFilter)
-  function change(next: DiscussionFilter) {
-    const path = filters.find(entry => entry.value === next)?.path
-    if (isWeb && path) router.replace(path as Href)
-    setFilter(next)
+  const { topic = '', member } = useLocalSearchParams<{ topic?: string; member?: string }>()
+  const person = member ? data.konten.find(entry => String(entry.konto) === member) : undefined
+  if (member && !person) return <MissingScreen text="Dieses Mitglied ist nicht verfügbar." />
+  const intro = filter === 'introductions'
+  const suffix = topic ? '/' + topic : ''
+  const filters: { value: Filter; label: string; path: string }[] = [
+    { value: 'open', label: 'Offene Fragen', path: '/questions' },
+    { value: 'mine', label: 'Von mir erstellt', path: '/questions/created/' + profile.id },
+    { value: 'closed', label: 'Abgeschlossen', path: '/closed' },
+    { value: 'saved', label: 'Gespeichert', path: '/saved' },
+    { value: 'introductions', label: 'Vorstellungen', path: '/questions/introductions' }
+  ]
+  const visible = filter === 'saved' ? savedDiscussions(data.fragen, profile.persoenlich?.gemerkt ?? [], topic)
+    : filterDiscussions(data.fragen, filter, person?.name ?? profile.name).filter(entry => inTopic(entry, topic))
+  function change(next: Filter) {
+    const path = filters.find(entry => entry.value === next)!.path
+    router.replace((next === 'mine' || next === 'introductions' ? path : path + suffix) as Href)
   }
+  const action = intro ? { label: 'Dich vorstellen', onPress: () => router.push('/question/new/introductions') }
+    : { label: 'Neue Frage', onPress: () => router.push(('/question/new' + suffix) as Href) }
+  const other = person && person.konto !== profile.id
   return (
     <ListPage
-      title="Diskussionen" large data={filterDiscussions(data.fragen, filter, profile.name)} keyOf={entry => entry.id}
-      actions={[{ label: 'Neue Frage', icon: 'add', onPress: () => router.push('/question/new') }]}
-      top={<Chips label="Diskussionen filtern" options={filters} value={filter} onChange={change} />}
-      empty={<Empty icon="discussions" text={filter === 'closed' ? 'Noch keine abgeschlossenen Fragen' : 'Keine offenen Fragen'} />}
-      renderItem={({ item }) => <DiscussionRow discussion={item} />}
+      title={other ? 'Diskussionen von ' + person.name : 'Diskussionen'} large data={visible} keyOf={entry => entry.id}
+      actions={[{ ...action, icon: 'add' }]}
+      top={<View style={styles.filters}>
+        <Chips label="Diskussionen filtern" options={filters} value={filter} onChange={change} />
+        {!intro && filter !== 'mine' && (
+          <TopicFilter label="Thema" topic={topic} path={filters.find(item => item.value === filter)!.path} />
+        )}
+      </View>}
+      empty={<Empty icon="discussions" text={intro ? 'Hier kannst du dich als erste Person vorstellen.' :
+        filter === 'saved' ? 'Keine gespeicherten Diskussionen.' : 'Hier gibt es gerade keine Diskussionen.'} />}
+      renderItem={({ item }) => <DiscussionRow discussion={item} topicPath={topic} />}
     />
   )
 }
+const styles = StyleSheet.create({ filters: { paddingHorizontal: spacing.sm, gap: spacing.sm, paddingBottom: spacing.md } })

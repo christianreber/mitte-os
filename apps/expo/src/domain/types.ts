@@ -97,8 +97,8 @@ export type Project = {
   releases?: Release[]
 }
 export type Team = { id: string; name: string; mitglieder: string[] }
-export type Document = { id: string; fassungen: { id: string; titel: string; inhalt: string; person: string; zeit: number }[] }
-export type Feedback = { id: string; titel: string; person: string; zeit: number; inhalt: string; erledigt: boolean }
+export type Document = { kommentare?: Comment[]; id: string; fassungen: { id: string; titel: string; inhalt: string; person: string; zeit: number }[] }
+export type Feedback = { art: 'fehler' | 'wunsch'; kommentare: Comment[]; id: string; titel: string; person: string; zeit: number; inhalt: string; erledigt: boolean }
 
 export type Member = {
   konto: number
@@ -127,12 +127,32 @@ export type Profile = {
   name: string
   mail: string
   verwaltung: boolean
+  versand?: boolean
+  mailvorschau?: boolean
+  testbetrieb?: boolean
+  konferenz?: string
+  aufnahmen?: boolean
+  terminversand?: boolean
+  terminTestpost?: boolean
+  produktiverVersand?: boolean
+  sperren?: string[]
+  meldeprofile?: Record<number, [string, number]>
   eigeneProjekte?: string[]
   /** Set by servers that support replies, reactions and typing in the chat. */
   chat?: boolean
   staging?: boolean
   hinweise?: { id: string | number; art: string; ziel: string }[]
-  persoenlich?: { stand?: number; gruppen?: Record<string, number>; gelesen?: Record<string, number> }
+  persoenlich?: {
+    mail?: Record<string, boolean>
+    gemerkt?: string[]
+    abos?: string[]
+    stumm?: string[]
+    post?: string[]
+    stand?: number
+    gruppen?: Record<string, number>
+    gelesen?: Record<string, number>
+    frueherGelesen?: Record<string, number>
+  }
 }
 
 export type Snapshot = {

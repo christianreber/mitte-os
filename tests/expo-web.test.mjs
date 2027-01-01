@@ -35,6 +35,28 @@ test('Only exported files are delivered',async t=>{
 
 const id='04abcde0-1234-41bc-beef-001122334456'
 const addresses={
+  posteingang:'inbox','posteingang/ungelesen':'inbox/unread',suche:'search',
+  'konto/profil':'account/profile','konto/sicherheit':'account/security','konto/benachrichtigungen':'account/notifications',
+  'konto/verwaltung':'account/admin','konto/mitglieder':'account/members','konto/pruefen/2':'account/review/2','konto/freigabe/2':'account/approval/2',
+  'mitglieder/einladen':'members/invite','mitglieder/bewerbungen':'applications','mitglieder/bewerbungen/neu':'applications/new',
+  'mitglieder/bewerbungen/1':'applications/1',termine:'events','termine/archiv':'events/archive',['termine/'+id]:'events/'+id,
+  teams:'team','teams/neu':'team/new',['teams/'+id]:'team/'+id,['teams/'+id+'/bearbeiten']:'team/'+id+'/edit',
+  'aufgaben/arbeit':'tasks/in-progress','aufgaben/fertig':'tasks/done','aufgaben/abgelehnt':'tasks/rejected',
+  'aufgaben/erstellt/1':'tasks/created/1','aufgaben/roadmap':'tasks/roadmap',['aufgaben/roadmap/'+id]:'tasks/roadmap/'+id,
+  ['aufgabe/neu/'+id]:'task/new/'+id,['aufgabe/neu/aus-'+id]:'task/new/from-'+id,
+  ['aufgabe/'+id+'/bearbeiten']:'task/'+id+'/edit',
+  ['projekt/neu/'+id]:'project/new/'+id,['projekt/'+id+'/arbeit']:'project/'+id+'/tasks',
+  ['projekt/'+id+'/fragen']:'project/'+id+'/questions',['projekt/'+id+'/entscheidungen']:'project/'+id+'/decisions',
+  ['fragen/'+id]:'questions/'+id,'fragen/allgemein':'questions/general','fragen/erstellt/1':'questions/created/1',
+  ['abgeschlossen/'+id]:'closed/'+id,gespeichert:'saved','gespeichert/allgemein':'saved/general',
+  'frage/neu/vorstellungen':'question/new/introductions',['frage/neu/'+id]:'question/new/'+id,
+  ['frage/'+id+'/bearbeiten']:'question/'+id+'/edit',['frage/1/'+id]:'question/1/'+id,
+  abstimmungen:'polls','abstimmungen/beendet':'polls/ended','frage/neu?abstimmung=1&aus=abstimmungen':'question/new?poll=1&aus=abstimmungen',
+  entscheidungen:'decisions',['entscheidungen/'+id]:'decisions/'+id,['entscheidung/'+id]:'decision/'+id,['beschluss/'+id]:'resolution/'+id,
+  wissen:'library','wissen/neu':'library/new','wissen/4':'library/4','wissen/4/kommentare':'library/4/comments',
+  'wissen/4/bearbeiten':'library/4/edit','wissen/4/historie':'library/4/history','wissen/4/v1':'library/4/v1',
+  feedback:'support','feedback/neu':'support/new','feedback/1':'support/1','feedback/erledigt':'support/closed',
+  neuigkeiten:'updates',info:'about',
   'projekt/neu':'project/new','projekt/neu?aus=projekte':'project/new?aus=projekte',
   ['projekt/'+id+'/bearbeiten']:'project/'+id+'/edit',
   projekte:'projects',['projekt/'+id]:'project/'+id,['projekt/'+id+'?aus=projekte']:'project/'+id+'?aus=projekte',
@@ -66,10 +88,9 @@ test('Desktop apps and a switched-off Expo app get back to the previous addresse
 test('Pages that are not ported keep the previous interface and address',()=>{
   assert.deepEqual(decide(''),{ported:true})
   assert.deepEqual(decide('',chrome,false),{})
-  for (const path of ['termine','termine/'+id,'konferenz/'+id,'aufgaben/roadmap','aufgaben/erstellt/1','fragen/'+id,'konto/sicherheit','konto/profil',
-    'mitglieder/bewerbungen','mitglieder/bewerbungen/1','wissen','projekt','projekt/neu/'+id,'projekt/neu?classic=1&aus=projekte',
-    'projekt/'+id+'/bearbeiten?classic=1','projekt/'+id+'/arbeit','projekt/'+id+'/fragen','projekt/'+id+'/entscheidungen',
-    'projekt/agenten/entwuerfe','projekt/werkstatt/ansicht','projekte/import','teams','abstimmungen','entscheidungen','frage/neu?abstimmung=1',
+  for (const path of ['konferenz/'+id,'verbindungen','verbinden/'+id,'download/mac','konto/sicherheit?classic=1',
+    'projekt','projekt/neu?classic=1&aus=projekte','projekt/'+id+'/bearbeiten?classic=1',
+    'projekt/agenten/entwuerfe','projekt/werkstatt/ansicht','projekte/import','mitglieder/bewerbungen/invalid',
     'aufgabe','frage/new','question/neu','constructor','start/constructor','mitglieder/x']) {
     assert.deepEqual(decide(path),{},path)
     assert.deepEqual(decide(path,chrome,false),{},path)
@@ -98,4 +119,34 @@ test('The content security policy only gains the empty style element',()=>{
   const policy=allowEmptyStyle("default-src 'self'; style-src 'self'")
   assert.equal(policy,"default-src 'self'; style-src 'self' 'sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU='")
   assert.doesNotMatch(policy,/unsafe-inline/)
+})
+
+test('Old shortcuts reach the canonical screen and the fallback still recognizes classic pages',()=>{
+  for (const [path,target] of Object.entries({roadmap:'tasks/roadmap','konto/ort':'account/profile',agenten:'tasks','aufgaben/frei':'tasks'})) {
+    assert.deepEqual(decide(path),{redirect:'/os/'+target})
+    assert.deepEqual(decide(path,chrome,false),{})
+    assert.deepEqual(resolveLink('/os/'+path),{kind:'app',path:'/'+target})
+  }
+})
+
+test('After using a classic tool on Dev, a normal link returns control to the browser',async()=>{
+  const {runInNewContext}=await import('node:vm')
+  const {readFile}=await import('node:fs/promises')
+  const source=await readFile(new URL('../apps/web/navigation.js',import.meta.url),'utf8')
+  function open(hostname,userAgent) {
+    const link={pathname:'/os/projekte',search:'',dataset:{},hasAttribute:()=>false}
+    let prevented=false,rendered=false
+    const app={
+      location:{hostname,pathname:'/os/konto/sicherheit',search:'?classic=1',hash:''},
+      history:{pushState(){}},window:{addEventListener(){}},navigator:{userAgent},
+      page:'konto',changePage(){ rendered=true }
+    }
+    runInNewContext(source,app)
+    app.internalLink({button:0,target:{closest:()=>link},preventDefault(){ prevented=true }})
+    return {prevented,rendered}
+  }
+  assert.deepEqual(open('dev.mitte.de',chrome),{prevented:false,rendered:false})
+  for (const [hostname,agent] of [['mitte.de',chrome],['staging.mitte.de',chrome],['dev.mitte.de','Electron/40'],['dev.mitte.de','AppleWebKit/605.1.15']]) {
+    assert.deepEqual(open(hostname,agent),{prevented:true,rendered:true})
+  }
 })

@@ -1,66 +1,89 @@
 /**
- * Addresses of the ported pages. The service, notifications, mails and MCP links still use the
- * German addresses of the previous interface. The service redirects between both, see
- * apps/staging/expo-web.mjs. Everything that is not listed keeps the previous interface.
+ * One reversible map for Expo Router, OS links, and rollback to the classic web app.
+ * Keep the two namespaces distinct: identical addresses would redirect to themselves
+ * on deployments without the web export.
  */
-type Table = Record<string, string>
-type Area = { path: string; pages?: Table; ids?: RegExp; prefixes?: Table }
-
-const id = /^[A-Za-z0-9-]+$/
-const areas: Record<string, Area> = {
-  start: { path: 'home' },
-  konto: { path: 'account' },
-  abgeschlossen: { path: 'closed' },
-  aufgaben: { path: 'tasks', pages: { meine: 'mine', mithelfen: 'help', offen: 'open', alle: 'all' } },
-  aufgabe: { path: 'task', pages: { neu: 'new' }, ids: id },
-  fragen: { path: 'questions', pages: { vorstellungen: 'introductions' } },
-  frage: { path: 'question', pages: { neu: 'new' }, ids: id },
-  nachrichten: { path: 'messages', pages: { neu: 'new' }, prefixes: { 'mitglied-': 'member-', 'gruppe-': 'group-', 'runde-': 'circle-' } },
-  projekte: { path: 'projects' },
-  projekt: { path: 'project', pages: { neu: 'new' }, ids: /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i },
-  mitglieder: { path: 'members', ids: /^\d+$/ }
+const segments = {
+  id: '(?!neu(?:/|$)|new(?:/|$))[A-Za-z0-9-]+',
+  project: '[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}',
+  number: '[0-9]+',
+  name: '[^/?#]+'
 }
-/** These areas have no page of their own without a second segment. */
-const detailOnly = new Set(['aufgabe', 'frage', 'projekt'])
-const queries: Table = { kommentar: 'comment', nachricht: 'message' }
-
-const swap = (table: Table): Table => Object.fromEntries(Object.entries(table).map(([from, to]) => [to, from]))
-const own = (table: Table | undefined, key: string) => table && Object.hasOwn(table, key) ? table[key] : undefined
-
-function translateQuery(search: string, table: Table) {
-  return search.replace(/([?&])([a-z]+)(?==)/g, (match, separator: string, key: string) => separator + (own(table, key) ?? key))
+type Pair = [previous: string, current: string]
+const paths: Pair[] = [
+  ['start', 'home'], ['suche', 'search'], ['posteingang', 'inbox'], ['posteingang/ungelesen', 'inbox/unread'],
+  ['konto', 'account'], ['konto/profil', 'account/profile'], ['konto/sicherheit', 'account/security'],
+  ['konto/benachrichtigungen', 'account/notifications'], ['konto/verwaltung', 'account/admin'],
+  ['konto/mitglieder', 'account/members'], ['konto/pruefen/:number', 'account/review/:number'],
+  ['konto/freigabe/:number', 'account/approval/:number'],
+  ['aufgaben', 'tasks'], ['aufgaben/meine', 'tasks/mine'], ['aufgaben/mithelfen', 'tasks/help'],
+  ['aufgaben/offen', 'tasks/open'], ['aufgaben/alle', 'tasks/all'], ['aufgaben/arbeit', 'tasks/in-progress'],
+  ['aufgaben/fertig', 'tasks/done'], ['aufgaben/abgelehnt', 'tasks/rejected'],
+  ['aufgaben/erstellt/:number', 'tasks/created/:number'], ['aufgaben/roadmap', 'tasks/roadmap'],
+  ['aufgaben/roadmap/:project', 'tasks/roadmap/:project'],
+  ['aufgabe/neu', 'task/new'], ['aufgabe/neu/aus-:id', 'task/new/from-:id'], ['aufgabe/neu/:project', 'task/new/:project'],
+  ['aufgabe/:id', 'task/:id'], ['aufgabe/:id/bearbeiten', 'task/:id/edit'],
+  ['fragen/vorstellungen', 'questions/introductions'], ['fragen/erstellt/:number', 'questions/created/:number'],
+  ['frage/neu', 'question/new'], ['frage/neu/vorstellungen', 'question/new/introductions'],
+  ['frage/neu/allgemein', 'question/new/general'], ['frage/neu/:project', 'question/new/:project'],
+  ['frage/:id', 'question/:id'], ['frage/:id/bearbeiten', 'question/:id/edit'],
+  ['frage/:id/vorstellungen', 'question/:id/introductions'], ['frage/:id/allgemein', 'question/:id/general'],
+  ['frage/:id/:project', 'question/:id/:project'],
+  ['abstimmungen', 'polls'], ['abstimmungen/beendet', 'polls/ended'],
+  ['entscheidung/:id', 'decision/:id'], ['beschluss/:id', 'resolution/:id'],
+  ['nachrichten', 'messages'], ['nachrichten/neu', 'messages/new'],
+  ['nachrichten/mitglied-:name', 'messages/member-:name'], ['nachrichten/gruppe-:id', 'messages/group-:id'],
+  ['nachrichten/runde-:id', 'messages/circle-:id'],
+  ['projekte', 'projects'], ['projekt/neu', 'project/new'], ['projekt/neu/:id', 'project/new/:id'],
+  ['projekt/:project', 'project/:project'], ['projekt/:project/bearbeiten', 'project/:project/edit'],
+  ['projekt/:project/arbeit', 'project/:project/tasks'], ['projekt/:project/fragen', 'project/:project/questions'],
+  ['projekt/:project/entscheidungen', 'project/:project/decisions'],
+  ['teams', 'team'], ['teams/neu', 'team/new'], ['teams/:id', 'team/:id'], ['teams/:id/bearbeiten', 'team/:id/edit'],
+  ['mitglieder', 'members'], ['mitglieder/einladen', 'members/invite'], ['mitglieder/:number', 'members/:number'],
+  ['mitglieder/bewerbungen', 'applications'], ['mitglieder/bewerbungen/neu', 'applications/new'],
+  ['mitglieder/bewerbungen/:number', 'applications/:number'],
+  ['termine', 'events'], ['termine/archiv', 'events/archive'], ['termine/:id', 'events/:id'],
+  ['wissen', 'library'], ['wissen/neu', 'library/new'], ['wissen/:id', 'library/:id'],
+  ['wissen/:id/kommentare', 'library/:id/comments'], ['wissen/:id/bearbeiten', 'library/:id/edit'],
+  ['wissen/:id/historie', 'library/:id/history'], ['wissen/:id/v:number', 'library/:id/v:number'],
+  ['feedback', 'support'], ['feedback/neu', 'support/new'], ['feedback/erledigt', 'support/closed'],
+  ['feedback/:id', 'support/:id'], ['neuigkeiten', 'updates'], ['info', 'about']
+]
+const filters: Pair[] = [['fragen', 'questions'], ['gespeichert', 'saved'], ['abgeschlossen', 'closed'], ['entscheidungen', 'decisions']]
+for (const [previous, current] of filters) {
+  paths.push([previous, current], [previous + '/allgemein', current + '/general'], [previous + '/:project', current + '/:project'])
 }
 
-function translate(inside: string, toEnglish: boolean): string | null {
-  const [, path = '', search = '', hash = ''] = /^([^?#]*)(\?[^#]*)?(#.*)?$/.exec(inside) ?? []
-  const [first = '', second, ...rest] = path.replace(/\/$/, '').split('/')
-  const german = toEnglish ? first : Object.keys(areas).find(key => areas[key]!.path === first)
-  if (!german || !Object.hasOwn(areas, german)) return null
-  const area = areas[german]!
-  const query = translateQuery(search, toEnglish ? queries : swap(queries)) + hash
-  const start = toEnglish ? area.path : german
-  if (german === 'projekt' && toEnglish && /[?&]classic=1(?:&|$)/.test(search)) return null
-  if (rest.length) {
-    // Keep creation from a decision and all other project tabs in the previous app.
-    if (german !== 'projekt' || !area.ids?.test(second ?? '') || rest.length !== 1 || rest[0] !== (toEnglish ? 'bearbeiten' : 'edit')) return null
-    return `${start}/${second}/${toEnglish ? 'edit' : 'bearbeiten'}${query}`
+const queries: Pair[] = [['kommentar', 'comment'], ['nachricht', 'message'], ['abstimmung', 'poll']]
+const bookmarks = new Map([
+  ['roadmap', 'aufgaben/roadmap'], ['aufgaben/frei', 'aufgaben'], ['agenten', 'aufgaben'], ['konto/ort', 'konto/profil']
+])
+function compile(reverse: boolean) {
+  const rules = new Map<string, { pattern: RegExp; target: string }[]>()
+  const labels = new Map(queries.map(([a, b]) => reverse ? [b, a] : [a, b]))
+  for (const [previous, current] of paths) {
+    const [path, target] = reverse ? [current, previous] : [previous, current]
+    const area = path.split('/')[0]!
+    const pattern = new RegExp('^' + path.replace(/:(\w+)/g, (_, key: keyof typeof segments) => '(' + segments[key] + ')') + '$')
+    if (!rules.has(area)) rules.set(area, [])
+    rules.get(area)!.push({ pattern, target })
   }
-  if (second === undefined) return detailOnly.has(german) ? null : start + query
-  // Polls are still created with the form of the previous interface.
-  if (german === 'frage' && /[?&]abstimmung=/.test(search)) return null
-  const direction = (table: Table = {}) => toEnglish ? table : swap(table)
-  const page = own(direction(area.pages), second)
-  if (page) return `${start}/${page}${query}`
-  const prefix = Object.keys(direction(area.prefixes)).find(entry => second.startsWith(entry) && second.length > entry.length)
-  if (prefix) return `${start}/${direction(area.prefixes)[prefix]}${second.slice(prefix.length)}${query}`
-  // A page name of the other language is no id.
-  if (!area.ids?.test(second) || own(direction(swap(area.pages ?? {})), second)) return null
-  return `${start}/${second}${query}`
+  return (inside: string): string | null => {
+    const [, raw = '', search = '', hash = ''] = /^([^?#]*)(\?[^#]*)?(#.*)?$/.exec(inside) ?? []
+    if (!reverse && /[?&]classic=1(?:&|$)/.test(search)) return null
+    const clean = raw.replace(/\/$/, '')
+    const path = reverse ? clean : bookmarks.get(clean) ?? clean
+    for (const { pattern, target } of rules.get(path.split('/')[0]!) ?? []) {
+      const match = pattern.exec(path)
+      if (!match) continue
+      let index = 0
+      const query = search.replace(/([?&])([a-z]+)(?==)/g, (original, separator, key) =>
+        labels.has(key) ? separator + labels.get(key) : original)
+      return target.replace(/:\w+/g, () => match[++index]!) + query + hash
+    }
+    return null
+  }
 }
-
-/** `frage/1?kommentar=2` becomes `question/1?comment=2`. Returns null if the page is not ported. */
-export const toCurrentRoute = (inside: string) => translate(inside, true)
-/** The opposite direction, for browsers and apps that get the previous interface. */
-export const toPreviousRoute = (inside: string) => translate(inside, false)
-/** Also accepts addresses that are already English. */
+export const toCurrentRoute = compile(false)
+export const toPreviousRoute = compile(true)
 export const currentRoute = (inside: string) => toCurrentRoute(inside) ?? (toPreviousRoute(inside) === null ? null : inside)

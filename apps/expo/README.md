@@ -4,11 +4,13 @@
 
 The web, iOS and Android apps share a codebase built with Expo SDK 58, Expo Router and React Native Web. They use the existing service, data store and web permissions.
 
-The app includes the home screen and inbox, tasks, discussions with replies, ratings and polls, direct and group messages, the member directory, two-factor sign-in and the consent step before opening the workspace. Chat replies, reactions and typing indicators appear when the service enables them through `profil.chat`. Other sections open in the existing web interface.
+The signed-in workspace includes the inbox, local search, projects and teams, release planning, tasks, discussions and introductions, messages, polls and decisions, events, documentation, feedback and account settings. Eligible administrators also have application review and invitation tools. The server decides which records and actions each account can access.
 
-The project directory at `/os/projects` lists the projects visible in the signed-in workspace. Search by title, lead or team. Open a project to see its tasks, questions and decisions. Starting a task or question here preselects the project. Create and edit a project with a title, description, team, lead and phase. A draft stays in memory across navigation and failed saves. Simultaneous changes to different fields are combined. Review conflicting edits before submitting again. For symbols and attachments, open the advanced editor before making changes. It opens separately and cannot see the local draft. Reporting and creation from a decision still use the existing web interface. On a phone, the browser may ask you to sign in separately. The German links `/os/projekte` and `/os/projekt/<UUID>` still work. Desktop clients and deployments with Expo disabled retain the existing project pages.
+The browser uses the existing site and sign-in. Direct German links, including comment and message references, are translated by the [route map](src/domain/routes.ts). Some sensitive actions still open a browser page, including credential management, privileged account access and the conference room. A native browser may require its own session. The desktop shells keep the previous client for system integration.
 
-See the [proposed rollout and remaining classic workflows](../../docs/expo-rollout.md).
+Drafts survive navigation and failed saves within the session. Signing out or restarting clears the in-memory drafts. The photo picker works across platforms. Additional document and video uploads use the browser file picker. Recordings play inline in a signed-in browser.
+
+See the [rollout and test boundaries](../../docs/expo-rollout.md).
 
 <a id="entwickeln"></a>
 

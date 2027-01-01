@@ -4,6 +4,7 @@ import { applyOverlays, isCovered, mergeSnapshot } from '@/domain/snapshot'
 import type { Overlay } from '@/domain/snapshot'
 import type { DeltaSnapshot, Entries, Entry, Profile, Section, Snapshot, WorkspaceData } from '@/domain/types'
 
+import { clearDrafts } from './drafts'
 import { connectionError, request, writeError } from './http'
 
 export type ConsentAccount = { id: number; mail: string }
@@ -48,6 +49,7 @@ function publish() {
 
 function reset(next: WorkspaceState) {
   generation++
+  clearDrafts()
   snapshot = null
   offline = false
   for (const map of [confirmed, pending, uploads, queues]) map.clear()
@@ -218,14 +220,8 @@ async function transfer<S extends Section>(
     if (response.status === 409) {
       await synchronize(true)
       if (started !== generation) return { ok: false, message: connectionError }
-      // A lost answer to a new entry looks like a conflict although it was saved.
-      // Project drafts can change between attempts. Compare the actual fields on the next pass.
-      if (section !== 'projekte' && !base.value && baseOf(section, id).value) {
-        pending.delete(key)
-        uploads.delete(key)
-        publish()
-        return { ok: true }
-      }
+      // Re-run the editor against the stored value. A matching UUID alone cannot
+      // confirm a draft that changed after a previous response was lost.
       confirmed.delete(key)
       continue
     }
@@ -252,9 +248,13 @@ export function discard(section: Section, id: string) {
   publish()
 }
 
+export const currentRevision = (section: Section, id: string) => baseOf(section, id).revision
+
 type PersonalChange =
+  | { art: 'gemerkt' | 'abos'; id: string; aktiv: boolean }
   | { art: 'gruppe'; start: string; anzahl: number }
   | { art: 'gelesen'; id: string; anzahl: number }
+  | { art: 'mail'; schalter: string; aktiv: boolean }
   | { art: 'post'; nummern: string[] }
 
 /** Private read state. It never touches the shared entries. */

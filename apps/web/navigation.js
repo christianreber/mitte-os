@@ -54,6 +54,10 @@ function internalLink(e) {
   if (e.defaultPrevented || e.button!==0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return false
   const link=e.target.closest('a[href^="/os/"]')
   if (!link || link.target || link.hasAttribute('download') || link.hash) return false
+  // Let the service select the UI again on Dev when leaving a classic tool.
+  // Installed clients keep their own router for calls and badge state.
+  if (location.hostname==='dev.mitte.de' && !navigator.userAgent.includes('Electron/') &&
+      (!navigator.userAgent.includes('AppleWebKit/') || / (?:Safari|Chrome|CriOS|FxiOS|Mobile)\//.test(navigator.userAgent))) return false
   e.preventDefault()
   if (link.pathname==='/os/mitglieder' && link.closest('#navigation')) shared.resetMemberSorting()
   const reply=Number(link.dataset.antwort)||0

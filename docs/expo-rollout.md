@@ -1,25 +1,29 @@
-# Proposed Expo rollout
+# Expo workspace rollout
 
-The first release should let members finish familiar work with the same permissions, deep links, wording and data. Discuss visual changes in a separate review with matching screenshots of the same fictional account. Preserve the current desktop and web experience until the replacement has been tested.
+The Expo workspace reuses the service, database, authentication and permissions. The [route table](../apps/expo/src/domain/routes.ts) translates German links in both directions. The web service still selects a client using its existing configuration. Browsers on Dev follow normal links out of the classic client so the service can choose Expo again. The desktop shells retain the classic client for system integration.
 
-## What changes today
+## Test each workflow
 
-At the initial review of #128, both branches contained the same twelve SQL migrations and the same schema and grants aside from comments and whitespace. Most server file changes were English renames. The new client still uses the shared workspace and personal state endpoints. That comparison does not establish behavioral parity.
+Use the [local test service](../apps/expo/README.md#entwickeln) and run `npm run test:expo` after rebuilding the export. The browser checks run with an isolated PostgreSQL database and synthetic accounts. Mail stays in memory. In particular, use a synthetic administrator for the positive application tests. Normal Dev sign-in creates a member without administrative rights.
 
-[The service](../apps/staging/expo-web.mjs) selects the Expo web export with `MITTE_WEB=expo`. [The route map](../apps/expo/src/domain/routes.ts) translates supported links in both directions. The desktop shells retain the classic client for notifications, badges and calls. Pages outside the map use the classic interface even during an Expo rollout.
-
-## Review one complete workflow at a time
-
-| Order | Member goal | What to check before enabling it |
+| Phase | Review | Relevant checks |
 | --- | --- | --- |
-| 1 | Find a project and update work | Follow an old project link, search, open details, create and edit, assign a task or start a discussion, then return to the same project. Verify team and lead permissions. Preserve releases, icons and attachments. |
-| 2 | Get up to date and respond | Match the inbox, read state, task filters, introductions, mentions and discussion links to the classic UI. Check simultaneous changes in two sessions. |
-| 3 | Participate in a decision | Complete the poll and decision workflow, including results, visibility, eligibility and links back to a project. |
-| 4 | Organize and attend meetings | Test dates, time zones, links, camera and microphone permissions, video and recordings on physical devices. Use synthetic recordings. |
-| 5 | Review applications and manage membership | Preserve visibility of private notes, explicit confirmation before sending, revoke access and test restricted views. Verify team membership, profile and security actions. |
-| 6 | Access knowledge and finish desktop integration | Preserve library links, keyboard shortcuts, focus, badges, notifications, calls and deep links after relaunch. |
+| 0 | Existing links, desktop fallback, keyboard, previous addresses and private form state | `tests/expo-web.test.mjs`, `apps/expo/tests/workspace.test.ts` |
+| 1 | Open a project, organize a team, plan releases and change an assigned task | `tests/expo-planning.mjs` |
+| 2 | Open an inbox item, search, write an introduction and reply in two windows | `tests/expo-browser.mjs`, `tests/expo-participation.mjs` |
+| 3 | Review an application and confirm a separate invitation. Verify denial for ordinary members | `tests/expo-community.mjs` |
+| 4 | Create and vote in a poll, record a decision and reopen a discussion | `tests/expo-participation.mjs` |
+| 5 | Schedule, attend, reschedule or cancel. Play a synthetic recording and check the meeting handoff | `tests/expo-community.mjs` |
+| 6 | Check document history and conflicts, feedback permissions, profile changes and account links | `tests/expo-workspace.mjs` |
+| 7 | Export for web, iOS and Android. Rehearse on actual hardware before replacing a platform client | `.github/workflows/expo.yml` |
 
-Some advanced actions can temporarily open a labeled classic web view. Count and review each transition before declaring a workflow complete. The project editor still delegates symbols, attachments and reporting to existing web tools. The poll and decision indexes, events, teams, library and security settings also still have classic links.
+## Remaining release checks
+
+- Confirm the new visual designs on narrow, wide and resizable windows. Recheck keyboard focus and layout after resizing during editing.
+- Exercise the native photo picker and notifications on devices with an isolated test server. A successful JavaScript export does not exercise OS permissions, hardware or signing.
+- Verify microphones, cameras, audio routing, joining and recording playback with an isolated conference provider. The browser test uses a local media fixture. Native playback uses the signed-in browser.
+- Keep the existing credential, recovery, account administration and conference tools. Dev does not mirror production roles. The Dev gateway can lose query parameters on sign-in, so test authenticated deep links separately.
+- Check desktop badges, calls, notifications, app updates and draft restoration in each desktop shell before switching the desktop client. Production data, delivery and permissions stay outside synthetic tests.
 
 ## Release rehearsal
 

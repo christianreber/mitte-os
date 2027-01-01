@@ -134,8 +134,13 @@ test('Markdown keeps attachments, mentions and safe links apart', () => {
 test('Links open this app, the existing web app or another website', () => {
   assert.deepEqual(resolveLink('/os/frage/1?kommentar=2'), { kind: 'app', path: '/question/1?comment=2' })
   assert.deepEqual(resolveLink('https://mitte.de/os/aufgabe/1'), { kind: 'app', path: '/task/1' })
-  assert.deepEqual(resolveLink('/os/termine/1'), { kind: 'web', path: '/os/termine/1' })
-  assert.deepEqual(resolveLink('/os/konto/sicherheit'), { kind: 'web', path: '/os/konto/sicherheit' })
+  assert.deepEqual(resolveLink('/os/termine/1'), { kind: 'app', path: '/events/1' })
+  assert.deepEqual(resolveLink('/os/konto/sicherheit'), { kind: 'app', path: '/account/security' })
+  assert.deepEqual(resolveLink('/os/konto/sicherheit?classic=1'), { kind: 'web', path: '/os/konto/sicherheit?classic=1' })
+  for (const path of ['/teilnahme/', '/datenschutz/', '/registrieren', '/api/bilder/1122334455667788']) {
+    assert.deepEqual(resolveLink('https://dev.mitte.de' + path, 'https://dev.mitte.de'), { kind: 'external', url: 'https://dev.mitte.de' + path })
+  }
+  assert.equal(resolveLink('//example.org/'), null)
   assert.equal(resolveLink('https://mitte.de.example.org/os/start')?.kind, 'external')
   assert.equal(resolveLink('javascript:alert(1)'), null)
 })

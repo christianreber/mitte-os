@@ -8,13 +8,14 @@ export type RequestOptions = {
   method?: 'GET' | 'PUT' | 'POST'
   account?: number
   json?: unknown
+  multipart?: FormData
   form?: Record<string, string>
   signal?: AbortSignal
   timeout?: number
 }
 
 export async function request(path: string, options: RequestOptions = {}): Promise<Response> {
-  const { method = 'GET', account, json, form, signal, timeout = requestTimeout } = options
+  const { method = 'GET', account, json, form, multipart, signal, timeout = requestTimeout } = options
   const headers: Record<string, string> = {}
   if (account) headers['X-Mitte-Profil'] = String(account)
   if (json !== undefined) headers['Content-Type'] = 'application/json'
@@ -33,7 +34,7 @@ export async function request(path: string, options: RequestOptions = {}): Promi
       headers,
       credentials: 'include',
       signal: controller.signal,
-      body: form ? new URLSearchParams(form).toString() : json === undefined ? undefined : JSON.stringify(json)
+      body: multipart ? multipart : form ? new URLSearchParams(form).toString() : json === undefined ? undefined : JSON.stringify(json)
     })
   } finally {
     clearTimeout(timer)
