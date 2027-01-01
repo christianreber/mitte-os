@@ -1,10 +1,10 @@
-import type { ReactElement, ReactNode } from 'react'
-import { useEffect } from 'react'
+import { useEffect, useRef, type ComponentRef, type ReactElement, type ReactNode } from 'react'
 import { FlatList, ScrollView, StyleSheet, View } from 'react-native'
 import type { ListRenderItem } from 'react-native'
 
 import { colors, contentWidth, spacing } from '@/theme/tokens'
 
+import { PageScroll } from './anchor'
 import { Button } from './button'
 import type { PageAction } from './page'
 import { T } from './text'
@@ -22,12 +22,15 @@ export function PageHeader({ title, actions = [] }: HeaderProps) {
 }
 
 export function Page({ children, footer, ...header }: HeaderProps & { children: ReactNode; footer?: ReactNode }) {
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null)
   return (
     <View style={styles.page}>
-      <ScrollView contentContainerStyle={styles.content}>
-        <PageHeader {...header} />
-        {children}
-      </ScrollView>
+      <PageScroll.Provider value={scroll}>
+        <ScrollView ref={scroll} contentContainerStyle={styles.content}>
+          <PageHeader {...header} />
+          {children}
+        </ScrollView>
+      </PageScroll.Provider>
       {footer && <View style={styles.footer}>{footer}</View>}
     </View>
   )

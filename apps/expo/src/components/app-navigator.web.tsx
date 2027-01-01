@@ -1,10 +1,12 @@
-import { Slot, usePathname } from 'expo-router'
-import { useState } from 'react'
-import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native'
+import { router, Slot, usePathname } from 'expo-router'
+import { useEffect, useState } from 'react'
+import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native'
 
 import { useConversations } from '@/data/use-conversations'
 import { useWorkspace } from '@/data/workspace'
-import { webAreas } from '@/screens/more'
+import { applicationRestriction } from '@/domain/applications'
+import { inbox } from '@/domain/discovery'
+import { extraAreas } from '@/screens/more'
 import { colors, spacing } from '@/theme/tokens'
 
 import { Avatar } from './avatar'
@@ -12,11 +14,12 @@ import { IconButton } from './button'
 import { Icon } from './icon'
 import type { IconName } from './icon-names'
 import { Badge, Row } from './list'
-import { openLink } from './open-link'
 import { T } from './text'
 
-const areas: { label: string; icon: IconName; href: '/home' | '/tasks' | '/questions' | '/messages' | '/members' | '/projects'; match: RegExp }[] = [
+const areas: { label: string; icon: IconName; href: string; match: RegExp }[] = [
   { label: 'Start', icon: 'home', href: '/home', match: /^\/home/ },
+  { label: 'Posteingang', icon: 'bell', href: '/inbox', match: /^\/inbox/ },
+  { label: 'Suche', icon: 'search', href: '/search', match: /^\/search/ },
   { label: 'Aufgaben', icon: 'tasks', href: '/tasks', match: /^\/task/ },
   { label: 'Diskussionen', icon: 'discussions', href: '/questions', match: /^\/(question|closed)/ },
   { label: 'Nachrichten', icon: 'messages', href: '/messages', match: /^\/messages/ },
@@ -27,25 +30,45 @@ const areas: { label: string; icon: IconName; href: '/home' | '/tasks' | '/quest
 export function AppNavigator() {
   const path = usePathname()
   const { width } = useWindowDimensions()
-  const { profile, offline } = useWorkspace()
+  const { profile, offline, data } = useWorkspace()
   // Remembers where the menu was opened, so every navigation closes it.
   const [openedAt, setOpenedAt] = useState<string | null>(null)
   const unread = useConversations().reduce((sum, room) => sum + room.unread.length, 0)
+  const alerts = inbox(profile, data).length
   const wide = width >= 820
   const open = openedAt === path
+  function closeMenu() {
+    if (openedAt !== null) setOpenedAt(null)
+  }
+  useEffect(() => {
+    function keyboard(event: KeyboardEvent) {
+      if (event.key === 'Escape') setOpenedAt(null)
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k' && !event.shiftKey && !event.altKey) {
+        event.preventDefault()
+        if (path !== '/search') router.push('/search')
+      }
+    }
+    window.addEventListener('keydown', keyboard)
+    return () => window.removeEventListener('keydown', keyboard)
+  }, [path])
   const navigation = (
     <View role="navigation" aria-label="Hauptnavigation" style={[styles.sidebar, !wide && styles.drawer]}>
       <T variant="heading" style={styles.brand}>MITTE OS</T>
-      {areas.map(area => (
-        <Row
-          key={area.href} compact title={area.label} href={area.href} selected={area.match.test(path)} leading={<Icon name={area.icon} />}
-          trailing={area.icon === 'messages' ? <Badge count={unread} /> : undefined}
-        />
-      ))}
-      <T variant="small" muted style={styles.group}>Weitere Bereiche</T>
-      {webAreas.map(area => <Row key={area.path} compact title={area.label} leading={<Icon name={area.icon} />} onPress={() => { void openLink(area.path) }} />)}
-      <View style={styles.space} />
-      <Row compact title={profile.name} lines={1} href="/account" selected={path === '/account'} leading={<Avatar name={profile.name} size={26} />} />
+      <ScrollView>
+        {areas.map(area => (
+          <Row
+            key={area.href} onPress={closeMenu} compact title={area.label} href={area.href} selected={area.match.test(path)} leading={<Icon name={area.icon} />}
+            trailing={area.icon === 'messages' ? <Badge count={unread} /> : area.icon === 'bell' ? <Badge count={alerts} /> : undefined}
+          />
+        ))}
+        <T variant="small" muted style={styles.group}>Weitere Bereiche</T>
+        {extraAreas.map(area => (
+          <Row key={area.href} onPress={closeMenu} compact title={area.label} leading={<Icon name={area.icon} />} href={area.href}
+            selected={path === area.href || path.startsWith(area.href + '/')} />
+        ))}
+        {!applicationRestriction(profile) && <Row title="Bewerbungen" onPress={closeMenu} compact leading={<Icon name="members" />} href="/applications" selected={path.startsWith('/applications')} />}
+      </ScrollView>
+      <Row compact onPress={closeMenu} title={profile.name} lines={1} href="/account" selected={path.startsWith('/account')} leading={<Avatar name={profile.name} size={26} />} />
     </View>
   )
   return (
@@ -54,7 +77,9 @@ export function AppNavigator() {
         <View style={styles.bar}>
           <IconButton label={open ? 'Menü schließen' : 'Menü öffnen'} icon={open ? 'close' : 'more'} onPress={() => setOpenedAt(open ? null : path)} />
           <T variant="label" style={styles.space}>MITTE OS</T>
-          <Badge count={unread} />
+          <IconButton label="Posteingang" icon="bell" onPress={() => router.push('/inbox')} />
+          <Badge count={alerts} />
+          <IconButton label="Suche" icon="search" onPress={() => router.push('/search')} />
         </View>
       )}
       <View role="main" style={styles.main}>
@@ -73,7 +98,7 @@ export function AppNavigator() {
 const styles = StyleSheet.create({
   shell: { flex: 1, flexDirection: 'row' },
   column: { flexDirection: 'column' },
-  sidebar: { width: 236, padding: spacing.sm, backgroundColor: colors.sidebar, borderRightWidth: 1, borderRightColor: colors.line, overflow: 'scroll' },
+  sidebar: { width: 236, padding: spacing.sm, backgroundColor: colors.sidebar, borderRightWidth: 1, borderRightColor: colors.line, overflow: 'hidden' },
   drawer: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 280 },
   backdrop: { position: 'absolute', inset: 0, backgroundColor: colors.overlay },
   brand: { padding: spacing.md },

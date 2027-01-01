@@ -19,8 +19,7 @@ export const noticeSubject = (notice: Notice) => subjects[notice.art] ?? 'Neuer 
 type NoticeProfile = Pick<Profile, 'persoenlich' | 'hinweise'>
 
 export function openNotices(profile: NoticeProfile): Notice[] {
-  const personal = profile.persoenlich as
-    { post?: string[]; gelesen?: Record<string, number>; frueherGelesen?: Record<string, number> } | undefined
+  const personal = profile.persoenlich
   const known = new Set(personal?.post)
   const readBefore = personal?.frueherGelesen ?? personal?.gelesen
   return (profile.hinweise ?? [])

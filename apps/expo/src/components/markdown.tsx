@@ -12,6 +12,7 @@ import { colors, isWeb, radius, spacing } from '@/theme/tokens'
 import { Icon } from './icon'
 import { openLink } from './open-link'
 import { Photo } from './photo'
+import { RecordingPlayer } from './recording-player'
 import { T } from './text'
 
 const monospace = isWeb ? 'ui-monospace, Menlo, monospace' : process.env.EXPO_OS === 'ios' ? 'Menlo' : 'monospace'
@@ -46,6 +47,7 @@ function InlineText({ nodes }: { nodes: Inline[] }) {
 function Attachment({ block }: { block: Extract<Block, { type: 'attachment' }> }) {
   const [ratio, setRatio] = useState(4 / 3)
   const [failed, setFailed] = useState(false)
+  if (block.kind === 'video') return <RecordingPlayer source={`/api/bilder/${block.id}`} label={block.name} />
   if (block.kind === 'image' && !failed) {
     return (
       <Photo
@@ -60,7 +62,7 @@ function Attachment({ block }: { block: Extract<Block, { type: 'attachment' }> }
       accessibilityRole="link" style={styles.file} disabled={failed}
       onPress={() => { void openLink(webUrl(`/api/bilder/${block.id}`)) }}
     >
-      <Icon name={block.kind === 'video' ? 'video' : block.kind === 'image' ? 'image' : 'document'} size={20} color={colors.accent} />
+      <Icon name={block.kind === 'image' ? 'image' : 'document'} size={20} color={colors.accent} />
       <T variant="label" numberOfLines={1} style={styles.shrink}>{failed ? `${block.name} (Bild nicht verfügbar)` : block.name}</T>
     </Pressable>
   )

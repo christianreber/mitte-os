@@ -1,12 +1,13 @@
 import { randomUUID } from 'expo-crypto'
 import * as ImagePicker from 'expo-image-picker'
 
+import { attachmentText, base64Size, imageFormats } from '@/domain/attachments'
+
 import type { Upload } from './workspace'
 
 export type PickedImage = Upload & { name: string; preview: string }
 export type PickResult = { images: PickedImage[]; error?: string }
 
-const formats = ['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/avif']
 const maxBytes = 10 * 1024 * 1024
 
 export async function pickImages(): Promise<PickResult> {
@@ -19,8 +20,8 @@ export async function pickImages(): Promise<PickResult> {
   let error: string | undefined
   for (const asset of result.assets) {
     const format = asset.mimeType ?? 'image/jpeg'
-    if (!asset.base64 || !formats.includes(format)) error = 'Bitte wähle ein Bild als PNG, JPEG, GIF, WebP oder AVIF.'
-    else if (asset.base64.length * 0.75 > maxBytes) error = 'Ein Bild darf höchstens 10 MB groß sein.'
+    if (!asset.base64 || !imageFormats.includes(format)) error = 'Bitte wähle ein Bild als PNG, JPEG, GIF, WebP oder AVIF.'
+    else if (base64Size(asset.base64) > maxBytes) error = 'Ein Bild darf höchstens 10 MB groß sein.'
     else {
       images.push({
         id: randomUUID().replaceAll('-', '').slice(0, 16), format, inhalt: asset.base64,
@@ -34,6 +35,6 @@ export async function pickImages(): Promise<PickResult> {
 }
 
 export const withAttachments = (text: string, images: PickedImage[]) =>
-  [text.trim(), ...images.map(image => `![${image.name}](bild:${image.id})`)].filter(Boolean).join('\n\n')
+  [text.trim(), ...images.map(attachmentText)].filter(Boolean).join('\n\n')
 
 export const toUploads = (images: PickedImage[]): Upload[] => images.map(({ id, format, inhalt: content }) => ({ id, format, inhalt: content }))

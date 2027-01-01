@@ -1,10 +1,11 @@
 import { Stack } from 'expo-router'
-import type { ReactElement, ReactNode } from 'react'
+import { useRef, type ComponentRef, type ReactElement, type ReactNode } from 'react'
 import { FlatList, ScrollView, StyleSheet, View } from 'react-native'
 import type { ListRenderItem } from 'react-native'
 
 import { colors, spacing } from '@/theme/tokens'
 
+import { PageScroll } from './anchor'
 import type { IconName } from './icon-names'
 import { PageActions } from './page-actions'
 
@@ -22,13 +23,16 @@ export function PageHeader({ title, large, actions = [] }: HeaderProps) {
 }
 
 export function Page({ children, footer, ...header }: HeaderProps & { children: ReactNode; footer?: ReactNode }) {
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null)
   return (
     <View style={styles.page}>
       <PageHeader {...header} />
-      <ScrollView
-        contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content}
-        keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive"
-      >{children}</ScrollView>
+      <PageScroll.Provider value={scroll}>
+        <ScrollView ref={scroll}
+          contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive"
+        >{children}</ScrollView>
+      </PageScroll.Provider>
       {footer}
     </View>
   )

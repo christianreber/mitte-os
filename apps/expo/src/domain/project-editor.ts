@@ -1,14 +1,14 @@
 import type { Profile, Project, WorkspaceData } from './types.ts'
 
 export const planned = 4
-type Fields = Pick<Project, 'titel' | 'ziel' | 'team' | 'person' | 'phase'>
+type Fields = Pick<Project, 'titel' | 'ziel' | 'team' | 'person' | 'phase' | 'symbol' | 'frage'>
 export type ProjectDraft = { id: string; base?: Fields; fields: Fields }
-const keys = ['titel', 'ziel', 'team', 'person', 'phase'] as const
+const keys = ['titel', 'ziel', 'team', 'person', 'phase', 'symbol', 'frage'] as const
 
-export function startProjectDraft(id: string, current?: Project): ProjectDraft {
-  if (!current) return { id, fields: { titel: '', ziel: '', team: '', person: '', phase: planned } }
-  const { titel, ziel, team, person, phase } = current
-  const base = { titel, ziel, team, person, phase }
+export function startProjectDraft(id: string, current?: Project, defaults?: Pick<Project, 'team' | 'frage'>): ProjectDraft {
+  if (!current) return { id, fields: { titel: '', ziel: '', team: defaults?.team ?? '', person: '', phase: planned, ...(defaults?.frage && { frage: defaults.frage }) } }
+  const { titel, ziel, team, person, phase, symbol, frage } = current
+  const base = { titel, ziel, team, person, phase, symbol, frage }
   return { id, base, fields: base }
 }
 

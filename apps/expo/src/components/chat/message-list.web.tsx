@@ -1,6 +1,9 @@
+import { useLocalSearchParams } from 'expo-router'
 import { Menu } from '@base-ui/react/menu'
-import { useEffect, useLayoutEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
+import { ReportButton } from '@/components/report-button'
+import { useWorkspace } from '@/data/workspace'
 import { Icon } from '@/components/icon'
 import { reactionEmojis, reactionNames } from '@/domain/chat'
 import { contentWidth } from '@/theme/tokens'
@@ -8,10 +11,11 @@ import { contentWidth } from '@/theme/tokens'
 import { Bubble, DaySeparator, UnreadLine } from './bubble'
 import type { ChatFeatures, ChatHandlers, ChatMessage, MessageListProps } from './types'
 
-type ActionProps = Pick<ChatHandlers, 'onReply' | 'onReact' | 'onCopy'> & { row: ChatMessage; features: ChatFeatures; account: number }
+type ActionProps = Pick<ChatHandlers, 'onReply' | 'onReact' | 'onCopy'> & { row: ChatMessage; features: ChatFeatures; account: number; onReport: () => void }
 
 /** Appears on hover and focus. The menu itself comes from Base UI, which also handles the keyboard. */
-function MessageActions({ row, features, account, onReply, onReact, onCopy }: ActionProps) {
+function MessageActions({ onReport, row, features, account, onReply, onReact, onCopy }: ActionProps) {
+  const { profile } = useWorkspace()
   const { message } = row
   const stored = row.delivery !== 'sending' && row.delivery !== 'failed'
   return (
@@ -39,6 +43,7 @@ function MessageActions({ row, features, account, onReply, onReact, onCopy }: Ac
                   })}
                 </div>
               )}
+              {profile.sperren && !row.own && stored && <Menu.Item className="menu-item" onClick={onReport}>Nachricht melden</Menu.Item>}
               <Menu.Item className="menu-item" onClick={() => onCopy(message)}><Icon name="copy" size={16} />Text kopieren</Menu.Item>
             </Menu.Popup>
           </Menu.Positioner>
@@ -49,6 +54,9 @@ function MessageActions({ row, features, account, onReply, onReact, onCopy }: Ac
 }
 
 export function MessageList({ rows, group, features, typing, account, ...handlers }: MessageListProps) {
+  const { message } = useLocalSearchParams<{ message?: string }>()
+  const [report, setReport] = useState<string>()
+  const target = useRef<HTMLDivElement>(null)
   const scroller = useRef<HTMLDivElement>(null)
   const content = useRef<HTMLDivElement>(null)
   const atEnd = useRef(true)
@@ -71,6 +79,11 @@ export function MessageList({ rows, group, features, typing, account, ...handler
     if (lastOwn) atEnd.current = true
     if (atEnd.current) view.scrollTop = view.scrollHeight
   }, [lastId, lastOwn])
+  useLayoutEffect(() => {
+    if (!target.current || !message) return
+    atEnd.current = false
+    target.current.scrollIntoView({ block: 'center' })
+  }, [message])
 
   return (
     <div
@@ -79,13 +92,14 @@ export function MessageList({ rows, group, features, typing, account, ...handler
     >
       <div ref={content} className="message-column" style={{ maxWidth: contentWidth }}>
         {rows.map(row => (
-          <div key={row.message.id}>
+          <div key={row.message.id} ref={message === row.message.id ? target : undefined} className={message === row.message.id ? 'linked-message' : undefined}>
             {row.newDay && <DaySeparator time={row.message.zeit} />}
             {row.firstUnread && <UnreadLine />}
             <div className={`message${row.own ? ' own' : ''}`}>
               <Bubble row={row} group={group} account={account} {...handlers} />
-              {!row.message.anruf && <MessageActions row={row} features={features} account={account} {...handlers} />}
+              {!row.message.anruf && <MessageActions onReport={() => setReport(row.message.id)} row={row} features={features} account={account} {...handlers} />}
             </div>
+            {report === row.message.id && <ReportButton section="nachrichten" id={report} author={row.message.von} onClose={() => setReport(undefined)} />}
           </div>
         ))}
         <div className="typing" aria-live="polite">{typing}</div>

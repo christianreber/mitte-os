@@ -90,7 +90,7 @@ const styles = StyleSheet.create({
   texts: { flex: 1, minWidth: 0, gap: 1 },
   strong: { fontWeight: '700' },
   section: { gap: spacing.sm },
-  sectionHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', paddingHorizontal: spacing.xs },
+  sectionHead: { flexWrap: 'wrap', gap: spacing.sm, flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', paddingHorizontal: spacing.xs },
   card: { backgroundColor: colors.card, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.line, overflow: 'hidden' },
   empty: { alignItems: 'center', gap: spacing.md, paddingVertical: isWeb ? 32 : 40, paddingHorizontal: spacing.xl },
   centered: { textAlign: 'center' },

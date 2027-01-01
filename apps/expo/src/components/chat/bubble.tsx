@@ -32,6 +32,7 @@ export function Bubble({ row, group, account, onReact, onRetry, onDiscard }: Pro
   const { message, own, first, last, delivery, reactions, quoted } = row
   const { data } = useWorkspace()
   const [expanded, setExpanded] = useState(false)
+  const poll = delivery === 'sending' || delivery === 'failed' ? undefined : message.umfrage
   const long = isLong(message.inhalt)
   const nameOf = (id: number) => data.konten.find(member => member.konto === id)?.name ?? 'Ehemaliges Mitglied'
   if (message.anruf) {
@@ -57,13 +58,13 @@ export function Bubble({ row, group, account, onReact, onRetry, onDiscard }: Pro
               <T variant="small" muted numberOfLines={2}>{plainText(quoted.inhalt) || 'Nachricht ansehen'}</T>
             </View>
           )}
-          <Markdown content={long && !expanded ? shorten(message.inhalt) : message.inhalt} />
+          {message.inhalt !== poll?.titel && <Markdown content={long && !expanded ? shorten(message.inhalt) : message.inhalt} />}
           {long && (
             <Pressable accessibilityRole="button" aria-expanded={expanded} onPress={() => setExpanded(!expanded)} hitSlop={8}>
               <T variant="small" color={colors.accent}>{expanded ? 'Weniger anzeigen' : 'Mehr anzeigen'}</T>
             </Pressable>
           )}
-          {message.umfrage && <PollCard poll={message.umfrage} path={`nachrichten/${message.id}`} closed={false} />}
+          {poll && <PollCard poll={poll} path={`nachrichten/${message.id}`} closed={false} />}
         </View>
         {reactions.length > 0 && (
           <View style={[styles.reactions, own && styles.reactionsOwn]}>

@@ -1,3 +1,3 @@
-import { CreateEntryScreen } from '@/screens/create-entry'
+import { DiscussionEditor } from '@/screens/discussion-editor'
 
-export default function NewDiscussion() { return <CreateEntryScreen kind="discussion" /> }
+export default function NewDiscussion() { return <DiscussionEditor /> }

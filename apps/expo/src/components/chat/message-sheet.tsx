@@ -2,6 +2,7 @@ import { BottomSheet, RNHostView } from '@expo/ui'
 import { Pressable, StyleSheet, View } from 'react-native'
 
 import { tapFeedback } from '@/components/haptics'
+import { ReportButton } from '@/components/report-button'
 import { Row } from '@/components/list'
 import { Icon } from '@/components/icon'
 import { T } from '@/components/text'
@@ -35,6 +36,7 @@ export function MessageSheet({ row, features, account, onClose, onReply, onReact
             </View>
           )}
           {row && stored && features.replies && <Row title="Antworten" leading={<Icon name="reply" />} onPress={run(() => onReply(row.message))} />}
+          {row && stored && !row.own && <ReportButton section="nachrichten" id={row.message.id} author={row.message.von} />}
           {row && <Row title="Text kopieren" leading={<Icon name="copy" />} onPress={run(() => onCopy(row.message))} />}
         </View>
       </RNHostView>

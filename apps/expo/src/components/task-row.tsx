@@ -8,6 +8,7 @@ import { colors } from '@/theme/tokens'
 import { Avatar } from './avatar'
 import { Icon } from './icon'
 import { Row } from './list'
+import { T } from './text'
 
 export function StatusMark({ status }: { status: TaskStatus }) {
   const filled = status === 'fertig' || status === 'abgelehnt'
@@ -20,18 +21,26 @@ export function StatusMark({ status }: { status: TaskStatus }) {
   )
 }
 
-export function TaskRow({ task }: { task: Task }) {
+export function TaskRow({ task, showHelp }: { task: Task; showHelp?: boolean }) {
   const { data } = useWorkspace()
-  const project = data.projekte.find(entry => entry.id === task.projekt)?.titel
-  const details = [taskLabel(task), statusNames[task.status], task.prioritaet === 'hoch' && `Priorität ${priorityNames.hoch}`, project]
+  const project = data.projekte.find(entry => entry.id === task.projekt)
+  const release = project?.releases?.find(entry => entry.id === task.release)
+  const details = [taskLabel(task), statusNames[task.status], task.prioritaet === 'hoch' && `Priorität ${priorityNames.hoch}`, project?.titel, release?.version]
   return (
-    <Row
-      title={task.titel} subtitle={details.filter(Boolean).join(' · ')} href={`/task/${task.id}`}
-      leading={<StatusMark status={task.status} />} trailing={task.person ? <Avatar name={task.person} size={26} /> : undefined}
-    />
+    <>
+      <Row
+        title={task.titel} subtitle={details.filter(Boolean).join(' · ')} href={`/task/${task.id}`}
+        leading={<StatusMark status={task.status} />} trailing={task.person ? <Avatar name={task.person} size={26} /> : undefined}
+      />
+      {showHelp && task.hilfe && (
+        <T muted variant="small" style={styles.help}>{[task.hilfe.faehigkeiten, task.hilfe.aufwand,
+          task.hilfe.einstieg && 'Für den Einstieg geeignet', task.hilfe.kontakt].filter(Boolean).join(' · ')}</T>
+      )}
+    </>
   )
 }
 const styles = StyleSheet.create({
+  help: { paddingLeft: 44, paddingBottom: 8 },
   mark: { width: 20, height: 20, borderRadius: 10, borderWidth: 1.5, borderColor: colors.textMuted, alignItems: 'center', justifyContent: 'center' },
   active: { borderColor: colors.warning },
   dot: { width: 9, height: 9, borderRadius: 5, backgroundColor: colors.warning },

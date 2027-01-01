@@ -1,16 +1,16 @@
-import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from 'react-native'
 import type { TextInputKeyPressEvent } from 'react-native'
 
-import { pickImages } from '@/data/attachments'
 import { setDraft, useDraft } from '@/data/drafts'
 import { colors, isWeb, radius, spacing, type } from '@/theme/tokens'
 
 import { IconButton } from './button'
+import { useEditorFiles } from './editor-images'
 import { Icon } from './icon'
-import { showError } from './notice'
 import { Photo } from './photo'
+import { AttachPoll, type PollAttachment } from './poll-attachment'
+import { T } from './text'
 
 type Props = {
   draftKey: string
@@ -21,26 +21,16 @@ type Props = {
   busy?: boolean
   disabled?: boolean
   above?: ReactNode
+  extraAction?: ReactNode
+  poll?: PollAttachment
 }
 
 /** On the web Enter sends and Shift+Enter starts a new line. On phones only the button sends. */
-export function Composer({ draftKey, placeholder, sendLabel, onSend, onTyped, busy, disabled, above }: Props) {
+export function Composer({ draftKey, placeholder, sendLabel, onSend, onTyped, busy, disabled, above, extraAction, poll }: Props) {
   const draft = useDraft(draftKey)
-  const [picking, setPicking] = useState(false)
-  const ready = (!!draft.text.trim() || draft.images.length > 0) && !busy && !disabled
+  const { picking, attach } = useEditorFiles(draftKey)
+  const ready = (!!draft.text.trim() || draft.images.length > 0 || !!(poll?.optionalText && poll.value)) && !busy && !disabled && !picking
 
-  async function attach() {
-    setPicking(true)
-    try {
-      const { images, error } = await pickImages()
-      if (error) showError(error)
-      if (images.length) setDraft(draftKey, { images: [...draft.images, ...images].slice(0, 10) })
-    } catch {
-      showError('Das Bild konnte nicht geöffnet werden.')
-    } finally {
-      setPicking(false)
-    }
-  }
   function onKeyPress(event: TextInputKeyPressEvent) {
     if (!isWeb) return
     const key = event.nativeEvent as unknown as KeyboardEvent
@@ -52,6 +42,11 @@ export function Composer({ draftKey, placeholder, sendLabel, onSend, onTyped, bu
   return (
     <View style={styles.frame}>
       {above}
+      {poll?.value && <View style={styles.summary}>
+        <Icon name="poll" color={colors.accent} />
+        <T numberOfLines={1} style={styles.title}>{poll.value.title}</T>
+        <IconButton label="Umfrage entfernen" icon="close" disabled={busy || disabled} onPress={() => poll.onChange(undefined)} />
+      </View>}
       {draft.images.length > 0 && (
         <View style={styles.images}>
           {draft.images.map(image => (
@@ -59,14 +54,20 @@ export function Composer({ draftKey, placeholder, sendLabel, onSend, onTyped, bu
               key={image.id} accessibilityRole="button" accessibilityLabel={`${image.name} entfernen`}
               onPress={() => setDraft(draftKey, { images: draft.images.filter(other => other.id !== image.id) })}
             >
-              <Photo source={image.preview} style={styles.preview} />
+              {image.preview ? <Photo source={image.preview} style={styles.preview} />
+                : <View style={styles.preview}>
+                  <Icon name={image.format.startsWith('video/') ? 'video' : 'document'} />
+                  <T variant="small" numberOfLines={1}>{image.name}</T>
+                </View>}
               <View style={styles.remove}><Icon name="close" size={12} color="#ffffff" /></View>
             </Pressable>
           ))}
         </View>
       )}
       <View style={styles.row}>
-        <IconButton label="Bild anhängen" icon="image" disabled={picking || disabled} onPress={() => { void attach() }} />
+        <IconButton label={isWeb ? 'Datei anhängen' : 'Bild anhängen'} icon="image" disabled={picking || disabled || busy} onPress={() => { void attach() }} />
+        {poll && <AttachPoll poll={poll} disabled={disabled || busy || picking} />}
+        {extraAction}
         <TextInput
           multiline value={draft.text} editable={!disabled} placeholder={placeholder} testID="composer" aria-label={placeholder}
           placeholderTextColor={colors.textMuted} selectionColor={colors.accent} style={styles.input} onKeyPress={onKeyPress}
@@ -98,6 +99,8 @@ const styles = StyleSheet.create({
   inactive: { opacity: 0.35 },
   pressed: { opacity: 0.7 },
   images: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, padding: spacing.sm },
-  preview: { width: 64, height: 64, borderRadius: radius.sm },
+  summary: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingLeft: spacing.sm },
+  title: { flex: 1, minWidth: 0 },
+  preview: { width: 64, height: 64, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.muted },
   remove: { position: 'absolute', top: -6, right: -6, width: 20, height: 20, borderRadius: 10, backgroundColor: colors.text, alignItems: 'center', justifyContent: 'center' }
 })

@@ -1,56 +1,51 @@
-import { Link, useIsFocused } from 'expo-router'
-import { useEffect, useState } from 'react'
-import { Pressable, StyleSheet, View } from 'react-native'
+import { Link, router, useIsFocused, useLocalSearchParams } from 'expo-router'
+import { useEffect, useRef, useState } from 'react'
+import { StyleSheet, View } from 'react-native'
 
+import { Anchor } from '@/components/anchor'
 import { Avatar } from '@/components/avatar'
 import { Button, IconButton } from '@/components/button'
-import { Comment } from '@/components/comment'
 import { Composer } from '@/components/composer'
 import { ComposerDock } from '@/components/composer-dock'
-import { Icon } from '@/components/icon'
+import { DiscussionReply, Quote } from '@/components/discussion-reply'
 import { Markdown } from '@/components/markdown'
 import { showError } from '@/components/notice'
 import { Page } from '@/components/page'
 import { PollCard } from '@/components/poll'
+import { ReportButton } from '@/components/report-button'
 import { T } from '@/components/text'
 import { Votes } from '@/components/votes'
-import { reply, setClosed } from '@/data/actions'
 import { toUploads, withAttachments } from '@/data/attachments'
-import { getDraft, setDraft, useDraft } from '@/data/drafts'
-import { savePersonal, useWorkspace } from '@/data/workspace'
-import { decisionOf, existingReplies, isClosed } from '@/domain/discussions'
-import { plainText } from '@/domain/markdown'
+import { getDraft, setDraft, useDraft, useFormDraft } from '@/data/drafts'
+import { save, savePersonal, useWorkspace } from '@/data/workspace'
+import { appendReply, canEdit, changeClosed, inTopic, restricted, subscribed } from '@/domain/discussion-workflow'
+import { decisionOf, existingReplies, filterDiscussions, isClosed } from '@/domain/discussions'
+import { pollProblem, type PollDraft } from '@/domain/polls'
 import { fullDate } from '@/domain/time'
-import type { Reply } from '@/domain/types'
 import { colors, isWeb, radius, spacing } from '@/theme/tokens'
 
+import { Implementation } from './decision'
+import { EventSourcePanel } from './events'
 import { MissingScreen } from './missing'
-
-function Quote({ original }: { original?: Reply }) {
-  if (!original) return null
-  return (
-    <View style={styles.quote}>
-      <T variant="small" style={styles.quoteName}>{original.person}</T>
-      <T variant="small" muted numberOfLines={2}>
-        {original.geloescht ? 'Dieser Kommentar wurde gelöscht.' : plainText(original.inhalt) || 'Beitrag ansehen'}
-      </T>
-    </View>
-  )
-}
 
 export function DiscussionDetailScreen({ id }: { id: string }) {
   const { data, profile } = useWorkspace()
+  const { comment, topic = '' } = useLocalSearchParams<{ comment?: string; topic?: string }>()
   const focused = useIsFocused()
   const [busy, setBusy] = useState(false)
-  const draftKey = `question/${id}`
+  const [history, setHistory] = useState(false)
+  const [privateChange, setPrivateChange] = useState(false)
+  const sending = useRef(false)
+  const draftKey = 'question/' + profile.id + '/' + id
   const draft = useDraft(draftKey)
+  const [poll, setPoll, clearPoll] = useFormDraft<PollDraft | undefined>(draftKey + '/poll', undefined)
   const discussion = data.fragen.find(entry => entry.id === id)
   const count = discussion?.beitraege.length ?? 0
   const read = profile.persoenlich?.gelesen?.[id] ?? 0
+  const [attempt, setAttempt, clearAttempt] = useFormDraft(draftKey + '/send', { offset: count, signature: '' })
 
   useEffect(() => {
     if (!focused || count <= read) return
-    // Opening a long discussion by accident should not mark it as read.
     const timer = setTimeout(() => { void savePersonal({ art: 'gelesen', id, anzahl: count }) }, 1500)
     return () => clearTimeout(timer)
   }, [focused, id, count, read])
@@ -58,29 +53,57 @@ export function DiscussionDetailScreen({ id }: { id: string }) {
   if (!discussion) return <MissingScreen text="Diese Diskussion gibt es nicht mehr oder du kannst sie nicht sehen." />
   const closed = isClosed(discussion)
   const decision = decisionOf(discussion)
+  const steps = discussion.verlauf.length
+  const author = data.konten.find(member => member.name === discussion.person)
   const project = !discussion.vorstellung && data.projekte.find(entry => entry.id === discussion.projekt)
   const mayClose = !discussion.vorstellung && !decision && (profile.verwaltung || discussion.person === profile.name)
-  const target = draft.replyTo ? discussion.beitraege[Number(draft.replyTo) - 1] : undefined
-
+  const saved = !!profile.persoenlich?.gemerkt?.includes(id)
+  const following = subscribed(discussion, profile)
+  const suppressed = restricted(id, profile)
+  const quote = (number?: number) => !number || restricted(id, profile, number) ? undefined : discussion.beitraege[number - 1]
+  const target = quote(Number(draft.replyTo))
+  const next = closed ? filterDiscussions(data.fragen, 'open', profile.name).find(entry => inTopic(entry, topic)) : undefined
+  const prior = closed ? discussion.verlauf.slice(0, -1) : discussion.verlauf
   async function send() {
+    if (sending.current) return
     const current = getDraft(draftKey)
+    const issue = pollProblem(poll)
+    if (issue) return showError(issue)
+    const body = withAttachments(current.text, current.images)
+    const now = Date.now()
+    const signature = JSON.stringify([body, current.replyTo, poll])
+    const offset = attempt.signature === signature ? attempt.offset : count
+    sending.current = true
     setBusy(true)
-    const result = await reply(id, withAttachments(current.text, current.images), toUploads(current.images), current.replyTo ? Number(current.replyTo) : undefined)
+    setAttempt({ signature, offset })
+    const result = await save('fragen', id, latest =>
+      appendReply(latest, profile, offset, body, current.replyTo ? Number(current.replyTo) : undefined, poll, now),
+      { images: toUploads(current.images) })
+    sending.current = false
     setBusy(false)
-    if (result.ok) setDraft(draftKey, { text: '', images: [], replyTo: undefined })
-    else showError(result.message)
+    if (!result.ok) return showError(result.message)
+    if (getDraft(draftKey) === current) setDraft(draftKey, { text: '', images: [], replyTo: undefined })
+    clearPoll()
+    clearAttempt()
   }
   async function toggleClosed() {
-    const result = await setClosed(id, !closed)
+    const result = await save('fragen', id, latest => changeClosed(latest, profile, steps, !closed))
     if (!result.ok) showError(result.message)
+  }
+  async function toggle(art: 'gemerkt' | 'abos', aktiv: boolean) {
+    setPrivateChange(true)
+    if (!await savePersonal({ art, id, aktiv })) showError('Die Einstellung konnte nicht gespeichert werden. Versuche es erneut.')
+    setPrivateChange(false)
   }
   const footer = closed ? undefined : (
     <ComposerDock>
       <Composer
-        draftKey={draftKey} placeholder="Antwort schreiben" sendLabel="Antwort senden" busy={busy} onSend={() => { void send() }}
-        above={target && (
+        poll={!discussion.vorstellung ? { value: poll, onChange: setPoll } : undefined}
+        draftKey={draftKey} placeholder="Antwort schreiben" sendLabel="Antwort senden" busy={busy} disabled={busy}
+        onSend={() => { void send() }}
+        above={draft.replyTo && (
           <View style={styles.target}>
-            <View style={styles.flex}><Quote original={target} /></View>
+            <View style={styles.flex}>{target ? <Quote original={target} /> : <T muted>Dieser Beitrag ist nicht mehr verfügbar.</T>}</View>
             <IconButton label="Bezug entfernen" icon="close" onPress={() => setDraft(draftKey, { replyTo: undefined })} />
           </View>
         )}
@@ -94,48 +117,62 @@ export function DiscussionDetailScreen({ id }: { id: string }) {
         <View style={styles.author}>
           <Avatar name={discussion.person} size={28} />
           <T variant="small" muted style={styles.flex}>
-            {discussion.person} · {project
-              ? <Link href={`/project/${project.id}`}><T variant="small" color={colors.accent}>{project.titel}</T></Link>
-              : discussion.vorstellung ? 'Vorstellungen' : 'Allgemein'}{discussion.bearbeitet ? ' · bearbeitet' : ''}
+            {author ? <Link href={`/members/${author.konto}`}>{discussion.person}</Link> : discussion.person}
+            {' · '}{project ? <Link href={`/project/${project.id}`}><T variant="small" color={colors.accent}>{project.titel}</T></Link>
+              : discussion.vorstellung ? <Link href="/questions/introductions">Vorstellungen</Link> : 'Allgemein'}
+            {discussion.bearbeitet ? ' · bearbeitet' : ''}
           </T>
         </View>
-        {!!discussion.grund && <Markdown content={discussion.grund} />}
-        {discussion.umfrage && <PollCard poll={discussion.umfrage} path={id} closed={closed} />}
         <View style={styles.actions}>
-          <Votes discussion={id} number={0} item={discussion} closed={closed} />
-          <View style={styles.flex} />
+          <Button variant="plain" label={saved ? 'Gespeichert' : 'Speichern'} icon={saved ? 'check' : undefined}
+            aria-pressed={saved} disabled={privateChange} onPress={() => { void toggle('gemerkt', !saved) }} />
+          <Button variant="plain" icon="bell" label={following ? 'Abonniert' : 'Abonnieren'} aria-pressed={following}
+            disabled={privateChange} onPress={() => { void toggle('abos', !following) }} />
+          {canEdit(discussion, profile) && <Button variant="plain" label="Startbeitrag bearbeiten" onPress={() => router.push(`/question/${id}/edit`)} />}
+          <ReportButton section="fragen" id={id} author={discussion.person} />
+        </View>
+        {!suppressed && !!discussion.grund && <Markdown content={discussion.grund} />}
+        {!suppressed && discussion.umfrage && <PollCard poll={discussion.umfrage} path={id} closed={closed} />}
+        <View style={styles.actions}>
+          <Votes discussion={id} number={0} item={discussion} closed={closed || suppressed} />
           {mayClose && <Button variant="secondary" label={closed ? 'Wieder öffnen' : 'Abschließen'} icon={closed ? 'clock' : 'check'} onPress={() => { void toggleClosed() }} />}
+          {!discussion.vorstellung && !decision && <>
+            <Button label="Aufgabe" variant="plain" icon="add" onPress={() => router.push(`/task/new/from-${id}`)} />
+            {profile.verwaltung && <Button label="Entscheidung festhalten" variant="plain" icon="decision" onPress={() => router.push(`/resolution/${id}`)} />}
+          </>}
         </View>
       </View>
-      {decision && (
+      {decision && !restricted(id, profile, -steps) && (
         <View style={styles.decision}>
-          <Icon name="decision" color={colors.accent} />
-          <View style={styles.flex}>
-            <T variant="label">Entscheidung vom {fullDate(decision.zeit)}</T>
-            <T>{decision.ergebnis}</T>
-            {!!decision.grund && <Markdown content={decision.grund} />}
-          </View>
+          <Link href={`/decision/${id}`}><T variant="label" color={colors.accent}>Entscheidung ansehen · {fullDate(decision.zeit)}</T></Link>
+          <T>{decision.ergebnis}</T>
+          {!!decision.grund && <Markdown content={decision.grund} />}
+          <ReportButton section="fragen" id={id} author={decision.person} index={-steps} />
         </View>
       )}
+      {closed && !decision && <T muted>Abgeschlossen von {discussion.verlauf.at(-1)!.person} · {fullDate(discussion.verlauf.at(-1)!.zeit)}</T>}
+      {prior.length > 0 && <Button variant="plain" label={history ? 'Verlauf ausblenden' : 'Verlauf'} onPress={() => setHistory(!history)} />}
+      {history && prior.map((step, index) => restricted(id, profile, -index - 1) ? <T key={index} muted>In Prüfung</T> : (
+        <View key={index} style={styles.opening}>
+          <T muted>{step.ergebnis ? 'Entscheidung' : step.abgeschlossen ? 'Abgeschlossen' : 'Wieder geöffnet'} von {step.person} · {fullDate(step.zeit)}</T>
+          {step.ergebnis && <T variant="label">{step.ergebnis}</T>}
+          {step.grund && <Markdown content={step.grund} />}
+          {step.ergebnis && <ReportButton section="fragen" id={id} index={-index - 1} author={step.person} />}
+        </View>
+      ))}
+      {next && <Link href={topic ? `/question/${next.id}/${topic}` : `/question/${next.id}`}><T color={colors.accent}>Nächste offene Frage</T></Link>}
+      {!discussion.vorstellung && <Implementation id={id} />}
       <View>
         <T variant="heading" role="heading" aria-level={2} style={styles.replies}>
           {count ? `Antworten (${existingReplies(discussion).length})` : 'Noch keine Antwort'}
         </T>
         {discussion.beitraege.map((entry, index) => (
-          <Comment key={index} comment={entry} quote={entry.antwortAuf ? <Quote original={discussion.beitraege[entry.antwortAuf - 1]} /> : undefined}>
-            {entry.umfrage && <PollCard poll={entry.umfrage} path={`fragen/${id}/${index + 1}`} closed={closed} />}
-            <View style={styles.actions}>
-              <Votes discussion={id} number={index + 1} item={entry} closed={closed} />
-              {!closed && (
-                <Pressable
-                  accessibilityRole="button" accessibilityLabel={`${entry.person} antworten`} hitSlop={8}
-                  onPress={() => setDraft(draftKey, { replyTo: String(index + 1) })}
-                ><T variant="small" muted>Antworten</T></Pressable>
-              )}
-            </View>
-          </Comment>
+          <Anchor key={index} active={Number(comment) === index + 1}>
+            <DiscussionReply id={id} number={index + 1} entry={entry} quoted={quote(entry.antwortAuf)} draftKey={draftKey} closed={closed} />
+          </Anchor>
         ))}
       </View>
+      <EventSourcePanel source={{ art: 'frage', id }} />
     </Page>
   )
 }
@@ -143,10 +180,8 @@ const styles = StyleSheet.create({
   opening: { gap: spacing.md },
   author: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   flex: { flex: 1 },
-  actions: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  decision: { flexDirection: 'row', gap: spacing.md, padding: spacing.lg, borderRadius: radius.lg, backgroundColor: colors.accentSoft },
+  actions: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm },
+  decision: { gap: spacing.sm, padding: spacing.lg, borderRadius: radius.lg, backgroundColor: colors.accentSoft },
   replies: { paddingBottom: spacing.sm },
-  quote: { borderLeftWidth: 3, borderLeftColor: colors.accent, paddingLeft: spacing.sm },
-  quoteName: { fontWeight: '600' },
-  target: { flexDirection: 'row', alignItems: 'center', padding: spacing.sm }
+  target: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm }
 })

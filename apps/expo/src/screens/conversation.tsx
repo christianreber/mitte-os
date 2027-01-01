@@ -15,15 +15,17 @@ import { T } from '@/components/text'
 import { markConversationRead, sendMessage } from '@/data/actions'
 import { toUploads, withAttachments } from '@/data/attachments'
 import { useChatLive, useTypingReport } from '@/data/chat'
-import { getDraft, setDraft, useDraft } from '@/data/drafts'
+import { getDraft, setDraft, useDraft, useFormDraft } from '@/data/drafts'
 import { useConversations } from '@/data/use-conversations'
 import { discard, retry, useWorkspace } from '@/data/workspace'
 import { deliveryOf, groupMessages, typingText } from '@/domain/chat'
 import { findConversation, groupName } from '@/domain/conversations'
 import type { Conversation } from '@/domain/conversations'
 import { plainText } from '@/domain/markdown'
+import { buildPoll, pollProblem, type PollDraft } from '@/domain/polls'
 import { colors, spacing } from '@/theme/tokens'
 
+import { EventSourcePanel } from './events'
 import { MissingScreen } from './missing'
 
 /** A new group has no address yet. Its slug lists the accounts, for example `circle-2-3`. */
@@ -49,8 +51,10 @@ export function ConversationScreen({ slug }: { slug: string }) {
 function OpenConversation({ room }: { room: Conversation }) {
   const { data, profile, pending } = useWorkspace()
   const focused = useIsFocused()
-  const draftKey = `messages/${room.members.join('\n')}`
+  const draftKey = `messages/${profile.id}/${room.members.join('\n')}`
   const draft = useDraft(draftKey)
+  const [poll, setPoll, clearPoll] = useFormDraft<PollDraft | undefined>(draftKey + '/poll', undefined)
+  const [events, setEvents] = useState(false)
   const group = room.members.length > 1
   const features = { replies: !!profile.chat, reactions: !!profile.chat }
   // The line stays where it was when the conversation was opened.
@@ -84,8 +88,13 @@ function OpenConversation({ room }: { room: Conversation }) {
 
   function send() {
     const { text, images, replyTo } = getDraft(draftKey)
+    const issue = pollProblem(poll)
+    if (issue) return showError(issue)
+    const content = withAttachments(text, images) || poll?.title?.trim()
+    if (!content) return
     // Text leaves the field at once. If sending fails, the message stays in the history with a retry button.
-    void sendMessage(room.members, group, withAttachments(text, images), toUploads(images), replyTo)
+    void sendMessage(room.members, group, content, toUploads(images), replyTo, poll && buildPoll(poll))
+    clearPoll()
     setDraft(draftKey, { text: '', images: [], replyTo: undefined })
     typing.stop()
     tapFeedback()
@@ -108,7 +117,10 @@ function OpenConversation({ room }: { room: Conversation }) {
       composer={(
         <Composer
           draftKey={draftKey} placeholder={`Nachricht an ${group ? 'die Gruppe' : room.name}`} sendLabel="Nachricht senden" onSend={send} onTyped={typing.typed}
-          above={target && (
+          poll={{ value: poll, onChange: setPoll, optionalText: true, recipient: room.members.join(', ') }}
+          extraAction={!!profile.konferenz && !!anchor && !target &&
+            <IconButton label="Termine im Gespräch" icon="calendar" selected={events} onPress={() => setEvents(open => !open)} />}
+          above={target ? (
             <View style={styles.target}>
               <View style={styles.quote}>
                 <T variant="small" style={styles.name}>Antwort an {target.von}</T>
@@ -116,7 +128,7 @@ function OpenConversation({ room }: { room: Conversation }) {
               </View>
               <IconButton label="Antwort abbrechen" icon="close" onPress={() => setDraft(draftKey, { replyTo: undefined })} />
             </View>
-          )}
+          ) : events && anchor && <EventSourcePanel source={{ art: 'chat', id: anchor }} />}
         />
       )}
     />

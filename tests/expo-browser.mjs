@@ -4,6 +4,10 @@ import { spawn } from 'node:child_process'
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { createServer } from 'node:net'
+import { runPlanning } from './expo-planning.mjs'
+import { runParticipation } from './expo-participation.mjs'
+import { runCommunity } from './expo-community.mjs'
+import { runWorkspace } from './expo-workspace.mjs'
 import { chromium } from 'playwright-core'
 
 // Any free port, so the test never collides with other programs on this computer.
@@ -55,7 +59,7 @@ try {
     await shot(kim,'home')
   })
 
-  await step('Projects use the shared workspace and preserve access to the full web tools',async()=>{
+  await step('Projects and the advanced editor use the same Expo workspace',async()=>{
     await kim.getByRole('link',{name:'Projekte',exact:true}).click()
     await kim.waitForURL(origin+'/os/projects')
     const search=kim.getByRole('textbox',{name:'Projekte suchen'})
@@ -85,11 +89,8 @@ try {
     await kim.getByRole('button',{name:'Projekt bearbeiten'}).click()
     await kim.waitForURL(projectUrl+'/edit')
     assert.equal(await kim.getByRole('textbox',{name:'Projektname'}).inputValue(),'MITTE OS')
-    const popup=kim.waitForEvent('popup')
-    await kim.getByRole('button',{name:'Erweiterter Editor im Web'}).click()
-    const advanced=await popup
-    await advanced.locator('#projekt-editor').waitFor()
-    await advanced.close()
+    await kim.getByRole('combobox',{name:'Projektsymbol'}).waitFor()
+    await kim.getByRole('button',{name:'Datei hinzufügen'}).waitFor()
     await kim.getByRole('textbox',{name:'Projektbeschreibung'}).fill('Die nächste Testversion vorbereiten.')
     await kim.getByRole('button',{name:'Speichern',exact:true}).click()
     await kim.waitForURL(projectUrl)
@@ -99,9 +100,9 @@ try {
     await max.waitForURL(projectUrl+'?aus=projekte')
     await max.getByRole('heading',{name:'MITTE OS',level:1}).waitFor()
     assert.equal(await max.getByRole('button',{name:'Projekt bearbeiten'}).count(),0)
-    await max.getByRole('button',{name:'Projekt im Web öffnen'}).click()
-    await max.waitForURL(previous+'/arbeit')
-    await max.locator('.projektname').waitFor()
+    await max.getByRole('link',{name:'Roadmap',exact:true}).click()
+    await max.waitForURL(projectUrl.replace('/project/','/tasks/roadmap/'))
+    await max.getByRole('heading',{name:'Roadmap',exact:true}).waitFor()
     await max.goto(previous+'/bearbeiten')
     await max.getByText('Dieses Projekt gibt es nicht mehr oder du kannst es nicht bearbeiten.').waitFor()
     assert.equal(await max.getByRole('textbox',{name:'Projektname'}).count(),0)
@@ -219,14 +220,11 @@ try {
     await history.getByRole('button',{name:'Daumen hoch: Kim Beispiel'}).waitFor({state:'detached'})
   })
 
-  await step('Areas that are not ported open the previous interface',async()=>{
-    const calendar=await kim.context().newPage()
-    await calendar.goto(origin+'/os/home')
-    await calendar.getByRole('button',{name:'Termine'}).click()
-    await calendar.waitForURL(origin+'/os/termine')
-    await calendar.locator('#seite').waitFor()
-    await calendar.close()
-  })
+  const context={kim,max,origin,step,shot,discussion}
+  await runPlanning(context)
+  await runParticipation(context)
+  await runCommunity(context)
+  await runWorkspace(context)
 
   await step('Previous addresses lead to the English ones',async()=>{
     const page=await kim.context().newPage()
