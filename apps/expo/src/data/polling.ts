@@ -5,6 +5,7 @@ import { renewSession } from './session'
 import { getWorkspace, synchronize, type WorkspaceState } from './workspace'
 
 let lastActivity = Date.now()
+export const activityTime = () => lastActivity
 let wake: (() => void) | null = null
 
 /** Touch and keyboard activity renew a session. A background poll never does. */

@@ -45,10 +45,12 @@ test('Profile changes carry previous values and omit untouched or unexpected fie
 test('Related alerts are grouped and deleted comments and direct messages stay out of the inbox', () => {
   const account = { ...profile, hinweise: [
     { id: 1, art: 'artikel', ziel: 'wissen/doc/kommentare?kommentar=1' },
-    { id: 2, art: 'erwaehnung', ziel: 'wissen/doc?kommentar=1' },
+    { id: 2, art: 'erwaehnung', ziel: 'wissen/doc?kommentar=1', zeit: 1700000000000 },
     { id: 3, art: 'direkt', ziel: 'nachrichten/mitglied-Max' }
   ] }
   assert.deepEqual(inbox(account, data).map(item => item.notices.length), [2])
+  assert.deepEqual(inbox(account, data)[0].notices.map(notice => [notice.author, notice.zeit]),
+    [[fields.person, undefined], [fields.person, 1700000000000]])
   assert.equal(inbox({ ...account, persoenlich: { post: ['1', '2'] } }, data).length, 0)
   assert.equal(inbox(account, { ...data, dokumente: [{ ...article, kommentare: [{ ...fields, geloescht: true }] }] }).length, 0)
 })

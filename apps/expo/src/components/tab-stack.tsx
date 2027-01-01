@@ -3,8 +3,17 @@ import { Stack } from 'expo-router'
 import { colors } from '@/theme/tokens'
 
 import { headerOptions } from './header-options'
+import { MenuButton } from './navigation-layout'
 
-/** Every tab has its own native header with a large title. */
 export default function TabStack() {
-  return <Stack screenOptions={{ ...headerOptions, headerLargeTitle: true, headerLargeTitleStyle: { color: colors.text } }} />
+  return (
+    <Stack screenOptions={({ route }) => ({
+      ...headerOptions,
+      headerShown: route.name !== 'home',
+      headerLargeTitle: true,
+      headerLargeTitleStyle: { color: colors.text },
+      headerLeft: () => <MenuButton />,
+      headerBackVisible: true
+    })} />
+  )
 }

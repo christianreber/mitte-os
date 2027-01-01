@@ -14,7 +14,7 @@ export async function runWorkspace({kim,max,origin,step,shot}) {
     await field(kim,'Titel').fill('Gemeinsamer Leitfaden')
     await field(kim,'Artikeltext').fill('Die erste Fassung.')
     await link(kim,'Start').click()
-    await link(kim,'Bibliothek').click()
+    await link(kim,'Dokumentation').click()
     await button(kim,'Neuer Artikel').click()
     assert.equal(await field(kim,'Artikeltext').inputValue(),'Die erste Fassung.')
     await button(kim,'Speichern').click()

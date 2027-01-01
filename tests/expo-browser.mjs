@@ -9,6 +9,7 @@ import { runPlanning } from './expo-planning.mjs'
 import { runParticipation } from './expo-participation.mjs'
 import { runCommunity } from './expo-community.mjs'
 import { runWorkspace } from './expo-workspace.mjs'
+import { greeting, runHome } from './expo-home.mjs'
 import { chromium } from 'playwright-core'
 
 // Any free port, so the test never collides with other programs on this computer.
@@ -56,11 +57,13 @@ try {
   await (await import('./expo-performance.mjs')).runPerformance({kim,origin,step})
 
   await step('The start page shows the workspace after signing in',async()=>{
-    await kim.getByRole('heading',{name:'Hallo, Kim'}).waitFor()
+    await greeting(kim,'Kim').waitFor()
     await kim.getByRole('heading',{name:'Meine Aufgaben'}).waitFor()
     assert.equal(await kim.evaluate(()=>getComputedStyle(document.querySelector('main,[role=main]')).flexGrow),'1','styles apply under the content security policy')
     await shot(kim,'home')
   })
+
+  await runHome({kim,step,shot})
 
   await step('First navigation has no empty frame and switching rooms preserves the conversation list',async()=>{
     // Sample painted frames instead of asserting wall-clock thresholds on shared runners.
@@ -86,7 +89,7 @@ try {
       assert.equal(await list.evaluate(node=>node.isConnected),true)
       assert.equal(await row.getAttribute('aria-current'),'page')
     }
-    await kim.getByRole('link',{name:'Projekte',exact:true}).click()
+    await kim.getByRole('link',{name:'Alle Projekte',exact:true}).click()
     await kim.getByRole('textbox',{name:'Projekte suchen'}).waitFor()
     const {empty,frames}=await watch.evaluate(sample=>{sample.stopped=true;return sample})
     await watch.dispose()
@@ -94,11 +97,11 @@ try {
     assert.ok(frames>1)
     assert.equal(empty,0,'The workspace went blank during navigation')
     await kim.getByRole('link',{name:'Start',exact:true}).click()
-    await kim.getByRole('heading',{name:'Hallo, Kim'}).waitFor()
+    await greeting(kim,'Kim').waitFor()
   })
 
   await step('Projects and the advanced editor use the same Expo workspace',async()=>{
-    await kim.getByRole('link',{name:'Projekte',exact:true}).click()
+    await kim.getByRole('link',{name:'Alle Projekte',exact:true}).click()
     await kim.waitForURL(origin+'/os/projects')
     const search=kim.getByRole('textbox',{name:'Projekte suchen'})
     await search.fill('Nicht vorhanden')
@@ -286,10 +289,10 @@ try {
       assert.ok(await max.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),path)
     }
     await max.goto(origin+'/os/home')
-    await max.getByRole('heading',{name:'Hallo, Max'}).waitFor()
+    await greeting(max,'Max').waitFor()
     await shot(max,'narrow')
     await max.getByRole('button',{name:'Menü öffnen'}).click()
-    await max.getByRole('link',{name:'Aufgaben'}).click()
+    await max.getByRole('navigation',{name:'Hauptnavigation'}).getByRole('link',{name:'Aufgaben',exact:true}).click()
     await max.waitForURL(/\/os\/tasks/)
   })
 
@@ -300,7 +303,7 @@ try {
     assert.ok(await accept.isDisabled())
     await jonas.getByRole('checkbox').click()
     await accept.click()
-    await jonas.getByRole('heading',{name:'Hallo, Jonas'}).waitFor()
+    await greeting(jonas,'Jonas').waitFor()
     // No click, tab switch or other wake event after consent.
     await jonas.waitForRequest(request=>request.url().startsWith(origin+'/api/stand?seit='),{timeout:10000})
     const renewal=jonas.waitForResponse(response=>response.url()===origin+'/api/sitzung' && response.request().method()==='PUT')
