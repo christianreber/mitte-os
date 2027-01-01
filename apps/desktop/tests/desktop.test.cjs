@@ -245,6 +245,33 @@ test('Windows are placed in the center of the work area, even with a side Dock a
   assert.deepEqual(centered(small, true), small)
 })
 
+test('A window that starts hidden sends the initial read state exactly once when shown', () => {
+  const {readFileSync} = require('node:fs')
+  const {runInNewContext} = require('node:vm')
+  const window = new EventTarget()
+  const navigation = {querySelector: () => ({hidden: true})}
+  const document = Object.assign(new EventTarget(), {
+    hidden: true, title: 'Mitte', body: {dataset: {}}, documentElement: {dataset: {}},
+    getElementById: () => navigation, querySelectorAll: () => [], querySelector: () => null
+  })
+  // Navigation is already complete. No further DOM mutation triggers a sync.
+  const state = {konto: 1, post: []}
+  const reports = []
+  const ipcRenderer = {on() {}, send(channel, ...args) { if (channel === 'nachrichten') reports.push(args) }}
+  const contextBridge = {executeInMainWorld: () => state}
+  runInNewContext(readFileSync(require.resolve('../workspace.cjs'), 'utf8'), {
+    window, document, MutationObserver: class { observe() {} },
+    process: {isMainFrame: true}, location: {pathname: '/os/'}, require: () => ({ipcRenderer, contextBridge})
+  })
+  window.dispatchEvent(new Event('DOMContentLoaded'))
+  assert.deepEqual(reports, [])
+  for (const hidden of [false, true, false, true, false]) {
+    document.hidden = hidden
+    document.dispatchEvent(new Event('visibilitychange'))
+    assert.deepEqual(reports, [[0, state]])
+  }
+})
+
 test('Notifications detect new IDs at the same count and stay silent after the app is shown', () => {
   const sync = newMessages()
   const a = {ziel: 'nachrichten/mitglied-Léo', id: 'a'}

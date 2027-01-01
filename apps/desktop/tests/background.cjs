@@ -40,6 +40,7 @@ async function check() {
   const view = BrowserWindow.getAllWindows()[0]
   view.show()
   await until(() => inboxEmpty === web, 'erstem leeren Posteingang')
+  assert.deepEqual(notices, [])
   view.hide()
   await until(() => web.executeJavaScript('document.hidden'), 'ausgeblendetem Fenster')
   process.send('verdeckt')
