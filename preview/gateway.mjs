@@ -41,7 +41,7 @@ export function createGateway(sso,renderHost='',port=4328) {
   if (/^[a-z0-9-]+\.onrender\.com$/.test(renderHost)) hosts.add(renderHost)
   const tickets=new Map()
   const stateCookie=(state='')=>'__Host-preview-state='+state+options+'; Max-Age='+(state?600:0)
-  const destination=path=>/^\/os\/[a-zA-Z0-9_/-]{0,250}(?:\?ui=(?:expo|web))?$/.test(path) && !path.startsWith('/os/download')?path:'/os/'
+  const destination=path=>/^\/os\/[a-zA-Z0-9_/-]{0,250}$/.test(path) && !path.startsWith('/os/download')?path:'/os/'
   const origin='http://127.0.0.1:'+port
   return createServer(async(req,res)=>{
     res.setHeader('Cache-Control','private, no-store')
@@ -103,6 +103,8 @@ export function createGateway(sso,renderHost='',port=4328) {
         return redirect(verified.next)
       }
       if (path.startsWith('/__preview/')) return finish(404)
+      // Old comparison bookmarks still lead to their page, without switching the UI.
+      if (read && path.startsWith('/os/') && /^\?ui=(expo|web)$/.test(url.search)) return redirect(path)
       const active=tickets.get(ticket)
       const grant=active?.until>Date.now()?active:null
       if (read && path==='/anmelden') {
@@ -116,11 +118,6 @@ export function createGateway(sso,renderHost='',port=4328) {
         }
         return finish(401)
       }
-      // A comparison link selects the existing export only for this dev ticket.
-      if (read && grant && path.startsWith('/os/') && /^\?ui=(expo|web)$/.test(url.search)) {
-        grant.expo=url.search==='?ui=expo'
-        return redirect(path)
-      }
       if (path==='/abmelden' && method==='POST') {
         tickets.delete(ticket)
         res.setHeader('Set-Cookie',[cookie+'='+options+'; Max-Age=0',stateCookie()])
@@ -132,7 +129,6 @@ export function createGateway(sso,renderHost='',port=4328) {
       // external destination, client-supplied forwarding headers or bearer tokens.
       const forward={}
       if (grant) forward.cookie=grant.session
-      if (!grant?.expo) forward['x-mitte-web']='classic'
       if (headers.origin) forward.origin=origin
       for (const name of ['accept','user-agent','content-type','content-length','x-mitte-profil','range','if-none-match']) {
         if (headers[name]) forward[name]=headers[name]

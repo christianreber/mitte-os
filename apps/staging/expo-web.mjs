@@ -13,7 +13,7 @@ const formats={
 
 /** The desktop apps rely on the previous interface for badges, notifications and calls. */
 export const isDesktopApp=(userAgent='')=>
-  userAgent.includes('Electron/') || (userAgent.includes('AppleWebKit/') && !/ (?:Safari|Chrome|CriOS|FxiOS)\//.test(userAgent))
+  userAgent.includes('Electron/') || (userAgent.includes('AppleWebKit/') && !/ (?:Safari|Chrome|CriOS|FxiOS|Mobile)\//.test(userAgent))
 
 /**
  * Decides which interface answers and under which address. Every interface only knows its own

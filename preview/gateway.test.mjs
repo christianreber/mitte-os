@@ -132,24 +132,27 @@ test('Dev grants are isolated, origin-checked and revoked immediately on logout'
   assert.equal((await send('/api/stand',{cookie})).status,401)
 })
 
-test('Web is the default and Expo comparison stays on one isolated dev ticket',async t=>{
+test('Dev uses the configured Expo routing on first sign-in and after old comparison links',async t=>{
   const {send,finish,calls}=await fixture(t,provider())
-  const open=async()=>{
-    await send('/anmelden')
-    return {cookie:(await finish())['set-cookie'][0].split(';')[0]}
+  await send('/anmelden')
+  const result=await finish()
+  assert.equal(result.location,'/os/')
+  const cookie=result['set-cookie'][0].split(';')[0]
+  const check=async path=>{
+    const response=await send(path,{cookie,'x-mitte-web':'classic'})
+    assert.equal(response.status,200)
+    assert.equal(calls.at(-1).path,path)
+    assert.equal(calls.at(-1).headers['x-mitte-web'],undefined)
   }
-  const first=await open(),second=await open()
-  const check=async(headers,expected)=>{
-    await send('/os/projekte',headers)
-    assert.equal(calls.at(-1).headers['x-mitte-web'],expected)
+  await check('/os/')
+  for (const [link,path] of [['/os/projects?ui=expo','/os/projects'],['/os/projekte?ui=web','/os/projekte']]) {
+    assert.equal((await send(link)).location,path)
+    assert.equal((await send(link,{cookie})).location,path)
+    assert.equal((await send(path)).location,'/anmelden?weiter='+encodeURIComponent(path))
+    await check(path)
+    await check('/os/home')
   }
-  await check({...first,'x-mitte-web':'expo'},'classic')
-  assert.equal((await send('/os/projects?ui=expo',first)).location,'/os/projects')
-  await check(first,undefined)
-  await check(second,'classic')
-  await send('/os/projekte?ui=web',first)
-  await check(first,'classic')
-  assert.equal((await send('/os/projects?ui=expo')).location,'/anmelden?weiter=%2Fos%2Fprojects%3Fui%3Dexpo')
+  await check('/os/projekt/neu?classic=1&aus=projekte')
 })
 
 test('An expired upstream login cannot cause a sign-in redirect loop',async t=>{
