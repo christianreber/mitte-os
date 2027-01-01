@@ -14,24 +14,25 @@ import { NavigationMenu } from './navigation-menu'
 const OpenMenu = createContext<(() => void) | null>(null)
 
 export function MenuButton() {
-  const { phone } = useMorning()
+  const { phone, target } = useMorning()
   const open = useContext(OpenMenu)
   if (!open) return null
   return (
-    <Pressable onPress={open} accessibilityRole="button" accessibilityLabel={phone ? 'Menü öffnen' : 'Seitenleiste einblenden'} style={styles.button}>
-      <View style={styles.circle}><MorningIcon name={phone ? 'menu' : 'sidebar'} size={18} /></View>
+    <Pressable onPress={open} accessibilityRole="button" accessibilityLabel={phone ? 'Menü öffnen' : 'Seitenleiste einblenden'}
+      style={[styles.button, { width: target, height: target }]}>
+      <View style={phone && styles.circle}><MorningIcon name={phone ? 'menu' : 'sidebar'} size={phone ? 18 : 16} /></View>
     </Pressable>
   )
 }
 
 /** Inside the home route so pushing a detail never resizes the native stack. */
 export function WorkspaceHeader() {
-  const { phone, desktop } = useMorning()
+  const { phone, header } = useMorning()
   const { top } = useSafeAreaInsets()
   return (
-    <View style={[styles.bar, { paddingTop: top, minHeight: top + (desktop ? 64 : 56), paddingHorizontal: phone ? 17 : 22 }]}>
+    <View style={[styles.bar, { paddingTop: top, minHeight: top + header }]}>
       <MenuButton />
-      {phone && <Wordmark width={78} />}
+      {phone && <Wordmark width={70} />}
       <View style={styles.fill} />
       <HomeActions />
     </View>
@@ -79,9 +80,9 @@ export function NavigationLayout({ children }: { children: ReactNode }) {
 const styles = StyleSheet.create({
   fill: { flex: 1, minWidth: 0, minHeight: 0 },
   layout: { flex: 1, flexDirection: 'row', backgroundColor: morning.background },
-  bar: { flexDirection: 'row', alignItems: 'center', backgroundColor: morning.background, gap: 12, zIndex: 1 },
-  button: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  circle: { width: 37, height: 37, alignItems: 'center', justifyContent: 'center', borderRadius: 19, backgroundColor: morning.card, borderColor: morning.line, borderWidth: 0.8 },
+  bar: { flexDirection: 'row', alignItems: 'center', backgroundColor: morning.background, gap: 8, paddingHorizontal: 14, zIndex: 1 },
+  button: { alignItems: 'center', justifyContent: 'center' },
+  circle: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center', borderRadius: 17, backgroundColor: morning.card, borderColor: morning.line, borderWidth: 0.8 },
   offline: { padding: 8, alignItems: 'center', backgroundColor: colors.warningSoft },
   warning: { ...geist(), color: morning.text, fontSize: 14 }
 })
