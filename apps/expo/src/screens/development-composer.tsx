@@ -50,6 +50,7 @@ export function Composer({ project, busy, submit, parent }: Props & { parent?: D
   const [prompt, setPrompt, clearPrompt] = variant === 'original' ? originalDraft : basisDraft
   const [panel, setPanel] = useState<Panel>()
   const [planning, setPlanning] = useState(false)
+  const [narrow, setNarrow] = useState(false)
   const [focused, setFocused] = useState(false)
   const input = useRef<ComponentRef<typeof TextInput>>(null)
   const { compose } = useLocalSearchParams<{ compose?: string }>()
@@ -111,7 +112,7 @@ export function Composer({ project, busy, submit, parent }: Props & { parent?: D
           onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
           onKeyPress={keyPress} onChange={noteActivity} onChangeText={setPrompt}
           style={[styles.input, !parent && styles.tall]} placeholderTextColor={morning.muted} selectionColor={morning.accent} />
-        <View style={styles.tools}>
+        <View style={styles.tools} onLayout={event => setNarrow(event.nativeEvent.layout.width < 310)}>
           <Tool disabled={busy} label="Beispiele" selected={panel === 'examples'} onPress={() => toggle('examples')}>
             <MorningIcon name="add" size={20} />
           </Tool>
@@ -122,12 +123,12 @@ export function Composer({ project, busy, submit, parent }: Props & { parent?: D
           </Tool>}
           <View style={styles.grow} />
           {project.quickStart && <Tool label="Planen" selected={planning} disabled={busy} onPress={() => setPlanning(!planning)}>
-            <MorningIcon name="list" size={16} color={planning ? morning.accent : morning.muted} />
+            {!narrow && <MorningIcon name="list" size={16} color={planning ? morning.accent : morning.muted} />}
             <T style={styles.toolText} color={planning ? morning.accent : morning.muted}>Planen</T>
           </Tool>}
           <Tool label="Modelloptionen" selected={panel === 'model'} onPress={() => toggle('model')}>
             {connected && <View style={styles.connected} />}
-            <T style={styles.toolText}>Testmodell</T><MorningIcon name="down" size={14} />
+            <T style={styles.toolText}>Testmodell</T>{!narrow && <MorningIcon name="down" size={14} />}
           </Tool>
           <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={!ready} accessibilityState={{ disabled: !ready }}
             onPress={send} style={({ pressed }) => [styles.send, !compact && styles.touch, !ready && styles.disabled, pressed && styles.pressed]}>

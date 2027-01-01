@@ -87,6 +87,14 @@ async function plan(variant='original') {
   const original=button('Ausgangscommit anzeigen')
   const basis=button('Basis auf 10 Zeichen erweitern')
   if (!activity.length) {
+    const viewport=page.viewportSize()
+    await page.setViewportSize({width:320,height:viewport.height})
+    await page.waitForFunction(()=>{
+      const top=label=>document.querySelector('[aria-label="'+label+'"]')?.getBoundingClientRect().top
+      return Math.abs(top('Auftrag senden')-top('Modelloptionen'))<5
+    })
+    await capture('narrow-compose')
+    await page.setViewportSize(viewport)
     await capture('mobile-compose')
     await original.tap()
     const first=await prompt.inputValue()
