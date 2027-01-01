@@ -10,7 +10,7 @@ import { geist, morning } from '@/theme/morning'
 import { radius, spacing } from '@/theme/tokens'
 
 import { IconButton } from './button'
-import { Choice } from './choice'
+import { FilterChoice } from './filter-choice'
 import { filters, questionsPath, useQuestions, type Filter } from './discussion-filters'
 import { T } from './text'
 
@@ -44,12 +44,12 @@ export function DiscussionRail({ id, topic = '' }: { id: string; topic?: string 
     <View role="navigation" aria-label="Diskussionen" style={styles.rail}>
       <View style={styles.top}>
         <Link href={questionsPath(filter, account, scope) as Href} replace>
-          <T style={styles.current}>‹  Diskussionen</T>
+          <T style={styles.current}>‹  {filter === 'open' ? 'Diskussionen' : filters.find(item => item.value === filter)?.label}</T>
         </Link>
         <IconButton label={filter === 'introductions' ? 'Dich vorstellen' : 'Neue Frage'} icon="add"
           color={morning.accent} onPress={() => router.push(newPath as Href)} />
       </View>
-      <Choice label="Diskussionen filtern" options={filters} value={filter} onChange={value => pick(value as Filter)} />
+      <FilterChoice label="Diskussionen filtern" options={filters} value={filter} onChange={value => pick(value as Filter)} />
       <FlatList data={entries} keyExtractor={item => item.id} contentContainerStyle={styles.list}
         ListEmptyComponent={<T variant="small" muted>Keine Diskussionen.</T>}
         renderItem={({ item }) => <Entry item={item} selected={item.id === id} topic={scope} />} />

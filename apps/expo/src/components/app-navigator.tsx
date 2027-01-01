@@ -4,7 +4,8 @@ import { useMorning } from '@/theme/morning'
 
 import { headerOptions } from './header-options'
 import { useLocalNotifications } from './local-notifications'
-import { MenuButton, NavigationLayout } from './navigation-layout'
+import { NavigationLayout } from './navigation-layout'
+import { MenuButton } from './workspace-header'
 
 const modals = new Set(['task/new', 'question/new', 'messages/new'])
 

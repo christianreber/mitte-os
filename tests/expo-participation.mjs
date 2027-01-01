@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { choose } from './expo-choice.mjs'
 
 // Both accounts are isolated PostgreSQL fixtures. Kim is an administrator, Max is a member.
 export async function runParticipation({kim, max, origin, step, shot, discussion}) {
@@ -22,16 +23,27 @@ export async function runParticipation({kim, max, origin, step, shot, discussion
     await step('Save, subscribe and revisit a discussion without changing another account',async()=>{
       await navigate(compact,'frage/'+discussion+'?kommentar=2')
       await heading(compact,'Was brauchen wir für unser nächstes Treffen?').waitFor()
-      await write(compact,button(compact,'Speichern'),'/api/persoenlich')
-      await button(compact,'Gespeichert').waitFor()
-      await write(compact,button(compact,'Abonniert'),'/api/persoenlich')
-      await button(compact,'Abonnieren').waitFor()
+      const options=button(compact,'Diskussionsoptionen')
+      const option=name=>compact.getByRole('menuitem',{name,exact:true})
+      const toggle=async name=>{
+        await options.click()
+        await write(compact,option(name),'/api/persoenlich')
+        await compact.getByRole('menu').waitFor({state:'hidden'})
+      }
+      assert.equal(await compact.getByRole('button',{name:/^(Speichern|Abonniert|Abonnieren)$/}).count(),0)
+      await options.press('Enter')
+      await option('Speichern').waitFor()
+      await compact.keyboard.press('Escape')
+      await options.and(compact.locator(':focus')).waitFor()
+      await toggle('Speichern')
+      await toggle('Abonnement beenden')
       await navigate(compact,'gespeichert')
       await compact.getByRole('link',{name:/Was brauchen wir für unser nächstes Treffen/}).click()
-      await button(compact,'Abonnieren').waitFor()
-      await write(compact,button(compact,'Abonnieren'),'/api/persoenlich')
-      await write(compact,button(compact,'Gespeichert'),'/api/persoenlich')
-      await button(compact,'Speichern').waitFor()
+      await toggle('Abonnieren')
+      await toggle('Aus „Gespeichert“ entfernen')
+      await options.click()
+      await option('Speichern').waitFor()
+      await compact.keyboard.press('Escape')
       await noOverflow()
     })
 
@@ -67,7 +79,7 @@ export async function runParticipation({kim, max, origin, step, shot, discussion
       await compact.getByText('Die Antworten müssen unterschiedlich sein.').waitFor()
       assert.ok(await button(compact,'Abstimmung starten').isDisabled())
       await field(compact,'Antwort 2').fill('Mittwoch')
-      await compact.getByRole('combobox',{name:'Ergebnis'}).selectOption('hidden')
+      await choose(compact,'Ergebnis','Namen ausgeblendet')
       await noOverflow()
       await write(compact,button(compact,'Abstimmung starten'))
       await heading(compact,'Wann treffen wir uns im Test?').waitFor()

@@ -8,6 +8,7 @@ import { PageScroll } from './anchor'
 import { Button } from './button'
 import type { PageAction } from './page'
 import { T } from './text'
+import { WorkspaceHeader } from './workspace-header'
 
 type HeaderProps = { title: string; large?: boolean; actions?: PageAction[] }
 
@@ -25,6 +26,7 @@ export function Page({ children, footer, ...header }: HeaderProps & { children: 
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null)
   return (
     <View style={styles.page}>
+      <WorkspaceHeader title={header.title} />
       <PageScroll.Provider value={scroll}>
         <ScrollView ref={scroll} contentContainerStyle={styles.content}>
           <PageHeader {...header} />
@@ -45,10 +47,13 @@ type ListPageProps<Item> = HeaderProps & {
 }
 export function ListPage<Item>({ data, keyOf, renderItem, top, empty, ...header }: ListPageProps<Item>) {
   return (
-    <FlatList
-      style={styles.page} data={data} keyExtractor={keyOf} renderItem={renderItem} ListEmptyComponent={empty}
-      ListHeaderComponent={<><PageHeader {...header} />{top}</>} contentContainerStyle={styles.list}
-    />
+    <View style={styles.page}>
+      <WorkspaceHeader title={header.title} />
+      <FlatList
+        style={styles.page} data={data} keyExtractor={keyOf} renderItem={renderItem} ListEmptyComponent={empty}
+        ListHeaderComponent={<><PageHeader {...header} />{top}</>} contentContainerStyle={styles.list}
+      />
+    </View>
   )
 }
 

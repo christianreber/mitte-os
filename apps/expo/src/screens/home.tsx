@@ -46,19 +46,13 @@ function HomeLink({ href, children, label, style }: { href: Href; children: Reac
   )
 }
 
-function SectionTitle({ title, href, action = 'Alle ansehen', onPress, busy }: { title: string; action?: string } & (
-  { href: Href; onPress?: never; busy?: never } | { href?: never; onPress: () => void; busy: boolean }
-)) {
+function SectionTitle({ title, href }: { title: string; href: Href }) {
   const { type, target } = useMorning()
-  const text = <Text style={[styles.action, { fontSize: type.action }]}>{action}</Text>
-  const actionTarget = { minHeight: target, justifyContent: 'center' } as const
   return (
-    <View style={styles.section}>
+    <HomeLink href={href} label={title} style={{ minHeight: target, alignSelf: 'flex-start', gap: 4 }}>
       <Text role="heading" aria-level={2} style={[styles.sectionTitle, { fontSize: type.section }]}>{title}</Text>
-      {onPress
-        ? <Pressable role="button" onPress={onPress} disabled={busy} style={actionTarget}>{text}</Pressable>
-        : <HomeLink href={href} style={actionTarget}>{text}</HomeLink>}
-    </View>
+      <MorningIcon name="next" size={14} color={morning.muted} />
+    </HomeLink>
   )
 }
 
@@ -131,11 +125,10 @@ function CurrentPoll({ poll, now }: { poll: Discussion; now: number }) {
 function InboxSummary({ now }: { now: number }) {
   const { size } = useMorning()
   const state = useInbox()
-  const { groups, busy, mark } = state
-  if (!groups.length) return null
+  if (!state.groups.length) return null
   return (
     <View>
-      <SectionTitle title="Posteingang" action="Alles als gelesen markieren" busy={busy} onPress={() => mark(groups)} />
+      <SectionTitle title="Posteingang" href="/inbox" />
       <InboxRows state={state} now={now} summary={layouts[size]} />
     </View>
   )
@@ -157,7 +150,6 @@ export function HomeScreen() {
     [data.fragen, profile])
   const poll = useMemo(() => ballots(data.fragen, false, now).find(item => !restricted(item.id, profile)), [data.fragen, now, profile])
   const intros = useIntroductions()
-  const more = duo && tasks.length > 2
   const taskHeight = Math.max(target, m.taskHeight)
   return (
     <ScrollView style={styles.page} contentContainerStyle={{
@@ -169,8 +161,7 @@ export function HomeScreen() {
         </Text>
         {event && <UpcomingEvent now={now} event={event} reload={reload} />}
         <View>
-          <SectionTitle title="Meine Aufgaben" action={more ? `Alle ${tasks.length} ansehen` : 'Alle Aufgaben'}
-            href={more ? '/tasks/mine' : '/tasks'} />
+          <SectionTitle title="Meine Aufgaben" href="/tasks/mine" />
           {tasks.slice(0, desktop ? 3 : 2).map((task, index) => (
             <HomeLink key={task.id} href={`/task/${task.id}`} label={`${task.titel}, ${statusNames[task.status]}, ${taskLabel(task)}`}
               style={{ minHeight: taskHeight }}>
@@ -228,7 +219,6 @@ const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: morning.background },
   flex: { flex: 1 },
   greeting: { ...georgia(), color: morning.text },
-  section: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 8 },
   sectionTitle: { ...geist(615), color: morning.text, letterSpacing: -0.3, lineHeight: 22 },
   action: { ...geist(525), color: morning.accent, letterSpacing: -0.1 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 5 },

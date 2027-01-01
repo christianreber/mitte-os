@@ -10,7 +10,7 @@ import { useMorning } from '@/theme/morning'
 import { Bubble, DaySeparator, UnreadLine } from './bubble'
 import type { ChatMessage, MessageListProps } from './types'
 
-type Popup = { id: string; anchor: HTMLButtonElement; Menu: typeof import('./message-menu.web').MessageMenu }
+type Popup = { id: string; anchor: HTMLButtonElement; Menu: typeof import('../menus.web').MessageMenu }
 
 export function MessageList(props: MessageListProps) {
   const { message } = useLocalSearchParams<{ message?: string }>()
@@ -43,7 +43,7 @@ function History({ rows, group, features, typing, account, linked, ...handlers }
   async function openMenu(row: ChatMessage, button: HTMLButtonElement) {
     button.focus({ preventScroll: true })
     try {
-      const { MessageMenu } = await import('./message-menu.web')
+      const { MessageMenu } = await import('../menus.web')
       // The member may already have left this message while loading the menu.
       if (document.activeElement === button) setPopup({ id: row.message.id, anchor: button, Menu: MessageMenu })
     } catch { showError('Das Menü konnte nicht geladen werden. Bitte versuche es erneut.') }

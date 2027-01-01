@@ -18,7 +18,7 @@ export const extraAreas: { label: string; icon: IconName; href: string }[] = [
   { label: 'Entscheidungen', icon: 'decision', href: '/decisions' },
   { label: 'Termine', icon: 'calendar', href: '/events' },
   { label: 'Teams', icon: 'teams', href: '/team' },
-  { label: 'Bibliothek', icon: 'knowledge', href: '/library' },
+  { label: 'Dokumentation', icon: 'knowledge', href: '/library' },
   { label: 'Gespeichert', icon: 'document', href: '/saved' }
 ]
 const arrow = <Icon name="next" size={14} color={colors.textMuted} />

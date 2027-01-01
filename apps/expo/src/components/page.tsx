@@ -3,9 +3,11 @@ import { useRef, type ComponentRef, type ReactElement, type ReactNode } from 're
 import { FlatList, ScrollView, StyleSheet, View } from 'react-native'
 import type { ListRenderItem } from 'react-native'
 
+import { useMorning } from '@/theme/morning'
 import { colors, spacing } from '@/theme/tokens'
 
 import { PageScroll } from './anchor'
+import { Breadcrumb } from './breadcrumb'
 import type { IconName } from './icon-names'
 import { PageActions } from './page-actions'
 
@@ -14,9 +16,12 @@ type HeaderProps = { title: string; large?: boolean; actions?: PageAction[] }
 
 /** The title and actions live in the native header of the surrounding stack. */
 export function PageHeader({ title, large, actions = [] }: HeaderProps) {
+  const { phone } = useMorning()
   return (
     <>
-      <Stack.Screen options={{ title, headerLargeTitle: large }} />
+      <Stack.Screen options={{ title, headerLargeTitle: large,
+        headerTitle: phone || large ? title : () => <Breadcrumb native title={title} />
+      }} />
       <PageActions actions={actions} />
     </>
   )

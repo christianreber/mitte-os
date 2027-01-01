@@ -28,7 +28,7 @@ function useOnlineMembers() {
 
 export function HomeActions() {
   const { phone, compact, target } = useMorning()
-  const { active, open } = usePanels()
+  const { active, open, hover } = usePanels()
   const alerts = useSelection(({ profile, data }) => inbox(profile, data).length) ?? 0
   const people = useOnlineMembers()
   const size = compact ? 22 : 26
@@ -38,7 +38,8 @@ export function HomeActions() {
     <View style={styles.actions}>
       {people.length > 0 && (
         <Pressable accessibilityRole="button" accessibilityLabel={label + ' · Mitglieder anzeigen'}
-          aria-expanded={active === 'online'} onPress={() => open('online')} style={[styles.trigger, { minHeight: target, minWidth: target }]}>
+          aria-expanded={active === 'online' || hover.visible} onPointerMove={hover.move} onPointerLeave={hover.leave}
+          onPress={() => open('online')} style={[styles.trigger, { minHeight: target, minWidth: target }]}>
           <View style={styles.dot} />
           {phone ? <Text style={styles.count}>{label}</Text> : (
             <View style={styles.stack}>

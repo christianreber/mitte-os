@@ -4,6 +4,7 @@ import { KeyboardAvoidingView, Platform, StyleSheet } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { usePanels } from '@/components/morning-panel'
+import { WorkspaceHeader } from '@/components/workspace-header'
 import { WorkspaceInbox } from '@/components/workspace-inbox'
 import { WorkspaceSearch } from '@/components/workspace-search'
 import { morning } from '@/theme/morning'
@@ -27,11 +28,14 @@ function DiscoveryPage({ title, children }: { title: string; children: ReactNode
     return () => window.removeEventListener('keydown', onKey, true)
   }, [title, active])
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      style={[styles.page, { paddingTop: isWeb ? 0 : top, paddingBottom: bottom }]}>
-      {!isWeb && <Stack.Screen options={{ title, headerShown: false }} />}
-      {children}
-    </KeyboardAvoidingView>
+    <>
+      {isWeb && <WorkspaceHeader />}
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        style={[styles.page, { paddingTop: isWeb ? 0 : top, paddingBottom: bottom }]}>
+        {!isWeb && <Stack.Screen options={{ title, headerShown: false }} />}
+        {children}
+      </KeyboardAvoidingView>
+    </>
   )
 }
 

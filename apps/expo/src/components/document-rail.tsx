@@ -28,15 +28,18 @@ export function useDocuments(query: string) {
 
 function ArticleRail({ id }: { id: string }) {
   const { top } = useSafeAreaInsets()
-  const [query, setQuery] = useState('')
-  const entries = useDocuments(query)
+  const [query, setQuery] = useState<string | null>(null)
+  const entries = useDocuments(query ?? '')
   return (
     <View role="navigation" aria-label="Artikel" style={[styles.rail, { paddingTop: top }]}>
       <View style={styles.header}>
-        <Link href="/library"><T style={styles.title}>Dokumentation</T></Link>
+        <Link href="/library" style={styles.content} numberOfLines={1}><T style={styles.title}>Dokumentation</T></Link>
+        <IconButton label="Artikel suchen" icon={query === null ? 'search' : 'close'} aria-expanded={query !== null}
+          onPress={() => setQuery(query === null ? '' : null)} />
         <IconButton label="Neuer Artikel" icon="add" color={morning.accent} onPress={() => router.push('/library/new')} />
       </View>
-      <Field label="Artikel suchen" value={query} onChangeText={setQuery} />
+      {query !== null && <Field label="Artikel suchen" autoFocus value={query} onChangeText={setQuery}
+        onKeyPress={event => { if (event.nativeEvent.key === 'Escape') setQuery(null) }} />}
       <FlatList data={entries} keyExtractor={item => item.article}
         ListEmptyComponent={<Empty text="Keine passenden Artikel." icon="knowledge" />}
         renderItem={({ item }) => {
@@ -69,7 +72,7 @@ const entry = { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, pad
 const styles = StyleSheet.create({
   layout: { flexDirection: 'row', flex: 1, minHeight: 0 },
   content: { flex: 1, minWidth: 0, minHeight: 0 },
-  rail: { width: 250, gap: spacing.md, paddingHorizontal: spacing.md, borderRightWidth: 1, borderRightColor: morning.line, backgroundColor: morning.sidebar },
+  rail: { width: 250, gap: spacing.sm, paddingHorizontal: spacing.md, borderRightWidth: 1, borderRightColor: morning.line, backgroundColor: morning.sidebar },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 48 },
   title: { ...geist(615), fontSize: 15 },
   item: entry,

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { choose } from './expo-choice.mjs'
 
 // Called only by the isolated collaboration preview. Its mailbox and all accounts are synthetic.
 export async function runCommunity({kim,max,origin,step,shot,discussion}) {
@@ -71,7 +72,7 @@ export async function runCommunity({kim,max,origin,step,shot,discussion}) {
     await kim.waitForURL(origin+'/os/events')
     await button(kim,'Termin finden').click()
     await field(kim,'Titel').fill('Private Testrunde')
-    await kim.getByRole('combobox',{name:'Ort',exact:true}).selectOption('adresse')
+    await choose(kim,'Ort','Vor Ort')
     await field(kim,'Adresse').fill('Bürgerhaus · Raum 4')
     await field(kim,'Mitglied suchen').fill('Max')
     await kim.getByRole('button',{name:/Max Beispiel.*Bremen/}).click()
@@ -89,7 +90,7 @@ export async function runCommunity({kim,max,origin,step,shot,discussion}) {
     await kim.getByText('Max Beispiel · Ja',{exact:true}).waitFor()
     await shot(kim,'event')
     await button(kim,'Termin festlegen').click()
-    await kim.getByRole('combobox',{name:'Wähle eine Zeit'}).selectOption({index:1})
+    await choose(kim,'Wähle eine Zeit',1)
     await button(kim,'Termin prüfen').click()
     await button(kim,'Änderung bestätigen').click()
     await button(kim,'In Kalender eintragen').waitFor()

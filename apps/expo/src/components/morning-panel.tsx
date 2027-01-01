@@ -1,5 +1,5 @@
-import { createContext, useContext, useRef, type ReactNode } from 'react'
-import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'react-native'
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, View, type PointerEvent } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { morning, useMorning } from '@/theme/morning'
@@ -8,11 +8,54 @@ import { MorningIcon } from './morning-icon'
 
 export const panelLabels = { search: 'Suche', inbox: 'Posteingang', online: 'Gerade online', menu: 'Hauptnavigation' }
 export type Panel = keyof typeof panelLabels
-export const Panels = createContext<{ open: (name: Panel) => void; active?: Panel } | null>(null)
+type OnlineHover = ReturnType<typeof useOnlineHover>
+export const Panels = createContext<{ open: (name: Panel) => void; active?: Panel; hover: OnlineHover } | null>(null)
 export function usePanels() {
   const panels = useContext(Panels)
   if (!panels) throw new Error('Workspace actions must be inside NavigationLayout')
   return panels
+}
+
+// Keep mouse previews outside the modal focus trap. A press still opens the regular dialog.
+export function useOnlineHover(enabled: boolean, path: string) {
+  const [previewPath, setPreviewPath] = useState<string>()
+  const visible = enabled && path === previewPath
+  if (previewPath !== undefined && !visible) setPreviewPath(undefined)
+  const delay = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const cancel = useCallback(() => {
+    clearTimeout(delay.current)
+    delay.current = undefined
+  }, [])
+  const close = useCallback(() => {
+    cancel()
+    setPreviewPath(undefined)
+  }, [cancel])
+  useEffect(() => cancel, [enabled, path, cancel])
+  useEffect(() => {
+    if (!visible) return
+    function escape(event: KeyboardEvent) {
+      if (event.key === 'Escape' && !event.isComposing) close()
+    }
+    window.addEventListener('keydown', escape)
+    window.addEventListener('blur', close)
+    return () => {
+      window.removeEventListener('keydown', escape)
+      window.removeEventListener('blur', close)
+    }
+  }, [visible, close])
+
+  // Require real movement so dismissing a dialog under a stationary mouse won't reopen it.
+  function move({ nativeEvent }: PointerEvent) {
+    if (!enabled || nativeEvent.pointerType !== 'mouse' || nativeEvent.buttons) return
+    if (visible) cancel()
+    else delay.current ??= setTimeout(() => setPreviewPath(path), 100)
+  }
+  function leave({ nativeEvent }: PointerEvent) {
+    if (nativeEvent.pointerType !== 'mouse') return
+    cancel()
+    if (visible) delay.current = setTimeout(close, 250)
+  }
+  return { visible, move, leave, cancel, close }
 }
 
 export function PanelClose({ onPress }: { onPress: () => void }) {
@@ -28,8 +71,8 @@ export function PanelClose({ onPress }: { onPress: () => void }) {
 }
 
 // Keep the subtree mounted when a fold or resize changes the placement.
-export function MorningPanel({ name, close, children }: {
-  name: Exclude<Panel, 'menu'>; close: () => void; children: ReactNode
+export function MorningPanel({ name, close, children, hover }: {
+  name: Exclude<Panel, 'menu'>; close: () => void; children: ReactNode; hover?: OnlineHover
 }) {
   const { phone, duo, header } = useMorning()
   const { top, bottom, left, right } = useSafeAreaInsets()
@@ -42,11 +85,13 @@ export function MorningPanel({ name, close, children }: {
       : { width: inbox ? (duo ? 436 : 424) : (duo ? 354 : 316) }
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' && search ? 'padding' : undefined}
-      style={[styles.layer, search ? styles.center : phone ? styles.lower : styles.floating, phone && search && styles.opaque,
+      role={hover ? 'dialog' : undefined} accessibilityLabel={hover ? panelLabels[name] : undefined}
+      style={[styles.layer, hover && styles.preview, search ? styles.center : phone ? styles.lower : styles.floating, phone && search && styles.opaque,
         { paddingTop: top + (search ? gap : header), paddingLeft: left + gap, paddingRight: right + gap,
           paddingBottom: phone && inbox ? 0 : bottom + gap }]}>
-      <Pressable accessible={false} aria-hidden tabIndex={-1} style={StyleSheet.absoluteFill} onPress={close} />
-      <View nativeID="morning-panel" testID="morning-panel" accessibilityViewIsModal onAccessibilityEscape={close}
+      {!hover && <Pressable accessible={false} aria-hidden tabIndex={-1} style={StyleSheet.absoluteFill} onPress={close} />}
+      <View nativeID="morning-panel" testID="morning-panel" accessibilityViewIsModal={!hover} onAccessibilityEscape={close}
+        onPointerEnter={hover?.cancel} onPointerLeave={hover?.leave}
         style={[styles.panel, placement, phone && inbox && { paddingBottom: bottom }]}>
         {phone && inbox && (
           <View onStartShouldSetResponder={() => true}
@@ -63,6 +108,7 @@ export function MorningPanel({ name, close, children }: {
 
 const styles = StyleSheet.create({
   layer: { flex: 1, backgroundColor: morning.scrim },
+  preview: { ...StyleSheet.absoluteFill, pointerEvents: 'box-none', zIndex: 2 },
   opaque: { backgroundColor: morning.card },
   center: { alignItems: 'center', justifyContent: 'center' },
   lower: { justifyContent: 'flex-end' },

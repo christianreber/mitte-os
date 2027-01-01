@@ -56,6 +56,41 @@ test('Related alerts are grouped and deleted comments and direct messages stay o
   assert.equal(inbox(account, { ...data, dokumente: [{ ...article, kommentare: [{ ...fields, geloescht: true }] }] }).length, 0)
 })
 
+test('The feed keeps read activity in place without inflating the badge or confirming old mentions again', () => {
+  const account = { ...profile, persoenlich: { post: ['2', '1'] }, hinweise: [
+    { id: 3, art: 'artikel', ziel: 'wissen/doc/kommentare?kommentar=1' },
+    { id: 2, art: 'feedback', ziel: 'feedback/report' },
+    { id: 1, art: 'erwaehnung', ziel: 'wissen/doc?kommentar=1' }
+  ] }
+  assert.deepEqual(inbox(account, data).map(group => group.key), ['wissen/doc'])
+  const feed = inbox(account, data, 'feed')
+  assert.deepEqual(feed.map(group => [group.key, group.read]), [['wissen/doc', false], ['feedback/report', true]])
+  assert.deepEqual(feed[0].notices.map(notice => notice.id), ['3'])
+  const read = { ...account, persoenlich: { post: ['3', '2', '1'] } }
+  assert.deepEqual(inbox(read, data), [])
+  assert.deepEqual(inbox(read, data, 'feed').map(group => [group.key, group.read]), [['wissen/doc', true], ['feedback/report', true]])
+  assert.deepEqual(inbox(profile, data, 'feed'), [])
+})
+
+test('History respects legacy read state, removed targets and current moderation', () => {
+  const source: WorkspaceData = {
+    ...data,
+    fragen: [{ ...first, grund: '', projekt: '', entwurf: '', beitraege: [fields], verlauf: [] }]
+  }
+  const account = { ...profile, persoenlich: { frueherGelesen: { one: 1 }, post: ['3', '4', '5'] }, hinweise: [
+    { id: 5, art: 'artikel', ziel: 'wissen/doc/kommentare?kommentar=1' },
+    { id: 4, art: 'direkt', ziel: 'nachrichten/mitglied-Max' },
+    { id: 3, art: 'feedback', ziel: 'feedback/removed' },
+    { id: 2, art: 'antwort', ziel: 'frage/one?kommentar=1' },
+    { id: 1, art: 'diskussion', ziel: 'frage/one' }
+  ] }
+  assert.deepEqual(inbox(account, source), [])
+  const hidden = { ...account, sperren: ['dokumente/doc/-1', 'fragen/one/1'] }
+  assert.deepEqual(inbox(hidden, source, 'feed').map(group => group.notices.map(entry => entry.id)), [['1']])
+  const deleted: WorkspaceData = { ...source, dokumente: [{ ...article, kommentare: [{ ...fields, geloescht: true }] }] }
+  assert.deepEqual(inbox(account, deleted, 'feed').map(group => group.notices.map(entry => entry.id)), [['2', '1']])
+})
+
 test('Inbox excludes restricted topics, revisions and comments without hiding other replies', () => {
   const source: WorkspaceData = {
     ...data,
