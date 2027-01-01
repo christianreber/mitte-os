@@ -1,36 +1,61 @@
 # Entwicklung architecture
 
-[Engineer pilot and acceptance checklist](README.md) · Proposed design for `app/entwicklung`
+[Product goal, active milestone and acceptance tests](README.md) · Proposed design for `app/entwicklung`
 
-Use short-lived `app/<name>` branches for MITTE OS apps, based on and merged back into `dev`.
+Check roadmap overlap with #132, #134 and #136 before implementation. Use short-lived `app/<name>` branches for MITTE OS apps, based on and merged back into `dev`. Start with `mitte-os` as the only writable repository. Include the pinned `sources/mitte.de` submodule read-only for Expo builds.
 
 ## Cloud sessions
 
-MITTE owns the session, permissions, history, reviews and deployment decisions. OpenCode runs in the cloud. The phone and desktop connect to the same session through the existing Expo web app. Closing a tab only disconnects the viewer.
+The phone controls work that continues in the cloud. MITTE owns the session and its history. OpenCode handles individual coding jobs. Each release target has a separate trusted build and delivery path.
 
 | Component | Responsibility |
 | --- | --- |
-| [Expo client](../../../apps/expo/README.md) | Reuse the [MITTE session](../../../apps/expo/src/data/session.ts), navigation and HTTP client. Offer the same actions on mobile web and desktop. |
-| [Node service](../../../apps/staging/service.mjs) and PostgreSQL | Authorize each operation, persist the session and ordered events, track the worker lease, budget, approvals and revision. Stream progress over Server-Sent Events. |
-| Isolated Linux workspace | Start with one private cloud VM per engineer and one active job per engineer. Give each job a clean checkout of an approved `mitte-os` revision. Keep execution independent of browser connections. |
-| OpenCode Server | Use the unmodified server behind a private adapter via the [TypeScript client](https://github.com/anomalyco/opencode/blob/v2.7.0/services/site/src/docs/content/build/client/index.mdx). Support planning, execution, progress, cancellation and result collection. Keep the agent, model and host replaceable. |
-| GitHub App and GitHub Actions | A trusted service publishes a short-lived branch and PR against `dev`. Run checks independently. A protected deployment job delivers an approved revision to Dev. |
+| [Expo web client](../../../apps/expo/README.md) | Reuse the MITTE account, navigation and HTTP client. Offer planning, approval, stop, review and delivery on phone and desktop. Closing a tab only disconnects the viewer. |
+| Session manager | Run a Node service with durable PostgreSQL storage independently of the Dev deployment it controls. Store the base commit, job identity, ordered events, worker lease, budget, approvals and results. A Dev restart can end a [browser login](../../../preview/README.md#login-and-privacy) without ending the job. |
+| Isolated worker | Allow one active job per engineer initially, up to five in parallel. Give each job a clean checkout and isolated resources. Start from a prepared image with dependencies and no user credentials. |
+| OpenCode Server | Use the unmodified server behind a private adapter via the [TypeScript client](https://github.com/anomalyco/opencode/blob/v2.7.0/services/site/src/docs/content/build/client/index.mdx). Keep the agent, provider and host replaceable. |
+| Delivery service | Use a repository-scoped GitHub App for branches and PRs. Protected workflows check the candidate and build approved releases. Keep signing keys, store credentials and deployment permissions out of the agent and client. |
 
-## Identity and execution
+### First worker decision
 
-1. **Sign in.** Use the [Dev login](../../../preview/README.md) and explicitly grant each pilot profile access. Check membership, consent, project access and action-specific rights on the server. No separate OpenCode or personal GitHub account is required for the app.
-2. **Authorize.** Keep sessions private by default. Show the repository, base commit, input, provider, time limit and budget before starting paid work. Require approval of the plan before editing. Validate one supported personal subscription in the cloud first, including renewal and revocation. Keep credentials private to the engineer and outside checkouts, logs and shared history. Never silently switch billing to MITTE.
-3. **Run and recover.** Persist job identity before dispatch. Deduplicate retries by operation ID. On reconnect, replay events after the last sequence and reconcile worker state. If the worker is lost, preserve the last checkpoint and report interruption. Recheck access and budget before resuming.
-4. **Stop.** On cancellation, revocation or exhausted limits, terminate the job and revoke job access independently of OpenCode. Enforce filesystem, network, CPU and spending limits outside the agent. [OpenCode permissions](https://github.com/anomalyco/opencode/blob/v2.7.0/SECURITY.md) provide no sandbox.
+Start with an isolated Docker rehearsal in the development workspace. Test with synthetic inputs and a simulated provider before using a personal subscription. This step needs no store or signing credentials. Evaluate Render Sandboxes first for hosted execution. Compare Cloudflare Sandbox or dedicated Linux VMs if region, isolation, network controls, resume, cancellation or costs fail the trial. Verify how to deliver a protected preview independently of worker lifetime.
+
+Pin the OpenCode version and set limits for time, spend, retention and idle cleanup before a live trial. Validate personal ChatGPT sign-in, renewal and revocation on the remote host. Keep provider credentials outside repository processes, logs, images and shared history. If the provider cannot meet these conditions, pause that integration. Never switch billing silently.
+
+## Identity and recovery
+
+1. **Authorize.** Reuse the [MITTE session](../../../apps/expo/src/data/session.ts) and explicitly enable individual Dev test profiles. Check membership, consent, project access and action-specific rights on the server. No separate OpenCode or personal GitHub account is required. Keep [MCP grants](../../../apps/mcp/README.md) unchanged.
+2. **Plan.** Default to private sessions. Show the sources, base revision, provider, time and budget before paid work. Require human approval of the plan before editing. A mention, shared link or task assignment cannot authorize execution.
+3. **Reconnect.** Persist job identity before dispatch. Include an operation ID in the request body to deduplicate retries. Stream progress over Server-Sent Events. OpenCode events are live-only. Record them continuously and reconcile worker state after gaps. The [Dev proxy](../../../preview/worker.mjs) and [gateway](../../../preview/gateway.mjs) filter headers, so support an explicit event cursor. Put the session ID in the URL path instead of the query string to survive sign-in. Recheck access before replay.
+4. **Recover or stop.** A lost worker leaves an interrupted job and its last known checkpoint. Reconcile before retrying. On cancellation, revocation or exhausted limits, terminate the job and revoke access independently of OpenCode. Enforce filesystem, network, CPU and spending limits outside the agent. [OpenCode permissions](https://github.com/anomalyco/opencode/blob/v2.7.0/SECURITY.md) provide no sandbox.
 
 ## From patch to Dev
 
-- Run repository code without GitHub App keys, deployment credentials or production access. Include the pinned `sources/mitte.de` submodule in the Expo build. Serve previews on a separate origin with synthetic data, no MITTE cookies and short-lived access per viewer and revision.
-- Explicitly share selected results with named reviewers. Keep comments and test evidence attached to their commit. A changed candidate needs new checks and review. Sharing grants no permission to run an agent or spend someone else's budget.
-- Follow the [repository workflow](../../../CONTRIBUTING.md#release-process). While automatic PR checks targeting `dev` are [paused](../../staging.md#ci-and-deployment), verify the candidate in isolation before merging. Require the [Expo check](../../../.github/workflows/expo.yml) on the merged commit and a separate human deployment decision. Verify the live revision and record the outcome and rollback target. Follow [release approval](../../approval.md) for any migration.
+- Run tests independently of the agent. Serve each preview on a separate origin with synthetic data, no MITTE cookies and short-lived access per viewer and revision. The [shared Dev service](../../../preview/start.sh) only accepts `dev` on Render. Provision a separate preview path for unmerged changes.
+- Share selected results with named reviewers. Bind comments, diff, test evidence and preview to the candidate commit. Sharing grants no control over another person's agent or subscription. Show what becomes public before creating a PR.
+- Follow the [repository workflow](../../../CONTRIBUTING.md#release-process). While automatic PR checks targeting `dev` are [paused](../../staging.md#ci-and-deployment), verify the candidate in isolation before merging. Queue deliveries per environment. A newer push can cancel an older [Expo run](../../../.github/workflows/expo.yml).
+- Show the exact merged commit and all included changes. Require successful checks for that revision and a separate human deployment decision. Recheck the target before dispatch. Block stale approvals and cancelled checks. Verify the served revision and the feature after deployment. Record the previous working revision for recovery.
 
-## Before the first cloud run
+## Release decisions
 
-Select the host and region, pin the OpenCode version, confirm one provider's remote sign-in and data policy, and set time, cost and retention limits. Test with synthetic data. Provisioning, paid calls and deployments remain separate actions.
+An authorized engineer selects a source commit and targets on the phone. The session manager dispatches protected GitHub Actions workflows and records results independently of the browser. Restrict signing and publishing to reviewed workflows on trusted revisions. An agent cannot approve its own work.
 
-Keep [existing MCP grants](../../../apps/mcp/README.md) unchanged. Check roadmap overlap with #132, #134 and #136 before implementation. This proposal changes no running service, API or database.
+Record the environment, version, build number, architecture, artifact digest, evidence, approver, distribution channel and recovery plan per target. Retry only the failed target after checking its actual state. A changed artifact needs fresh verification and approval.
+
+Show **checks passed → package built → signed → distributed to testers → verified → published** for native targets. Report skipped checks, failures and pending store review explicitly. The [Expo workflow](../../../.github/workflows/expo.yml) exports JavaScript bundles. Require an installable package and on-device evidence before marking a native release verified.
+
+| Target | Proposed delivery path | Required decision or evidence |
+| --- | --- | --- |
+| Web | Protected preview → reviewed `dev` commit → Render behind Cloudflare | Check the deployed revision, sign-in, reconnect and rollback. Staging and production follow [release approval](../../approval.md) separately. |
+| iOS | EAS Build → signed IPA → EAS Submit → TestFlight → App Store review | [Expo](../../../apps/expo/app.json) uses `de.mitte.os.expo`. Preserve the [existing iPhone identity](../../iphone-access.md) `de.mitte.os.iphone` for an in-place update. Confirm the Apple team, entitlements, signing profile, build number and upgrade from Build 6. The [former TestFlight workflow](https://github.com/christianreber/mitte-os/tree/33bcb72270469857c8dd62ca7cfd8fa8bf4417e2) is retired. |
+| Android | EAS Build → signed AAB → EAS Submit → Google Play internal testing → production track | Confirm the permanent package name, increasing version code, upload key, Play App Signing and scoped submission identity. An APK can support a direct test install. |
+| macOS | [Electron on a protected macOS runner](../../../apps/macos/README.md#build-and-release) → Developer ID signing → notarization and stapling → DMG and update ZIP | Verify Apple Silicon and Intel, domain entitlements, installation and upgrade. Publish versioned files and verify checksums before switching both update feeds. |
+| Windows | [Electron on a protected Windows runner](../../../apps/windows/README.md#signed-build-and-release) → signed x64 and ARM64 installers and launcher → GitHub Releases | Check publisher continuity before choosing Microsoft Artifact Signing or the existing signing host. Preserve the [existing beta trust chain](../../../apps/windows/README.md#beta-releases-and-signing-host-changes) when changing hosts. Test both installers and upgrades before changing either manifest. |
+
+### Test environments and recovery
+
+- **Mobile.** Configure separate development identities and an explicit test server. [Native Expo defaults to production](../../../apps/expo/src/data/config.ts). Block test builds when the target is missing or points to production. The [native login](../../../apps/expo/src/data/session.ts) cannot use the browser-only Dev handoff as written. Prove sign-in and sign-out on isolated data before distribution.
+- **Desktop.** [Packaged clients](../../../apps/desktop/addresses.cjs) currently target production. [Electron still receives the classic UI](../../../apps/staging/expo-web.mjs). Create separately identified test builds with a fixed isolated target. Verify links, passkeys, notifications, badges, calls and draft recovery before switching to Expo Web. Keep the [classic fallback](../../expo-rollout.md) available.
+- **Recovery.** Keep internal channels separate from public feeds. Verify available version numbers before building. Halt a failed rollout, retain working downloads and use a higher signed version where downgrades are unsupported. Consider Expo Updates only for compatible JavaScript and assets on an explicitly matched runtime and channel, subject to store rules. Native module, permission or incompatible runtime changes require a new binary.
+
+Staging shares real data with production. Use synthetic data for the pilot. Database migrations, store submissions and public releases require separate approval. This plan changes no running service, account grant or database schema.

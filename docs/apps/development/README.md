@@ -1,31 +1,43 @@
 # Entwicklung
 
-**Engineer pilot for [MITTE OS](../../../README.md) · [Cloud architecture](architecture.md)**
+**Engineering pilot for [MITTE OS](../../../README.md)** · [Architecture and release paths](architecture.md)
 
-**Pilot goal.** An engineer with a MITTE account can start a change on a phone, close the browser, return to a tested preview and request deployment to [Dev](../../../preview/README.md). Their computer stays off throughout. Four to five engineers should be able to work in parallel and review each other's shared changes.
+An engineer starts a change on a phone, approves the plan, closes the browser and returns to a tested preview. From the same phone they can request review and, after approval, deploy the reviewed change to [Dev](../../../preview/README.md). Their computer stays off. Four to five engineers should be able to work in parallel without sharing credentials.
+
+## Where to start
+
+**Current milestone 1 · Cloud sessions.** Simulations covered login after a Dev restart, desktop routing and overlapping deployments. A live OpenCode run, a phone-to-Dev deployment and signed platform builds are still unverified.
+
+**Next test.** On one isolated worker, disconnect after the agent starts. Reconnect from a second browser, recover the same job and verify its patch. In a separate attempt, stop the worker and confirm that it stays stopped. Repeat across a Dev restart. Keep simulated and live results separate.
+
+Work on the engine in parallel with the Expo rewrite. Keep the existing shared navigation and task screens untouched during this first step. Before integrating the screen, sync with `dev` and check for changes to routes, sign-in and shared components.
 
 ## First demonstration
 
-Use one small change to the [Expo task list](../../../apps/expo/src/screens/tasks.tsx) throughout the pilot. The filter “Meine” already exists. Ask the agent to make the count follow the filter.
+Once the session screen exists, ask the agent to improve Entwicklung itself. This keeps the demonstration independent of the Expo rewrite.
 
-> Zeige neben „Aufgaben“ die Anzahl der Aufgaben im aktuellen Filter. Aktualisiere sie beim Wechsel zwischen „Alle“ und „Meine“.
+> Zeige in der Session den Ausgangscommit mit sieben Zeichen an. Mit „Commit-ID kopieren“ möchte ich die vollständige ID kopieren können.
 
-With two open tasks assigned to Kim and one to Max, Kim should see **3 → 2 → 3** when switching from “Alle” to “Meine” and back. Use fictional Dev profiles. Verify that an empty result shows zero. Count tasks once and exclude group headings.
+Advance the simulated `dev` branch while the phone is offline. After reconnect, the label and clipboard must still identify the original base commit. Show the candidate commit separately for review. Test keyboard and touch, feedback on success and a selectable ID if clipboard access fails.
 
-## Pilot checklist
+## Delivery plan
 
-**Current step 1 · Cloud execution.** The design is documented. No cloud run has been verified. Next, test disconnect, reconnect and cancellation on a single worker. A live run needs an approved host, provider and budget. Aim for a single-user preview in two to three days and a team trial by day five, subject to these checks.
+Keep one milestone active. At each handoff record the tested commit, evidence, remaining blocker and next action above. Check a box only after reproducing the result. A single-user preview in two to three days and a team trial by day five are targets for the first two milestones.
 
-- [ ] **1. Cloud execution.** Run one approved OpenCode job on an isolated cloud worker. Disconnect the client, observe later progress on reconnect and recover the same result without repeating work. In a separate attempt, stop the worker and confirm that it stays stopped.
-- [ ] **2. Phone control.** Start and resume that session from the mobile web app using a permitted MITTE test profile. Deny an uninvited profile even with a direct link. Show the plan, limits and stop control.
-- [ ] **3. Review.** Open a protected preview on the phone and verify the counts. Link the diff, test output and preview to one commit. A revision requires fresh approval.
-- [ ] **4. Dev delivery.** From the phone, open a PR for review. After merge and successful checks, approve delivery to Dev separately. Verify the deployed revision and repeat the count check. A failed check or stale approval blocks delivery.
-- [ ] **5. Team trial.** Four to five engineers work concurrently in separate workspaces. Share one revision for comments, revoke access and verify denial. Confirm that one engineer cannot use another's agent or subscription.
+### Engineering pilot
 
-Keep one step active. At each handoff, update the current step here with the evidence, blocker and next action. Check a box only after reproducing the result. If a change does not advance this demonstration or protect its users, defer it.
+- [ ] **1. Cloud sessions.** Complete the worker test above. Verify a personal model connection, expiry, cancellation and enforced limits. From mobile web, start, observe and stop the job with a permitted MITTE test profile. Deny an uninvited profile even with a direct link.
+- [ ] **2. Web preview and Dev.** Run the demonstration, inspect the diff and tests, then open a protected preview. Share one revision, comment and revoke access. Open a PR, verify the merged commit, explicitly approve Dev delivery and check the live result. Repeat with four to five engineers in parallel. Verify that nobody can use another engineer's subscription and a concurrent merge invalidates stale approvals.
 
-## Interface and scope
+### Platform rollout
 
-Start with **Sessions**, **Neue Session**, **Session** and **Deployments** in the existing [Morgenlicht 06](../../../apps/expo/src/theme/morning.ts) workspace. A shared review shows the exact revision and comments. Keep private prompts and provider credentials out of it.
+- [ ] **3. Release management.** Select targets from the phone. Rehearse a partial failure, a retry of just one target and a blocked release when the revision changes. Show separate evidence for each [release stage](architecture.md#release-decisions).
+- [ ] **4. iOS and Android.** Resolve app identities and test sign-in. Install signed builds via TestFlight and Google Play internal testing. Verify upgrade, sign-in and the demonstration on real devices.
+- [ ] **5. macOS and Windows.** Validate the Expo desktop integration, signed packages, clean installs and updates on both supported architectures per platform. Preserve the classic fallback until parity is verified.
+- [ ] **6. Compatible updates.** Rehearse a staged Expo update and recovery on matching native runtimes. Reject an incompatible runtime and require a new binary.
 
-Defer a custom IDE, simultaneous control of a single agent, native push notifications, staging and production. The Finanzen walkthrough belongs to a later member experience. Keep manual pull requests available to contributors who prefer local tools.
+## Scope
+
+Build **Sessions**, **Neue Session**, **Session** and **Deployments** in the [Morgenlicht 06](../../../apps/expo/src/theme/morning.ts) workspace. Keep manual PRs available for contributors who prefer local tools. Defer a custom IDE, simultaneous control of one agent and the member-facing app builder.
+
+The pilot ends at Dev. Public stores, desktop update feeds, staging and production have their own approval steps. Planning these paths gives no authority to publish.
