@@ -10,6 +10,7 @@ async function fixture(t,sso) {
   const calls=[]
   const upstream=createServer((req,res)=>{
     calls.push({path:req.url,headers:req.headers})
+    if (req.url==='/os/expired') res.writeHead(303,{location:'/anmelden?weiter=%2Fos%2Fexpired'})
     if (req.url==='/anmelden') res.writeHead(303,{'Set-Cookie':'mitte-anmeldung=first; HttpOnly; Path=/'})
     if (req.url==='/zweiter-faktor') {
       assert.equal(req.headers.cookie,'mitte-anmeldung=first')
@@ -53,10 +54,26 @@ function provider() {
   }
 }
 
-test('Sign-in is required and the entry page only offers MITTE',async t=>{
+test('Dev serves the public site and starts the official sign-in only on request',async t=>{
   assert.throws(()=>createGateway(),/Missing MITTE/)
   const {calls,send}=await fixture(t,provider())
-  const page=await send('/')
+  for (const path of ['/','/bibliothek/','/medien/zeichen.webp','/gestaltung.css','/datenschutz/',
+    '/impressum/','/updates/','/registrieren','/teilnahme/','/api/bewerben','/os/apply.js','/api/sitzung']) {
+    const site=await send(path,{cookie:'__Host-mitte-sitzung=foreign',authorization:'foreign'})
+    assert.equal(site.status,200)
+    assert.equal(site['set-cookie'],undefined)
+    assert.equal(calls.at(-1).path,path)
+    assert.equal(calls.at(-1).headers.cookie,undefined)
+    assert.equal(calls.at(-1).headers.authorization,undefined)
+  }
+  for (const path of ['/worker.mjs','/api/bewerbungen','/api/bewerben/post','/api/stand','/mcp','/api/v1/auth/token']) {
+    assert.equal((await send(path)).status,401)
+  }
+  assert.equal((await send('/api/bewerben/code',{origin},'x')).status,401)
+  calls.length=0
+  const page=await send('/anmelden')
+  assert.match(page.html,/document.forms\[0\].submit/)
+  assert.match(page['content-security-policy'],/script-src 'nonce-/)
   assert.equal(page.status,200)
   assert.match(page.html,/action="https:\/\/mitte.de\/os\/dev-login"/)
   assert.equal(page.html.match(/<form/g)?.length,1)
@@ -65,7 +82,7 @@ test('Sign-in is required and the entry page only offers MITTE',async t=>{
   assert.equal((await send('/',{host:'mitte.de'})).status,403)
   assert.equal((await send('/',{host:'preview.onrender.com'})).status,403)
   assert.equal((await send('/api/stand')).status,401)
-  assert.equal((await send('/os/projekte')).location,'/?next=%2Fos%2Fprojekte')
+  assert.equal((await send('/os/projekte')).location,'/anmelden?weiter=%2Fos%2Fprojekte')
   for (const path of ['/__preview/login','/__preview/activate']) {
     assert.equal((await send(path,{origin},'account=kim&code=obsolete')).status,404)
   }
@@ -79,9 +96,9 @@ test('Only a verified single MITTE proof creates a session on the requested dev 
   assert.equal((await finish('local',undefined,'proof=wrong')).status,400)
   assert.equal((await finish('local',undefined,'proof=valid&account=kim')).status,400)
   assert.equal(calls.length,0)
-  await send('/?next=https%3A%2F%2Fexample.org')
-  assert.equal((await finish()).location,'/os/home')
-  await send('/?next=%2Fos%2Fprojekte')
+  await send('/anmelden?weiter=https%3A%2F%2Fexample.org')
+  assert.equal((await finish()).location,'/os/')
+  await send('/anmelden?weiter=%2Fos%2Fprojekte')
   const result=await finish()
   assert.equal(result.location,'/os/projekte')
   assert.equal(calls.length,4)
@@ -112,5 +129,35 @@ test('Dev grants are isolated, origin-checked and revoked immediately on logout'
   assert.match(calls.at(-1).headers.origin,/^http:\/\/127\.0\.0\.1:/)
   const out=await send('/abmelden',{cookie,origin},'x')
   assert.ok(out['set-cookie'].every(value=>value.includes('Max-Age=0')))
+  assert.equal((await send('/api/stand',{cookie})).status,401)
+})
+
+test('Web is the default and Expo comparison stays on one isolated dev ticket',async t=>{
+  const {send,finish,calls}=await fixture(t,provider())
+  const open=async()=>{
+    await send('/anmelden')
+    return {cookie:(await finish())['set-cookie'][0].split(';')[0]}
+  }
+  const first=await open(),second=await open()
+  const check=async(headers,expected)=>{
+    await send('/os/projekte',headers)
+    assert.equal(calls.at(-1).headers['x-mitte-web'],expected)
+  }
+  await check({...first,'x-mitte-web':'expo'},'classic')
+  assert.equal((await send('/os/projects?ui=expo',first)).location,'/os/projects')
+  await check(first,undefined)
+  await check(second,'classic')
+  await send('/os/projekte?ui=web',first)
+  await check(first,'classic')
+  assert.equal((await send('/os/projects?ui=expo')).location,'/anmelden?weiter=%2Fos%2Fprojects%3Fui%3Dexpo')
+})
+
+test('An expired upstream login cannot cause a sign-in redirect loop',async t=>{
+  const {send,finish}=await fixture(t,provider())
+  await send('/anmelden')
+  const cookie=(await finish())['set-cookie'][0].split(';')[0]
+  const next=await send('/os/expired',{cookie})
+  assert.equal(next.status,303)
+  assert.match((await send(next.location,{cookie})).html,/action="https:\/\/mitte.de\/os\/dev-login"/)
   assert.equal((await send('/api/stand',{cookie})).status,401)
 })

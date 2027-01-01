@@ -25,20 +25,22 @@ function selection(profile,application=false) {
 }
 
 // The website itself stays unchanged. Only the served page gets account links.
-export function integrate(html,profile,application=false,postalAddress='',homePage=false) {
+export function integrate(html,profile,application=false,postalAddress='',homePage=false,siteStyles=false) {
   // Switch before the styles. Only the browser can detect links like /#anfang.
   if (homePage && profile) html=html.replace('<head>','<head><script>if(!location.hash&&!location.search)location.replace("/os/")</script>')
   html=html.replace('<span data-anschrift></span>',()=>postalAddress.split('\n').filter(Boolean).map(z=>text(z)+'<br>').join(''))
   const links=selection(profile,application)
-  const header=html.replace('</head>',style+'</head>')
+  // The public site has its own responsive account menu in gestaltung.css.
+  const header=siteStyles?html:html.replace('</head>',style+'</head>')
     .replace('<body',`<body data-konto="${profile?.id || 0}"`)
-  return header.replace(/<header>[\s\S]*?<\/header>/,header=>{
+  const result=header.replace(/<header>[\s\S]*?<\/header>/,header=>{
     if (header.includes('class="aktionen"')) {
       return header.replace(/(<div class="aktionen">)[\s\S]*?(<button class="mobil")/,`$1${links}$2`)
         .replace('</nav>', '<a class="mobil" href="/#mitmachen">Mitmachen</a></nav>')
     }
     return header.replace(/(<a class="marke"[^>]*>[\s\S]*?<\/a>)[\s\S]*?<\/div>/,`$1<div class="aktionen">${links}</div></div>`)
   })
+  return siteStyles?result.replace('class="aktionen"','class="aktionen konto"'):result
 }
 
 function frame(title,content) {

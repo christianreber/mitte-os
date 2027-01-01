@@ -5,6 +5,15 @@ import {readFileSync} from 'node:fs'
 const entry=readFileSync(new URL('./entry.html',import.meta.url),'utf8')
 const cookie='__Host-preview'
 const options='; Secure; HttpOnly; SameSite=Lax; Path=/'
+// Serve the pinned public site from the same isolated service as MITTE OS.
+// Public pages never unlock private API reads or unauthenticated writes.
+const publicFiles=new Set(['/','/robots.txt','/favicon.ico','/apple-touch-icon.png',
+  '/konto.css','/konto.js','/api/sitzung','/api/bewerben','/os/apply.js','/os/inputs.js',
+  '/os/media/logo.webp','/os/media/favicon.png','/os/media/geist.woff2'])
+const website=path=>publicFiles.has(path) ||
+  /^\/(?:registrieren|bibliothek|updates|datenschutz|impressum|teilnahme|statistik)\/?$/.test(path) ||
+  /^\/(?:(?:medien|bibliothek|updates|statistik)\/(?:[\w-]+\/)*)?[\w.-]+\.(?:css|js|png|jpg|webp|svg|woff2|csv)$/.test(path)
+
 // Establish a regular local session with the isolated test provider. Only the
 // opaque, revocable gateway ticket goes to the browser.
 async function signIn(origin,{mail,password}) {
@@ -32,7 +41,7 @@ export function createGateway(sso,renderHost='',port=4328) {
   if (/^[a-z0-9-]+\.onrender\.com$/.test(renderHost)) hosts.add(renderHost)
   const tickets=new Map()
   const stateCookie=(state='')=>'__Host-preview-state='+state+options+'; Max-Age='+(state?600:0)
-  const destination=path=>/^\/os\/[a-zA-Z0-9_/-]{1,250}$/.test(path) && !path.startsWith('/os/download')?path:'/os/home'
+  const destination=path=>/^\/os\/[a-zA-Z0-9_/-]{0,250}(?:\?ui=(?:expo|web))?$/.test(path) && !path.startsWith('/os/download')?path:'/os/'
   const origin='http://127.0.0.1:'+port
   return createServer(async(req,res)=>{
     res.setHeader('Cache-Control','private, no-store')
@@ -40,14 +49,14 @@ export function createGateway(sso,renderHost='',port=4328) {
     res.setHeader('X-Robots-Tag','noindex, nofollow')
     res.setHeader('X-Content-Type-Options','nosniff')
     const finish=(status,text='')=>{ res.writeHead(status); res.end(text) }
-    const showEntry=(status=200,next='/os/home')=>{
+    const signInThroughMitte=next=>{
+      const nonce=randomBytes(24).toString('base64url')
       const {challenge,state}=sso.begin(next)
       res.setHeader('Set-Cookie',stateCookie(state))
       res.setHeader('Referrer-Policy','strict-origin')
-      res.setHeader('Content-Security-Policy',"default-src 'none'; style-src 'unsafe-inline'; form-action https://mitte.de; frame-ancestors 'none'; base-uri 'none'")
+      res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'nonce-"+nonce+"'; form-action https://mitte.de; frame-ancestors 'none'; base-uri 'none'")
       res.setHeader('Content-Type','text/html; charset=utf-8')
-      const error=status===200?'':'<p role="alert">Die Anmeldung ist abgelaufen. Bitte starte erneut.</p>'
-      finish(status,entry.replace('<!-- challenge -->',challenge).replace('<!-- error -->',error))
+      finish(200,entry.replace('<!-- challenge -->',challenge).replace('<!-- nonce -->',nonce))
     }
     const redirect=location=>{res.setHeader('Location',location);finish(303)}
     try {
@@ -79,7 +88,10 @@ export function createGateway(sso,renderHost='',port=4328) {
         const form=new URLSearchParams(text)
         if (form.size!==1) return finish(400)
         const verified=await sso.finish(state,form.get('proof'))
-        if (!verified) return showEntry(400)
+        if (!verified) {
+          res.setHeader('Content-Type','text/html; charset=utf-8')
+          return finish(400,'<!doctype html><meta charset="utf-8">Die Anmeldung ist abgelaufen. <a href="/anmelden">Erneut anmelden</a>')
+        }
         const session=await signIn(origin,await sso.account(verified.subject))
         const grant=randomBytes(32).toString('hex')
         tickets.delete(ticket)
@@ -91,24 +103,36 @@ export function createGateway(sso,renderHost='',port=4328) {
         return redirect(verified.next)
       }
       if (path.startsWith('/__preview/')) return finish(404)
-      const grant=tickets.get(ticket)
-      if (read && ['/','/anmelden','/zweiter-faktor'].includes(path)) {
-        const next=destination(url.searchParams.get('next'))
-        return path==='/' && grant?.until>Date.now()?redirect(next):showEntry(200,next)
+      const active=tickets.get(ticket)
+      const grant=active?.until>Date.now()?active:null
+      if (read && path==='/anmelden') {
+        const next=destination(url.searchParams.get('weiter'))
+        return grant?redirect(next):signInThroughMitte(next)
       }
-      if (!grant || grant.until<=Date.now()) {
-        if (read && path.startsWith('/os')) return redirect('/?next='+encodeURIComponent(destination(path)))
+      const publicRead=read && website(path)
+      if (!publicRead && !grant) {
+        if (read && (path==='/os' || path.startsWith('/os/'))) {
+          return redirect('/anmelden?weiter='+encodeURIComponent(destination(path+url.search)))
+        }
         return finish(401)
+      }
+      // A comparison link selects the existing export only for this dev ticket.
+      if (read && grant && path.startsWith('/os/') && /^\?ui=(expo|web)$/.test(url.search)) {
+        grant.expo=url.search==='?ui=expo'
+        return redirect(path)
       }
       if (path==='/abmelden' && method==='POST') {
         tickets.delete(ticket)
         res.setHeader('Set-Cookie',[cookie+'='+options+'; Max-Age=0',stateCookie()])
       }
-      if (path.startsWith('/os/download') || path.startsWith('/api/v1/') ||
-          !/^\/(?:api\/|os(?:\/|$)|abmelden$|konto\.(?:css|js)$|medien\/)/.test(path)) return finish(404)
+      if (path.startsWith('/os/download') || path.startsWith('/api/v1/') || path.startsWith('/os/verbinden/') ||
+          path==='/os/verbindungen' || path==='/api/bewerben/post' ||
+          (!publicRead && !/^\/(?:api\/|os(?:\/|$)|abmelden$)/.test(path))) return finish(404)
       // Forward only the local application's cookies and request headers. No
       // external destination, client-supplied forwarding headers or bearer tokens.
-      const forward={cookie:grant.session}
+      const forward={}
+      if (grant) forward.cookie=grant.session
+      if (!grant?.expo) forward['x-mitte-web']='classic'
       if (headers.origin) forward.origin=origin
       for (const name of ['accept','user-agent','content-type','content-length','x-mitte-profil','range','if-none-match']) {
         if (headers[name]) forward[name]=headers[name]
@@ -118,7 +142,8 @@ export function createGateway(sso,renderHost='',port=4328) {
         for (const key of ['connection','keep-alive','transfer-encoding','cache-control','referrer-policy']) delete out[key]
         if (out.location && !/^\/(?![\\/])/.test(out.location)) { response.destroy(); return finish(502) }
         delete out['set-cookie']
-        if (response.statusCode===401) tickets.delete(ticket)
+        // Avoid a redirect loop when the upstream session is revoked before the ticket expires.
+        if (response.statusCode===401 || /^\/anmelden(?:\?|$)/.test(out.location)) tickets.delete(ticket)
         res.writeHead(response.statusCode,out)
         response.on('error',()=>res.destroy()).pipe(res)
       })
