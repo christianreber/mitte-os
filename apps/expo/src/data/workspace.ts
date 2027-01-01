@@ -2,10 +2,12 @@ import { useSyncExternalStore } from 'react'
 
 import { applyOverlays, isCovered, mergeSnapshot } from '@/domain/snapshot'
 import type { Overlay } from '@/domain/snapshot'
-import type { DeltaSnapshot, Entries, Entry, Profile, Section, Snapshot, WorkspaceData } from '@/domain/types'
+import type { DeltaSnapshot, Entries, Entry, Message, Profile, Section, Snapshot, WorkspaceData } from '@/domain/types'
 
 import { clearDrafts } from './drafts'
 import { connectionError, request, writeError } from './http'
+import { createReadReceipts } from './read-receipts'
+import { invalidateMeetings } from './meeting-list'
 
 export type ConsentAccount = { id: number; mail: string }
 export type WorkspaceState =
@@ -49,6 +51,9 @@ function publish() {
 
 function reset(next: WorkspaceState) {
   generation++
+  receipts?.cancel()
+  receipts = undefined
+  invalidateMeetings()
   clearDrafts()
   snapshot = null
   offline = false
@@ -62,6 +67,14 @@ const subscribe = (listener: () => void) => {
   return () => { listeners.delete(listener) }
 }
 export const getWorkspace = () => state
+export const workspaceSession = () => generation
+/** Keep per-row subscribers out of unrelated message and draft changes. */
+const members = () => state.phase === 'ready' ? state.data.konten : undefined
+export const useMembers = () => useSyncExternalStore(subscribe, members, members) ?? []
+export function useSelection<T>(select: (workspace: Extract<WorkspaceState, { phase: 'ready' }>) => T) {
+  const read = () => state.phase === 'ready' ? select(state) : undefined
+  return useSyncExternalStore(subscribe, read, read)
+}
 export const useWorkspaceState = () => useSyncExternalStore(subscribe, getWorkspace, getWorkspace)
 
 /** Only for screens below the session gate. */
@@ -99,6 +112,7 @@ async function load(everything: boolean): Promise<void> {
       const merged = mergeSnapshot(known, await response.json() as DeltaSnapshot)
       if (started !== generation) return
       if (!merged) return await load(true)
+      if (snapshot && snapshot.profil.id !== merged.profil.id) reset({ phase: 'loading' })
       snapshot = merged
       for (const [key, overlay] of confirmed) if (isCovered(overlay, merged)) confirmed.delete(key)
       offline = false
@@ -114,6 +128,19 @@ async function load(everything: boolean): Promise<void> {
     if (snapshot) publish()
     else setState({ phase: 'unreachable' })
   }
+}
+
+let receipts: ReturnType<typeof createReadReceipts> | undefined
+export function markDirectRead(messages: Message[]) {
+  if (!snapshot) return
+  receipts ??= createReadReceipts(
+    () => snapshot,
+    (account, changes, signal) => request('/api/stand', {
+      method: 'PUT', account, signal, json: { aenderungen: changes, bilder: [] }
+    }),
+    () => synchronize(true)
+  )
+  return receipts.mark(messages)
 }
 
 type BaseEntry = { value: Entry | undefined; revision: number }

@@ -10,9 +10,19 @@ export function mergeSnapshot(previous: Snapshot | null, next: DeltaSnapshot): S
   if (!previous || previous.version !== next.basis || previous.profil.id !== next.profil.id) return null
   const data = { ...next.daten } as unknown as Record<Section, Entry[]>
   for (const section of sections) {
-    const known = new Map((previous.daten[section] as Entry[]).map(entry => [entry.id, entry]))
+    const old: Entry[] = previous.daten[section]
+    const incoming = next.daten[section] as (Entry | string)[]
+    if (incoming.length === old.length && incoming.every((id, i) => {
+      if (id !== old[i]!.id) return false
+      const key = section + '/' + id
+      return previous.fassungen[key] === next.fassungen[key]
+    })) {
+      data[section] = old
+      continue
+    }
+    const known = new Map(old.map(entry => [entry.id, entry]))
     const merged: Entry[] = []
-    for (const value of next.daten[section] as (Entry | string)[]) {
+    for (const value of incoming) {
       if (typeof value !== 'string') {
         merged.push(value)
         continue
@@ -24,7 +34,11 @@ export function mergeSnapshot(previous: Snapshot | null, next: DeltaSnapshot): S
     }
     data[section] = merged
   }
-  return { ...next, daten: data as unknown as WorkspaceData }
+  // The protocol sends the entire member list even for a single new message.
+  const members = previous.daten.konten
+  const merged = data as unknown as WorkspaceData
+  if (members.length === merged.konten.length && JSON.stringify(members) === JSON.stringify(merged.konten)) merged.konten = members
+  return { ...next, daten: merged }
 }
 
 export type OverlayState = 'sending' | 'confirmed' | 'failed'
@@ -32,17 +46,26 @@ export type OverlayState = 'sending' | 'confirmed' | 'failed'
 export type Overlay = { section: Section; value: Entry; revision: number; state: OverlayState; error?: string }
 
 export function applyOverlays(data: WorkspaceData, overlays: Iterable<Overlay>): WorkspaceData {
-  const result = { ...data } as unknown as Record<Section, Entry[]>
-  let changed = false
+  // The latest overlay wins without repeatedly searching and copying a long list.
+  const changes = new Map<Section, Map<string, Entry>>()
   for (const { section, value } of overlays) {
-    const list = result[section]
-    const index = list.findIndex(entry => entry.id === value.id)
-    // Messages are ordered by age, every other list starts with the newest entry.
-    if (index >= 0) result[section] = list.with(index, value)
-    else result[section] = section === 'nachrichten' ? [...list, value] : [value, ...list]
-    changed = true
+    if (!changes.has(section)) changes.set(section, new Map())
+    changes.get(section)!.set(value.id, value)
   }
-  return changed ? (result as unknown as WorkspaceData) : data
+  if (!changes.size) return data
+  const result = { ...data } as unknown as Record<Section, Entry[]>
+  for (const [section, updates] of changes) {
+    const list = result[section].map(entry => {
+      const replacement = updates.get(entry.id)
+      updates.delete(entry.id)
+      return replacement ?? entry
+    })
+    // Messages are ordered by age, every other list starts with the newest entry.
+    if (!updates.size) result[section] = list
+    else if (section === 'nachrichten') result[section] = list.concat([...updates.values()])
+    else result[section] = [...updates.values()].reverse().concat(list)
+  }
+  return result as unknown as WorkspaceData
 }
 
 /** Confirmed changes disappear as soon as the snapshot contains them. */

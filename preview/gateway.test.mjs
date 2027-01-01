@@ -6,10 +6,11 @@ import {once} from 'node:events'
 import {createGateway} from './gateway.mjs'
 
 const host='dev.mitte.de', origin='https://'+host
-async function fixture(t,sso) {
+async function fixture(t,sso,configure) {
   const calls=[]
   const upstream=createServer((req,res)=>{
     calls.push({path:req.url,headers:req.headers})
+    configure?.(req,res)
     if (req.url==='/os/expired') res.writeHead(303,{location:'/anmelden?weiter=%2Fos%2Fexpired'})
     if (req.url==='/anmelden') res.writeHead(303,{'Set-Cookie':'mitte-anmeldung=first; HttpOnly; Path=/'})
     if (req.url==='/zweiter-faktor') {
@@ -163,4 +164,29 @@ test('An expired upstream login cannot cause a sign-in redirect loop',async t=>{
   assert.equal(next.status,303)
   assert.match((await send(next.location,{cookie})).html,/action="https:\/\/mitte.de\/os\/dev-login"/)
   assert.equal((await send('/api/stand',{cookie})).status,401)
+})
+
+test('Only fingerprinted Expo code can be cached privately after sign-in',async t=>{
+  const code='/os/_expo/static/js/web/entry-'+'a'.repeat(32)+'.js'
+  const css='/os/_expo/static/css/global-'+'b'.repeat(32)+'.css'
+  const {send,finish}=await fixture(t,provider(),(req,res)=>{
+    if (!req.url.startsWith('/os/') && req.url!=='/api/stand') return
+    res.setHeader('Cache-Control','public, max-age=31536000, immutable')
+    res.setHeader('Content-Type',req.url.endsWith('.css')?'text/css; charset=utf-8':'text/javascript; charset=utf-8')
+    if (req.url.includes('cookie-')) res.setHeader('Set-Cookie','private=never')
+    if (req.url.includes('missing-')) res.statusCode=404
+    if (req.url.includes('html-')) res.setHeader('Content-Type','text/html')
+  })
+  assert.equal((await send(code))['cache-control'],'private, no-store')
+  await send('/anmelden')
+  const cookie=(await finish())['set-cookie'].find(value=>value.startsWith('__Host-preview=')).split(';')[0]
+  for (const url of [code,css]) {
+    const response=await send(url,{cookie})
+    assert.equal(response.status,200)
+    assert.equal(response['cache-control'],'private, max-age=31536000, immutable')
+  }
+  for (const url of ['/os/','/api/stand',code+'?x=1',code.replace('a'.repeat(32),'latest'),
+    ...['cookie','missing','html'].map(name=>code.replace('entry',name))]) {
+    assert.equal((await send(url,{cookie}))['cache-control'],'private, no-store',url)
+  }
 })

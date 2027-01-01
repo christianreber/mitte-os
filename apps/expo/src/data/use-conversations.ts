@@ -1,9 +1,9 @@
-import { buildConversations } from '@/domain/conversations'
+import { selectConversations } from '@/domain/conversations'
 
-import { useWorkspace } from './workspace'
+import { useSelection } from './workspace'
+
+const rooms = selectConversations()
 
 export function useConversations() {
-  const { data, profile } = useWorkspace()
-  const active = data.konten.filter(member => member.status === 'aktiv').map(member => member.name)
-  return buildConversations(profile, data.nachrichten, active)
+  return useSelection(({ profile, data }) => rooms(profile, data)) ?? []
 }

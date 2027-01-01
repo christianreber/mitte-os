@@ -6,13 +6,14 @@ import { showError } from '@/components/notice'
 
 import { connectionError, request, writeError } from './http'
 import type { RequestOptions } from './http'
-import { getWorkspace, useWorkspace } from './workspace'
+import { invalidateMeetings, readMeetings } from './meeting-list'
+import { getWorkspace, useSelection, workspaceSession } from './workspace'
 
 type Remote<T> = { key: string; value?: T; error?: string }
 
-function currentAccount(account: number) {
+function currentAccount(account: number, session: number) {
   const state = getWorkspace()
-  return state.phase === 'ready' && state.profile.id === account
+  return session === workspaceSession() && state.phase === 'ready' && state.profile.id === account
 }
 
 function problem(response: Response) {
@@ -23,22 +24,31 @@ function problem(response: Response) {
 
 /** Applications, invitations and events never enter /api/stand or its optimistic cache. */
 export function usePrivateResource<T>(path: string | null, interval = 0) {
-  const { profile: { id: account } } = useWorkspace()
-  const key = account + '/' + path
+  const account = useSelection(state => state.profile.id) ?? 0
+  const session = workspaceSession()
+  const key = session + '/' + account + '/' + path
   const [state, set] = useState<Remote<T>>({ key })
   const pending = useRef<AbortController | null>(null)
-  const reload = useCallback(async () => {
-    if (!path || !currentAccount(account)) return
+  const load = useCallback(async (fresh: boolean) => {
+    if (!path || !currentAccount(account, session)) return
     pending.current?.abort()
     const controller = new AbortController()
     pending.current = controller
-    const relevant = () => !controller.signal.aborted && currentAccount(account)
+    const relevant = () => !controller.signal.aborted && currentAccount(account, session)
     try {
+      if (path === '/api/termine') {
+        const result = await readMeetings(account, signal => request(path, { account, signal }), fresh)
+        if (result && relevant()) set('error' in result ? { key, error: problem(result.error) } : { key, value: result.value as T })
+        return
+      }
       // The service only returns the signed-in member's invitation link on POST.
       const options = path === '/api/einladungslink' ? { method: 'POST' as const, form: {} } : {}
       const response = await request(path, { ...options, account, signal: controller.signal })
       if (!response.ok) {
-        if (relevant()) set({ key, error: problem(response) })
+        if (relevant()) {
+          if (path.startsWith('/api/termine/')) invalidateMeetings()
+          set({ key, error: problem(response) })
+        }
         return
       }
       const value = await response.json() as T
@@ -48,11 +58,12 @@ export function usePrivateResource<T>(path: string | null, interval = 0) {
     } finally {
       if (pending.current === controller) pending.current = null
     }
-  }, [path, account, key])
+  }, [path, account, session, key])
 
+  const reload = useCallback(() => load(true), [load])
   useFocusEffect(useCallback(() => {
     if (!path) return
-    void reload()
+    void load(false)
     const timer = interval ? setInterval(() => {
       if (!pending.current && AppState.currentState === 'active') void reload()
     }, interval) : null
@@ -64,7 +75,7 @@ export function usePrivateResource<T>(path: string | null, interval = 0) {
       if (timer) clearInterval(timer)
       listener.remove()
     }
-  }, [path, reload, interval]))
+  }, [path, load, reload, interval]))
 
   function replace(value?: T) {
     pending.current?.abort()
@@ -74,15 +85,16 @@ export function usePrivateResource<T>(path: string | null, interval = 0) {
 }
 
 export function usePrivateWrite() {
-  const { profile: { id: account } } = useWorkspace()
+  const account = useSelection(state => state.profile.id) ?? 0
+  const session = workspaceSession()
   const navigation = useNavigation()
   const [busy, setBusy] = useState(false)
   const lock = useRef(false)
   async function submit<T>(path: string, options: RequestOptions, messages: Record<number, string> = {}): Promise<T | undefined> {
-    if (lock.current || !currentAccount(account)) return
+    if (lock.current || !currentAccount(account, session)) return
     lock.current = true
     setBusy(true)
-    const relevant = () => currentAccount(account) && navigation.isFocused()
+    const relevant = () => currentAccount(account, session) && navigation.isFocused()
     try {
       const response = await request(path, { ...options, account })
       if (!response.ok) {
@@ -94,6 +106,7 @@ export function usePrivateWrite() {
     } catch {
       if (relevant()) showError(connectionError)
     } finally {
+      if (path.startsWith('/api/termine') && currentAccount(account, session)) invalidateMeetings()
       lock.current = false
       setBusy(false)
     }

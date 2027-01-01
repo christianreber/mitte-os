@@ -3,10 +3,10 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import type { TextStyle } from 'react-native'
 
 import { attachmentUrl, webUrl } from '@/data/config'
-import { useWorkspace } from '@/data/workspace'
+import { useMembers } from '@/data/workspace'
 import { parseMarkdown } from '@/domain/markdown'
 import type { Block, Inline } from '@/domain/markdown'
-import type { WorkspaceData } from '@/domain/types'
+import type { Member } from '@/domain/types'
 import { colors, isWeb, radius, spacing } from '@/theme/tokens'
 
 import { Icon } from './icon'
@@ -18,20 +18,20 @@ import { T } from './text'
 const monospace = isWeb ? 'ui-monospace, Menlo, monospace' : process.env.EXPO_OS === 'ios' ? 'Menlo' : 'monospace'
 
 /** Mentions show the current name, not the one from the time of writing. */
-function mentionName(href: string, data: WorkspaceData): string | null {
+function mentionName(href: string, members: Member[]): string | null {
   const id = /^\/os\/mitglieder\/(\d+)$/.exec(href)?.[1]
-  const member = id && data.konten.find(entry => String(entry.konto) === id)
+  const member = id && members.find(entry => String(entry.konto) === id)
   return member ? `@${member.name}` : null
 }
 
 function InlineText({ nodes }: { nodes: Inline[] }) {
-  const { data } = useWorkspace()
+  const members = useMembers()
   return nodes.map((node, index) => {
     if (node.type === 'text') return node.text
     if (node.type === 'break') return '\n'
     if (node.type === 'code') return <T key={index} style={styles.inlineCode}>{node.text}</T>
     if (node.type === 'link') {
-      const name = node.mention ? mentionName(node.href, data) : null
+      const name = node.mention ? mentionName(node.href, members) : null
       return (
         <T
           key={index} accessibilityRole="link" onPress={() => { void openLink(node.href) }}
