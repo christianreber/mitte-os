@@ -1,33 +1,33 @@
 # requires -Version 7.0
-param([string]$Fingerabdruck)
+param([Alias('Fingerabdruck')][string]$Thumbprint)
 $ErrorActionPreference = 'Stop'
-if (!$IsWindows) { throw 'Für SimplySign Desktop wird hier Windows benötigt.' }
+if (!$IsWindows) { throw 'SimplySign Desktop requires Windows.' }
 if ($env:WIN_CSC_LINK -or $env:MITTE_SIGNATUR_ENDPUNKT -or $env:MITTE_SIGNATUR_KONTO -or $env:MITTE_SIGNATUR_PROFIL) {
-  throw 'In dieser Sitzung ist bereits eine andere Signaturquelle eingerichtet.'
+  throw 'This session already has another signing source.'
 }
-if ($Fingerabdruck -and $Fingerabdruck -notmatch '^[0-9a-f]{40}$') {
-  throw 'Bitte den vollständigen Fingerabdruck des Zertifikats ohne Leerzeichen angeben.'
+if ($Thumbprint -and $Thumbprint -notmatch '^[0-9a-f]{40}$') {
+  throw 'Enter the complete certificate thumbprint without spaces.'
 }
 
 $now = Get-Date
 $hits = @(Get-ChildItem -LiteralPath 'Cert:\CurrentUser\My' -CodeSigningCert | Where-Object {
   $_.Issuer -match '\bCertum\b' -and $_.HasPrivateKey -and
   $_.NotBefore -le $now -and $_.NotAfter -gt $now -and
-  (!$Fingerabdruck -or $_.Thumbprint -eq $Fingerabdruck)
+  (!$Thumbprint -or $_.Thumbprint -eq $Thumbprint)
 })
 if (!$hits.Count) {
-  throw 'Kein passendes Certum-Zertifikat gefunden. In SimplySign Desktop anmelden und die Gültigkeit prüfen.'
+  throw 'No matching Certum certificate found. Sign in to SimplySign Desktop and check certificate validity.'
 }
 if ($hits.Count -gt 1) {
-  throw 'Mehrere Certum-Zertifikate gefunden. Mit -Fingerabdruck das gewünschte Zertifikat aus certmgr.msc auswählen.'
+  throw 'Multiple Certum certificates found. Specify -Thumbprint to select one from certmgr.msc.'
 }
 $certificate = $hits[0]
 $name = $certificate.GetNameInfo([System.Security.Cryptography.X509Certificates.X509NameType]::SimpleName, $false)
 if (!$name -or ($env:MITTE_WINDOWS_HERAUSGEBER -and $env:MITTE_WINDOWS_HERAUSGEBER -cne $name)) {
-  throw 'Der Herausgeber fehlt oder weicht von dem in dieser Sitzung eingestellten Namen ab.'
+  throw 'The publisher is missing or differs from the name configured for this session.'
 }
 
 # Only for the current PowerShell and its child processes. The key stays with SimplySign.
 $env:MITTE_WINDOWS_HERAUSGEBER = $name
 $env:MITTE_WINDOWS_ZERTIFIKAT = $certificate.Thumbprint
-Write-Host "Certum ausgewählt für $name. Gültig bis $($certificate.NotAfter.ToString('d'))."
+Write-Host "Selected Certum for $name. Valid until $($certificate.NotAfter.ToString('d'))."

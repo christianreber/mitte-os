@@ -61,6 +61,18 @@ jobs:
           export MITTE_TEST_SOCKET="$(mktemp -d)" MITTE_TEST_PORT=55892
           export PGDATA="$RUNNER_TEMP/mitte-test"
           initdb -A trust --encoding=UTF8 --locale=C
-          pg_ctl -l "$RUNNER_TEMP/datenbank.log" -o "-h '' -k $MITTE_TEST_SOCKET -p $MITTE_TEST_PORT" start
+          pg_ctl -l "$RUNNER_TEMP/database.log" -o "-h '' -k $MITTE_TEST_SOCKET -p $MITTE_TEST_PORT" start
           trap 'pg_ctl -m fast stop' EXIT
           npm run test:expo
+
+  windows:
+    name: Check Windows signing scripts with fake certificates
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
+    runs-on: windows-2025
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - shell: pwsh
+        run: ./apps/desktop/tests/windows-signature.ps1

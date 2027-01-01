@@ -29,7 +29,7 @@ Die App prüft die ECDSA-Signatur der [Versionsliste](https://github.com/christi
 
 ### Signierrechner wechseln
 
-Der private Schlüssel `Mitte.Windows.Beta.1` liegt nicht exportierbar im Windows-Schlüsselspeicher des Benutzerkontos. Nur der öffentliche Schlüssel gehört ins Repository. Der Parameter `-Einrichten` von [update-sign.ps1](update-sign.ps1) dient der Ersteinrichtung ohne vorhandenen Prüfschlüssel. Er ersetzt keinen vorhandenen Schlüssel.
+Der private Schlüssel `Mitte.Windows.Beta.1` liegt nicht exportierbar im Windows-Schlüsselspeicher des Benutzerkontos. Nur der öffentliche Schlüssel gehört ins Repository. Der Parameter `-Initialize` von [update-sign.ps1](update-sign.ps1) dient der Ersteinrichtung ohne vorhandenen Prüfschlüssel. Er ersetzt keinen vorhandenen Schlüssel.
 
 Vor einem Wechsel des Rechners oder des Windows-Kontos eine Übergangsversion mit dem neuen öffentlichen Schlüssel bauen. Ihre Liste noch mit dem bisherigen Schlüssel autorisieren und für ältere Installationen erreichbar halten. Die neue Fassung braucht dafür eine eigene Kanaladresse. Ohne Zugriff auf den alten Schlüssel bleibt die einmalige Neuinstallation über das vorhandene Programm.
 
@@ -110,7 +110,7 @@ Nach der Anmeldung in SimplySign Desktop im Stammverzeichnis mit PowerShell 7 au
 & .\apps\windows\certum-prepare.ps1
 ```
 
-Das Skript sucht im persönlichen Windows-Speicher ein zeitlich gültiges Certum-Zertifikat für Codesignaturen mit privatem Schlüssel. Bei mehreren Treffern den gewünschten Fingerabdruck aus `certmgr.msc` mit `-Fingerabdruck` angeben. Den angezeigten Herausgeber kontrollieren. Die Auswahl gilt nur für diese PowerShell. Der Befehl erzeugt keine Pakete und löst keine Signatur aus.
+Das Skript sucht im persönlichen Windows-Speicher ein zeitlich gültiges Certum-Zertifikat für Codesignaturen mit privatem Schlüssel. Bei mehreren Treffern den gewünschten Fingerabdruck aus `certmgr.msc` mit `-Thumbprint` angeben. Den angezeigten Herausgeber kontrollieren. Die Auswahl gilt nur für diese PowerShell. Der Befehl erzeugt keine Pakete und löst keine Signatur aus.
 
 Der Paketbau verwendet `MITTE_WINDOWS_ZERTIFIKAT` zur Auswahl und zur Prüfung der fertigen Dateien. Die Signatur verwendet SHA-256. Die App prüft bei Updates den Herausgeber aus `MITTE_WINDOWS_HERAUSGEBER`. Damit kann das Zertifikat unter demselben Namen erneuert werden.
 

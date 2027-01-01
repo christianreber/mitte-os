@@ -39,7 +39,7 @@ $without.HasPrivateKey = $false
 $foreign = New-TestCertificate '3'
 $foreign.Issuer = 'CN=Test Authority'
 $store = @($old, $without, $foreign)
-Assert-TestFailure { & $selection } 'Kein passendes'
+Assert-TestFailure { & $selection } 'No matching'
 $signer = New-TestCertificate 'A'
 $store += $signer
 & $selection
@@ -47,10 +47,10 @@ if ($env:MITTE_WINDOWS_ZERTIFIKAT -ne $signer.Thumbprint -or
     $env:MITTE_WINDOWS_HERAUSGEBER -cne 'Test Publisher') { throw 'Unexpected certificate selection' }
 $second = New-TestCertificate 'B'
 $store += $second
-Assert-TestFailure { & $selection } 'Mehrere'
-Assert-TestFailure { & $selection -Fingerabdruck $old.Thumbprint } 'Kein passendes'
-Assert-TestFailure { & $selection -Fingerabdruck 'invalid' } 'Fingerabdruck'
-& $selection -Fingerabdruck $second.Thumbprint
+Assert-TestFailure { & $selection } 'Multiple'
+Assert-TestFailure { & $selection -Fingerabdruck $old.Thumbprint } 'No matching'
+Assert-TestFailure { & $selection -Fingerabdruck 'invalid' } 'thumbprint'
+& $selection -Thumbprint $second.Thumbprint
 
 $loaded = [System.Collections.Generic.HashSet[string]]::new()
 Assert-TestFailure { & $check $PSScriptRoot '1.2.3.4' 'Test Publisher' } 'Unexpected signing certificate'
