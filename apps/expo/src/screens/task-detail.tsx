@@ -1,5 +1,5 @@
 import { Link, router, useLocalSearchParams } from 'expo-router'
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 
 import { Anchor } from '@/components/anchor'
@@ -19,12 +19,11 @@ import { PollEditor } from '@/components/poll-editor'
 import { ReportButton } from '@/components/report-button'
 import { T } from '@/components/text'
 import { setTaskStatus } from '@/data/actions'
-import { toUploads, withAttachments } from '@/data/attachments'
-import { getDraft, setDraft, useFormDraft } from '@/data/drafts'
+import { useFormDraft } from '@/data/drafts'
+import { useComment } from '@/data/use-comment'
 import { save, useWorkspace } from '@/data/workspace'
 import { decisionOf } from '@/domain/discussions'
-import { buildPoll, pollProblem } from '@/domain/polls'
-import type { PollDraft } from '@/domain/polls'
+import { buildPoll } from '@/domain/polls'
 import { reviseTaskComment } from '@/domain/task-editor'
 import { isDone, priorityNames, statusNames, taskLabel, withComment } from '@/domain/tasks'
 import type { Comment as Entry, TaskStatus } from '@/domain/types'
@@ -85,10 +84,11 @@ function TaskComment({ id, entry, index }: { id: string; entry: Entry; index: nu
 export function TaskDetailScreen({ id }: { id: string }) {
   const { data, profile } = useWorkspace()
   const comment = Number(useLocalSearchParams().comment)
-  const [busy, setBusy] = useState(false)
-  const sending = useRef(false)
   const draftKey = `task/${profile.id}/${id}`
-  const [poll, setPoll, clearPoll] = useFormDraft<PollDraft | undefined>(draftKey, undefined)
+  const { busy, send, poll, setPoll } = useComment(draftKey, ({ content, now, images, poll }) => {
+    const entry = { person: profile.name, zeit: now, inhalt: content, ...(poll && { umfrage: buildPoll(poll) }) }
+    return save('aufgaben', id, latest => latest ? withComment(latest, entry) : null, { images })
+  })
   const task = data.aufgaben.find(entry => entry.id === id)
   if (!task) return <MissingScreen text="Diese Aufgabe gibt es nicht mehr oder du kannst sie nicht sehen." />
   const project = data.projekte.find(entry => entry.id === task.projekt)
@@ -108,28 +108,10 @@ export function TaskDetailScreen({ id }: { id: string }) {
     else if (status === 'fertig') successFeedback()
   }
 
-  async function send() {
-    if (sending.current) return
-    const issue = pollProblem(poll)
-    if (issue) return showError(issue)
-    const draft = getDraft(draftKey)
-    const content = withAttachments(draft.text, draft.images)
-    if (!content) return
-    const entry = { person: profile.name, zeit: Date.now(), inhalt: content, ...(poll && { umfrage: buildPoll(poll) }) }
-    sending.current = true
-    setBusy(true)
-    const result = await save('aufgaben', id, latest => latest ? withComment(latest, entry) : null, { images: toUploads(draft.images) })
-    sending.current = false
-    setBusy(false)
-    if (!result.ok) return showError(result.message)
-    if (getDraft(draftKey) === draft) setDraft(draftKey, { text: '', images: [] })
-    clearPoll()
-  }
-
   return (
     <Page
       title={taskLabel(task)}
-      footer={<ComposerDock><Composer draftKey={draftKey} placeholder="Kommentar schreiben" sendLabel="Kommentar senden" busy={busy} onSend={() => { void send() }} /></ComposerDock>}
+      footer={<ComposerDock><Composer draftKey={draftKey} placeholder="Kommentar schreiben" sendLabel="Kommentar senden" busy={busy} onSend={send} /></ComposerDock>}
     >
       <T variant="title" selectable role="heading" aria-level={2}>{task.titel}</T>
       <View style={styles.bleed}><Chips label="Status" options={statusOptions} value={task.status} onChange={status => { void changeStatus(status) }} /></View>

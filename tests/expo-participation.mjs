@@ -119,7 +119,9 @@ export async function runParticipation({kim, max, origin, step, shot, discussion
       await button(reply,'Bearbeiten').click()
       await field(reply,'Antwort bearbeiten').fill('Mein Testbeitrag mit Ergänzung')
       await write(kim,button(reply,'Änderungen speichern'))
-      await reply.getByText('Mein Testbeitrag mit Ergänzung').waitFor()
+      // Acknowledgement can arrive before React closes the editor containing the same text.
+      await field(reply,'Antwort bearbeiten').waitFor({state:'detached'})
+      await reply.getByText('Mein Testbeitrag mit Ergänzung',{exact:true}).waitFor()
       await button(reply,'Löschen').click()
       await write(kim,button(reply,'Für alle löschen'))
       await kim.getByText('Dieser Kommentar wurde gelöscht.').waitFor()

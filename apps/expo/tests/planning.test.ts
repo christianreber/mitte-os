@@ -78,7 +78,9 @@ test('Release numbers are local to the project, normalized, date-checked and nev
 test('Roadmaps sort versions numerically, retain completed work and exclude rejected and unrelated tasks', () => {
   const planned = { ...task, release: release.id }
   const done = withStatus({ ...planned, id: 'done' }, 'fertig')
-  const groups = roadmap(project, [planned, done, task, withStatus(task, 'fertig'), withStatus(planned, 'abgelehnt'), { ...planned, projekt: 'other' }])
+  const { groups, options } = roadmap(project, [planned, done, task, withStatus(task, 'fertig'), withStatus(planned, 'abgelehnt'), { ...planned, projekt: 'other' }])
+  assert.deepEqual(options.map(option => option.value), ['', 'first', 'next'])
+  assert.deepEqual(roadmap({ ...project, releases: [] }, [task]).options, [])
   assert.deepEqual(groups.map(group => [group.release?.id, group.tasks.length, group.done]), [['first', 2, 1], ['next', 0, 0], [undefined, 1, 0]])
   assert.deepEqual(moveTask(planned, project, 'first', 'next'), { ...planned, release: 'next' })
   assert.equal(moveTask(planned, project, '', 'next'), null)

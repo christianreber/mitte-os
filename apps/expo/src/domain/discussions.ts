@@ -1,4 +1,4 @@
-import type { Discussion, Reply, Votes } from './types.ts'
+import type { Discussion, Votes } from './types.ts'
 
 export function isClosed(discussion: Discussion): boolean {
   const last = discussion.verlauf.at(-1)
@@ -10,7 +10,7 @@ export const decisionOf = (discussion: Discussion) => {
 }
 export const existingReplies = (discussion: Discussion) => discussion.beitraege.filter(reply => !reply.geloescht)
 export const latestActivity = (discussion: Discussion) =>
-  existingReplies(discussion).at(-1)?.zeit ?? discussion.beitraege.at(-1)?.zeit ?? discussion.zeit
+  discussion.beitraege.findLast(reply => !reply.geloescht)?.zeit ?? discussion.beitraege.at(-1)?.zeit ?? discussion.zeit
 
 export type DiscussionFilter = 'open' | 'mine' | 'closed' | 'introductions'
 export function filterDiscussions(all: Discussion[], filter: DiscussionFilter, me: string): Discussion[] {
@@ -50,17 +50,6 @@ export function voteOn(discussion: Discussion, number: number, me: string, choic
   const reply = discussion.beitraege[number - 1]
   if (!reply || reply.geloescht) return null
   return { ...discussion, beitraege: discussion.beitraege.with(number - 1, withVote(reply, me, choice)) }
-}
-
-export function addReply(
-  discussion: Discussion, reply: { person: string; inhalt: string; zeit: number; antwortAuf?: number }
-): Discussion | null {
-  if (isClosed(discussion)) return null
-  const entry: Reply = {
-    person: reply.person, inhalt: reply.inhalt, zeit: reply.zeit, anzahl: 0, zustimmung: [],
-    ...(reply.antwortAuf && { antwortAuf: reply.antwortAuf })
-  }
-  return { ...discussion, zeit: reply.zeit, beitraege: [...discussion.beitraege, entry] }
 }
 
 export const newDiscussion = (

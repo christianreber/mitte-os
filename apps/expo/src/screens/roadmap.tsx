@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 
 import { Button } from '@/components/button'
-import { Choice } from '@/components/choice'
+import { Choice, type ChoiceProps } from '@/components/choice'
 import { DateField } from '@/components/date-field'
 import { Field } from '@/components/form'
 import { Icon } from '@/components/icon'
@@ -15,7 +15,7 @@ import { TaskRow } from '@/components/task-row'
 import { T } from '@/components/text'
 import { useFormDraft } from '@/data/drafts'
 import { save, useWorkspace } from '@/data/workspace'
-import { applyRelease, canPlan, moveTask, orderedReleases, prepareRelease, releaseProblem, releaseStatuses, roadmap } from '@/domain/roadmap'
+import { applyRelease, canPlan, moveTask, prepareRelease, releaseProblem, releaseStatuses, roadmap } from '@/domain/roadmap'
 import { taskLabel } from '@/domain/tasks'
 import type { Project, Release, Task } from '@/domain/types'
 import { colors, radius, spacing } from '@/theme/tokens'
@@ -78,9 +78,8 @@ function ReleaseEditor({ project, release, close }: EditorProps) {
   )
 }
 
-function Assignment({ project, task }: { project: Project; task: Task }) {
+function Assignment({ project, task, options }: { project: Project; task: Task; options: ChoiceProps['options'] }) {
   const { pending } = useWorkspace()
-  const options = orderedReleases(project).map(release => ({ value: release.id, label: release.version }))
   async function assign(release: string) {
     if (pending.has('aufgaben/' + task.id)) return
     const result = await save('aufgaben', task.id, latest => latest ? moveTask(latest, project, task.release ?? '', release) : null)
@@ -92,7 +91,7 @@ function Assignment({ project, task }: { project: Project; task: Task }) {
       <View style={styles.task}><TaskRow task={task} /></View>
       {!!options.length && (
         <View style={styles.move}>
-          <Choice label={'Release für ' + taskLabel(task)} options={[{ value: '', label: 'Ohne Release' }, ...options]}
+          <Choice label={'Release für ' + taskLabel(task)} options={options}
             value={task.release ?? ''} onChange={value => { void assign(value) }} />
         </View>
       )}
@@ -117,7 +116,7 @@ export function RoadmapScreen({ id }: { id?: string }) {
     )
   }
   const planning = canPlan(project, profile)
-  const groups = roadmap(project, data.aufgaben)
+  const { groups, options } = roadmap(project, data.aufgaben)
   function close(release?: Release) {
     if (release) setOpened(keys => [...new Set([...keys, release.id])])
     setEditing(undefined)
@@ -160,7 +159,7 @@ export function RoadmapScreen({ id }: { id?: string }) {
             {release && planning && editing === release.id && <ReleaseEditor project={project} release={release} close={close} />}
             {expanded && (
               <>
-                {tasks.map(task => <Assignment key={task.id} task={task} project={project} />)}
+                {tasks.map(task => <Assignment key={task.id} task={task} project={project} options={options} />)}
                 <Button label={release ? 'Aufgabe für ' + release.version + ' erstellen' : 'Aufgabe erstellen'} variant="plain" icon="add"
                   onPress={() => router.push({ pathname: '/task/new', params: { project: project.id, ...(release && { release: release.id }) } })} />
               </>

@@ -1,45 +1,87 @@
 import { useCallback, useSyncExternalStore, type SetStateAction } from 'react'
 
+import type { PollDraft } from '@/domain/polls'
 import type { ProjectDraft } from '@/domain/project-editor'
 
 import type { PickedImage } from './attachments'
+import type { SaveResult } from './workspace'
 
-export type Draft = { text: string; images: PickedImage[]; replyTo?: string; project?: ProjectDraft }
+export type Draft = { text: string; images: PickedImage[]; replyTo?: string; poll?: PollDraft; project?: ProjectDraft }
 const empty: Draft = { text: '', images: [] }
 
 /** Drafts stay in memory, so changing screens or a failed request loses nothing. */
 const drafts = new Map<string, Draft>()
-const listeners = new Set<() => void>()
-const notify = () => { for (const listener of listeners) listener() }
+const sending = new Map<string, Draft>()
+const listeners = new Map<string, Set<() => void>>()
+function notify(key: string) {
+  listeners.get(key)?.forEach(listener => listener())
+}
+
+export function subscribeDraft(key: string, listener: () => void) {
+  const group = listeners.get(key) ?? new Set<() => void>()
+  group.add(listener)
+  listeners.set(key, group)
+  return () => {
+    group.delete(listener)
+    if (!group.size) listeners.delete(key)
+  }
+}
+
+function useValue<T>(key: string, read: () => T) {
+  const subscribe = useCallback((listener: () => void) => subscribeDraft(key, listener), [key])
+  return useSyncExternalStore(subscribe, read, read)
+}
 
 export function setDraft(key: string, change: Partial<Draft>) {
   const next = { ...(drafts.get(key) ?? empty), ...change }
-  if (!next.text && !next.images.length && next.replyTo === undefined && !next.project) drafts.delete(key)
+  if (!next.text && !next.images.length && next.replyTo === undefined && !next.poll && !next.project) drafts.delete(key)
   else drafts.set(key, next)
-  notify()
+  notify(key)
 }
 export const getDraft = (key: string): Draft => drafts.get(key) ?? empty
 export function clearDrafts() {
   drafts.clear()
+  sending.clear()
   forms.clear()
-  notify()
+  for (const key of listeners.keys()) notify(key)
 }
-const subscribe = (listener: () => void) => {
-  listeners.add(listener)
-  return () => { listeners.delete(listener) }
+
+export const useDraft = (key: string) => useValue(key, () => getDraft(key))
+export const useSending = (key: string) => useValue(key, () => sending.has(key))
+export const useDraftField = <K extends keyof Draft>(key: string, field: K) => useValue(key, () => getDraft(key)[field])
+
+/** The lock follows the draft across navigation. A late response cannot clear a new draft or session. */
+export async function submitDraft(key: string, send: (draft: Draft) => Promise<SaveResult>) {
+  const draft = drafts.get(key)
+  if (!draft || sending.has(key)) return
+  sending.set(key, draft)
+  notify(key)
+  try {
+    const result = await send(draft)
+    if (sending.get(key) !== draft) return
+    if (result.ok) {
+      const current = drafts.get(key)
+      if (current === draft) drafts.delete(key)
+      else if (draft.poll && current?.poll === draft.poll) setDraft(key, { poll: undefined })
+    }
+    return result
+  } finally {
+    if (sending.get(key) === draft) {
+      sending.delete(key)
+      notify(key)
+    }
+  }
 }
-export const useDraft = (key: string) => useSyncExternalStore(subscribe, () => getDraft(key), () => getDraft(key))
 
 /** Keep edited values only. Untouched forms follow updates from other clients. */
 const forms = new Map<string, unknown>()
 export function useFormDraft<T>(key: string, initial: T) {
-  const read = () => forms.get(key) as T | undefined
-  const saved = useSyncExternalStore(subscribe, read, read)
+  const saved = useValue(key, () => forms.get(key) as T | undefined)
   const set = useCallback((change: SetStateAction<T>) => {
     const current = (forms.get(key) as T | undefined) ?? initial
     forms.set(key, typeof change === 'function' ? (change as (previous: T) => T)(current) : change)
-    notify()
+    notify(key)
   }, [key, initial])
-  const clear = useCallback(() => { forms.delete(key); notify() }, [key])
+  const clear = useCallback(() => { forms.delete(key); notify(key) }, [key])
   return [saved ?? initial, set, clear] as const
 }

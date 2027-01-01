@@ -63,7 +63,7 @@ export function DiscussionReply({ id, number, entry, quoted, draftKey, closed }:
       {dialog ? <>
         {dialog === 'edit' ? <Field label="Antwort bearbeiten" value={draft.text} editable={!busy} multiline maxLength={100000}
           onChangeText={text => set({ ...draft, text })} /> : <T>Diese Antwort mit allen Anhängen für alle Mitglieder löschen?</T>}
-        {draft.original.inhalt !== entry.inhalt && <T role="alert" color={colors.warning}>Die Antwort wurde inzwischen bearbeitet.</T>}
+        {!busy && draft.original.inhalt !== entry.inhalt && <T role="alert" color={colors.warning}>Die Antwort wurde inzwischen bearbeitet.</T>}
         <View style={styles.line}>
           <Button label="Abbrechen" variant="plain" disabled={busy} onPress={() => { clear(); setDialog(undefined) }} />
           <Button label={dialog === 'edit' ? 'Änderungen speichern' : 'Für alle löschen'}
