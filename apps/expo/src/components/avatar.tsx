@@ -7,7 +7,7 @@ import { colors } from '@/theme/tokens'
 import { Photo } from './photo'
 import { T } from './text'
 
-const tints = ['#dfeae0', '#f3dfd2', '#dde5f2', '#ebe0f2', '#f2e8cd', '#d8eaec']
+const tints = [colors.accentSoft, colors.warningSoft, colors.avatarBlue, colors.avatarLilac, colors.avatarGold, colors.avatarTeal]
 const tintOf = (name: string) => tints[[...name].reduce((sum, sign) => sum + sign.codePointAt(0)!, 0) % tints.length]
 
 export function Avatar({ name, size = 36 }: { name: string; size?: number }) {

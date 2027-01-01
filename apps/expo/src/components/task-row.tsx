@@ -16,7 +16,7 @@ export function StatusMark({ status }: { status: TaskStatus }) {
     <View aria-hidden style={[
       styles.mark, status === 'arbeit' && styles.active, status === 'fertig' && styles.done, status === 'abgelehnt' && styles.rejected
     ]}>
-      {filled ? <Icon name={status === 'fertig' ? 'check' : 'close'} size={12} color="#ffffff" /> : status === 'arbeit' && <View style={styles.dot} />}
+      {filled ? <Icon name={status === 'fertig' ? 'check' : 'close'} size={12} color={colors.onAccent} /> : status === 'arbeit' && <View style={styles.dot} />}
     </View>
   )
 }

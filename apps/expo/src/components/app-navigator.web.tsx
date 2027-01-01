@@ -7,7 +7,7 @@ import { useWorkspace } from '@/data/workspace'
 import { applicationRestriction } from '@/domain/applications'
 import { inbox } from '@/domain/discovery'
 import { extraAreas } from '@/screens/more'
-import { colors, spacing } from '@/theme/tokens'
+import { colors, sidebarWidthThreshold, spacing } from '@/theme/tokens'
 
 import { Avatar } from './avatar'
 import { IconButton } from './button'
@@ -36,7 +36,7 @@ export function AppNavigator() {
   const [openedAt, setOpenedAt] = useState<string | null>(null)
   const unread = useConversations().reduce((sum, room) => sum + room.unread.length, 0)
   const alerts = inbox(profile, data).length
-  const wide = width >= 820
+  const wide = width >= sidebarWidthThreshold
   const open = openedAt === path
   function closeMenu() {
     if (openedAt !== null) setOpenedAt(null)
@@ -110,5 +110,5 @@ const styles = StyleSheet.create({
   space: { flex: 1 },
   bar: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, height: 48, paddingHorizontal: spacing.md, backgroundColor: colors.sidebar, borderBottomWidth: 1, borderBottomColor: colors.line },
   main: { flex: 1, minWidth: 0, minHeight: 0 },
-  offline: { padding: spacing.sm, alignItems: 'center', backgroundColor: '#f3dfd2' }
+  offline: { padding: spacing.sm, alignItems: 'center', backgroundColor: colors.warningSoft }
 })

@@ -6,7 +6,7 @@ import { useNow } from '@/data/use-now'
 import { useWorkspace } from '@/data/workspace'
 import { dateTime } from '@/domain/time'
 import type { Poll } from '@/domain/types'
-import { colors, radius, spacing, touchTarget } from '@/theme/tokens'
+import { colors, radius, spacing, useDensity } from '@/theme/tokens'
 
 import { Button } from './button'
 import { tapFeedback } from './haptics'
@@ -23,6 +23,7 @@ type PollResult = {
 
 /** `path` is the poll address, for example `<id>` or `aufgaben/<id>/2`. */
 export function PollCard({ poll, path, closed }: { poll: Poll; path: string; closed: boolean }) {
+  const { touchTarget } = useDensity()
   const { profile } = useWorkspace()
   const [result, setResult] = useState<PollResult | null>(null)
   const [failed, setFailed] = useState(false)
@@ -115,10 +116,10 @@ export function PollCard({ poll, path, closed }: { poll: Poll; path: string; clo
               return (
                 <Pressable
                   key={index} role={poll.mehrfach ? 'checkbox' : 'radio'} aria-checked={active} aria-label={option}
-                  disabled={busy || failed} onPress={() => toggle(index)} style={[styles.option, active && styles.optionActive]}
+                  disabled={busy || failed} onPress={() => toggle(index)} style={[styles.option, { minHeight: touchTarget + 4 }, active && styles.optionActive]}
                 >
                   <View style={[styles.mark, poll.mehrfach && styles.square, active && styles.markActive]}>
-                    {active && <Icon name="check" size={12} color="#ffffff" />}
+                    {active && <Icon name="check" size={12} color={colors.onAccent} />}
                   </View>
                   <T style={styles.flex}>{option}</T>
                 </Pressable>
@@ -149,7 +150,7 @@ const styles = StyleSheet.create({
   card: { backgroundColor: colors.card, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.line, padding: spacing.lg, gap: spacing.sm },
   head: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   options: { gap: spacing.sm, marginTop: spacing.xs },
-  option: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: touchTarget + 4, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: radius.md, borderWidth: 1, borderColor: colors.line },
+  option: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: radius.md, borderWidth: 1, borderColor: colors.line },
   optionActive: { borderColor: colors.accent, backgroundColor: colors.accentSoft },
   mark: { width: 18, height: 18, borderRadius: 9, borderWidth: 1.5, borderColor: colors.textMuted, alignItems: 'center', justifyContent: 'center' },
   square: { borderRadius: 5 },

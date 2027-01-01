@@ -4,7 +4,7 @@ import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
 
-import { colors, isWeb, radius, spacing } from '@/theme/tokens'
+import { colors, isWeb, listTitleWeight, radius, spacing, useDensity } from '@/theme/tokens'
 
 import { tapFeedback } from './haptics'
 import { Icon } from './icon'
@@ -17,6 +17,7 @@ type RowProps = {
 }
 export function Row({ title, subtitle, leading, trailing, href, onPress, strong, selected, lines = 2, compact }: RowProps) {
   // A link passes only plain styles on to its child, so the states cannot come from a style function.
+  const density = useDensity()
   const [hovered, setHovered] = useState(false)
   const [pressed, setPressed] = useState(false)
   const content = (
@@ -24,11 +25,11 @@ export function Row({ title, subtitle, leading, trailing, href, onPress, strong,
       onPress={onPress} accessibilityRole={href ? 'link' : 'button'} aria-current={selected ? 'page' : undefined}
       onHoverIn={() => setHovered(true)} onHoverOut={() => setHovered(false)}
       onPressIn={() => setPressed(true)} onPressOut={() => setPressed(false)}
-      style={StyleSheet.flatten([styles.row, compact && styles.compact, hovered && styles.hovered, (pressed || selected) && styles.selected])}
+      style={StyleSheet.flatten([styles.row, density.row, compact && density.compactRow, hovered && styles.hovered, (pressed || selected) && styles.selected])}
     >
       {leading}
       <View style={styles.texts}>
-        <T variant="label" numberOfLines={lines} style={strong && styles.strong}>{title}</T>
+        <T variant="label" numberOfLines={lines} style={strong ? styles.strong : styles.title}>{title}</T>
         {!!subtitle && <T variant="small" muted numberOfLines={1}>{subtitle}</T>}
       </View>
       {trailing}
@@ -60,11 +61,12 @@ export function Empty({ icon, text }: { icon: IconName; text: string }) {
 
 export function Badge({ count }: { count: number }) {
   if (!count) return null
-  return <View style={styles.badge}><T variant="small" color="#ffffff" style={styles.badgeText}>{count > 99 ? '99+' : count}</T></View>
+  return <View style={styles.badge}><T variant="small" color={colors.onAccent} style={styles.badgeText}>{count > 99 ? '99+' : count}</T></View>
 }
 
 type ChipsProps<Value extends string> = { label: string; options: { value: Value; label: string }[]; value: Value; onChange: (value: Value) => void }
 export function Chips<Value extends string>({ label, options, value, onChange }: ChipsProps<Value>) {
+  const { touchTarget } = useDensity()
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} role="tablist" aria-label={label}>
       {options.map(option => {
@@ -72,7 +74,7 @@ export function Chips<Value extends string>({ label, options, value, onChange }:
         return (
           <Pressable
             key={option.value} role="tab" aria-selected={active} onPress={() => { tapFeedback(); onChange(option.value) }}
-            style={[styles.chip, active && styles.chipActive]}
+            style={[styles.chip, { minHeight: touchTarget }, active && styles.chipActive]}
           >
             <T variant="small" color={active ? colors.text : colors.textMuted} style={active && styles.chipText}>{option.label}</T>
           </Pressable>
@@ -83,11 +85,11 @@ export function Chips<Value extends string>({ label, options, value, onChange }:
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: isWeb ? spacing.md : spacing.lg, paddingVertical: isWeb ? spacing.sm : spacing.md, minHeight: isWeb ? 48 : 60, borderRadius: isWeb ? radius.sm : 0 },
-  compact: { minHeight: 36, paddingVertical: 6 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, borderRadius: isWeb ? radius.sm : 0 },
   hovered: { backgroundColor: colors.muted },
   selected: { backgroundColor: colors.field },
   texts: { flex: 1, minWidth: 0, gap: 1 },
+  title: { fontWeight: listTitleWeight },
   strong: { fontWeight: '700' },
   section: { gap: spacing.sm },
   sectionHead: { flexWrap: 'wrap', gap: spacing.sm, flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', paddingHorizontal: spacing.xs },
@@ -97,7 +99,7 @@ const styles = StyleSheet.create({
   badge: { minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 6, backgroundColor: colors.badge, alignItems: 'center', justifyContent: 'center' },
   badgeText: { fontSize: 12, lineHeight: 16, fontWeight: '600' },
   chips: { gap: 2, paddingHorizontal: isWeb ? spacing.sm : spacing.lg, paddingVertical: spacing.sm },
-  chip: { paddingHorizontal: spacing.md, minHeight: isWeb ? 28 : 36, justifyContent: 'center', borderRadius: radius.full },
+  chip: { paddingHorizontal: spacing.md, justifyContent: 'center', borderRadius: radius.full },
   chipActive: { backgroundColor: colors.field },
   chipText: { fontWeight: '600' }
 })
