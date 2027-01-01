@@ -8,6 +8,7 @@ export const morning = {
   sidebar: '#F3F0EA',
   selected: '#F1DFD1',
   card: '#FFFDF9',
+  scrim: '#29201824',
   line: '#E6E2DB',
   text: '#262420',
   muted: '#716C65',

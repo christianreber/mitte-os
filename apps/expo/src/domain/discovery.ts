@@ -1,4 +1,5 @@
 import type { Conversation } from './conversations.ts'
+import { eventTime, type Meeting } from './events.ts'
 import { openNotices, noticeSubject, type Notice } from './notifications.ts'
 import type { Profile, WorkspaceData } from './types.ts'
 
@@ -13,19 +14,33 @@ export function noticeTitle(path: string, data: WorkspaceData) {
 
 export function inbox(profile: Profile, data: WorkspaceData) {
   const groups = new Map<string, { title: string; notices: (Notice & { author?: string })[] }>()
+  const hidden = new Set(profile.sperren)
+  const sections: Record<string, string> = {
+    frage: 'fragen', entscheidung: 'fragen', aufgabe: 'aufgaben', feedback: 'feedback', wissen: 'dokumente', projekt: 'projekte'
+  }
   for (const notice of openNotices(profile)) {
     const [path, query] = notice.ziel.split('?')
     const [area, id] = path!.split('/')
-    const index = Number(new URLSearchParams(query).get('kommentar')) - 1
+    if (!area || !id) continue
+    const comment = Number(new URLSearchParams(query).get('kommentar'))
+    const key = area + '/' + id
+    if (hidden.size) {
+      // Moderation numbers comments from 1 and revisions from -1. Check both the target and the displayed title.
+      const location = sections[area] + '/' + id + '/'
+      if (hidden.has(location + 0) || hidden.has(location + comment)) continue
+      const revision = area === 'wissen' ? data.dokumente.find(entry => entry.id === id)?.fassungen.length
+        : area === 'entscheidung' ? data.fragen.find(entry => entry.id === id)?.verlauf.length : 0
+      if (revision && hidden.has(location + -revision)) continue
+    }
     let author: string | undefined
-    if (index >= 0) {
+    if (comment > 0) {
       const comments = area === 'frage' ? data.fragen.find(entry => entry.id === id)?.beitraege
         : (area === 'wissen' ? data.dokumente : area === 'feedback' ? data.feedback : data.aufgaben)
           .find(entry => entry.id === id)?.kommentare
-      if (comments?.[index]?.geloescht) continue
-      author = comments?.[index]?.person
+      const entry = comments?.[comment - 1]
+      if (entry?.geloescht) continue
+      author = entry?.person
     }
-    const key = area + '/' + id
     const group = groups.get(key) ?? { title: noticeTitle(path!, data) || noticeSubject(notice), notices: [] }
     group.notices.push({ ...notice, author })
     groups.set(key, group)
@@ -33,11 +48,12 @@ export function inbox(profile: Profile, data: WorkspaceData) {
   return [...groups.values()]
 }
 
-export type SearchResult = { title: string; subtitle: string; href: string }
+type SearchKind = 'project' | 'question' | 'decision' | 'task' | 'event' | 'document' | 'team' | 'member' | 'feedback' | 'conversation'
+export type SearchResult = { kind: SearchKind; title: string; subtitle: string; href: string }
 const normalize = (text: string) => text.toLocaleLowerCase('de-DE').normalize('NFD').replace(/\p{M}/gu, '').replaceAll('ß', 'ss')
 
 /** Search only the signed-in snapshot. Never send queries or private snippets to a search service. */
-export function searchWorkspace(query: string, data: WorkspaceData, rooms: Conversation[]) {
+export function searchWorkspace(query: string, data: WorkspaceData, rooms: Conversation[], profile: Profile, meetings: Meeting[] = []) {
   const terms = normalize(query.trim()).split(/\s+/)
   const results: SearchResult[] = []
   if (!terms[0]) return results
@@ -45,27 +61,55 @@ export function searchWorkspace(query: string, data: WorkspaceData, rooms: Conve
     const text = normalize(value)
     return terms.every(term => text.includes(term))
   }
-  function add(title: string, subtitle: string, href: string, body = '') {
-    if (matches(title + ' ' + subtitle + ' ' + body)) results.push({ title, subtitle, href })
+  const hidden = new Set(profile.sperren)
+  function add(kind: SearchKind, title: string, subtitle: string, href: string, body = '') {
+    if (matches(title + ' ' + subtitle + ' ' + body)) results.push({ kind, title, subtitle, href })
   }
-  for (const task of data.aufgaben) add(task.titel, 'MIT-' + String(task.nummer).padStart(2, '0') + ' · Aufgabe', '/task/' + task.id, task.inhalt)
-  for (const project of data.projekte) add(project.titel, 'Projekt', '/project/' + project.id, project.ziel)
+  const teams = new Map(data.teams.map(team => [team.id, team.name]))
+  for (const project of data.projekte) {
+    if (hidden.has('projekte/' + project.id + '/0')) continue
+    const team = teams.get(project.team)
+    add('project', project.titel, team ? 'Projekt · ' + team : 'Projekt', '/project/' + project.id, project.ziel)
+  }
   for (const entry of data.fragen) {
-    add(entry.titel, entry.vorstellung ? 'Vorstellung' : 'Diskussion', '/question/' + entry.id, entry.grund)
+    const path = 'fragen/' + entry.id + '/'
+    if (hidden.has(path + 0)) continue
+    const label = entry.vorstellung ? 'Vorstellung' : 'Diskussion'
+    if (matches(entry.titel + ' ' + label + ' ' + entry.grund)) {
+      const count = entry.beitraege.filter((reply, index) => !reply.geloescht && !hidden.has(path + (index + 1))).length
+      const subtitle = label + ' · ' + (count === 1 ? '1 Antwort' : count + ' Antworten')
+      results.push({ kind: 'question', title: entry.titel, subtitle, href: '/question/' + entry.id })
+    }
     const result = entry.verlauf.at(-1)?.ergebnis
-    if (result) add(result, 'Entscheidung', '/decision/' + entry.id)
+    if (result && !hidden.has(path + -entry.verlauf.length)) add('decision', result, 'Entscheidung', '/decision/' + entry.id)
   }
-  for (const team of data.teams) add(team.name, 'Team', '/team/' + team.id)
-  for (const member of data.konten) add(member.name, 'Mitglied', '/members/' + member.konto, member.ort)
+  for (const task of data.aufgaben) {
+    if (hidden.has('aufgaben/' + task.id + '/0')) continue
+    add('task', task.titel, 'Aufgabe · MIT-' + String(task.nummer).padStart(2, '0'), '/task/' + task.id, task.inhalt)
+  }
+  for (const event of meetings) {
+    if (!profile.konferenz || !event.kreis.includes(profile.id) || !matches(event.titel)) continue
+    const subtitle = event.abgesagt ? 'Termin · Abgesagt' : event.zeit ? 'Termin · ' + eventTime(event.zeit) : 'Terminfindung'
+    results.push({ kind: 'event', title: event.titel, subtitle, href: '/events/' + event.id })
+  }
   for (const doc of data.dokumente) {
     const current = doc.fassungen.at(-1)
-    if (current) add(current.titel, 'Bibliothek', '/library/' + doc.id, current.inhalt)
+    if (current && !hidden.has('dokumente/' + doc.id + '/' + -doc.fassungen.length)) {
+      add('document', current.titel, 'Dokumentation', '/library/' + doc.id, 'Bibliothek ' + current.inhalt)
+    }
   }
-  for (const item of data.feedback) add(item.titel, 'Feedback', '/support/' + item.id, item.inhalt)
+  for (const team of data.teams) add('team', team.name, 'Team', '/team/' + team.id)
+  for (const member of data.konten) {
+    if (member.status === 'aktiv') add('member', member.name, 'Mitglied', '/members/' + member.konto, member.ort)
+  }
+  for (const item of data.feedback) {
+    if (!hidden.has('feedback/' + item.id + '/0')) add('feedback', item.titel, 'Feedback', '/support/' + item.id, item.inhalt)
+  }
   for (const room of rooms) {
-    const found = room.messages.findLast(message => matches(message.inhalt))
+    const found = room.messages.findLast(message => !hidden.has('nachrichten/' + message.id + '/0') && matches(message.inhalt))
     if (found || (room.messages.length && matches(room.name))) {
-      results.push({ title: room.name, subtitle: 'Nachrichten', href: '/messages/' + encodeURIComponent(room.slug) + (found ? '?message=' + found.id : '') })
+      const href = '/messages/' + encodeURIComponent(room.slug) + (found ? '?message=' + encodeURIComponent(found.id) : '')
+      results.push({ kind: 'conversation', title: room.name, subtitle: 'Nachrichten', href })
     }
   }
   return results

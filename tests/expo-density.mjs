@@ -9,6 +9,12 @@ export async function runDensity({max,origin,step}) {
     const menu=max.getByRole('button',{name:'Weitere Aktionen'}).first()
     await menu.waitFor()
     await composer.fill('Lokaler Entwurf')
+    await max.keyboard.press('Control+k')
+    const field=max.getByRole('textbox',{name:'Arbeitsbereich durchsuchen'})
+    await field.fill('MIT-0')
+    await max.keyboard.press('Escape')
+    await field.waitFor({state:'hidden'})
+    await composer.and(max.locator(':focus')).waitFor()
     for (const [width,size,target] of [[1280,14,32],[390,16,44],[1024,14,32]]) {
       await max.setViewportSize({width,height:820})
       await max.waitForFunction(size=>getComputedStyle(document.body).fontSize===size+'px',size)
