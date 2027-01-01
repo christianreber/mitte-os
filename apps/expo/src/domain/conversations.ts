@@ -1,4 +1,4 @@
-import type { Message, Profile } from './types.ts'
+import type { Message, Profile, WorkspaceData } from './types.ts'
 
 export type Conversation = {
   /** URL segment, for example `member-Kim%20Beispiel` or `group-<id>`. */
@@ -61,6 +61,26 @@ export function buildConversations(
     if (!read) room.unread.push(message)
   }
   return [...rooms.values()]
+}
+
+// Share derived rooms across the sidebar, list and active conversation without
+// retaining previous sessions. A fresh message array owns its own cache entry.
+export function selectConversations() {
+  type Inputs = Pick<WorkspaceData, 'konten' | 'nachrichten'>
+  type Result = { account: number; name: string; members: Inputs['konten']; groups?: Record<string, number>; rooms: Conversation[] }
+  const cache = new WeakMap<Message[], Result>()
+  return (profile: Profile, data: Inputs) => {
+    const old = cache.get(data.nachrichten)
+    const groups = profile.persoenlich?.gruppen
+    if (old && old.account === profile.id && old.name === profile.name && old.members === data.konten &&
+      (old.groups === groups || JSON.stringify(old.groups) === JSON.stringify(groups))) {
+      return old.rooms
+    }
+    const names = data.konten.filter(member => member.status === 'aktiv').map(member => member.name)
+    const rooms = buildConversations(profile, data.nachrichten, names)
+    cache.set(data.nachrichten, { account: profile.id, name: profile.name, members: data.konten, groups, rooms })
+    return rooms
+  }
 }
 
 /** Two groups started at the same time share one room, so any of its messages may be linked. */

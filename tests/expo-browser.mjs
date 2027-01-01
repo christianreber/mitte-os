@@ -225,6 +225,7 @@ try {
   await runParticipation(context)
   await runCommunity(context)
   await runWorkspace(context)
+  await (await import('./expo-receipts.mjs')).runReceipts(context)
 
   await step('Previous addresses lead to the English ones',async()=>{
     const page=await kim.context().newPage()

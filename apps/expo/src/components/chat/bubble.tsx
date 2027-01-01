@@ -6,7 +6,7 @@ import { Icon } from '@/components/icon'
 import { Markdown } from '@/components/markdown'
 import { PollCard } from '@/components/poll'
 import { T } from '@/components/text'
-import { useWorkspace } from '@/data/workspace'
+import { useMembers } from '@/data/workspace'
 import { deliveryNames, isLong, reactionNames, shorten } from '@/domain/chat'
 import { plainText } from '@/domain/markdown'
 import { clock, dayLabel } from '@/domain/time'
@@ -30,11 +30,11 @@ type Props = Pick<ChatHandlers, 'onReact' | 'onRetry' | 'onDiscard'> & { row: Ch
 /** One message with its quote, reactions and delivery state. */
 export function Bubble({ row, group, account, onReact, onRetry, onDiscard }: Props) {
   const { message, own, first, last, delivery, reactions, quoted } = row
-  const { data } = useWorkspace()
+  const members = useMembers()
   const [expanded, setExpanded] = useState(false)
   const poll = delivery === 'sending' || delivery === 'failed' ? undefined : message.umfrage
   const long = isLong(message.inhalt)
-  const nameOf = (id: number) => data.konten.find(member => member.konto === id)?.name ?? 'Ehemaliges Mitglied'
+  const nameOf = (id: number) => members.find(member => member.konto === id)?.name ?? 'Ehemaliges Mitglied'
   if (message.anruf) {
     return (
       <View style={styles.call}>

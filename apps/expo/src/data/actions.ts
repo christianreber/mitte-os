@@ -6,7 +6,7 @@ import type { Conversation } from '@/domain/conversations'
 import { withStatus } from '@/domain/tasks'
 import type { Message, Poll, TaskStatus } from '@/domain/types'
 
-import { getWorkspace, save, savePersonal } from './workspace'
+import { getWorkspace, markDirectRead, save, savePersonal } from './workspace'
 import type { Upload } from './workspace'
 
 function ready() {
@@ -25,16 +25,12 @@ export function sendMessage(to: string[], group: boolean, content: string, image
 }
 
 export async function markConversationRead(room: Conversation) {
-  const { profile } = ready()
   if (!room.unread.length) return
   if (room.groupStart) {
     await savePersonal({ art: 'gruppe', start: room.groupStart, anzahl: room.received })
     return
   }
-  await Promise.all(room.unread.map(message => save('nachrichten', message.id, current => {
-    if (!current) return null
-    return current.gelesen.includes(profile.name) ? current : { ...current, gelesen: [...current.gelesen, profile.name] }
-  })))
+  await markDirectRead(room.unread)
 }
 
 export const vote = (id: string, number: number, choice: Choice) => {
