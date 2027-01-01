@@ -33,3 +33,6 @@ body { margin: 0; overflow: hidden; background: #faf7ef; color: #191919; font: 1
 .choice input[type=date], .choice input[type=datetime-local], .choice select { max-width: 100%; padding: 6px 12px; min-height: 38px; border: 1px solid #0000001a; border-radius: 12px; background-color: #fffefa; color: inherit; font: inherit; font-weight: 400; }
 
 .linked-message { background: #dfeae0; border-radius: 12px; }
+
+.history-page { display: block; margin: 0 auto; border: 0; border-radius: 8px; padding: 8px 12px; color: #216850; background: transparent; font: inherit; cursor: pointer; }
+.history-page:hover { background: #f0ede6; }

@@ -23,6 +23,7 @@ import { findConversation, groupName } from '@/domain/conversations'
 import type { Conversation } from '@/domain/conversations'
 import { plainText } from '@/domain/markdown'
 import { buildPoll, pollProblem, type PollDraft } from '@/domain/polls'
+import type { Message } from '@/domain/types'
 import { colors, spacing } from '@/theme/tokens'
 
 import { EventSourcePanel } from './events'
@@ -52,16 +53,12 @@ function OpenConversation({ room }: { room: Conversation }) {
   const { data, profile, pending } = useWorkspace()
   const focused = useIsFocused()
   const draftKey = `messages/${profile.id}/${room.members.join('\n')}`
-  const draft = useDraft(draftKey)
-  const [poll, setPoll, clearPoll] = useFormDraft<PollDraft | undefined>(draftKey + '/poll', undefined)
-  const [events, setEvents] = useState(false)
   const group = room.members.length > 1
   const features = { replies: !!profile.chat, reactions: !!profile.chat }
   // The line stays where it was when the conversation was opened.
   const [unreadFrom] = useState(room.unread[0]?.id)
   const anchor = room.messages.find(message => !pending.has(`nachrichten/${message.id}`))?.id
   const { live, react } = useChatLive(anchor, profile.id, focused && !!profile.chat)
-  const typing = useTypingReport(anchor, profile.id, !!profile.chat)
   const byId = new Map(room.messages.map(message => [message.id, message]))
 
   const markRead = useEffectEvent(() => {
@@ -86,6 +83,37 @@ function OpenConversation({ room }: { room: Conversation }) {
   const typingNames = (live?.schreiben ?? []).filter(id => id !== profile.id)
     .map(id => data.konten.find(member => member.konto === id)?.name.split(' ')[0]).filter(name => name !== undefined)
 
+  const handlers: ChatHandlers = {
+    onReply: message => setDraft(draftKey, { replyTo: message.id }),
+    onReact: (message, emoji, active) => {
+      tapFeedback()
+      void react(message.id, emoji, active).then(ok => { if (!ok) showError('Die Reaktion konnte nicht gespeichert werden.') })
+    },
+    onRetry: message => { void retry('nachrichten', message.id) },
+    onDiscard: message => discard('nachrichten', message.id),
+    onCopy: message => { void Clipboard.setStringAsync(message.inhalt).then(() => showNotice('Text kopiert.')) }
+  }
+  return (
+    <ChatFrame
+      title={room.name} subtitle={group ? `${room.members.length + 1} Personen` : undefined} onBack={() => router.replace('/messages')}
+      list={<MessageList rows={rows} group={group} features={features} typing={typingText(typingNames)} account={profile.id} {...handlers} />}
+      composer={<MessageComposer room={room} draftKey={draftKey} anchor={anchor} byId={byId} />}
+    />
+  )
+}
+
+// Only the composer listens to keystrokes, so editing a draft never rebuilds the history.
+function MessageComposer({ room, draftKey, anchor, byId }: {
+  room: Conversation; draftKey: string; anchor?: string; byId: Map<string, Message>
+}) {
+  const { profile } = useWorkspace()
+  const group = room.members.length > 1
+  const draft = useDraft(draftKey)
+  const [poll, setPoll, clearPoll] = useFormDraft<PollDraft | undefined>(draftKey + '/poll', undefined)
+  const [events, setEvents] = useState(false)
+  const typing = useTypingReport(anchor, profile.id, !!profile.chat)
+  const target = draft.replyTo ? byId.get(draft.replyTo) : undefined
+
   function send() {
     const { text, images, replyTo } = getDraft(draftKey)
     const issue = pollProblem(poll)
@@ -99,38 +127,21 @@ function OpenConversation({ room }: { room: Conversation }) {
     typing.stop()
     tapFeedback()
   }
-  const handlers: ChatHandlers = {
-    onReply: message => setDraft(draftKey, { replyTo: message.id }),
-    onReact: (message, emoji, active) => {
-      tapFeedback()
-      void react(message.id, emoji, active).then(ok => { if (!ok) showError('Die Reaktion konnte nicht gespeichert werden.') })
-    },
-    onRetry: message => { void retry('nachrichten', message.id) },
-    onDiscard: message => discard('nachrichten', message.id),
-    onCopy: message => { void Clipboard.setStringAsync(message.inhalt).then(() => showNotice('Text kopiert.')) }
-  }
-  const target = draft.replyTo ? byId.get(draft.replyTo) : undefined
   return (
-    <ChatFrame
-      title={room.name} subtitle={group ? `${room.members.length + 1} Personen` : undefined} onBack={() => router.replace('/messages')}
-      list={<MessageList rows={rows} group={group} features={features} typing={typingText(typingNames)} account={profile.id} {...handlers} />}
-      composer={(
-        <Composer
-          draftKey={draftKey} placeholder={`Nachricht an ${group ? 'die Gruppe' : room.name}`} sendLabel="Nachricht senden" onSend={send} onTyped={typing.typed}
-          poll={{ value: poll, onChange: setPoll, optionalText: true, recipient: room.members.join(', ') }}
-          extraAction={!!profile.konferenz && !!anchor && !target &&
-            <IconButton label="Termine im Gespräch" icon="calendar" selected={events} onPress={() => setEvents(open => !open)} />}
-          above={target ? (
-            <View style={styles.target}>
-              <View style={styles.quote}>
-                <T variant="small" style={styles.name}>Antwort an {target.von}</T>
-                <T variant="small" muted numberOfLines={1}>{plainText(target.inhalt)}</T>
-              </View>
-              <IconButton label="Antwort abbrechen" icon="close" onPress={() => setDraft(draftKey, { replyTo: undefined })} />
-            </View>
-          ) : events && anchor && <EventSourcePanel source={{ art: 'chat', id: anchor }} />}
-        />
-      )}
+    <Composer
+      draftKey={draftKey} placeholder={`Nachricht an ${group ? 'die Gruppe' : room.name}`} sendLabel="Nachricht senden" onSend={send} onTyped={typing.typed}
+      poll={{ value: poll, onChange: setPoll, optionalText: true, recipient: room.members.join(', ') }}
+      extraAction={!!profile.konferenz && !!anchor && !target &&
+        <IconButton label="Termine im Gespräch" icon="calendar" selected={events} onPress={() => setEvents(open => !open)} />}
+      above={target ? (
+        <View style={styles.target}>
+          <View style={styles.quote}>
+            <T variant="small" style={styles.name}>Antwort an {target.von}</T>
+            <T variant="small" muted numberOfLines={1}>{plainText(target.inhalt)}</T>
+          </View>
+          <IconButton label="Antwort abbrechen" icon="close" onPress={() => setDraft(draftKey, { replyTo: undefined })} />
+        </View>
+      ) : events && anchor && <EventSourcePanel source={{ art: 'chat', id: anchor }} />}
     />
   )
 }
