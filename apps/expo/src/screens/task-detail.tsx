@@ -85,8 +85,8 @@ export function TaskDetailScreen({ id }: { id: string }) {
   const { data, profile } = useWorkspace()
   const comment = Number(useLocalSearchParams().comment)
   const draftKey = `task/${profile.id}/${id}`
-  const { busy, send, poll, setPoll } = useComment(draftKey, ({ content, images, poll }) => {
-    const entry = { person: profile.name, zeit: Date.now(), inhalt: content, ...(poll && { umfrage: buildPoll(poll) }) }
+  const { busy, send, poll, setPoll } = useComment(draftKey, ({ content, now, images, poll }) => {
+    const entry = { person: profile.name, zeit: now, inhalt: content, ...(poll && { umfrage: buildPoll(poll) }) }
     return save('aufgaben', id, latest => latest ? withComment(latest, entry) : null, { images })
   })
   const task = data.aufgaben.find(entry => entry.id === id)

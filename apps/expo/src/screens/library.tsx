@@ -119,8 +119,8 @@ function Thread({ section, entry }: { section: Area; entry: Feedback | Document 
   const { profile } = useWorkspace()
   const { comment } = useLocalSearchParams<{ comment?: string }>()
   const key = [profile.id, section, entry.id, 'comments'].join('/')
-  const { busy, send } = useComment(key, ({ content, images }) => {
-    const next = { person: profile.name, zeit: Date.now(), inhalt: content }
+  const { busy, send } = useComment(key, ({ content, now, images }) => {
+    const next = { person: profile.name, zeit: now, inhalt: content }
     return save(section, entry.id, current => addComment(current, next), { images })
   })
   return <>

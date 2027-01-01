@@ -40,10 +40,9 @@ export function DiscussionDetailScreen({ id }: { id: string }) {
   const read = profile.persoenlich?.gelesen?.[id] ?? 0
   const [attempt, setAttempt, clearAttempt] = useFormDraft(draftKey + '/send', { offset: count, signature: '' })
 
-  const { busy, send, poll, setPoll } = useComment(draftKey, ({ content, images, replyTo, poll }) => {
+  const { busy, send, poll, setPoll } = useComment(draftKey, ({ content, now, images, replyTo, poll }) => {
     const signature = JSON.stringify([content, replyTo, poll])
     const offset = attempt.signature === signature ? attempt.offset : count
-    const now = Date.now()
     setAttempt({ signature, offset })
     return save('fragen', id, latest =>
       appendReply(latest, profile, offset, content, replyTo ? Number(replyTo) : undefined, poll, now), { images })
