@@ -30,6 +30,19 @@ export async function runDiscovery({kim,step,shot}) {
       } else if (label==='phone') assert.ok(box.y>0 && height-box.y-box.height<40,name+' opens as a bottom sheet')
       else assert.ok(box.x>width/3 && width-box.x-box.width<80 && box.y>=40 && box.y<80,name+' opens below the header actions')
       await shot(kim,'discovery-'+name+'-'+label)
+      if (name==='online' && label!=='phone') {
+        // Move focus as soon as the dialog leaves the DOM, before the next
+        // paint. A late focus restore must not steal it from the bell.
+        await bell.evaluate(button=>{
+          const dialog=document.querySelector('[role=dialog]')
+          const observer=new MutationObserver(()=>{
+            if (dialog.isConnected) return
+            observer.disconnect()
+            button.focus()
+          })
+          observer.observe(document.body,{childList:true,subtree:true})
+        })
+      }
       await panel.getByRole('button',{name:'Schließen',exact:true}).click()
       await panel.waitFor({state:'hidden'})
       assert.equal(kim.url(),home)
@@ -63,7 +76,7 @@ export async function runDiscovery({kim,step,shot}) {
     if (label!=='phone') await step('Online preview preserves focus and stays open across the header gap on '+label,async()=>{
       const trigger=onlineButton(kim)
       const member=online.getByRole('link',{name:'Kim Beispiel (du)'})
-      await bell.focus()
+      assert.ok(await bell.evaluate(node=>node===document.activeElement))
       await trigger.hover()
       await member.hover()
       // Remain over the profile beyond the production 250 ms dismissal delay.
