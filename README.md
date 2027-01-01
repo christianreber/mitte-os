@@ -18,11 +18,11 @@ Seit dem 27. Dezember 2026 könnt ihr in einer Diskussion eine Umfrage starten, 
 
 [Öffentliche Updates](https://mitte.de/updates/) · [Changelog für Mitglieder](https://mitte.de/os/neuigkeiten) · [Video zu v0.4](https://youtu.be/1PHm21A-qi4)
 
-## iPhone-App in Entwicklung
+## Gemeinsame App für Web, iOS und Android
 
 Die [Expo-App](apps/expo/) bringt die Kernbereiche mit einer gemeinsamen Codebasis ins Web, auf iOS und Android. Sie läuft neben der bisherigen Weboberfläche und ist im Betrieb zunächst ausgeschaltet.
 
-Die [native iPhone-App](apps/ios/) verwendet im Release die [Anmeldung über mitte.de](docs/iphone-access.md). Für den internen Test muss die [Schnittstelle für Mitglieder](docs/iphone-data.md) auf dem Dienst freigeschaltet sein. Die App enthält keine Beispieldaten. Die automatisierten iPhone-Tests laufen ohne Verbindung zum Dienst.
+Die Expo-App verwendet derzeit die Webanmeldung. Für bereits installierte iPhone-Versionen bleiben der [Mobilzugang](docs/iphone-access.md) und die [Schnittstelle für Mitglieder](docs/iphone-data.md) unter `/api/v1/` erhalten.
 
 ## Im Arbeitsbereich mitmachen
 

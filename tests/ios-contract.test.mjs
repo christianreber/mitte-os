@@ -1,17 +1,18 @@
 import assert from 'node:assert/strict'
-import {execFileSync} from 'node:child_process'
-import {readFileSync, readdirSync} from 'node:fs'
+import {readFileSync} from 'node:fs'
 import test from 'node:test'
 import worker from '../apps/staging/redirect.mjs'
 
-const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8')
-const contract=JSON.parse(read('docs/api/ios-v1.yaml'))
+const contract=JSON.parse(readFileSync(new URL('../docs/api/ios-v1.yaml',import.meta.url),'utf8'))
 const id='11111111-2222-4333-8444-555555555555'
-test('The Swift client is reproducible from the checked-in contract',()=>{
-  execFileSync(process.execPath,['apps/ios/tools/client.mjs','--pruefen'],{cwd:new URL('../',import.meta.url)})
+test('The mobile API contract specifies unique operations, access rules and valid references',()=>{
+  assert.deepEqual(contract.servers,[{url:'https://mitte.de/api/v1'}])
+  assert.deepEqual(contract.security,[{Sitzung:[]}])
   const identifiers=new Set()
   for (const [route,methods] of Object.entries(contract.paths)) {
     for (const [method,operation] of Object.entries(methods)) {
+      assert.match(method+' '+route,/^(get|post|put) \/[a-z0-9/{}-]+$/)
+      assert.ok(operation.operationId)
       assert(!identifiers.has(operation.operationId))
       identifiers.add(operation.operationId)
       assert.equal(!!operation.requestBody,method!=='get')
@@ -52,28 +53,5 @@ test('All iPhone operations pass through the local worker without browser cookie
     }
     assert.equal((await worker.fetch(new Request(url,{method:'DELETE'}))).status,404)
     assert.equal(calls.length,0)
-  }
-})
-
-test('The iPhone archive only uses mitte.de and contains no local accounts or demo files',()=>{
-  const project=read('apps/ios/Mitte.xcodeproj/project.pbxproj')
-  assert.equal(project.match(/MITTE_NETWORK = NO;/g)?.length,1)
-  assert.equal(project.match(/MITTE_NETWORK = YES;/g)?.length,1)
-  assert.equal(project.match(/MITTE_SERVICE = "mitte.de";/g)?.length,2)
-  assert(!project.includes('DEVELOPMENT_TEAM'))
-  const files=readdirSync(new URL('../apps/ios/Mitte/',import.meta.url),{recursive:true})
-  for (const file of files) {
-    assert.doesNotMatch(file,/Testdaten|Testbereich|Teilhabe.imageset|Kim.imageset/)
-    if (file.endsWith('.swift')) assert.doesNotMatch(read('apps/ios/Mitte/'+file),/demoStarten|istDemo|Beispieldaten|Testbereich|iphone-test\./)
-  }
-  assert.match(read('apps/ios/Info.plist'),/UIUserInterfaceStyle<\/key>\s*<string>Light<\/string>/)
-  for(const name of ['AppIcon','GipfelMitSchrift','Abendrot','Lichtkante','Gipfel']) {
-    const catalog='apps/ios/Mitte/Media.xcassets/'+name+'.appiconset/'
-    const entry=JSON.parse(read(catalog+'Contents.json')).images.find(b=>b.size==='1024x1024')
-    const image=readFileSync(new URL('../'+catalog+entry.filename,import.meta.url))
-    assert.equal(image.readUInt32BE(16),1024)
-    assert.equal(image.readUInt32BE(20),1024)
-    assert.equal(image[25],2,'RGB ohne Alphakanal')
-    assert(project.includes(name))
   }
 })
