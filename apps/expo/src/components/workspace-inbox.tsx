@@ -8,7 +8,7 @@ import { inbox } from '@/domain/discovery'
 import { restricted } from '@/domain/discussion-workflow'
 import { isClosed } from '@/domain/discussions'
 import { noticeSubject } from '@/domain/notifications'
-import { clock, dayLabel } from '@/domain/time'
+import { dayKey } from '@/domain/time'
 import { geist, georgia, morning, useMorning } from '@/theme/morning'
 
 import { Avatar } from './avatar'
@@ -25,26 +25,31 @@ export function useIntroductions() {
     .sort((a, b) => b.zeit - a.zeit).slice(0, 2).map(item => item.person), [data.fragen, profile])
 }
 
-export function useInbox() {
+export function useInbox(view: 'unread' | 'feed' = 'unread') {
   const { profile, data } = useWorkspace()
-  const groups = useMemo(() => inbox(profile, data), [profile, data])
+  const groups = useMemo(() => inbox(profile, data, view), [profile, data, view])
   const [busy, setBusy] = useState(false)
   async function mark(items: typeof groups) {
     if (busy) return
+    const ids = items.flatMap(group => group.read ? [] : group.notices.map(item => item.id))
+    if (!ids.length) return
     setBusy(true)
     try {
-      const ids = items.flatMap(group => group.notices.map(item => item.id))
       if (!await savePersonal({ art: 'post', nummern: ids })) showError('Der Lesestatus konnte nicht gespeichert werden.')
     } finally { setBusy(false) }
   }
   return { groups, busy, mark }
 }
 
+// Reuse formatters across the session's full history.
+const clock = new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit' })
+const date = new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: '2-digit' })
 function timestamp(time: number, now: number) {
-  const day = dayLabel(time, now)
-  if (day === 'Heute') return clock(time)
-  if (day === 'Gestern') return day
-  return new Date(time).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' })
+  if (dayKey(time) === dayKey(now)) return clock.format(time)
+  const yesterday = new Date(now)
+  yesterday.setDate(yesterday.getDate() - 1)
+  if (dayKey(time) === dayKey(yesterday.getTime())) return 'Gestern'
+  return date.format(time)
 }
 
 type RowsProps = {
@@ -60,8 +65,10 @@ export function InboxRows({ state: { groups, busy, mark }, now, summary, close, 
   const size = summary ? summary.avatar - 2 : phone ? 36 : 32
   const minHeight = summary ? summary.topicHeight : phone ? 74 : 62
   const meta = [styles.meta, { fontSize: type.meta }]
+  const checks = standalone && groups.some(group => !group.read)
   return (summary ? groups.slice(0, 3) : groups).map(group => {
-    const first = group.notices.find(item => item.art === 'erwaehnung') ?? group.notices[0]!
+    const mention = !group.read && group.notices.find(item => item.art === 'erwaehnung')
+    const first = mention || group.notices[0]!
     const { author, zeit: time } = first
     const title = author && first.art === 'erwaehnung' ? firstName(author) + ' hat dich erwähnt'
       : author && first.art === 'antwort' ? firstName(author) + ' hat dir geantwortet'
@@ -69,27 +76,29 @@ export function InboxRows({ state: { groups, busy, mark }, now, summary, close, 
     const subtitle = group.title !== title ? group.title : ''
     const count = !summary && group.notices.length > 1 ? group.notices.length + ' Hinweise' : ''
     const details = [subtitle, count].filter(Boolean).join(' · ')
+    const when = time ? timestamp(time, now) : ''
+    const label = [group.read ? 'Gelesen' : 'Ungelesen', title, details, when].filter(Boolean).join(' · ')
     function open() {
       close?.()
       void openLink('/os/' + first.ziel)
       void mark([group])
     }
     return (
-      <View key={first.id} style={styles.line}>
-        <Pressable role="button" onPress={open}
-          style={({ pressed }) => [styles.row, { minHeight }, pressed && styles.pressed]}>
+      <View key={group.key} style={styles.line}>
+        <Pressable role="button" accessibilityLabel={label} onPress={open}
+          style={({ pressed }) => [styles.row, { minHeight, marginRight: checks && group.read ? target : 0 }, pressed && styles.pressed]}>
           <View>
             {author ? <Avatar morning name={author} size={size} />
               : <View style={[styles.bell, { width: size, height: size }]}><MorningIcon name="bell" color={morning.accent} size={16} /></View>}
-            <View style={[styles.dot, summary && styles.homeDot]} />
+            {!group.read && <View style={[styles.dot, summary && styles.homeDot]} />}
           </View>
           <View style={styles.detail}>
-            <Text style={[summary ? styles.topic : styles.title, { fontSize: type.body }]} numberOfLines={2}>{title}</Text>
+            <Text style={[summary ? styles.topic : styles.title, group.read && styles.read, { fontSize: type.body }]} numberOfLines={2}>{title}</Text>
             {!!details && <Text style={meta} numberOfLines={standalone ? 2 : 1}>{details}</Text>}
           </View>
-          {!!time && <Text style={[meta, !!details && styles.time]} numberOfLines={1}>{timestamp(time, now)}</Text>}
+          {!!when && <Text style={[meta, !!details && styles.time]} numberOfLines={1}>{when}</Text>}
         </Pressable>
-        {standalone && (
+        {standalone && !group.read && (
           <Pressable role="button" accessibilityLabel="Als gelesen markieren" accessibilityHint={group.title}
             disabled={busy} onPress={() => mark([group])}
             style={({ pressed }) => [styles.center, { width: target, height: target }, (busy || pressed) && styles.pressed]}>
@@ -139,18 +148,33 @@ type InboxProps = { close: () => void; dismiss?: () => void; standalone?: boolea
 
 export function WorkspaceInbox({ close, dismiss, standalone }: InboxProps) {
   const { phone, type, target } = useMorning()
-  const { fontScale } = useWindowDimensions()
+  const { height, fontScale } = useWindowDimensions()
   const stacked = phone || fontScale > 1.1
-  const state = useInbox()
+  const state = useInbox('feed')
   const { groups, busy, mark } = state
   const now = useNow()
   const heading = <Text role="heading" aria-level={1} style={[styles.heading, { fontSize: phone ? 26 : 21 }]}>Posteingang</Text>
-  const all = !!groups.length && (
+  const all = groups.some(group => !group.read) && (
     <Pressable role="button" disabled={busy} onPress={() => mark(groups)}
       style={({ pressed }) => [styles.action, { minHeight: target }, (pressed || busy) && styles.pressed]}>
       <MorningIcon name="doubleCheck" color={morning.accent} size={16} />
       <Text style={[styles.accent, { fontSize: type.action }]}>{standalone ? 'Alle' : 'Alles'} als gelesen markieren</Text>
     </Pressable>
+  )
+  // Keep shortcuts reachable in a long feed, but let them scroll on short or zoomed screens.
+  const pinFooter = height / fontScale >= 560
+  const footer = (
+    <>
+      <Shortcuts close={close} />
+      {standalone && (
+        <Link href="/account/notifications" asChild>
+          <Pressable accessibilityRole="link" onPress={close} style={styles.shortcut}>
+            <MorningIcon name="settings" color={morning.accent} />
+            <Text style={[styles.accent, { fontSize: type.body }]}>Benachrichtigungen einstellen</Text>
+          </Pressable>
+        </Link>
+      )}
+    </>
   )
   return (
     <View style={[styles.panel, { paddingHorizontal: phone ? 20 : 16 }]}>
@@ -179,16 +203,9 @@ export function WorkspaceInbox({ close, dismiss, standalone }: InboxProps) {
             <Text style={[styles.meta, { fontSize: type.body, flexShrink: 1 }]}>Du bist auf dem Laufenden.</Text>
           </View>
         )}
-        <Shortcuts close={close} />
-        {standalone && (
-          <Link href="/account/notifications" asChild>
-            <Pressable accessibilityRole="link" onPress={close} style={styles.shortcut}>
-              <MorningIcon name="settings" color={morning.accent} />
-              <Text style={[styles.accent, { fontSize: type.body }]}>Benachrichtigungen einstellen</Text>
-            </Pressable>
-          </Link>
-        )}
+        {!pinFooter && footer}
       </ScrollView>
+      {pinFooter && footer}
     </View>
   )
 }
@@ -211,6 +228,7 @@ const styles = StyleSheet.create({
   homeDot: { borderColor: morning.background },
   detail: { flex: 1, gap: 1 },
   title: { ...geist(525), color: morning.text, letterSpacing: -0.1, lineHeight: 21 },
+  read: { ...geist(), color: morning.muted },
   topic: { ...geist('list'), color: morning.text, letterSpacing: -0.1, lineHeight: 21 },
   meta: { ...geist(), color: morning.muted, lineHeight: 17 },
   time: { maxWidth: '25%', marginBottom: 18 },

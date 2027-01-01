@@ -18,7 +18,7 @@ The wordmark opens the public site on the current host. Use the magnifier next t
 
 Lists, forms and detail screens share the Morgenlicht palette, Geist weights and Georgia headings. In the browser, less frequent screens such as editors, applications and documentation load on first use. Native stacks include them synchronously. Keep the web and native exports in `src/screens/on-demand` aligned.
 
-The Morgenlicht 06 home and menu share one set of components. Resizing keeps the route and the current editor mounted. The menu exposes project and team lists through their list buttons. Saved discussions live under discussions. The account keeps its permission checks for applications and administration.
+Home section headings open their destination directly. My tasks opens the personal filter. On the web, the page owns the header so secondary navigation can use the full height. Detail screens show a clickable parent and the visible page title. Narrow screens keep just the parent. Native phones use the system back button. Save and subscription controls live in the discussion menu. Web pickers support typing, arrow keys, Enter and Escape.
 
 Use the [shared sizes](src/theme/morning.ts) as each screen is reviewed. Width sets the layout and typography. The [input density](src/theme/tokens.ts) sets a minimum target of 32 for a pointer and 44 for touch, including on wide screens. Keep text scaling enabled and allow rows to grow. Use `geist('list')` for list titles and reserve the large serif greeting for Home.
 
@@ -28,7 +28,7 @@ The header uses the existing presence endpoint. Real activity updates presence, 
 
 Search, the inbox and online members share one [responsive panel](src/components/morning-panel.tsx). Search uses the whole phone screen. The other two panels rise from the bottom on phones and sit below the header on larger screens. Check that opening and closing a panel preserves the route, draft and scroll position. Use Ctrl or Cmd + K, arrow keys, Enter and Escape on the web. Direct links to search and the inbox reuse the same content.
 
-Search runs locally over permitted workspace data and the existing meeting list. Open the inbox title to reach individual read controls and notification settings. The online list links to profiles and messages. Outgoing calls use the existing room in a separate tab when web conferencing is configured. Browser tests intercept calls and room navigation in an isolated context.
+Search runs locally over permitted workspace data and the existing meeting list. Both inbox views group read and unread activity from the latest 100 notices by destination. Home and the bell count only unread groups. Open the inbox title to reach individual read controls and notification settings. Hovering over online members previews the list without moving focus. A press opens the dialog. Outgoing calls use the existing room in a separate tab when web conferencing is configured. Browser tests intercept calls and room navigation in an isolated context.
 
 The wordmark and icon outlines come from the supplied design study. The web client uses the existing variable Geist font. The native instances at weights 430, 525 and 615 are derived from that file under the [SIL Open Font License](assets/geist-license.txt). The greeting uses Georgia where available and a system serif fallback elsewhere.
 

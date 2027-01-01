@@ -18,23 +18,32 @@ export const noticeSubject = (notice: Notice) => subjects[notice.art] ?? 'Neuer 
 
 type NoticeProfile = Pick<Profile, 'persoenlich' | 'hinweise'>
 
-export function openNotices(profile: NoticeProfile): Notice[] {
+export function activityNotices(profile: NoticeProfile) {
   const personal = profile.persoenlich
   const known = new Set(personal?.post)
   const readBefore = personal?.frueherGelesen ?? personal?.gelesen
+  function isRead(notice: Notice) {
+    if (known.has(notice.id)) return true
+    if (notice.art !== 'antwort' && notice.art !== 'diskussion') return false
+    // Before notices had their own state, reading a discussion also confirmed them.
+    const [path = '', query] = notice.ziel.split('?')
+    const [area, id = ''] = path.split('/')
+    const read = area === 'frage' ? readBefore?.[id] : undefined
+    if (!read) return false
+    return notice.art === 'diskussion' || read >= (Number(new URLSearchParams(query).get('kommentar')) || Infinity)
+  }
+
   return (profile.hinweise ?? [])
-    .map(notice => ({ id: String(notice.id), art: notice.art, ziel: notice.ziel, zeit: notice.zeit }))
-    .filter(notice => {
-      if (!(notice.art in subjects) || known.has(notice.id)) return false
-      if (notice.art !== 'antwort' && notice.art !== 'diskussion') return true
-      // Before notices had their own state, reading a discussion also confirmed them.
-      const [path = '', query] = notice.ziel.split('?')
-      const [area, id = ''] = path.split('/')
-      const read = area === 'frage' ? readBefore?.[id] : undefined
-      if (!read) return true
-      return notice.art === 'antwort' && read < (Number(new URLSearchParams(query).get('kommentar')) || Infinity)
-    })
+    .filter(notice => Object.hasOwn(subjects, notice.art))
     .slice(0, 100)
+    .map(({ id, art, ziel, zeit }) => {
+      const notice = { id: String(id), art, ziel, zeit }
+      return { ...notice, read: isRead(notice) }
+    })
+}
+
+export function openNotices(profile: NoticeProfile): Notice[] {
+  return activityNotices(profile).filter(notice => !notice.read)
 }
 
 /** Returns only ids that appeared since the last call. The first call after a sign-in stays silent. */

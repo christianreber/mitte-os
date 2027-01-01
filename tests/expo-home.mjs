@@ -57,6 +57,12 @@ export async function runHome({kim,step,shot}) {
       const section=await tasks.boundingBox()
       const meeting=await event.boundingBox()
       const main=kim.getByRole('main')
+      assert.equal(await main.getByText(/^Alle (Aufgaben|(?:\d+ )?ansehen)$/).count(),0)
+      for (const [name,path] of [['Meine Aufgaben','tasks/mine'],['Diskussionen','questions'],['Offene Abstimmung','polls']]) {
+        const sectionLink=main.getByRole('link',{name,exact:true})
+        assert.equal(await sectionLink.evaluate(node=>new URL(node.href).pathname),'/os/'+path)
+        assert.ok((await sectionLink.boundingBox()).height>=(sidebar?32:44))
+      }
       const taskRows=main.locator('a[href*="/task/"]')
       assert.equal(await taskRows.count(),taskCount)
       assert.equal(await main.getByText(/^MIT-\d+$/).count(),sidebar?taskCount:0)

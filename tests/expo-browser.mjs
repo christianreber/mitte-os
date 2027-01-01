@@ -2,6 +2,7 @@
 // Start: build the export, start a test database (see CONTRIBUTING.md), then run this file.
 import { spawn } from 'node:child_process'
 import assert from 'node:assert/strict'
+import { choose, openChoice } from './expo-choice.mjs'
 import { mkdir } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { runChatHistory } from './expo-chat-history.mjs'
@@ -166,12 +167,23 @@ try {
     await max.goBack()
     await max.getByRole('button',{name:'Neues Projekt'}).click()
     assert.equal(await name.inputValue(),'Neues Testprojekt')
-    assert.equal(await max.getByRole('combobox',{name:'Team'}).getByRole('option',{name:'Technik'}).count(),0)
-    const phase=max.getByRole('combobox',{name:'Status'})
+    const teams=await openChoice(max,'Team')
+    assert.equal(await teams.getByRole('option',{name:'Technik'}).count(),0)
+    await max.keyboard.press('Escape')
+    await teams.waitFor({state:'hidden'})
+    const phase=max.getByRole('combobox',{name:'Status',exact:true})
     const create=max.getByRole('button',{name:'Projekt erstellen'})
-    await phase.selectOption({label:'In Arbeit'})
+    await phase.press('Enter')
+    await phase.press('End')
+    await phase.press('Escape')
+    assert.equal(await phase.getAttribute('aria-expanded'),'false')
+    assert.equal(await phase.innerText(),'Geplant')
+    assert.ok(await phase.evaluate(button=>document.activeElement===button))
+    await max.keyboard.press('ArrowDown')
+    await max.keyboard.press('Enter')
+    assert.equal(await phase.innerText(),'In Arbeit')
     assert.ok(await create.isDisabled())
-    await phase.selectOption({label:'Geplant'})
+    await choose(max,'Status','Geplant')
     await create.click()
     await max.waitForURL(/\/os\/project\/[a-f0-9-]+$/)
     await max.getByRole('heading',{name:'Neues Testprojekt',level:1}).waitFor()
@@ -277,6 +289,7 @@ try {
   await runCommunity(context)
   await (await import('./expo-draft-recovery.mjs')).runDraftRecovery(context)
   await runWorkspace(context)
+  await (await import('./expo-feed.mjs')).runFeed(context)
   await (await import('./expo-receipts.mjs')).runReceipts(context)
 
   await step('Previous addresses lead to the English ones',async()=>{
