@@ -27,7 +27,7 @@ export function Button({ label, variant = 'primary', icon, busy, disabled, ...pr
       ]}
     >
       {busy ? <ActivityIndicator size="small" color={color} /> : icon && <Icon name={icon} size={compact ? 16 : 18} color={color} />}
-      <T variant="label" color={color}>{label}</T>
+      <T variant="label" color={color} style={{ flexShrink: 1, textAlign: 'center' }}>{label}</T>
     </Pressable>
   )
 }
@@ -53,9 +53,9 @@ export function IconButton({ label, icon, size, color, selected, disabled, ...pr
 const styles = StyleSheet.create({
   base: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm,
-    paddingHorizontal: spacing.lg, borderRadius: radius.lg, borderWidth: 1, borderColor: 'transparent'
+    paddingHorizontal: spacing.lg, borderRadius: radius.full, borderWidth: 1, borderColor: 'transparent'
   },
-  compact: { paddingHorizontal: spacing.md, borderRadius: radius.sm },
+  compact: { paddingHorizontal: 14 },
   primary: { backgroundColor: colors.accent },
   secondary: { backgroundColor: colors.card, borderColor: colors.line },
   plain: { backgroundColor: 'transparent', paddingHorizontal: spacing.sm },

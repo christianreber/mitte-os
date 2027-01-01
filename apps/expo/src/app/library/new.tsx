@@ -1,1 +1,1 @@
-export { EntryEditor as default } from '@/screens/library'
+export { EntryEditor as default } from '@/screens/on-demand'

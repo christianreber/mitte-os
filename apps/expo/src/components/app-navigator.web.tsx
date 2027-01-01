@@ -14,7 +14,7 @@ export function AppNavigator() {
   return (
     <NavigationLayout>
       <View style={styles.shell}>
-        {width >= splitMessagesAt && (path === '/messages' || path.startsWith('/messages/')) && <ConversationList />}
+        {width >= splitMessagesAt && (path === '/messages' || path.startsWith('/messages/')) && <ConversationList split />}
         <View style={styles.main}><Slot /></View>
       </View>
     </NavigationLayout>

@@ -1,14 +1,17 @@
 import { Stack } from 'expo-router'
-import type { ReactNode } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { useReanimatedKeyboardAnimation } from 'react-native-keyboard-controller'
 import Animated, { useAnimatedStyle } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
+import { ConversationAvatar } from '@/components/conversation-row'
+import { T } from '@/components/text'
+import { useMorning } from '@/theme/morning'
 import { PageHeader } from '@/components/page'
 import { colors, spacing } from '@/theme/tokens'
 
-type Props = { title: string; subtitle?: string; onBack: () => void; list: ReactNode; composer: ReactNode }
+import { ConversationList } from './conversation-list'
+import type { ChatFrameProps } from './types'
 
 // The edge effect of iOS 26 blurs the whole inverted list instead of its top.
 const solidHeader = {
@@ -21,21 +24,33 @@ const solidHeader = {
  * the bottom of the screen. KeyboardAvoidingView measures it before the header takes its space on
  * Android and then leaves the composer behind the keyboard.
  */
-export function ChatFrame({ title, list, composer }: Props) {
+export function ChatFrame({ title, members, list, composer }: ChatFrameProps) {
+  const { phone } = useMorning()
   const { bottom } = useSafeAreaInsets()
   const { height } = useReanimatedKeyboardAnimation()
   const rest = Math.max(bottom, spacing.sm)
   const aboveKeyboard = useAnimatedStyle(() => ({ paddingBottom: Math.max(rest, spacing.sm - height.value) }))
   return (
-    <View style={styles.frame}>
-      <PageHeader title={title} />
-      <Stack.Screen options={solidHeader} />
-      {list}
-      <Animated.View style={[styles.composer, aboveKeyboard]}>{composer}</Animated.View>
+    <View style={styles.panes}>
+      {!phone && members.length > 0 && <ConversationList split />}
+      <View style={styles.frame}>
+        <PageHeader title={title} />
+        <Stack.Screen options={{ ...solidHeader, headerTitle: () => (
+          <View style={styles.title}>
+            {members.length > 0 && <ConversationAvatar members={members} size={30} />}
+            <T numberOfLines={1} variant="heading" style={styles.name}>{title}</T>
+          </View>
+        ) }} />
+        {list}
+        <Animated.View style={[styles.composer, aboveKeyboard]}>{composer}</Animated.View>
+      </View>
     </View>
   )
 }
 const styles = StyleSheet.create({
+  panes: { flex: 1, flexDirection: 'row' },
+  title: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  name: { flexShrink: 1 },
   frame: { flex: 1, backgroundColor: colors.background },
   composer: { paddingHorizontal: spacing.md, paddingTop: spacing.xs }
 })

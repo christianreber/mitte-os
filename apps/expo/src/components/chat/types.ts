@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react'
+
 import type { ChatRow, Delivery } from '@/domain/chat'
 import type { Message } from '@/domain/types'
 
@@ -22,4 +24,13 @@ export type MessageListProps = ChatHandlers & {
   features: ChatFeatures
   typing: string
   account: number
+}
+
+export type ChatFrameProps = {
+  title: string
+  members: string[]
+  subtitle?: string
+  onBack: () => void
+  list: ReactNode
+  composer: ReactNode
 }

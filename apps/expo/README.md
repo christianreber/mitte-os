@@ -14,6 +14,10 @@ See the [rollout and test boundaries](../../docs/expo-rollout.md).
 
 ## Home and navigation
 
+The wordmark opens the public site on the current host. Use the magnifier next to the sidebar toggle for workspace search. On unfolded displays, conversations, discussions, articles and account details use the sidebar for the current section. The menu button always opens the main navigation.
+
+Lists, forms and detail screens share the Morgenlicht palette, Geist weights and Georgia headings. In the browser, less frequent screens such as editors, applications and documentation load on first use. Native stacks include them synchronously. Keep the web and native exports in `src/screens/on-demand` aligned.
+
 The Morgenlicht 06 home and menu share one set of components. Resizing keeps the route and the current editor mounted. The menu exposes project and team lists through their list buttons. Saved discussions live under discussions. The account keeps its permission checks for applications and administration.
 
 Use the [shared sizes](src/theme/morning.ts) as each screen is reviewed. Width sets the layout and typography. The [input density](src/theme/tokens.ts) sets a minimum target of 32 for a pointer and 44 for touch, including on wide screens. Keep text scaling enabled and allow rows to grow. Use `geist('list')` for list titles and reserve the large serif greeting for Home.
@@ -51,6 +55,8 @@ MITTE_WEB=expo node tests/collaboration-preview.mjs 4328
 ```
 
 Open `http://127.0.0.1:4328/os/home`. For an automated check, run `npm run test:expo` from the repository root with the test database running. It serves the export on a separate port and tests it in Chrome with synthetic data.
+
+For chat changes, also run `node node_modules/playwright-core/cli.js install webkit` and `MITTE_EXPO_WEBKIT=1 npm run test:expo`. The same two conversations switch four times at desktop and unfolded sizes. The test samples the history, recipient selection, composer and page position on animation frames. Use a real Safari device to check for compositor artifacts.
 
 ### iOS and Android
 

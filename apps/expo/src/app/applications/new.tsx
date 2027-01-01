@@ -1,1 +1,1 @@
-export { NewApplicationScreen as default } from '@/screens/applications'
+export { NewApplicationScreen as default } from '@/screens/on-demand'

@@ -29,6 +29,21 @@ export async function runChatHistory({max,origin,step}) {
     await log.getByText(entries.at(-1).inhalt,{exact:true}).waitFor()
     assert.ok(await rows.count()<entries.length)
   })
+  await runChatTransitions({max,step})
+  if (process.env.MITTE_EXPO_WEBKIT==='1') {
+    const {webkit}=await import('playwright-core')
+    const browser=await webkit.launch()
+    try {
+      const page=await browser.newPage({storageState:await max.context().storageState()})
+      await page.goto(url)
+      await page.getByRole('log').getByText(entries.at(-1).inhalt,{exact:true}).waitFor()
+      for (const [width,height] of [[1424,716],[900,632]]) {
+        await page.setViewportSize({width,height})
+        await page.getByRole('navigation',{name:'Gespräche'}).waitFor()
+        await runChatTransitions({max:page,step:(name,run)=>step('WebKit '+width+' · '+name,run)})
+      }
+    } finally { await browser.close() }
+  }
   await step('A linked message outside the initial window supports a keyboard menu and restores focus',async()=>{
     await max.goto(url+'?message='+entries[0].id)
     const target=log.locator('.linked-message')
@@ -44,5 +59,43 @@ export async function runChatHistory({max,origin,step}) {
     await trigger.click()
     await copy.click()
     assert.equal(await max.evaluate(()=>navigator.clipboard.readText()),entries[0].inhalt)
+  })
+}
+
+// Also runnable with an authenticated Playwright WebKit page after seeding the same fixture.
+// Observe the chat pane itself. A visible navigation rail alone can mask a blank frame.
+export async function runChatTransitions({max,step}) {
+  await step('Room changes keep the conversation pane visible and the outer page still',async()=>{
+    await max.bringToFront()
+    const rooms=max.getByRole('navigation',{name:'Gespräche'})
+    const monitor=await rooms.evaluateHandle(rail=>{
+      const sample={frames:0,missing:0,moved:0,stopped:false}
+      const top=rail.getBoundingClientRect().top
+      function measure() {
+        if(sample.stopped)return
+        const log=document.querySelector('[role="log"]')
+        const input=document.querySelector('[data-testid="composer"]')
+        if(!rail.isConnected || !log?.clientHeight || !input?.clientHeight ||
+          !log.querySelector('.message') || !rail.querySelector('[aria-current="page"]'))sample.missing++
+        if(Math.abs(rail.getBoundingClientRect().top-top)>1 || window.scrollY!==0)sample.moved++
+        sample.frames++
+        requestAnimationFrame(measure)
+      }
+      measure()
+      return sample
+    })
+    try {
+      for(const name of ['Kim','Lea','Kim','Lea']) {
+        await rooms.locator('a[href*="member-'+name+'"]').click()
+        await max.getByRole('textbox',{name:'Nachricht an '+name+' Beispiel'}).waitFor()
+      }
+      const result=await monitor.evaluate(sample=>({...sample}))
+      assert.ok(result.frames>1)
+      assert.equal(result.missing,0,'empty history, selection or composer during a room change')
+      assert.equal(result.moved,0,'scrolling was confined to the conversation')
+    } finally {
+      await monitor.evaluate(sample=>{sample.stopped=true})
+      await monitor.dispose()
+    }
   })
 }

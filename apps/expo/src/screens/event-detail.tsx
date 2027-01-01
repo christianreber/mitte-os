@@ -1,7 +1,10 @@
 import { router } from 'expo-router'
 import { useState } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { Pressable, StyleSheet, Text, View } from 'react-native'
 
+import { Avatar } from '@/components/avatar'
+import { GuestStack, JoinButton, PrivateBadge } from '@/components/meeting'
+import { MorningIcon } from '@/components/morning-icon'
 import { Button } from '@/components/button'
 import { showNotice } from '@/components/notice'
 import { openLink } from '@/components/open-link'
@@ -15,6 +18,7 @@ import { useNow } from '@/data/use-now'
 import { useWorkspace } from '@/data/workspace'
 import { admission, answerCommand, answerNames, attendanceNames, eventStatus, eventTime, expired, joinTarget, placeName } from '@/domain/events'
 import type { Answer, EventSource, Meeting } from '@/domain/events'
+import { geist, morning, useMorning } from '@/theme/morning'
 import { spacing } from '@/theme/tokens'
 
 import { deliveryNotice, EventEditor } from './event-editor'
@@ -31,22 +35,40 @@ function SourceLink({ source }: { source: EventSource }) {
 }
 
 const participation = { ja: 'Zusagen', vielleicht: 'Vielleicht', nein: 'Ablehnen' }
-function Answers({ selected, busy, onSelect, attendance = false }: {
-  selected?: Answer | null; busy: boolean; onSelect: (choice: Answer) => void; attendance?: boolean
+const answerTone = {
+  ja: { color: morning.green, backgroundColor: '#E4F0E9' },
+  vielleicht: { color: '#945908', backgroundColor: '#FCF1D9' },
+  nein: { color: morning.accent, backgroundColor: '#F9E6DE' }
+}
+function Answers({ selected, busy, onSelect, attendance = false, choices }: {
+  selected?: Answer | null; busy: boolean; onSelect: (choice: Answer) => void; attendance?: boolean; choices?: (Answer | null | undefined)[]
 }) {
+  const { type, target, phone } = useMorning()
   return (
-    <View style={styles.row}>
-      {(Object.keys(answerNames) as Answer[]).map(choice => (
-        <Button key={choice} label={attendance ? participation[choice] : answerNames[choice]}
-          variant={selected === choice ? 'primary' : 'secondary'} aria-pressed={selected === choice}
-          disabled={busy} onPress={() => onSelect(choice)} />
-      ))}
+    <View style={[styles.answers, !phone && styles.wideAnswers]}>
+      {(Object.keys(answerNames) as Answer[]).map(choice => {
+        const label = attendance ? participation[choice] : answerNames[choice]
+        const tone = answerTone[choice]
+        const active = selected === choice
+        return (
+          <Pressable key={choice} accessibilityRole="button" accessibilityLabel={label} aria-pressed={active}
+            accessibilityState={{ disabled: busy, selected: active }} disabled={busy} onPress={() => onSelect(choice)}
+            style={({ pressed }) => [styles.hit, { minHeight: target }, (busy || pressed) && styles.dimmed]}>
+            <View style={[styles.answer, active && { borderColor: tone.color, backgroundColor: tone.backgroundColor }]}>
+              <Text style={[styles.answerLabel, { fontSize: type.action, color: active ? tone.color : morning.text }]}>
+                {label}{choices && ' · ' + choices.filter(answer => answer === choice).length}
+              </Text>
+            </View>
+          </Pressable>
+        )
+      })}
     </View>
   )
 }
 
 export function EventDetailScreen({ id }: { id: string }) {
   const { profile, data } = useWorkspace()
+  const { phone } = useMorning()
   const path = `/api/termine/${id}` as const
   const now = useNow()
   const valid = !!profile.konferenz && /^[a-z0-9-]{1,80}$/i.test(id)
@@ -103,20 +125,29 @@ export function EventDetailScreen({ id }: { id: string }) {
       {back}
       {!!error && <LoadingState error={error} reload={reload} />}
       <View style={styles.group}>
-        <T variant="heading">{eventStatus(meeting, profile.id, now)} · {meeting.dauer} Min. · Privat</T>
-        {!!meeting.zeit && <T>{eventTime(meeting.zeit)} · {Intl.DateTimeFormat().resolvedOptions().timeZone}</T>}
-        {!ended && <T selectable>{placeName(meeting.ort)}</T>}
+        <View style={styles.line}>
+          <T muted style={styles.details}>
+            {meeting.zeit ? eventTime(meeting.zeit) + ' Uhr · ' : ''}{meeting.dauer} Min. · {eventStatus(meeting, profile.id, now)}
+          </T>
+          <PrivateBadge />
+        </View>
+        {!!meeting.zeit && <T muted variant="small">Zeitzone · {Intl.DateTimeFormat().resolvedOptions().timeZone}</T>}
+        {!ended && <View style={styles.line}>
+          <MorningIcon name={meeting.ort.art === 'adresse' ? 'calendar' : 'video'} size={18} color={morning.muted} />
+          <View style={styles.details}>
+            <T variant="label" selectable>{placeName(meeting.ort)}</T>
+            {!!meeting.zeit && !target && meeting.ort.art !== 'adresse' && (
+              <T variant="small" muted>{meeting.ort.art === 'livekit' && profile.konferenz === 'fehlt'
+                ? 'MITTE Video ist hier nicht eingerichtet.' : 'Einlass ab ' + eventTime(admission(meeting)) + ' (15 Min. vor Beginn).'}</T>
+            )}
+          </View>
+          <JoinButton meeting={meeting} now={now} reload={reload} />
+        </View>}
+        {!meeting.zeit && <View style={styles.line}>
+          <GuestStack accounts={meeting.kreis} />
+          <T variant="small" muted>{meeting.kreis.length} Eingeladene</T>
+        </View>}
       </View>
-      {target && <Button icon="video" label="Videoanruf beitreten" onPress={() => {
-        const link = joinTarget(meeting, profile.konferenz, Date.now())
-        if (!link) return reload()
-        if (meeting.ort.art === 'livekit') openServicePage(`/os/konferenz/${meeting.id}`)
-        else void openLink(link)
-      }} />}
-      {!ended && !!meeting.zeit && !target && meeting.ort.art !== 'adresse' && (
-        <T muted>{meeting.ort.art === 'livekit' && profile.konferenz === 'fehlt'
-          ? 'MITTE Video ist hier nicht eingerichtet.' : 'Einlass ab ' + eventTime(admission(meeting)) + ' (15 Min. vor Beginn).'}</T>
-      )}
       {!!meeting.zeit && !own && !ended && (
         <>
           <T variant="heading">Bist du dabei?</T>
@@ -124,6 +155,7 @@ export function EventDetailScreen({ id }: { id: string }) {
           <Answers attendance selected={meeting.teilnahmen?.[profile.id]?.wahl} busy={busy || review?.revision === meeting.version} onSelect={reply} />
         </>
       )}
+      {profile.aufnahmen && <EventRecordings eventId={id} accounts={meeting.kreis} />}
       {!meeting.zeit && !meeting.abgesagt && (
         <>
           <T variant="heading">{ended ? 'Die Terminfindung ist beendet.' : 'Wann kannst du?'}</T>
@@ -135,10 +167,14 @@ export function EventDetailScreen({ id }: { id: string }) {
               return choice ? [name(account) + ' · ' + answerNames[choice]] : []
             })
             return (
-              <View key={time} style={styles.group}>
-                <T variant="label">{eventTime(time)}{time <= now && ' · vorbei'}</T>
-                {time > now && <Answers busy={busy || review?.revision === meeting.version} selected={meeting.antworten[profile.id]?.[index]} onSelect={choice => reply(choice, time)} />}
-                <T muted>{names.join(', ') || 'Noch keine Antworten.'}</T>
+              <View key={time} style={[styles.slot, !phone && styles.wideSlot]}>
+                <View style={[styles.details, phone && styles.narrow]}>
+                  <T variant="label">{eventTime(time)}{time <= now && ' · vorbei'}</T>
+                  <T variant="small" muted>{names.join(', ') || 'Noch keine Antworten.'}</T>
+                </View>
+                {time > now && <Answers busy={busy || review?.revision === meeting.version}
+                  choices={meeting.kreis.map(account => meeting.antworten[account]?.[index])}
+                  selected={meeting.antworten[profile.id]?.[index]} onSelect={choice => reply(choice, time)} />}
               </View>
             )
           })}
@@ -147,15 +183,20 @@ export function EventDetailScreen({ id }: { id: string }) {
       <View style={styles.group}>
         <T variant="heading" role="heading">Teilnehmende · {meeting.kreis.length}</T>
         {meeting.kreis.map(account => (
-          <View key={account}>
-            <T variant="label">{name(account)}{(meeting.zeit || account === meeting.von) && ' · ' + participant(account)}</T>
-            {!!meeting.teilnehmerMails?.[account] && <T variant="small" muted selectable>{meeting.teilnehmerMails[account]}</T>}
+          <View key={account} style={styles.person}>
+            <Avatar morning name={name(account)} size={phone ? 36 : 32} />
+            <View style={styles.details}>
+              <T variant="label">{name(account)}{(meeting.zeit || account === meeting.von) && ' · ' + participant(account)}</T>
+              {!!meeting.teilnehmerMails?.[account] && <T variant="small" muted selectable>{meeting.teilnehmerMails[account]}</T>}
+            </View>
+            {account !== meeting.von && !!meeting.zeit && meeting.teilnahmen?.[account]?.wahl === 'ja'
+              && <MorningIcon name="check" size={16} color={morning.green} />}
           </View>
         ))}
       </View>
       {!!meeting.zeit && (
         <Button label={meeting.abgesagt ? 'Absage herunterladen' : own ? 'In Kalender eintragen' : 'Termin herunterladen'} icon="calendar"
-          variant="secondary" onPress={() => openServicePage(`${path}/kalender.ics${own && !meeting.abgesagt ? '?eintrag=1' : ''}`)} />
+          variant="plain" onPress={() => openServicePage(`${path}/kalender.ics${own && !meeting.abgesagt ? '?eintrag=1' : ''}`)} />
       )}
       {review && review.revision === meeting.version ? (
         <Review confirm={cancel ? 'Jetzt absagen' : 'Entfernen'} busy={busy} onCancel={() => setReview(undefined)}
@@ -180,7 +221,6 @@ export function EventDetailScreen({ id }: { id: string }) {
         </>
       )}
       {meeting.quelle && <SourceLink source={meeting.quelle} />}
-      {profile.aufnahmen && <EventRecordings eventId={id} />}
       <Button variant="plain" label="Aktualisieren" disabled={busy} onPress={reload} />
       <ReportButton section="termine" id={id} author={name(meeting.von)} revision={meeting.version} />
     </Page>
@@ -188,5 +228,17 @@ export function EventDetailScreen({ id }: { id: string }) {
 }
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  group: { gap: spacing.sm }
+  group: { gap: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: morning.line, paddingBottom: 15 },
+  line: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  details: { flex: 1, minWidth: 0, gap: 3 },
+  narrow: { flex: 0 },
+  slot: { gap: 6, paddingVertical: 5 },
+  wideSlot: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  answers: { flexDirection: 'row', gap: 6 },
+  wideAnswers: { width: '54%', minWidth: 295 },
+  hit: { flex: 1, justifyContent: 'center' },
+  dimmed: { opacity: 0.65 },
+  answer: { borderWidth: 1, borderRadius: 10, borderColor: morning.line, backgroundColor: morning.card, paddingVertical: 8, paddingHorizontal: 2 },
+  answerLabel: { ...geist(525), textAlign: 'center' },
+  person: { flexDirection: 'row', alignItems: 'center', gap: 11, paddingVertical: 4 }
 })

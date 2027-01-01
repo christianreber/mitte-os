@@ -16,7 +16,7 @@ const monogramColors = [
   ['#F3E9CB', '#83621A'], ['#E0EAF5', '#426487']
 ]
 
-export function Avatar({ name, size = 36, morning = false }: { name: string; size?: number; morning?: boolean }) {
+export function Avatar({ name, size = 36, morning = true }: { name: string; size?: number; morning?: boolean }) {
   const members = useMembers()
   const photo = members.find(member => member.name === name && member.status === 'aktiv')?.foto
   const shape = { width: size, height: size, borderRadius: size / 2 }

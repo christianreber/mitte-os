@@ -1,6 +1,6 @@
 import { useLocalSearchParams } from 'expo-router'
 
-import { ApplicationDetailScreen } from '@/screens/application-detail'
+import { ApplicationDetailScreen } from '@/screens/on-demand'
 
 export default function ApplicationDetail() {
   const { id } = useLocalSearchParams<{ id: string }>()

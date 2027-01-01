@@ -7,6 +7,7 @@ import { useSelection } from '@/data/workspace'
 import { geist, morning, useMorning } from '@/theme/morning'
 import { colors, isWeb } from '@/theme/tokens'
 
+import { DiscussionRail } from './discussion-rail'
 import { HomeActions, OnlineList } from './home-actions'
 import { MorningIcon, Wordmark } from './morning-icon'
 import { MorningPanel, Panels, panelLabels, type Panel } from './morning-panel'
@@ -44,9 +45,16 @@ export function WorkspaceHeader() {
 }
 
 export function NavigationLayout({ children }: { children: ReactNode }) {
-  const { left, right } = useSafeAreaInsets()
-  const { phone } = useMorning()
+  const { left, right, top, bottom } = useSafeAreaInsets()
+  const { phone, duo } = useMorning()
   const path = usePathname()
+  const messages = /^\/messages(?:\/|$)/.test(path)
+  const [, question, topic] = (duo && /^\/question\/([^/]+)(?:\/([^/]+))?$/.exec(path)) || []
+  const showQuestions = question && question !== 'new' && topic !== 'edit'
+  const contextual = messages || showQuestions
+    || /^\/library\/(?!new$)[^/]+/.test(path)
+    || /^\/(?:(?:account|applications|support)(?:\/|$)|about$|updates$|members\/invite$)/.test(path)
+  const drawer = phone || (duo && contextual)
   const offline = useSelection(state => state.offline)
   const [collapsed, setCollapsed] = useState(false)
   const [surface, setSurface] = useState<{ name: Panel; path: string } | null>(null)
@@ -54,7 +62,7 @@ export function NavigationLayout({ children }: { children: ReactNode }) {
   const trigger = useRef<HTMLElement | null>(null)
   const active = surface?.name
   // Only the navigation drawer disappears on unfold. Keep search text and scroll positions.
-  if (surface && (path !== surface.path || (active === 'menu' && !phone))) setSurface(null)
+  if (surface && (path !== surface.path || (active === 'menu' && !drawer))) setSurface(null)
   const close = () => setSurface(null)
   function dismiss() {
     close()
@@ -77,19 +85,22 @@ export function NavigationLayout({ children }: { children: ReactNode }) {
     window.addEventListener('keydown', keyboard, true)
     return () => window.removeEventListener('keydown', keyboard, true)
   }, [active, open, path])
-  const showMenu = () => phone ? open('menu') : setCollapsed(false)
+  const showMenu = () => drawer ? open('menu') : setCollapsed(false)
   const menu = (
-    <NavigationMenu close={close} hide={() => setCollapsed(true)} groups={groups}
+    <NavigationMenu drawer={drawer} close={close} hide={() => setCollapsed(true)} groups={groups}
       toggle={group => setGroups(current => ({ ...current, [group]: !current[group] }))} />
   )
 
   return (
     <Panels.Provider value={{ open, active }}>
-      <OpenMenu.Provider value={phone || collapsed ? showMenu : null}>
+      <OpenMenu.Provider value={drawer || collapsed ? showMenu : null}>
         <View style={[styles.layout, { paddingLeft: left, paddingRight: right }]}>
-          {!phone && !collapsed && menu}
+          {!drawer && !collapsed && menu}
+          {showQuestions && <View style={{ paddingTop: top, paddingBottom: bottom, backgroundColor: morning.sidebar }}>
+            <DiscussionRail id={question} topic={topic} />
+          </View>}
           <View role="main" style={styles.fill}>
-            {isWeb && path !== '/home' && <WorkspaceHeader />}
+            {isWeb && !messages && path !== '/home' && <WorkspaceHeader />}
             {offline && <View role="status" style={styles.offline}>
               <Text style={styles.warning}>Der Dienst ist nicht erreichbar. Du siehst den letzten Stand.</Text>
             </View>}
@@ -99,7 +110,13 @@ export function NavigationLayout({ children }: { children: ReactNode }) {
         {active && (
           <Modal visible transparent supportedOrientations={['portrait', 'landscape']}
             {...(isWeb && { 'aria-label': panelLabels[active] })} onRequestClose={dismiss}>
-            {active === 'menu' ? menu : (
+            {active === 'menu' && (phone ? menu : (
+              <View style={styles.drawer}>
+                <Pressable accessible={false} aria-hidden tabIndex={-1} style={StyleSheet.absoluteFill} onPress={dismiss} />
+                {menu}
+              </View>
+            ))}
+            {active !== 'menu' && (
               <MorningPanel name={active} close={dismiss}>
                 {active === 'search' && <WorkspaceSearch close={close} dismiss={dismiss} />}
                 {active === 'inbox' && <WorkspaceInbox close={close} dismiss={dismiss} />}
@@ -116,6 +133,7 @@ export function NavigationLayout({ children }: { children: ReactNode }) {
 
 const styles = StyleSheet.create({
   fill: { flex: 1, minWidth: 0, minHeight: 0 },
+  drawer: { flex: 1, flexDirection: 'row', backgroundColor: morning.scrim },
   layout: { flex: 1, flexDirection: 'row', backgroundColor: morning.background },
   bar: { flexDirection: 'row', alignItems: 'center', backgroundColor: morning.background, gap: 8, paddingHorizontal: 14, zIndex: 1 },
   button: { alignItems: 'center', justifyContent: 'center' },

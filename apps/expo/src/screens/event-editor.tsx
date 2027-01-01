@@ -1,13 +1,16 @@
 import { randomUUID } from 'expo-crypto'
 import { useState } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { Pressable, StyleSheet, Text, View } from 'react-native'
 
 import { Anchor } from '@/components/anchor'
+import { Avatar } from '@/components/avatar'
 import { Button, IconButton } from '@/components/button'
 import { Choice } from '@/components/choice'
 import { DateField } from '@/components/date-field'
 import { Field } from '@/components/form'
 import { Row } from '@/components/list'
+import { PrivateBadge } from '@/components/meeting'
+import { MorningIcon } from '@/components/morning-icon'
 import { showError } from '@/components/notice'
 import { Review } from '@/components/private-page'
 import { T } from '@/components/text'
@@ -18,6 +21,7 @@ import { useWorkspace } from '@/data/workspace'
 import { eventTime, guestOptions, localTime, nextDay, parseTime, planEvent } from '@/domain/events'
 import type { EventDraft, EventSource, Meeting, Place } from '@/domain/events'
 import type { Profile } from '@/domain/types'
+import { geist, morning, useMorning } from '@/theme/morning'
 import { colors, spacing } from '@/theme/tokens'
 
 type Props = {
@@ -35,6 +39,7 @@ const locations = [{ value: 'livekit', label: 'MITTE Video' }, { value: 'link', 
 
 export function EventEditor({ meeting, source = meeting?.quelle, fixed, close, saved, refresh }: Props) {
   const { profile, data } = useWorkspace()
+  const { target, type } = useMorning()
   const { submit, busy } = useMeetingWrite()
   const { members, suggested, title, available } = guestOptions(data, profile, source)
   const now = useNow()
@@ -120,12 +125,22 @@ export function EventEditor({ meeting, source = meeting?.quelle, fixed, close, s
     <>
       {!meeting && (
         <>
-          <Choice label="Art des Termins" options={modeOptions} value={draft.fixed ? 'fixed' : 'poll'} onChange={mode => update({ fixed: mode === 'fixed' })} />
+          <View role="tablist" accessibilityLabel="Art des Termins" style={styles.modes}>
+            {modeOptions.map(mode => {
+              const active = draft.fixed === (mode.value === 'fixed')
+              return (
+                <Pressable key={mode.value} role="tab" aria-selected={active} disabled={busy}
+                  onPress={() => update({ fixed: mode.value === 'fixed' })}
+                  style={[styles.mode, { minHeight: target }, active && styles.active]}>
+                  <Text style={[styles.option, { fontSize: type.action }, active && styles.chosen]}>{mode.label}</Text>
+                </Pressable>
+              )
+            })}
+          </View>
           <Field label="Titel" value={draft.title} maxLength={160} placeholder="Worum geht es?" onChangeText={title => update({ title })} />
-          <Field label="Dauer (Min.)" keyboardType="number-pad" value={draft.duration} onChangeText={duration => update({ duration })} />
         </>
       )}
-      <T muted>Zeitzone · {Intl.DateTimeFormat().resolvedOptions().timeZone}</T>
+      <T variant="small" muted>Zeitzone · {Intl.DateTimeFormat().resolvedOptions().timeZone}</T>
       {choosing ? (
         <Choice label="Wähle eine Zeit" options={[{ value: '', label: 'Bitte auswählen' }, ...meeting.zeiten.filter(time => time > now).map(time => {
           const index = meeting.zeiten.indexOf(time)
@@ -153,13 +168,23 @@ export function EventEditor({ meeting, source = meeting?.quelle, fixed, close, s
       )}
       {(!meeting || draft.fixed) && (
         <>
-          <Choice label="Ort" options={locations.filter(entry => video || entry.value !== 'livekit')} value={draft.place}
-            onChange={place => update({ place: place as Place['art'], location: '' })} />
+          <View style={styles.fields}>
+            {!meeting && <View style={styles.duration}>
+              <Field label="Dauer (Min.)" keyboardType="number-pad" value={draft.duration} onChangeText={duration => update({ duration })} />
+            </View>}
+            <View style={styles.where}>
+              <Choice label="Ort" options={locations.filter(entry => video || entry.value !== 'livekit')} value={draft.place}
+                onChange={place => update({ place: place as Place['art'], location: '' })} />
+            </View>
+          </View>
           {draft.place !== 'livekit' && <Field label={draft.place === 'link' ? 'Videolink mit https://' : 'Adresse'} value={draft.location}
             maxLength={draft.place === 'link' ? 1000 : 160} autoCapitalize="none" onChangeText={location => update({ location })} />}
         </>
       )}
-      <T variant="heading" role="heading">Gäste · {draft.guests.length}</T>
+      <View style={styles.spread}>
+        <T variant="heading" role="heading">Gäste · {draft.guests.length}</T>
+        <PrivateBadge />
+      </View>
       {chat ? <T muted>Du kannst nur Personen aus diesem Gespräch einladen.</T> : (
         <Choice label="Gäste vorauswählen" value={draft.all ? 'all' : ''} onChange={preselect} options={[
           { value: '', label: 'Einzelne Mitglieder' },
@@ -168,14 +193,23 @@ export function EventEditor({ meeting, source = meeting?.quelle, fixed, close, s
           ...(profile.verwaltung ? [{ value: 'all', label: 'Alle Mitglieder' }] : [])
         ]} />
       )}
-      <View style={styles.row}>
-        {draft.guests.map(id => <Button key={id} variant="secondary" icon="close" label={memberName(id)}
-          accessibilityLabel={memberName(id) + ' entfernen'} onPress={() => select(draft.guests.filter(guest => guest !== id))} />)}
+      {draft.guests.length > 0 && <View style={styles.row}>
+        {draft.guests.map(id => {
+          const name = memberName(id)
+          return (
+            <Pressable key={id} accessibilityRole="button" disabled={busy} accessibilityLabel={name + ' entfernen'}
+              onPress={() => select(draft.guests.filter(guest => guest !== id))} style={[styles.chip, { minHeight: target }]}>
+              <Avatar morning name={name} size={24} />
+              <Text numberOfLines={1} style={[styles.guest, { fontSize: type.meta }]}>{name}</Text>
+              <MorningIcon name="close" size={13} color={morning.muted} />
+            </Pressable>
+          )
+        })}
         {draft.guests.length > 1 && <Button variant="plain" label="Auswahl leeren" onPress={() => select([])} />}
-      </View>
-      <Field label="Mitglied suchen" autoCorrect={false} value={query} onChangeText={setQuery} />
+      </View>}
+      <Field label="Mitglied suchen" placeholder="Mitglied suchen" autoCorrect={false} value={query} onChangeText={setQuery} />
       {search && <View>{matches.map(member => <Row key={member.konto} title={member.name} subtitle={member.ort}
-        onPress={() => select([...draft.guests, member.konto])} />)}
+        leading={<Avatar morning name={member.name} size={30} />} onPress={() => select([...draft.guests, member.konto])} />)}
         {!matches.length && <T muted>Keine weiteren Treffer.</T>}</View>}
       {stale && (
         <Anchor active>
@@ -184,11 +218,28 @@ export function EventEditor({ meeting, source = meeting?.quelle, fixed, close, s
           <Button variant="secondary" label="Entwurf auf neuen Stand übertragen" onPress={() => { update({ revision: meeting.version }); setReview(false) }} />
         </Anchor>
       )}
+      <T variant="small" muted>Nur Eingeladene sehen den Termin und die Antworten.</T>
       {plan.error && <T muted>{plan.error}</T>}
-      <Button label="Termin prüfen" disabled={!!plan.error} onPress={check} />
-      <Button label="Entwurf behalten und schließen" variant="plain" onPress={close} />
-      <Button label="Entwurf verwerfen" variant="plain" onPress={() => { clear(); close() }} />
+      <View style={styles.spread}>
+        <Button label="Entwurf behalten und schließen" variant="plain" onPress={close} />
+        <Button label="Termin prüfen" disabled={!!plan.error} onPress={check} />
+      </View>
+      <View style={styles.row}><Button label="Entwurf verwerfen" variant="plain" onPress={() => { clear(); close() }} /></View>
     </>
   )
 }
-const styles = StyleSheet.create({ row: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, alignItems: 'center' } })
+const styles = StyleSheet.create({
+  row: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, alignItems: 'center' },
+  spread: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'space-between', alignItems: 'center' },
+  modes: { flexDirection: 'row', padding: 3, borderRadius: 25, backgroundColor: morning.sidebar },
+  mode: { flex: 1, borderRadius: 22, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
+  active: { backgroundColor: morning.card, boxShadow: '0px 1px 5px #34241418' },
+  option: { ...geist(), color: morning.muted },
+  chosen: { ...geist(615), color: morning.text },
+  fields: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
+  duration: { flexBasis: 105, flexGrow: 1 },
+  where: { flexBasis: 175, flexGrow: 3 },
+  chip: { flexDirection: 'row', alignItems: 'center', maxWidth: '100%', backgroundColor: morning.sidebar,
+    paddingHorizontal: 8, borderRadius: 22, gap: 6 },
+  guest: { ...geist(525), color: morning.text, flexShrink: 1 }
+})

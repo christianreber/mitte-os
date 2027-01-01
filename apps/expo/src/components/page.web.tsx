@@ -2,7 +2,7 @@ import { useEffect, useRef, type ComponentRef, type ReactElement, type ReactNode
 import { FlatList, ScrollView, StyleSheet, View } from 'react-native'
 import type { ListRenderItem } from 'react-native'
 
-import { colors, contentWidth, spacing } from '@/theme/tokens'
+import { colors, spacing } from '@/theme/tokens'
 
 import { PageScroll } from './anchor'
 import { Button } from './button'
@@ -52,12 +52,12 @@ export function ListPage<Item>({ data, keyOf, renderItem, top, empty, ...header 
   )
 }
 
-const column = { width: '100%', maxWidth: contentWidth, marginHorizontal: 'auto' } as const
+const column = { width: '100%', maxWidth: 844, marginHorizontal: 'auto' } as const
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.background },
-  header: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.md, paddingTop: spacing.lg, paddingBottom: spacing.sm, paddingHorizontal: spacing.sm },
-  title: { flex: 1, minWidth: 200 },
+  header: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.md, paddingTop: spacing.lg, paddingBottom: spacing.md },
+  title: { flexGrow: 1, flexShrink: 1, minWidth: 132, letterSpacing: -0.75 },
   content: { ...column, paddingHorizontal: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xxl },
-  list: { ...column, paddingHorizontal: spacing.sm, paddingBottom: spacing.xxl },
+  list: { ...column, paddingHorizontal: spacing.lg, paddingBottom: spacing.xxl },
   footer: { ...column, paddingHorizontal: spacing.lg, paddingBottom: spacing.md }
 })

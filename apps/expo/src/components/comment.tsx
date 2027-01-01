@@ -3,7 +3,8 @@ import { StyleSheet, View } from 'react-native'
 
 import { relativeTime } from '@/domain/time'
 import type { Comment as CommentEntry } from '@/domain/types'
-import { colors, spacing } from '@/theme/tokens'
+import { geist, useMorning } from '@/theme/morning'
+import { spacing } from '@/theme/tokens'
 
 import { Avatar } from './avatar'
 import { Markdown } from './markdown'
@@ -11,12 +12,13 @@ import { T } from './text'
 
 /** A post in a discussion or a comment on a task. A deleted one keeps its place and its number. */
 export function Comment({ comment, quote, children }: { comment: CommentEntry; quote?: ReactNode; children?: ReactNode }) {
+  const { phone } = useMorning()
   return (
     <View role="article" style={styles.comment}>
-      <Avatar name={comment.person} size={32} />
+      <Avatar morning name={comment.person} size={phone ? 28 : 30} />
       <View style={styles.body}>
         <View style={styles.head}>
-          <T variant="label">{comment.person}</T>
+          <T variant="label" style={styles.author}>{comment.person}</T>
           <T variant="small" muted>{relativeTime(comment.zeit)}{comment.bearbeitet ? ' · bearbeitet' : ''}</T>
         </View>
         {comment.geloescht ? <T muted style={styles.deleted}>Dieser Kommentar wurde gelöscht.</T> : (
@@ -27,7 +29,8 @@ export function Comment({ comment, quote, children }: { comment: CommentEntry; q
   )
 }
 const styles = StyleSheet.create({
-  comment: { flexDirection: 'row', gap: spacing.md, paddingVertical: spacing.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
+  comment: { flexDirection: 'row', gap: spacing.sm, paddingVertical: spacing.md },
+  author: { ...geist(525), flexShrink: 1 },
   body: { flex: 1, minWidth: 0, gap: spacing.sm },
   head: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: spacing.sm },
   deleted: { fontStyle: 'italic' }

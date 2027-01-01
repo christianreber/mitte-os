@@ -6,7 +6,7 @@ import { reactionEmojis, reactionNames } from '@/domain/chat'
 
 import type { ChatFeatures, ChatHandlers, ChatMessage } from './types'
 
-type Props = Pick<ChatHandlers, 'onReact' | 'onCopy'> & {
+type Props = Pick<ChatHandlers, 'onReact' | 'onCopy' | 'onReply'> & {
   row: ChatMessage
   anchor: HTMLButtonElement
   features: ChatFeatures
@@ -16,7 +16,7 @@ type Props = Pick<ChatHandlers, 'onReact' | 'onCopy'> & {
 }
 
 /** One popup for the selected message. Base UI handles keyboard navigation and dismissal. */
-export function MessageMenu({ row, anchor, features, account, onReact, onCopy, onReport, onClose }: Props) {
+export function MessageMenu({ row, anchor, features, account, onReact, onCopy, onReply, onReport, onClose }: Props) {
   const { profile } = useWorkspace()
   const { message } = row
   const stored = row.delivery !== 'sending' && row.delivery !== 'failed'
@@ -38,8 +38,13 @@ export function MessageMenu({ row, anchor, features, account, onReact, onCopy, o
                 })}
               </div>
             )}
-            {profile.sperren && !row.own && stored && <Menu.Item className="menu-item" onClick={onReport}>Nachricht melden</Menu.Item>}
+            {stored && features.replies && <Menu.Item className="menu-item" onClick={() => onReply(message)}>
+              <Icon name="reply" size={16} />Antworten
+            </Menu.Item>}
             <Menu.Item className="menu-item" onClick={() => onCopy(message)}><Icon name="copy" size={16} />Text kopieren</Menu.Item>
+            {profile.sperren && !row.own && stored && <Menu.Item className="menu-item report" onClick={onReport}>
+              <Icon name="warning" size={16} />Nachricht melden
+            </Menu.Item>}
           </Menu.Popup>
         </Menu.Positioner>
       </Menu.Portal>

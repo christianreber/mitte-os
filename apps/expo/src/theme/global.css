@@ -8,7 +8,7 @@
 }
 html, body, #root { height: 100%; }
 /* Keep the initial paint warm while the browser is still loading JavaScript. */
-body { margin: 0; overflow: hidden; background: var(--mitte-background, #faf7ef); color: var(--mitte-text); font: var(--mitte-bodySize)/var(--mitte-bodyLine) -apple-system, BlinkMacSystemFont, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+body { margin: 0; overflow: hidden; background: var(--mitte-background, #FCFBF8); color: var(--mitte-text); font: var(--mitte-bodySize)/var(--mitte-bodyLine) Geist, -apple-system, BlinkMacSystemFont, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
 #root { display: flex; isolation: isolate; }
 * { box-sizing: border-box; font-synthesis-weight: none; }
 :focus-visible { outline: 2px solid var(--mitte-accent); outline-offset: 2px; }
@@ -22,8 +22,18 @@ body { margin: 0; overflow: hidden; background: var(--mitte-background, #faf7ef)
   #morning-panel { animation: reveal-panel 130ms ease-out; }
 }
 
-.message-scroller { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; outline-offset: -2px; }
-.message-column { margin: 0 auto; padding: 8px 16px 12px; }
+/* Keep the room highlight tied to the route and only anchor the inner history.
+   Safari's native tap overlay and ancestor scrolling can flash during navigation. */
+#conversation-list a { -webkit-tap-highlight-color: transparent; }
+textarea[data-testid="composer"] { field-sizing: content; min-height: var(--mitte-target); }
+textarea[data-testid="composer"]::placeholder { white-space: nowrap; text-overflow: ellipsis; }
+#conversation-list a:not([aria-current]):hover { background-color: var(--mitte-muted); }
+#conversation-list input:focus { outline: none; }
+#conversation-list:has(input:focus-visible) input { outline: 1px solid var(--mitte-accent); outline-offset: -1px; }
+.message-scroller { flex: 1; background: var(--mitte-background); overflow-anchor: none; scroll-behavior: auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; outline-offset: -2px; }
+.message-column { margin: 0 auto; padding: 8px 24px; }
+@media (max-width: 819px) { .message-column { padding-inline: 12px; } }
+.message-more { letter-spacing: 1px; font-size: 11px; }
 .message { position: relative; display: flex; align-items: center; gap: 4px; }
 .message.own { flex-direction: row-reverse; }
 .message-actions { display: flex; flex-shrink: 0; opacity: 0; transition: opacity 120ms ease-out; }
@@ -37,6 +47,7 @@ body { margin: 0; overflow: hidden; background: var(--mitte-background, #faf7ef)
 .menu { min-width: 180px; padding: 4px; border: 1px solid var(--mitte-line); border-radius: 12px; background: var(--mitte-card); box-shadow: 0 8px 24px -6px var(--mitte-shadow); outline: 0; transform-origin: var(--transform-origin); transition: opacity 120ms ease-out, scale 120ms ease-out; }
 .menu[data-starting-style], .menu[data-ending-style] { opacity: 0; scale: 0.97; }
 .menu-item { display: flex; align-items: center; gap: 10px; min-height: var(--mitte-target); padding: 0 10px; border-radius: 8px; cursor: default; outline: 0; }
+.menu-item.report { color: var(--mitte-accent); }
 .menu-item[data-highlighted] { background: var(--mitte-muted); }
 .menu-reactions { display: flex; gap: 2px; padding-bottom: 4px; margin-bottom: 4px; border-bottom: 1px solid var(--mitte-line); }
 .menu-reaction { display: grid; place-items: center; width: var(--mitte-target); height: var(--mitte-target); border-radius: 8px; font-size: 18px; cursor: default; outline: 0; }
@@ -44,8 +55,8 @@ body { margin: 0; overflow: hidden; background: var(--mitte-background, #faf7ef)
 .menu-reaction[data-checked] { background: var(--mitte-accentSoft); box-shadow: inset 0 0 0 1px var(--mitte-accent); }
 @media (prefers-reduced-motion: reduce) { .menu, .message-actions { transition: none; } }
 
-.choice { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 8px; font-weight: 500; }
-.choice input[type=date], .choice input[type=datetime-local], .choice select { max-width: 100%; padding: 6px 12px; min-height: var(--mitte-fieldHeight); border: 1px solid var(--mitte-line); border-radius: 12px; background-color: var(--mitte-card); color: inherit; font: inherit; font-size: var(--mitte-bodySize); font-weight: 400; }
+.choice { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 8px; font-weight: 525; }
+.choice input[type=date], .choice input[type=datetime-local], .choice select { max-width: 100%; padding: 6px 12px; min-height: var(--mitte-fieldHeight); border: 1px solid var(--mitte-line); border-radius: 12px; background-color: var(--mitte-card); color: inherit; font: inherit; font-size: var(--mitte-bodySize); font-weight: 430; }
 
 .linked-message { background: var(--mitte-accentSoft); border-radius: 12px; }
 

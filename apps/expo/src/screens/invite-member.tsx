@@ -1,20 +1,20 @@
 import { setStringAsync } from 'expo-clipboard'
 import { router } from 'expo-router'
 import { useState } from 'react'
-import { View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 
 import { Button } from '@/components/button'
 import { Field } from '@/components/form'
 import { Section } from '@/components/list'
 import { showError, showNotice } from '@/components/notice'
-import { Page } from '@/components/page'
+import { AccountPage as Page } from '@/components/account-layout'
 import { LoadingState, openServicePage, Review } from '@/components/private-page'
 import { T } from '@/components/text'
 import { useFormDraft } from '@/data/drafts'
 import { readPrivate, usePrivateResource, usePrivateWrite } from '@/data/private-resource'
 import { useWorkspace } from '@/data/workspace'
 import { canInvite } from '@/domain/applications'
-import { spacing } from '@/theme/tokens'
+import { colors, radius, spacing } from '@/theme/tokens'
 
 type Invitations = { link: string; einladungen: { name: string; von: string }[] }
 
@@ -73,15 +73,17 @@ export function InviteMemberScreen() {
           {!profile.produktiverVersand && <T muted>Nur freigegebene Testadressen können Bestätigungscodes empfangen.</T>}
           {value ? (
             <>
-              <T selectable>{value.link}</T>
+              <T selectable style={styles.link}>{value.link}</T>
               {review && review !== 'mail' ? (
                 <Review confirm="Neuen Link erstellen" busy={busy} onCancel={() => setReview(undefined)} onConfirm={() => renew(review.link)}>
                   <T>Der bisherige Link und laufende Registrierungen darüber werden ungültig. Bestehende Konten bleiben erhalten.</T>
                 </Review>
               ) : (
                 <>
-                  <Button label="Link kopieren" icon="copy" onPress={() => copy(value.link)} />
-                  <Button label="Link erneuern" variant="plain" disabled={!!review} onPress={() => setReview({ link: value.link })} />
+                  <View style={styles.actions}>
+                    <Button label="Link kopieren" icon="copy" onPress={() => copy(value.link)} />
+                    <Button label="Link erneuern" variant="plain" disabled={!!review} onPress={() => setReview({ link: value.link })} />
+                  </View>
                 </>
               )}
             </>
@@ -117,3 +119,8 @@ export function InviteMemberScreen() {
     </Page>
   )
 }
+
+const styles = StyleSheet.create({
+  link: { backgroundColor: colors.card, borderRadius: radius.md, borderWidth: 1, borderColor: colors.line, padding: spacing.md },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm }
+})

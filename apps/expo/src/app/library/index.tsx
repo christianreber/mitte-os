@@ -1,1 +1,1 @@
-export { LibraryScreen as default } from '@/screens/library'
+export { LibraryScreen as default } from '@/screens/on-demand'
