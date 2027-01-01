@@ -1,38 +1,11 @@
 <!doctype html>
 <html lang="de">
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="robots" content="noindex,nofollow">
-<title>MITTE · Testversion</title>
-<style>
-*{box-sizing:border-box}
-body{margin:0;color:#242321;background:#fbfaf7;font:17px/1.5 system-ui,sans-serif;min-height:100svh;display:grid;place-items:center}
-main{width:min(100%,440px);padding:36px 26px}
-b{font-size:23px;font-weight:900;letter-spacing:-.05em}
-span{color:#bb4525}
-h1{font:400 36px/1.1 Georgia,serif;letter-spacing:-.035em;margin:28px 0 12px}
-p{margin:0 0 25px;color:#625f59}
-select,input,button{width:100%;border-radius:14px;font:inherit;min-height:52px;padding:12px 14px;border:1px solid #dcd9d4;background:white;color:inherit;margin:5px 0 16px}
-label,small{font-size:15px}
-button{color:white;background:#ad3b1e;border:none;font-weight:600;cursor:pointer}
-small{display:block;color:#716b65}
-[role=alert]{color:#a5301b;margin:0 0 12px}
-</style>
-<main>
-<b>MITTE<span>.</span></b>
-<h1>Testversion</h1>
-<p>Wähle ein Beispielkonto. Bitte verwende nur erfundene Daten.</p>
-<form action="/__preview/login" method="post">
-<label>Testkonto<select name="account">
-<option value="kim">Kim · Verwaltung</option>
-<option value="max">Max · Mitglied</option>
-<option value="lea">Lea · Mitglied</option>
-<option value="jonas">Jonas · Erste Anmeldung</option>
-</select></label>
-<label>Testzugang<input type="password" name="code" autocomplete="off" placeholder="Zugangscode" required maxlength="80"></label>
-<!-- error -->
-<button>Testversion öffnen</button>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Anmelden · MITTE</title>
+<form method="post" action="https://mitte.de/os/dev-login">
+<input type="hidden" name="challenge" value="<!-- challenge -->">
+<noscript><button>Anmelden</button></noscript>
 </form>
-<small>Die Konten sind für alle Tester gemeinsam. Beim Neustart des Testservers werden alle Änderungen zurückgesetzt.</small>
-</main>
+<script nonce="<!-- nonce -->">document.forms[0].submit()</script>
 </html>

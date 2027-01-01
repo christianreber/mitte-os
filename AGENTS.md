@@ -8,7 +8,7 @@ Keep exactly three long-lived branches. Feature work starts from `dev`. Open a s
 
 | Branch | Site | Purpose |
 | --- | --- | --- |
-| `dev` | [dev.mitte.de](https://dev.mitte.de) | Development with isolated PostgreSQL, synthetic accounts, local storage and an in-memory mailbox. Never copy production data, credentials, sessions or email delivery configuration here. |
+| `dev` | [dev.mitte.de](https://dev.mitte.de) | Development with [isolated PostgreSQL and test profiles](preview/README.md), dedicated storage and an in-memory mailbox. Never copy production data, credentials, sessions or email delivery configuration here. |
 | `staging` | [staging.mitte.de](https://staging.mitte.de) | Pre-production rehearsal with real production data. Test the exact release candidate, build and start commands, health checks and rollback plan. Do not duplicate production jobs. |
 | `main` | [mitte.de](https://mitte.de) | Approved production releases only. |
 

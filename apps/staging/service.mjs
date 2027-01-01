@@ -238,7 +238,9 @@ export function service({pool,weiterleitung: redirect,postschluessel: mailKey,te
         ])
         assertThat(file,404)
         if (!file.oeffentlich) return reply(200,file.inhalt,file.format)
-        let pageWeb=integrate(file.inhalt.toString(),accountWeb,true,postalAddress,path==='/')
+        const source=file.inhalt.toString()
+        let pageWeb=preview && path==='/teilnahme/'?source:integrate(source,accountWeb,true,postalAddress,path==='/',preview)
+        if (preview) pageWeb=pageWeb.replaceAll('<a href="https://mitte.de/', '<a href="/')
         if (path.startsWith('/statistik/')) {
           pageWeb=pageWeb.replace('<script defer src="/statistik/aktualisieren.js"></script>','')
             .replace('Stand vom ', 'Staging · Fester Stand vom ')
@@ -656,7 +658,7 @@ export function service({pool,weiterleitung: redirect,postschluessel: mailKey,te
           assertThat(t.zeit && !t.abgesagt && t.ort.art==='livekit',404)
           return html(roomPage(file.inhalt,profile.id,await profiles(t.kreis),mode))
         }
-        const {redirect: address,ported}=webRoute(path,url.search,headers['user-agent'],!!expo)
+        const {redirect: address,ported}=webRoute(path,url.search,headers['user-agent'],!!expo && !(preview && headers['x-mitte-web']==='classic'))
         if (address) return next(address)
         if (ported) {
           res.setHeader('Content-Security-Policy',allowEmptyStyle(res.getHeader('Content-Security-Policy')))

@@ -1,17 +1,26 @@
-# Isolated Expo development service
+# MITTE development service
 
-[dev.mitte.de](https://dev.mitte.de) follows the `dev` branch. Use the private access code and a sample account. Kim can review applications, Max and Lea are members, and Jonas has not yet given consent. Everyone shares these fictional accounts. Never enter real information or upload actual documents. The scanner is a test double. A restart, including a free-tier cold start, resets the data.
+[dev.mitte.de](https://dev.mitte.de) serves the existing public website and the regular web client from the development branch. Select **Anmelden** for the existing sign-in on mitte.de. The first valid sign-in creates a separate test member with a fictional name and email address. Consent in development is separate. There is no shared password, extra access code, role selector or public access to fixture accounts. Every active MITTE account can use Dev. Use fictional data only.
 
-## Runtime
+The public pages come from the existing pinned website submodule. No request is proxied to production for site content or statistics. Public application pages can be inspected without signing in. Anonymous writes are blocked. Only use fictional test data.
 
-Use a dedicated unprivileged Linux x64 Node 24 web service in Frankfurt. Build with `bash preview/build.sh`, start with `bash preview/start.sh` and check `/healthz`. Set `PORT` and `PREVIEW_CODE_HASH` (the SHA-256 digest of a random access code with at least 128 bits of entropy). Do not link a production or staging environment group. Do not supply mail, video, storage or external database credentials.
+To compare the project workflow, open [Expo](https://dev.mitte.de/os/projects?ui=expo) or [the regular web client](https://dev.mitte.de/os/projekte?ui=web). This choice follows only the current Dev session, including other tabs sharing the same session. Sign out to reset it. Both use the same test data, permissions and server. Unported pages still use the regular web client.
 
-Only the gateway listens publicly. The internal service binds to loopback and uses a private Unix socket for a fresh local PostgreSQL cluster. It applies the schema and migrations there, then seeds the examples from `tests/collaboration-preview.mjs`. Email stays in the test mailbox and files in memory. Desktop downloads, the production mobile API and MCP are blocked on the gateway. TLS is required for the host-only session cookies.
+## Login and privacy
 
-The separate Cloudflare Worker `mitte-os-expo-vorschau` runs `preview/worker.mjs`. Bind only `dev.mitte.de`, with no wildcards or overrides. It needs no credentials or other bindings. The worker checks the host and the browser origin before forwarding to the fixed Render hostname. Review and deploy Worker changes separately. If the service is replaced, verify the new destination before changing the Worker.
+- The dedicated identity Worker on exactly `https://mitte.de/os/dev-login` uses the `MITTE` service binding to request only `GET /api/sitzung` from the official website Worker. The existing sign-in flow handles passwords, passkeys and authentication factors on the main site.
+- Dev receives a signed, single-use, browser-bound proof valid for 60 seconds. Only a stable, dev-specific pseudonym associates a test profile with the original account. Treat that mapping as personal data. No production cookie, member ID, profile fields, roles, password or content are copied to dev.
+- The dev Worker only proxies the dedicated Render hostname. The only cross-origin write it accepts is a form POST from `https://mitte.de` to `/__preview/finish`. Dev tickets are host-only, HttpOnly and valid for up to eight hours. Sign-out revokes the dev ticket. Restarting Dev ends its sessions. Signing out of one site leaves the other site's existing session independent.
+- Outgoing mail is intercepted in memory. The virus scanner is a test double. Live video, desktop downloads, mobile API and hosted MCP access are disabled.
 
-## Checks and promotion
+## Deployment
 
-Run `node --test preview/*.test.mjs`. Verify denial without a code, sample login, tasks, messages, applications and sign-out. Deploy only the checked commit from `dev`. Roll back by redeploying a known good commit. To retire the service, detach only the development domain and stop this service.
+Deploy `identity-worker.mjs` separately from the dev Worker. Use only the exact HTTPS route above, no wildcard or workers.dev endpoint. Keep a P-256 signing key (base64url PKCS#8 DER) in the identity Worker's `SIGNING_KEY` secret and an independent 32-byte random base64url secret in `SUBJECT_KEY`. Preserve the subject key across signing key rotations. Only the matching public key (base64url SPKI DER) goes to Render as `PREVIEW_SSO_PUBLIC_KEY`. Never log request bodies, key material or proofs.
 
-Promote the application through `staging` and then `main` using the regular service entry point. Never run this preview or its test fixtures on either branch. Staging shares production data. It is the deployment rehearsal, not a sandbox.
+Use one unprivileged Linux x64 Node 24 service with `bash preview/build.sh`, `bash preview/start.sh` and `/healthz`. Mount a dedicated disk at `/var/data`, set `PREVIEW_DATA_DIR=/var/data/mitte-dev` and set `PREVIEW_INITIALIZE=1` for first boot only. Remove that flag once the seed completes. The first boot starts from synthetic fixtures. It does not import data from previous ephemeral instances. Later boots verify the mount, ownership, database major version and cluster identifier. Profile changes, shared content and uploaded test files survive restarts. Monitor disk space and snapshot before upgrades. Never reset a missing or unrecognized database automatically.
+
+Verify the checked commit on Render before switching `worker.mjs` on the single custom domain `dev.mitte.de`. Never attach production credentials or deploy the development entry point to staging or main. If authentication fails, disable the dev gateway and remove only the dedicated identity route if necessary. Keep the disk and subject key. Use a compatible service revision for rollback.
+
+## Verification
+
+Run `node --test preview/*.test.mjs`. With the dependencies installed as in `build.sh`, run `node preview/storage-restart.mjs` for a real local PostgreSQL restart using only synthetic users. Verify role separation, denial, consent, session revocation and the return to a project after login.

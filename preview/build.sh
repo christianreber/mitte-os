@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+test -s sources/mitte.de/website/index.html
 export EXPO_NO_TELEMETRY=1 CI=1
 npm ci --ignore-scripts --no-fund --no-audit
 npm --prefix preview ci --ignore-scripts --no-fund --no-audit

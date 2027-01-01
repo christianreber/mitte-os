@@ -1,7 +1,10 @@
 import { createGateway } from './gateway.mjs'
+import { identity } from './identity.mjs'
+import { testAccounts } from './accounts.mjs'
 
-const server = createGateway(process.env.PREVIEW_CODE_HASH, process.env.RENDER_EXTERNAL_HOSTNAME)
-// Only expose the gateway after the disposable database has been populated.
-await import('../tests/collaboration-preview.mjs')
+const auth=await identity(process.env.PREVIEW_SSO_PUBLIC_KEY)
+const {preview}=await import('../tests/collaboration-preview.mjs')
+const sso={...auth,account:await testAccounts(preview)}
+const server=createGateway(sso,process.env.RENDER_EXTERNAL_HOSTNAME)
 server.listen(Number(process.env.PORT), '0.0.0.0', () => console.log('Expo preview ready'))
-for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => server.close())
+for (const signal of ['SIGINT','SIGTERM']) process.once(signal, () => server.close())

@@ -1,18 +1,16 @@
 import {test} from 'node:test'
 import {strict as assert} from 'node:assert'
 import {createServer, request} from 'node:http'
-import {createHash, randomUUID} from 'node:crypto'
+import {randomUUID} from 'node:crypto'
 import {once} from 'node:events'
 import {createGateway} from './gateway.mjs'
 
 const host='dev.mitte.de', origin='https://'+host
-const code=randomUUID()
-const hash=createHash('sha256').update(code).digest('hex')
-
-async function fixture(t) {
+async function fixture(t,sso) {
   const calls=[]
   const upstream=createServer((req,res)=>{
     calls.push({path:req.url,headers:req.headers})
+    if (req.url==='/os/expired') res.writeHead(303,{location:'/anmelden?weiter=%2Fos%2Fexpired'})
     if (req.url==='/anmelden') res.writeHead(303,{'Set-Cookie':'mitte-anmeldung=first; HttpOnly; Path=/'})
     if (req.url==='/zweiter-faktor') {
       assert.equal(req.headers.cookie,'mitte-anmeldung=first')
@@ -26,57 +24,140 @@ async function fixture(t) {
     t.after(()=>server.close())
     return server.address().port
   }
-  const proxy=await port(createGateway(hash,'preview.onrender.com',await port(upstream)))
+  const proxy=await port(createGateway(sso,'preview.onrender.com',await port(upstream)))
   const send=(path,headers={},body)=>new Promise((resolve,reject)=>{
     const req=request({host:'127.0.0.1',port:proxy,path,headers:{host,...headers},method:body?'POST':'GET'},res=>{
-      res.resume()
-      res.on('end',()=>resolve({status:res.statusCode,...res.headers}))
+      let html=''
+      res.on('data',chunk=>{html+=chunk})
+      res.on('end',()=>resolve({status:res.statusCode,...res.headers,html}))
     })
     req.on('error',reject)
     req.end(body)
   })
-  const login=(password,account='kim')=>send('/__preview/login',{origin,'content-type':'application/x-www-form-urlencoded'},new URLSearchParams({code:password,account}).toString())
-  return {calls,send,login}
+  const finish=(state='local',from='https://mitte.de',body='proof=valid')=>send('/__preview/finish',{
+    origin:from,cookie:'__Host-preview-state='+state,'content-type':'application/x-www-form-urlencoded'
+  },body)
+  return {calls,send,finish}
 }
 
-test('A missing key cannot expose the test environment',()=>{
-  assert.throws(()=>createGateway(''))
-  assert.throws(()=>createGateway(undefined))
-})
-test('Keep the fixture private before sign-in and check the origin before proxying',async t=>{
-  const {calls,send,login}=await fixture(t)
-  assert.equal((await send('/')).status,200)
-  assert.equal((await send('/',{host:'mitte.de'})).status,403)
-  assert.equal((await send('/api/stand')).status,401)
-  assert.equal((await send('/os/home')).location,'/')
-  assert.equal((await send('/__preview/login',{origin:'https://mitte.de'},'code='+code)).status,403)
-  assert.equal((await login('wrong')).status,403)
-  assert.equal((await login(code,'anonymous')).status,403)
-  assert.equal(calls.length,0)
+function provider() {
+  let target
+  return {
+    begin(next){target=next;return {state:'local',challenge:randomUUID()}},
+    async finish(state,proof){
+      return state==='local' && proof==='valid'?{subject:'example',next:target}:null
+    },
+    async account(subject){
+      assert.equal(subject,'example')
+      return {mail:'private@example.org',password:randomUUID()}
+    }
+  }
+}
+
+test('Dev serves the public site and starts the official sign-in only on request',async t=>{
+  assert.throws(()=>createGateway(),/Missing MITTE/)
+  const {calls,send}=await fixture(t,provider())
+  for (const path of ['/','/bibliothek/','/medien/zeichen.webp','/gestaltung.css','/datenschutz/',
+    '/impressum/','/updates/','/registrieren','/teilnahme/','/api/bewerben','/os/apply.js','/api/sitzung']) {
+    const site=await send(path,{cookie:'__Host-mitte-sitzung=foreign',authorization:'foreign'})
+    assert.equal(site.status,200)
+    assert.equal(site['set-cookie'],undefined)
+    assert.equal(calls.at(-1).path,path)
+    assert.equal(calls.at(-1).headers.cookie,undefined)
+    assert.equal(calls.at(-1).headers.authorization,undefined)
+  }
+  for (const path of ['/worker.mjs','/api/bewerbungen','/api/bewerben/post','/api/stand','/mcp','/api/v1/auth/token']) {
+    assert.equal((await send(path)).status,401)
+  }
+  assert.equal((await send('/api/bewerben/code',{origin},'x')).status,401)
+  calls.length=0
+  const page=await send('/anmelden')
+  assert.match(page.html,/document.forms\[0\].submit/)
+  assert.match(page['content-security-policy'],/script-src 'nonce-/)
+  assert.equal(page.status,200)
+  assert.match(page.html,/action="https:\/\/mitte.de\/os\/dev-login"/)
+  assert.equal(page.html.match(/<form/g)?.length,1)
+  assert.doesNotMatch(page.html,/Zugangscode|password|name="account"|Beispielkonto|name="code"/)
   assert.equal((await send('/healthz')).status,200)
+  assert.equal((await send('/',{host:'mitte.de'})).status,403)
+  assert.equal((await send('/',{host:'preview.onrender.com'})).status,403)
+  assert.equal((await send('/api/stand')).status,401)
+  assert.equal((await send('/os/projekte')).location,'/anmelden?weiter=%2Fos%2Fprojekte')
+  for (const path of ['/__preview/login','/__preview/activate']) {
+    assert.equal((await send(path,{origin},'account=kim&code=obsolete')).status,404)
+  }
+  assert.equal(calls.length,1)
 })
-test('Isolate cookies, prevent cross-site writes and disable downloads and external APIs',async t=>{
-  const {calls,send,login}=await fixture(t)
-  const result=await login(code)
-  assert.equal(result.location,'/os/home')
-  const cookies=result['set-cookie']
-  for (const token of cookies) {
-    assert.match(token,/^__Host-/)
+
+test('Only a verified single MITTE proof creates a session on the requested dev page',async t=>{
+  const {send,finish,calls}=await fixture(t,provider())
+  assert.equal((await finish('local',origin)).status,403)
+  assert.equal((await finish('wrong')).status,400)
+  assert.equal((await finish('local',undefined,'proof=wrong')).status,400)
+  assert.equal((await finish('local',undefined,'proof=valid&account=kim')).status,400)
+  assert.equal(calls.length,0)
+  await send('/anmelden?weiter=https%3A%2F%2Fexample.org')
+  assert.equal((await finish()).location,'/os/')
+  await send('/anmelden?weiter=%2Fos%2Fprojekte')
+  const result=await finish()
+  assert.equal(result.location,'/os/projekte')
+  assert.equal(calls.length,4)
+  for (const token of result['set-cookie']) {
+    assert.match(token,/^__Host-preview/)
     assert.match(token,/HttpOnly/)
     assert.match(token,/Secure/)
-    assert.ok(!token.includes(code))
+    assert.doesNotMatch(token,/mitte-sitzung|second/)
   }
-  const cookie=cookies.map(token=>token.split(';')[0]).join('; ')+'; external=private'
+})
+
+test('Dev grants are isolated, origin-checked and revoked immediately on logout',async t=>{
+  const {calls,send,finish}=await fixture(t,provider())
+  const open=async()=>{
+    await send('/')
+    return (await finish())['set-cookie'][0].split(';')[0]
+  }
+  const cookie=await open()
+  assert.notEqual(await open(),cookie)
   for (const path of ['/os/download/stand','/api/v1/auth/token','/mcp','/anmelden']) {
     assert.equal((await send(path,{cookie,origin},'x')).status,404)
   }
   assert.equal((await send('/api/stand',{cookie},'x')).status,403)
   assert.equal((await send('/api/stand',{cookie,origin:'https://mitte.de'},'x')).status,403)
-  assert.equal((await send('/api/stand',{cookie,origin,authorization:'private'},'x')).status,200)
-  assert.equal(calls.length,3)
-  assert.equal(calls[2].headers.cookie,'mitte-sitzung=second')
-  assert.equal(calls[2].headers.authorization,undefined)
-  assert.match(calls[2].headers.origin,/^http:\/\/127\.0\.0\.1:/)
+  assert.equal((await send('/api/stand',{cookie:cookie+'; __Host-mitte-sitzung=foreign',origin,authorization:'private'},'x')).status,200)
+  assert.equal(calls.at(-1).headers.cookie,'mitte-sitzung=second')
+  assert.equal(calls.at(-1).headers.authorization,undefined)
+  assert.match(calls.at(-1).headers.origin,/^http:\/\/127\.0\.0\.1:/)
   const out=await send('/abmelden',{cookie,origin},'x')
   assert.ok(out['set-cookie'].every(value=>value.includes('Max-Age=0')))
+  assert.equal((await send('/api/stand',{cookie})).status,401)
+})
+
+test('Web is the default and Expo comparison stays on one isolated dev ticket',async t=>{
+  const {send,finish,calls}=await fixture(t,provider())
+  const open=async()=>{
+    await send('/anmelden')
+    return {cookie:(await finish())['set-cookie'][0].split(';')[0]}
+  }
+  const first=await open(),second=await open()
+  const check=async(headers,expected)=>{
+    await send('/os/projekte',headers)
+    assert.equal(calls.at(-1).headers['x-mitte-web'],expected)
+  }
+  await check({...first,'x-mitte-web':'expo'},'classic')
+  assert.equal((await send('/os/projects?ui=expo',first)).location,'/os/projects')
+  await check(first,undefined)
+  await check(second,'classic')
+  await send('/os/projekte?ui=web',first)
+  await check(first,'classic')
+  assert.equal((await send('/os/projects?ui=expo')).location,'/anmelden?weiter=%2Fos%2Fprojects%3Fui%3Dexpo')
+})
+
+test('An expired upstream login cannot cause a sign-in redirect loop',async t=>{
+  const {send,finish}=await fixture(t,provider())
+  await send('/anmelden')
+  const cookie=(await finish())['set-cookie'][0].split(';')[0]
+  const next=await send('/os/expired',{cookie})
+  assert.equal(next.status,303)
+  assert.match((await send(next.location,{cookie})).html,/action="https:\/\/mitte.de\/os\/dev-login"/)
+  assert.equal((await send('/api/stand',{cookie})).status,401)
 })

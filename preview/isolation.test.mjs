@@ -11,7 +11,7 @@ function checkRefusal(settings,reason) {
   assert.equal(result.status,1)
   assert.match(result.stderr,reason)
 }
-test('The disposable database cannot start on pre-production or production',()=>{
+test('The development database cannot start on pre-production or production',()=>{
   for (const branch of ['main','staging','other']) {
     checkRefusal({RENDER_GIT_BRANCH:branch},/only on dev/)
   }
@@ -20,5 +20,11 @@ test('Development refuses external database, storage, backup and delivery creden
   for (const key of ['MITTE_SES_ID','MITTE_TESTVERSAND','MITTE_SUPABASE_SECRET','MITTE_SICHERUNG_ID','MITTE_STAGING_DATENBANK','PGHOST','DATABASE_URL']) {
     checkRefusal({RENDER_GIT_BRANCH:'dev',[key]:'example'},/external data/)
   }
-  checkRefusal({RENDER_GIT_BRANCH:'dev'},/Missing access code hash/)
+  checkRefusal({RENDER_GIT_BRANCH:'dev'},/Missing MITTE verification key/)
+})
+
+test('Sign-in and disk initialization cannot silently fall back to a disposable database',()=>{
+  const base={PORT:'4444',RENDER_GIT_BRANCH:'dev'}
+  checkRefusal({...base,PREVIEW_SSO_PUBLIC_KEY:'example'},/requires persistent preview storage/)
+  checkRefusal({...base,PREVIEW_INITIALIZE:'1'},/Missing MITTE verification key/)
 })
