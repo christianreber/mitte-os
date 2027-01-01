@@ -658,7 +658,7 @@ export function service({pool,weiterleitung: redirect,postschluessel: mailKey,te
           assertThat(t.zeit && !t.abgesagt && t.ort.art==='livekit',404)
           return html(roomPage(file.inhalt,profile.id,await profiles(t.kreis),mode))
         }
-        const {redirect: address,ported}=webRoute(path,url.search,headers['user-agent'],!!expo && !(preview && headers['x-mitte-web']==='classic'))
+        const {redirect: address,ported}=webRoute(path,url.search,headers['user-agent'],!!expo)
         if (address) return next(address)
         if (ported) {
           res.setHeader('Content-Security-Policy',allowEmptyStyle(res.getHeader('Content-Security-Policy')))

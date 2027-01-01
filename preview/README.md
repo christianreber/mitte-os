@@ -1,10 +1,10 @@
 # MITTE development service
 
-[dev.mitte.de](https://dev.mitte.de) serves the existing public website and the regular web client from the development branch. Select **Anmelden** for the existing sign-in on mitte.de. The first valid sign-in creates a separate test member with a fictional name and email address. Consent in development is separate. There is no shared password, extra access code, role selector or public access to fixture accounts. Every active MITTE account can use Dev. Use fictional data only.
+[dev.mitte.de](https://dev.mitte.de) serves the existing public website. Select **Anmelden** to sign in on mitte.de and enter the Expo web app on Dev. The first valid sign-in creates a separate test member with a fictional name and email address. Consent in development is separate. There is no shared password, extra access code, role selector or public access to fixture accounts. Every active MITTE account can use Dev. Use fictional data only.
 
 The public pages come from the existing pinned website submodule. No request is proxied to production for site content or statistics. Public application pages can be inspected without signing in. Anonymous writes are blocked. Only use fictional test data.
 
-To compare the project workflow, open [Expo](https://dev.mitte.de/os/projects?ui=expo) or [the regular web client](https://dev.mitte.de/os/projekte?ui=web). This choice follows only the current Dev session, including other tabs sharing the same session. Sign out to reset it. Both use the same test data, permissions and server. Unported pages still use the regular web client.
+Open [Projects](https://dev.mitte.de/os/projects) directly or follow an existing German project link. Both use Expo in the browser. Older comparison links no longer select a client. Pages outside the [Expo route map](../apps/expo/src/domain/routes.ts) and desktop shells still use the existing web client.
 
 ## Login and privacy
 

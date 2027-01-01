@@ -77,6 +77,14 @@ test('Pages that are not ported keep the previous interface and address',()=>{
   }
 })
 
+test('iPhone web views without a Safari suffix open the same Expo routes as Safari',()=>{
+  const mobile='Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148'
+  assert.deepEqual(decide('',mobile),{ported:true})
+  assert.deepEqual(decide('projekte',mobile),{redirect:'/os/projects'})
+  assert.deepEqual(decide('projects',mobile),{ported:true})
+  assert.deepEqual(decide('projects',mobile,false),{redirect:'/os/projekte'})
+})
+
 test('Desktop apps keep the interface with their system integration',()=>{
   assert.equal(isDesktopApp(chrome),false)
   assert.equal(isDesktopApp(chrome.replace('Chrome/140','Electron/40.0.0 Chrome/140')),true)
