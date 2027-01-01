@@ -103,6 +103,19 @@ default_tools_approval_mode = "writes"
 - Um Schreibvorgänge zu testen, ergänze im selben `env` die Werte `MITTE_SCHREIBEN = "1"` und `MITTE_RELEASES = "1"`. Plane als Kim eine neue Version. Max darf sie lesen und Aufgaben zuordnen. Das Ändern der Version muss für Max scheitern.
 - Erstelle als Kim eine Umfrage ohne Namen und stimme im Browser ab. Die KI erhält nur die Stimmenzahlen. Erst mit `MITTE_PRIVATE_UMFRAGEN = "1"` kann sie Umfragen in deinen Chats auf gesonderte Anfrage lesen. Starte die Verbindung nach jeder Änderung der Optionen neu.
 
+## Chat mit zwei Konten testen
+
+Starte die [Expo-App im Browser](../apps/expo/README.md), melde dich in zwei Browsern mit verschiedenen Testkonten an und öffne auf beiden Seiten dasselbe Gespräch.
+
+1. Schreibe auf der einen Seite. Auf der anderen erscheint die Schreibanzeige und verschwindet nach einigen Sekunden ohne Eingabe.
+2. Antworte über den Pfeil an einer Nachricht. Escape verwirft den Bezug. Ein Klick auf das gesendete Zitat hebt das Original hervor.
+3. Reagiere mit einem Emoji und nimm die Reaktion mit einem Klick zurück. Beim Darüberfahren stehen die Namen am Zähler.
+4. Tippe `@`, wähle mit den Pfeiltasten und bestätige mit Eingabe. Die nächste Eingabe sendet die Nachricht.
+5. Trenne die Verbindung und sende eine Nachricht. Sie zeigt **Nicht gesendet** oder den Grund und **Erneut senden**. Nach dem erneuten Versuch darf sie nur einmal erscheinen.
+6. Scrolle nach oben und schreibe vom anderen Konto. Die Leseposition bleibt stehen, der Knopf am unteren Rand zählt neue Nachrichten.
+
+`node tests/expo-chat-browser.mjs` prüft diese Wege in der [Testumgebung mit PostgreSQL](../CONTRIBUTING.md). Mit `MITTE_EXPO_SHOTS=<Ordner>` speichert der Test Bildschirmfotos. Aufbau und Verhalten orientieren sich an [coss ui](https://coss.com/ui/chat). Der Code ist eigenständig geschrieben.
+
 ## Registrierung und Anmeldung
 
 1. Wähle **Registrieren**. Wähle ein Testbild, gib einen Ort an und ergänze auf Wunsch, wo du mithelfen möchtest. Nutze einen freien Anzeigenamen, eine erfundene E-Mail-Adresse und ein eigenes Testpasswort mit mindestens zwölf Zeichen. Eine Adresse von MITTE ist nicht erforderlich.

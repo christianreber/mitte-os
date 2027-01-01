@@ -1,14 +1,17 @@
-import type { ChatRow, Delivery } from '@/domain/chat'
+import type { ChatRow, Delivery, Reactions } from '@/domain/chat'
 import type { Message } from '@/domain/types'
 
 export type ChatMessage = ChatRow & {
   own: boolean
+  /** Reported and hidden for everyone until the administration has decided. */
+  hidden: boolean
   delivery?: Delivery
   error?: string
-  reactions: [string, number[]][]
-  quoted?: Message
+  reactions: Reactions
+  /** `null` means that the original no longer exists. */
+  quoted?: { message: Message; hidden: boolean } | null
 }
-export type ChatFeatures = { replies: boolean; reactions: boolean }
+export type ChatFeatures = { replies: boolean; reactions: boolean; reports: boolean }
 export type ChatHandlers = {
   onReply: (message: Message) => void
   onReact: (message: Message, emoji: string, active: boolean) => void
@@ -18,8 +21,13 @@ export type ChatHandlers = {
 }
 export type MessageListProps = ChatHandlers & {
   rows: ChatMessage[]
+  /** Name of the group or the other person. */
+  name: string
   group: boolean
   features: ChatFeatures
-  typing: string
+  typing: string[]
   account: number
 }
+/** Reactions and replies need a message that the server already knows. */
+export const isStored = (row: ChatMessage) => row.delivery !== 'sending' && row.delivery !== 'failed'
+export const canReport = (row: ChatMessage, features: ChatFeatures) => features.reports && !row.own && !row.hidden

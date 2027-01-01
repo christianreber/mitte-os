@@ -1,8 +1,10 @@
 import { useSyncExternalStore } from 'react'
 
+import type { Mention } from '@/domain/mentions'
+
 import type { PickedImage } from './attachments'
 
-export type Draft = { text: string; images: PickedImage[]; replyTo?: string }
+export type Draft = { text: string; images: PickedImage[]; replyTo?: string; mentions?: Mention[] }
 const empty: Draft = { text: '', images: [] }
 
 /** Drafts stay in memory, so changing screens or a failed request loses nothing. */

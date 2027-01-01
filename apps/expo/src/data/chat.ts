@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { AppState } from 'react-native'
 
 import { toggleReaction } from '@/domain/chat'
-import type { ChatLive } from '@/domain/chat'
+import type { ChatLive, ConnectionState, Reactions } from '@/domain/chat'
 
 import { request } from './http'
 import { synchronize } from './workspace'
@@ -12,12 +12,18 @@ const delay = (ms: number, signal: AbortSignal) => new Promise<void>(resolve => 
   signal.addEventListener('abort', () => { clearTimeout(timer); resolve() }, { once: true })
 })
 
+type LiveState = { anchor: string; connection: ConnectionState; value: ChatLive | null }
+/** Own clicks per message. They count at once, even if an older state arrives in between. */
+type Wishes = Record<string, Record<string, boolean>>
+
 /**
  * Long poll for reactions and typing. `anchor` is the first message of the
  * conversation. Without it, or without server support, the chat still works.
  */
 export function useChatLive(anchor: string | undefined, account: number, enabled: boolean) {
-  const [live, setLive] = useState<{ anchor: string; value: ChatLive } | null>(null)
+  const [live, setLive] = useState<LiveState | null>(null)
+  const [wishes, setWishes] = useState<Wishes>({})
+  const [attempt, setAttempt] = useState(0)
   const [visible, setVisible] = useState(AppState.currentState !== 'background')
   useEffect(() => {
     const subscription = AppState.addEventListener('change', next => setVisible(next === 'active'))
@@ -29,60 +35,77 @@ export function useChatLive(anchor: string | undefined, account: number, enabled
     const controller = new AbortController()
     const { signal } = controller
     async function follow(message: string) {
+      const report = (connection: ConnectionState) => setLive(before =>
+        ({ anchor: message, connection, value: before?.anchor === message ? before.value : null }))
       let known = ''
+      let history = ''
       let failures = 0
       while (!signal.aborted) {
         try {
           const query = `nachricht=${message}${known ? `&kennt=${encodeURIComponent(known)}` : ''}`
           const response = await request(`/api/chat?${query}`, { account, signal, timeout: 40_000 })
-          if (response.status === 403 || response.status === 404) return setLive(null)
-          if (response.status === 401) return void synchronize(true)
+          if (signal.aborted) return
+          if (response.status === 403 || response.status === 404) return report('denied')
+          if (response.status === 401 || response.status === 412) return void synchronize(true)
           if (!response.ok) throw new Error(`Unexpected status ${response.status}`)
           const value = await response.json() as ChatLive
           if (signal.aborted) return
           failures = 0
-          if (value.stand === known) continue
-          // A changed history means a new message or a new read receipt.
-          if (known) void synchronize()
           known = value.stand
-          setLive({ anchor: message, value })
+          // A changed history means a new message or a new read receipt.
+          if (history && history !== value.verlauf) void synchronize()
+          history = value.verlauf
+          setLive({ anchor: message, connection: 'connected', value })
         } catch {
           if (signal.aborted) return
+          // Without a known state the server answers at once. Otherwise the notice would stay for up to 25 seconds.
+          known = ''
+          report('interrupted')
           await delay(Math.min(30_000, 1000 * 2 ** failures++), signal)
         }
       }
     }
     void follow(anchor)
     return () => controller.abort()
-  }, [anchor, account, enabled, visible])
+  }, [anchor, account, enabled, visible, attempt])
 
-  const current = live && live.anchor === anchor ? live.value : null
+  const current = live && live.anchor === anchor ? live : null
 
-  /** Returns false when the reaction was not saved, the display is then restored. */
-  async function react(message: string, emoji: string, active: boolean): Promise<boolean> {
-    const apply = (wanted: boolean) => setLive(before => before && {
-      ...before,
-      value: {
-        ...before.value,
-        reaktionen: {
-          ...before.value.reaktionen,
-          [message]: toggleReaction(before.value.reaktionen[message], emoji, account, wanted)
-        }
-      }
-    })
-    apply(active)
+  function reactionsOf(message: string): Reactions {
+    return Object.entries(wishes[message] ?? {}).reduce<Reactions>(
+      (list, [emoji, active]) => toggleReaction(list, emoji, account, active), current?.value?.reaktionen[message] ?? [])
+  }
+
+  /** Returns a message for the person when the reaction was not saved. */
+  async function react(message: string, emoji: string, active: boolean): Promise<string | null> {
+    setWishes(before => ({ ...before, [message]: { ...before[message], [emoji]: active } }))
+    let error: string | null = null
     try {
       const response = await request('/api/chat/reaktion', {
         method: 'PUT', account, json: { nachricht: message, zeichen: emoji, aktiv: active }
       })
-      if (response.ok) return true
+      if (response.ok) {
+        const value = await response.json() as ChatLive
+        setLive(before => before && before.anchor === anchor ? { ...before, value } : before)
+      } else {
+        error = response.status === 429
+          ? 'Zu viele Reaktionen hintereinander. Bitte warte kurz.' : 'Die Reaktion konnte nicht gespeichert werden.'
+      }
     } catch {
-      // Handled like a refused reaction.
+      error = 'Die Reaktion konnte nicht gespeichert werden.'
     }
-    apply(!active)
-    return false
+    // A second click during the transfer stays decisive.
+    setWishes(before => {
+      if (before[message]?.[emoji] !== active) return before
+      const { [emoji]: _, ...rest } = before[message]
+      return { ...before, [message]: rest }
+    })
+    return error
   }
-  return { live: current, react }
+  return {
+    connection: current?.connection ?? 'connected' as ConnectionState, typing: current?.value?.schreiben ?? [],
+    reactionsOf, react, reconnect: () => setAttempt(before => before + 1)
+  }
 }
 
 const typingInterval = 3000

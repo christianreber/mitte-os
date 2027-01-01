@@ -6,6 +6,8 @@ import { recordings } from './recording.mjs'
 import { calendarMail, calendarRoute, eventMail } from './event-mail.mjs'
 import { calendar, eventPreview } from '../api/events.mjs'
 import { calls, callPath } from '../api/calls.mjs'
+import { chat, chatPath } from '../api/chat.mjs'
+import { chatData } from './chat.mjs'
 import { conferenceHeader, roomPage, admission, waitingArea } from '../api/conference.mjs'
 import { visitor, log } from './rate-limit.mjs'
 import { appDownloads } from '../api/app-download.mjs'
@@ -103,12 +105,18 @@ export function service({pool,weiterleitung: redirect,postschluessel: mailKey,te
   const mcpRoute=mcpAccess({pool,konto: account,testbetrieb: testMode,ursprung:passkeys.ursprung})
   const {loeschen: remove}=accountDeletion(pool,provider,storage)
   const online=presence()
+  const conversationData=chatData(pool)
+  const chatRoom=chat(conversationData)
+  // What is saved stays saved. Without this hint, the regular sync still delivers the change.
+  const messagesChanged=(changes,account)=>void conversationData.circles(changes)
+    .then(circles=>circles.forEach(circle=>chatRoom.changed(circle,account)))
+    .catch(()=>console.warn('Ein offenes Gespräch konnte nicht sofort aktualisiert werden.'))
   const sync=createSync()
   const postImage=postImages(pool,storage)
   const mails=applicationMail(pool,delivery,links,mailKey,account.limit)
   const application=applications(pool,account.einladen,mails)
   const send=testMode?null:outbox(pool,delivery,links,storage)
-  const mobile=mobileRouter({ios,live,konto: account,pool,versand: delivery,senden: send,speicher: storage,ursprung:passkeys.ursprung,
+  const mobile=mobileRouter({ios,live,konto: account,pool,versand: delivery,senden: send,messagesChanged,speicher: storage,ursprung:passkeys.ursprung,
     testbetrieb: testMode,termine: events,terminSenden: sendEvent,konferenz: conference,aufzeichnung: trace,direkt: direct,empfang: receiver,online})
   const secure=origin.startsWith('https://')
   const prefix=(secure?'__Host-mitte-':'mitte-')+(testMode?'test-':'')
@@ -438,6 +446,31 @@ export function service({pool,weiterleitung: redirect,postschluessel: mailKey,te
           await sendEvent.warten()
           return await delivery.testpost({profil: profile,url,html,antwort: reply,weiter: next,res,formular:isReadRequest?null:new URLSearchParams(await read(req,512))})
         }
+        const conversation=chatPath.exec(path)
+        if (conversation) {
+          assertThat(headers['x-mitte-profil']===String(profile.id),401)
+          const [,part]=conversation
+          if (part) {
+            assertThat(method==='PUT',405)
+            assertThat(headers['content-type']?.split(';')[0]==='application/json',415)
+            let command
+            try { command=JSON.parse(await read(req,256)) } catch { assertThat(false) }
+            account.limit('chat-'+part+':'+profile.id,part==='schreibt'?600:240)
+            if (part==='reaktion') return json(await chatRoom.react(profile,command))
+            await chatRoom.reportTyping(profile,command)
+            return reply(204)
+          }
+          assertThat(method==='GET',405)
+          const abort=new AbortController()
+          res.once('close',()=>abort.abort())
+          const live=await chatRoom.follow(profile,url.searchParams.get('nachricht'),url.searchParams.get('kennt'),abort.signal)
+          if (abort.signal.aborted) return
+          // The session may have been ended or the account blocked while waiting.
+          const current=await account.sitzung(sessionCookie)
+          assertThat(current?.id===profile.id,401)
+          assertThat(current.eingewilligt,412)
+          return json(live)
+        }
         const call=callPath.exec(path)
         if (call) {
           assertThat(direct,404)
@@ -627,6 +660,7 @@ export function service({pool,weiterleitung: redirect,postschluessel: mailKey,te
           removeOldSelection(pkg)
           const state=await save(pool,profile,pkg,storage,delivery)
           void send?.()
+          messagesChanged(pkg.aenderungen,profile.id)
           return json(state)
         }
         if (isReadRequest && /^\/api\/bilder\/[a-f0-9]{16}$/.test(path)) {
@@ -731,6 +765,7 @@ export function service({pool,weiterleitung: redirect,postschluessel: mailKey,te
   const closeEntry=server.close.bind(server)
   server.close=done=>{
     direct?.stoppen()
+    chatRoom.stop()
     return closeEntry(done)
   }
   server.on('listening',()=>{

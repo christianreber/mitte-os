@@ -140,7 +140,7 @@ export function validate(area,value,old,data,profile) {
     assertThat(!e.person || old?.person===e.person || known(e.person))
     assertThat(projectStatusValid(e,old,data))
   } else if (area==='nachrichten') {
-    if (!old) assertThat(newMessageValid(e,me,data.konten),403)
+    if (!old) assertThat(newMessageValid(e,me,data.konten,data.nachrichten),403)
     else assertThat(old.an===me && equal(e,{...old,gelesen:[me]}),403)
   } else if (area==='feedback') {
     if (!old) assertThat(e.person===me && !e.erledigt && !e.kommentare.length && e.inhalt.trim(),403)

@@ -84,6 +84,7 @@ Mitglieder löschen ihr Konto unter [Sicherheit](https://mitte.de/os/konto/siche
 | Profil und Konto | Name, E-Mail-Adresse, Ort, Foto, Kontaktangaben, Einstellungen und die eigene Bewerbung samt Verlauf werden gelöscht. |
 | Zugänge | Sitzungen, Passkeys, Wiederherstellungscodes, Einladungslink, KI-Apps und die Anmeldung bei Supabase werden entfernt. |
 | Beiträge | Diskussionen, Kommentare, Artikel, Aufgaben, Stimmen und gesendete Nachrichten bleiben samt Anhängen erhalten. Statt des Namens steht „Ehemaliges Mitglied“ mit der Kontonummer. Das gilt auch für @-Verweise. Einen Namen im frei geschriebenen Text ändert der Dienst nicht. |
+| Reaktionen im Chat | Die eigenen Reaktionen werden gelöscht. |
 | Teams | Das Mitglied scheidet aus. Nur wenn es allein im Team war, bleibt sein Platz ohne Namen stehen. |
 | Projekte und Aufgaben | Die Zuständigkeit bleibt ohne Namen stehen und lässt sich wie bei gesperrten Konten übertragen. |
 | Termine | Eigene kommende Termine werden abgesagt. Wer dazu eine Kalendereinladung per E-Mail hat, erhält auch die Absage. Aus anderen kommenden Terminen scheidet das Mitglied aus. Vergangene bleiben unverändert. |

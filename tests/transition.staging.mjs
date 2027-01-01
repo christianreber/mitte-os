@@ -24,9 +24,9 @@ async function environment(t) {
 
 test('The read test leaves pending migrations untouched even with a valid backup and approval',async t=>{
   const {pool}=await environment(t)
-  // Recreate the complete state before the two iPhone migrations.
-  const files=['011_mobile.sql','012_mobile_operations.sql']
-  await pool.query('DROP TABLE mitte.mobil_vorgang,mitte.mobil_freigabe,mitte.mobil_verbraucht,mitte.mobil_geraet')
+  // Recreate the complete state before the two iPhone migrations and the chat.
+  const files=['011_mobile.sql','012_mobile_operations.sql','013_chat.sql']
+  await pool.query('DROP TABLE mitte.reaktion,mitte.mobil_vorgang,mitte.mobil_freigabe,mitte.mobil_verbraucht,mitte.mobil_geraet; ALTER TABLE mitte.eintrag DROP COLUMN antwort_auf')
   await pool.query('DELETE FROM mitte.migration WHERE datei=ANY($1)',[files.map(recordedName)])
   const env={MITTE_SICHERUNG_TAG:'2026-01-01',MITTE_FREIGABE:files.join(',')}
   await assert.rejects(maintenance(pool,env,true),/Sicherung/)
@@ -35,14 +35,14 @@ test('The read test leaves pending migrations untouched even with a valid backup
   await maintenance(pool,env,false)
   assert.deepEqual(await migrations(pool),files)
   const tables=async()=>(await pool.query(`SELECT to_regclass('mitte.mobil_geraet') AS geraet,
-    to_regclass('mitte.mobil_vorgang') AS vorgang`)).rows[0]
-  assert.deepEqual(await tables(),{geraet:null,vorgang:null})
+    to_regclass('mitte.mobil_vorgang') AS vorgang,to_regclass('mitte.reaktion') AS reaktion`)).rows[0]
+  assert.deepEqual(await tables(),{geraet:null,vorgang:null,reaktion:null})
   await maintenance(pool,env,true)
   assert.deepEqual(await migrations(pool),[])
-  assert.deepEqual(await tables(),{geraet:'mitte.mobil_geraet',vorgang:'mitte.mobil_vorgang'})
-  // The database keeps the original names, so the version before the rename accepts it as well.
-  const {rows}=await pool.query('SELECT datei FROM mitte.migration ORDER BY datei DESC LIMIT 2')
-  assert.deepEqual(rows.map(r=>r.datei),['012_mobil_vorgaenge.sql','011_mobil.sql'])
+  assert.deepEqual(await tables(),{geraet:'mitte.mobil_geraet',vorgang:'mitte.mobil_vorgang',reaktion:'mitte.reaktion'})
+  // Renamed files keep their original names in the database, new ones are recorded as they are.
+  const {rows}=await pool.query('SELECT datei FROM mitte.migration ORDER BY datei DESC LIMIT 3')
+  assert.deepEqual(rows.map(r=>r.datei),['013_chat.sql','012_mobil_vorgaenge.sql','011_mobil.sql'])
 })
 
 test('Migrations are repeatable, unknown checksums stop the approval',async t=>{
@@ -149,7 +149,7 @@ test('A reassigned name opens neither old messages nor their notices',async t=>{
 test('Names changed before the migration stay unambiguous with older writes',async t=>{
   const {pool,profil: profile,versand: delivery}=await asLea(t)
   await pool.query(withoutMcpAccount)
-  await pool.query(`ALTER TABLE mitte.konto DROP COLUMN teilnahme; DROP TABLE mitte.mobil_vorgang,mitte.mobil_freigabe,mitte.mobil_verbraucht,mitte.mobil_geraet,mitte.meldung,mitte.bewerbungsentwurf,mitte.aufnahme,mitte.termin; DROP TRIGGER namenswechsel ON mitte.konto;
+  await pool.query(`ALTER TABLE mitte.konto DROP COLUMN teilnahme; ALTER TABLE mitte.eintrag DROP COLUMN antwort_auf; DROP TABLE mitte.reaktion,mitte.mobil_vorgang,mitte.mobil_freigabe,mitte.mobil_verbraucht,mitte.mobil_geraet,mitte.meldung,mitte.bewerbungsentwurf,mitte.aufnahme,mitte.termin; DROP TRIGGER namenswechsel ON mitte.konto;
     DROP FUNCTION mitte.namenswechsel();
     DROP TRIGGER bezuege_sichern ON mitte.eintrag;
     DROP FUNCTION mitte.kontobezuege();
@@ -165,7 +165,7 @@ test('Names changed before the migration stay unambiguous with older writes',asy
   const old=await read()
   await pool.query("UPDATE mitte.konto SET name='Jona Neu' WHERE id=2")
   await pool.query("UPDATE mitte.konto SET name='Jona' WHERE id=3")
-  await migrations(pool,{anwenden:true,erwartet:['003_name_change.sql','004_polls.sql','005_events.sql','006_application_draft.sql','007_deleted_comments.sql','008_mcp_account.sql','009_recordings.sql','010_reports.sql','011_mobile.sql','012_mobile_operations.sql']})
+  await migrations(pool,{anwenden:true,erwartet:['003_name_change.sql','004_polls.sql','005_events.sql','006_application_draft.sql','007_deleted_comments.sql','008_mcp_account.sql','009_recordings.sql','010_reports.sql','011_mobile.sql','012_mobile_operations.sql','013_chat.sql']})
   const state=await read()
   assert.ok(state.version>old.version)
   assert.equal(state.fassungen['fragen/'+id],2)
@@ -326,7 +326,7 @@ test('The hourly limit counts sendable jobs and leaves other triggers independen
 test('The previous database stays readable with the new service before approval',async t=>{
   const {pool,versand: delivery}=await environment(t)
   await pool.query(withoutMcpAccount)
-  await pool.query(`ALTER TABLE mitte.konto DROP COLUMN teilnahme; DROP TABLE mitte.mobil_vorgang,mitte.mobil_freigabe,mitte.mobil_verbraucht,mitte.mobil_geraet,mitte.meldung,mitte.bewerbungsentwurf,mitte.aufnahme,mitte.termin; DROP TRIGGER namenswechsel ON mitte.konto;
+  await pool.query(`ALTER TABLE mitte.konto DROP COLUMN teilnahme; ALTER TABLE mitte.eintrag DROP COLUMN antwort_auf; DROP TABLE mitte.reaktion,mitte.mobil_vorgang,mitte.mobil_freigabe,mitte.mobil_verbraucht,mitte.mobil_geraet,mitte.meldung,mitte.bewerbungsentwurf,mitte.aufnahme,mitte.termin; DROP TRIGGER namenswechsel ON mitte.konto;
     DROP FUNCTION mitte.namenswechsel();
     DROP TRIGGER bezuege_sichern ON mitte.eintrag;
     ALTER TABLE mitte.eintrag DROP COLUMN bezuege, DROP COLUMN umfrage, DROP COLUMN geloescht;
@@ -338,7 +338,7 @@ test('The previous database stays readable with the new service before approval'
   const p={id:1,name:'Lea',mail:'lea@example.org'}
   const before=await load(pool,p,null,delivery)
   const isOpen=await migrations(pool)
-  assert.deepEqual(isOpen,['001_account_references.sql','002_delivery.sql','003_name_change.sql','004_polls.sql','005_events.sql','006_application_draft.sql','007_deleted_comments.sql','008_mcp_account.sql','009_recordings.sql','010_reports.sql','011_mobile.sql','012_mobile_operations.sql'])
+  assert.deepEqual(isOpen,['001_account_references.sql','002_delivery.sql','003_name_change.sql','004_polls.sql','005_events.sql','006_application_draft.sql','007_deleted_comments.sql','008_mcp_account.sql','009_recordings.sql','010_reports.sql','011_mobile.sql','012_mobile_operations.sql','013_chat.sql'])
   await assert.rejects(migrations(pool,{anwenden:true,erwartet:[]}),/Freigabe/)
   await migrations(pool,{anwenden:true,erwartet:isOpen})
   assert.deepEqual((await load(pool,p,null,delivery)).daten,before.daten)

@@ -16,7 +16,7 @@ export type Conversation = {
 export const directSlug = (name: string) => `member-${name}`
 const groupSlug = (id: string) => `group-${id}`
 
-function joinNames(names: string[]): string {
+export function joinNames(names: string[]): string {
   if (names.length < 2) return names.join('')
   return `${names.slice(0, -1).join(', ')} und ${names.at(-1)}`
 }

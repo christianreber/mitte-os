@@ -6,7 +6,8 @@ import type { Conversation } from '@/domain/conversations'
 import { newTask, withComment, withStatus } from '@/domain/tasks'
 import type { Message, TaskStatus } from '@/domain/types'
 
-import { getWorkspace, save, savePersonal } from './workspace'
+import { request } from './http'
+import { getWorkspace, revisionOf, save, savePersonal, synchronize } from './workspace'
 import type { Upload } from './workspace'
 
 function ready() {
@@ -87,4 +88,30 @@ export const commentTask = (id: string, content: string, images: Upload[]) => {
   const { profile } = ready()
   const comment = { person: profile.name, inhalt: content, zeit: Date.now() }
   return save('aufgaben', id, current => (current ? withComment(current, comment) : null), { images })
+}
+
+/** The first report hides the message for everyone until the administration has decided. */
+export async function reportMessage(id: string, reason: string): Promise<{ ok: true; hidden: boolean } | { ok: false; message: string }> {
+  const { profile } = ready()
+  try {
+    const response = await request('/api/meldungen', {
+      method: 'PUT', account: profile.id,
+      json: {
+        aktion: 'melden', bereich: 'nachrichten', eintrag: id, nr: 0, fassung: revisionOf('nachrichten', id),
+        grund: reason.trim(), bestaetigt: true, privat: true
+      }
+    })
+    if (!response.ok) return { ok: false, message: reportErrors[response.status] ?? 'Bitte prüfe deine Angaben und versuche es erneut.' }
+    const { verdeckt: hidden } = await response.json() as { verdeckt: boolean }
+    void synchronize(true)
+    return { ok: true, hidden }
+  } catch {
+    return { ok: false, message: 'Verbindung fehlgeschlagen. Prüfe unter „Meldungen“, ob der Vorgang angekommen ist.' }
+  }
+}
+const reportErrors: Record<number, string> = {
+  403: 'Du kannst diesen Fall nicht selbst prüfen oder melden.',
+  409: 'Die Stelle hat sich geändert oder wurde schon gemeldet. Bitte prüfe den aktuellen Stand.',
+  429: 'Zu viele Meldungen in kurzer Zeit. Bei dringenden Fällen schreib an christian@mitte.de.',
+  503: 'Meldungen sind gerade nicht verfügbar. Bitte versuche es erneut oder schreib an christian@mitte.de.'
 }

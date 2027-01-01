@@ -7,15 +7,17 @@ import { Markdown } from '@/components/markdown'
 import { PollCard } from '@/components/poll'
 import { T } from '@/components/text'
 import { useWorkspace } from '@/data/workspace'
-import { deliveryNames, isLong, reactionNames, shorten } from '@/domain/chat'
+import { deliveryNames, isLong, shorten } from '@/domain/chat'
 import { plainText } from '@/domain/markdown'
 import { clock, dayLabel } from '@/domain/time'
 import { colors, isWeb, radius, spacing } from '@/theme/tokens'
 
+import { ReactionChip } from './reaction-chip'
 import type { ChatHandlers, ChatMessage } from './types'
+import { useNames } from './use-names'
 
 export function DaySeparator({ time }: { time: number }) {
-  return <View style={styles.day}><T variant="small" muted>{dayLabel(time)}</T></View>
+  return <View style={styles.day}><T variant="small" muted style={styles.dayLabel}>{dayLabel(time)}</T></View>
 }
 export function UnreadLine() {
   return (
@@ -25,15 +27,31 @@ export function UnreadLine() {
   )
 }
 
-type Props = Pick<ChatHandlers, 'onReact' | 'onRetry' | 'onDiscard'> & { row: ChatMessage; group: boolean; account: number }
+export function EmptyChat({ name, group }: { name: string; group: boolean }) {
+  return (
+    <View style={styles.empty}>
+      <Icon name="messages" size={28} color={colors.textMuted} />
+      <T variant="heading">Noch keine Nachrichten</T>
+      <T muted style={styles.emptyText}>Schreibe {group ? 'der Gruppe' : name} die erste Nachricht.</T>
+    </View>
+  )
+}
+
+type Props = Pick<ChatHandlers, 'onReact' | 'onRetry' | 'onDiscard'> & {
+  row: ChatMessage; group: boolean; account: number; highlighted: boolean
+  onJump: (id: string) => void
+  onNames: () => void
+  /** Long press on parts that react to a tap themselves. Only phones use it. */
+  onActions?: () => void
+}
 
 /** One message with its quote, reactions and delivery state. */
-export function Bubble({ row, group, account, onReact, onRetry, onDiscard }: Props) {
-  const { message, own, first, last, delivery, reactions, quoted } = row
-  const { data } = useWorkspace()
+export function Bubble({ row, group, account, highlighted, onJump, onNames, onActions, onReact, onRetry, onDiscard }: Props) {
+  const { message, own, hidden, first, last, delivery, reactions, quoted } = row
+  const nameOf = useNames()
+  const { profile: { name: me } } = useWorkspace()
   const [expanded, setExpanded] = useState(false)
   const long = isLong(message.inhalt)
-  const nameOf = (id: number) => data.konten.find(member => member.konto === id)?.name ?? 'Ehemaliges Mitglied'
   if (message.anruf) {
     return (
       <View style={styles.call}>
@@ -49,34 +67,38 @@ export function Bubble({ row, group, account, onReact, onRetry, onDiscard }: Pro
         {group && !own && first && <T variant="small" muted style={styles.sender}>{message.von}</T>}
         <View style={[
           styles.bubble, own ? styles.own : styles.other,
-          !first && (own ? styles.joinTopOwn : styles.joinTop), !last && (own ? styles.joinBottomOwn : styles.joinBottom)
+          !first && (own ? styles.joinTopOwn : styles.joinTop), !last && (own ? styles.joinBottomOwn : styles.joinBottom),
+          highlighted && styles.highlighted
         ]}>
           {quoted && (
-            <View style={styles.quote}>
-              <T variant="small" style={styles.quoteName}>{quoted.von}</T>
-              <T variant="small" muted numberOfLines={2}>{plainText(quoted.inhalt) || 'Nachricht ansehen'}</T>
-            </View>
+            <Pressable
+              accessibilityRole="button" accessibilityHint="Springt zur ursprünglichen Nachricht" onPress={() => onJump(quoted.message.id)}
+              onLongPress={onActions} delayLongPress={280}
+              style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [styles.quote, (pressed || hovered) && styles.quoteActive]}
+            >
+              <T variant="small" style={styles.quoteName}>{quoted.message.von === me ? 'Du' : quoted.message.von}</T>
+              <T variant="small" muted numberOfLines={2}>{quoted.hidden ? hiddenText : plainText(quoted.message.inhalt) || 'Nachricht ansehen'}</T>
+            </Pressable>
           )}
-          <Markdown content={long && !expanded ? shorten(message.inhalt) : message.inhalt} />
-          {long && (
+          {quoted === null && <View style={styles.quote}><T variant="small" muted>Nicht mehr verfügbar</T></View>}
+          {hidden ? <T muted style={styles.hidden}>{hiddenText}</T>
+            : <Markdown selectable={isWeb} content={long && !expanded ? shorten(message.inhalt) : message.inhalt} />}
+          {long && !hidden && (
             <Pressable accessibilityRole="button" aria-expanded={expanded} onPress={() => setExpanded(!expanded)} hitSlop={8}>
               <T variant="small" color={colors.accent}>{expanded ? 'Weniger anzeigen' : 'Mehr anzeigen'}</T>
             </Pressable>
           )}
-          {message.umfrage && <PollCard poll={message.umfrage} path={`nachrichten/${message.id}`} closed={false} />}
+          {message.umfrage && !hidden && <PollCard poll={message.umfrage} path={`nachrichten/${message.id}`} closed={false} />}
         </View>
-        {reactions.length > 0 && (
+        {reactions.length > 0 && !hidden && (
           <View style={[styles.reactions, own && styles.reactionsOwn]}>
             {reactions.map(([emoji, accounts]) => {
               const active = accounts.includes(account)
-              const names = accounts.map(nameOf).join(', ')
               return (
-                <Pressable
-                  key={emoji} role="button" aria-pressed={active} hitSlop={4} aria-label={`${reactionNames[emoji] ?? emoji}: ${names}`}
-                  onPress={() => onReact(message, emoji, !active)} style={[styles.reaction, active && styles.reactionActive]}
-                >
-                  <T variant="small">{emoji}{accounts.length > 1 ? ` ${accounts.length}` : ''}</T>
-                </Pressable>
+                <ReactionChip
+                  key={emoji} emoji={emoji} names={accounts.map(nameOf)} active={active}
+                  onPress={() => onReact(message, emoji, !active)} onNames={onNames}
+                />
               )
             })}
           </View>
@@ -99,9 +121,13 @@ export function Bubble({ row, group, account, onReact, onRetry, onDiscard }: Pro
   )
 }
 
+const hiddenText = 'Nachricht in Prüfung'
 const tight = 6
 const styles = StyleSheet.create({
   day: { alignItems: 'center', paddingVertical: spacing.md },
+  dayLabel: { backgroundColor: colors.background, paddingHorizontal: spacing.md, paddingVertical: 2, borderRadius: radius.full, overflow: 'hidden' },
+  empty: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.xs, padding: spacing.xl },
+  emptyText: { textAlign: 'center' },
   unread: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.sm },
   unreadRule: { flex: 1, height: 1, backgroundColor: colors.warning, opacity: 0.35 },
   call: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.md },
@@ -120,11 +146,12 @@ const styles = StyleSheet.create({
   joinTopOwn: { borderTopRightRadius: tight },
   joinBottomOwn: { borderBottomRightRadius: tight },
   quote: { borderLeftWidth: 3, borderLeftColor: colors.accent, paddingLeft: spacing.sm },
+  quoteActive: { opacity: 0.7 },
+  hidden: { fontStyle: 'italic' },
+  highlighted: { ...(isWeb ? ({ boxShadow: `0 0 0 2px ${colors.accent}` } as object) : { borderWidth: 2, borderColor: colors.accent }) },
   quoteName: { fontWeight: '600' },
   reactions: { flexDirection: 'row', gap: 4, marginTop: -6, marginLeft: spacing.sm },
   reactionsOwn: { marginLeft: 0, marginRight: spacing.sm },
-  reaction: { paddingHorizontal: 7, paddingVertical: 1, borderRadius: radius.full, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line },
-  reactionActive: { borderColor: colors.accent, backgroundColor: colors.accentSoft },
   meta: { marginTop: 2, marginHorizontal: spacing.xs, fontSize: 12, lineHeight: 16 },
   failed: { marginTop: 4, gap: 2, alignItems: 'flex-end' },
   failedActions: { flexDirection: 'row', gap: spacing.lg }

@@ -151,12 +151,12 @@ export function parseMarkdown(content: string): Block[] {
 
 const attachmentNames: Record<AttachmentKind, string> = { image: 'Bild', pdf: 'PDF', video: 'Video', markdown: 'Markdown' }
 
-function plainInline(children: Inline[]): string {
+function plainInline(children: Inline[], lineBreak = ' '): string {
   return children.map(child => {
     if (child.type === 'text' || child.type === 'code') return child.text
-    if (child.type === 'break') return ' '
+    if (child.type === 'break') return lineBreak
     if (child.type === 'attachment') return attachmentText(child.kind, child.name)
-    return plainInline(child.children)
+    return plainInline(child.children, lineBreak)
   }).join('')
 }
 
@@ -164,16 +164,21 @@ function plainInline(children: Inline[]): string {
 const attachmentText = (kind: AttachmentKind, name: string) =>
   kind === 'pdf' || kind === 'markdown' ? name : attachmentNames[kind]
 
-/** One line of plain text for lists, quotes and notifications. */
-export function plainText(content: string): string {
+function readableBlocks(content: string, lineBreak: string): string[] {
   const read = (blocks: Block[]): string[] => blocks.flatMap(block => {
-    if (block.type === 'paragraph' || block.type === 'heading') return [plainInline(block.children)]
+    if (block.type === 'paragraph' || block.type === 'heading') return [plainInline(block.children, lineBreak)]
     if (block.type === 'code') return [block.text]
     if (block.type === 'quote') return read(block.children)
     if (block.type === 'list') return block.items.flatMap(read)
-    if (block.type === 'table') return block.rows.flatMap(row => row.cells.map(plainInline))
+    if (block.type === 'table') return block.rows.flatMap(row => row.cells.map(cell => plainInline(cell)))
     if (block.type === 'attachment') return [attachmentText(block.kind, block.name)]
     return []
   })
-  return read(parseMarkdown(content)).filter(Boolean).join(' ').replace(/\s+/g, ' ').trim()
+  return read(parseMarkdown(content)).filter(Boolean)
 }
+
+/** One line of plain text for lists, quotes and notifications. */
+export const plainText = (content: string) => readableBlocks(content, ' ').join(' ').replace(/\s+/g, ' ').trim()
+
+/** Text for the clipboard. Paragraphs stay, Markdown signs and link targets do not. */
+export const readableText = (content: string) => readableBlocks(content, '\n').join('\n\n').trim()
