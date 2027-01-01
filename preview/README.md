@@ -11,3 +11,7 @@ Der Start legt eine leere PostgreSQL-Instanz mit privatem Unix-Socket an. Das Sc
 ## Prüfen
 
 `node --test preview/gateway.test.mjs` prüft den Zugang, die Herkunft von Schreibanfragen und die Trennung der Cookies. Nach jedem Deployment den gesperrten Zugang ohne Code, die Anmeldung mit einem Beispielkonto, Aufgaben, Nachrichten und Abmeldung prüfen. Zum Abschalten die Zuordnung der Testdomain entfernen und nur den separaten Testdienst anhalten.
+
+## Domain
+
+Der separate Cloudflare Worker `mitte-os-expo-vorschau` verwendet `preview/worker.mjs` als ES-Modul. Er benötigt keine Secrets, Bindungen oder Protokollierung. Ausschließlich die eigene Domain `dev.mitte.de` zuordnen. Keine Wildcard und keine Übernahme bestehender DNS-Einträge. Vor der Weiterleitung zum fest konfigurierten Testdienst prüft der Worker Host und Herkunft. Die Adresse des Testdienstes muss bei einer Neuanlage mit dem Ziel in der Worker-Datei übereinstimmen. Änderungen am Worker getrennt vom Render-Dienst ausrollen. Beide Zugänge mit `node --test preview/*.test.mjs` prüfen.
