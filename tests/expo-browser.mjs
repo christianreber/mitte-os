@@ -258,6 +258,7 @@ try {
 
   await runChatHistory({max,origin,step})
   const context={kim,max,origin,step,shot,discussion}
+  await (await import('./expo-recovery.mjs')).runRecovery(context)
   await runPlanning(context)
   await runParticipation(context)
   await runCommunity(context)

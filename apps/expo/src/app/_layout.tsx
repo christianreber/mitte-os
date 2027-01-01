@@ -9,6 +9,7 @@ import { AppNavigator } from '@/components/app-navigator'
 import { Button } from '@/components/button'
 import { NoticeHost } from '@/components/notice'
 import { Providers } from '@/components/providers'
+import { ScreenRecovery } from '@/components/recovery'
 import { T } from '@/components/text'
 import { noteActivity, refreshNow, usePolling } from '@/data/polling'
 import { useWorkspaceState } from '@/data/workspace'
@@ -19,7 +20,8 @@ import { colors, spacing } from '@/theme/tokens'
 void SplashScreen.preventAutoHideAsync()
 
 /** Links to a detail screen still get the tabs as the place to go back to. */
-export const unstable_settings = { anchor: '(tabs)' }
+export const unstable_settings = { anchor: '(tabs)', screenErrorBoundary: ScreenRecovery }
+export { AppRecovery as ErrorBoundary } from '@/components/recovery'
 
 export default function RootLayout() {
   const workspace = useWorkspaceState()
