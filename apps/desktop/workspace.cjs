@@ -125,7 +125,7 @@ if (process.isMainFrame && location.pathname.startsWith('/os/')) {
       const now = !!document.body.dataset.anruf
       if (now !== ringing) ipcRenderer.send('anruf', ringing = now)
     }).observe(document.body, {attributes: true, attributeFilter: ['data-anruf']})
-    let last
+    let last, initialSyncPending = true
     function sync() {
       appName()
       const field = navigation.querySelector('.zahl.nachrichten')
@@ -141,6 +141,7 @@ if (process.isMainFrame && location.pathname.startsWith('/os/')) {
       const comparison = JSON.stringify([number, state])
       if (comparison === last) return
       last = comparison
+      initialSyncPending = false
       ipcRenderer.send('nachrichten', number, state)
     }
     const observer = new MutationObserver(sync)
@@ -152,7 +153,12 @@ if (process.isMainFrame && location.pathname.startsWith('/os/')) {
     if (header) observer.observe(header, {childList: true})
     document.addEventListener('visibilitychange', () => {
       ipcRenderer.send('verdeckt', document.hidden)
-      if (!document.hidden) last = undefined
+      if (!document.hidden) {
+        // Navigation can finish loading while the window is still hidden.
+        // Without an initial count the first incoming message becomes the baseline.
+        last = undefined
+        if (initialSyncPending) sync()
+      }
     })
     if (document.hidden) ipcRenderer.send('verdeckt', true)
     sync()
