@@ -1,14 +1,14 @@
-# Verhaltenskodex für MITTE und GitHub
+# MITTE and GitHub code of conduct
 
-Hier arbeiten Menschen mit unterschiedlichen Überzeugungen zusammen. Widersprich der Aussage, ohne die Person abzuwerten. Erkläre bei Kritik, was du beobachtet hast und was du ändern würdest. Eine abweichende politische Position ist kein Meldegrund.
+People with different convictions work together here. Challenge ideas respectfully. Describe what you observed and what you would change. Political disagreement alone is no reason to report someone.
 
-Das gilt in MITTE OS, in unseren GitHub-Projekten, bei Besprechungen und für Inhalte, die du mit einer KI erstellst. Prüfe Quellen und Rechte. Hole vor der Weitergabe privater Nachrichten, Fotos oder persönlicher Angaben die nötige Erlaubnis ein. Teile keine politischen Angaben über Dritte. Drohungen, Diskriminierung, gezielte Belästigung, Täuschung und das Veröffentlichen vertraulicher Daten dulden wir nicht.
+These rules cover MITTE OS, our GitHub projects, meetings and AI-generated content. Check sources and rights. Get permission before sharing private messages, photos or personal details. Keep other people's political views private. We prohibit threats, discrimination, targeted harassment, deception and disclosure of confidential information.
 
-## Wenn etwas passiert
+## Report an incident
 
-- Nutze die Flagge am Inhalt oder schreibe vertraulich an [christian@mitte.de](mailto:christian@mitte.de). Bei GitHub genügen der Link und eine kurze Beschreibung. Kopiere keine privaten Daten in öffentliche Issues. Für technische Schwachstellen gilt der [Sicherheitsleitfaden](SECURITY.md).
-- Bei akuter Gefahr in Deutschland rufe 110. Warte dafür keine Antwort von MITTE ab.
-- Die Verwaltung prüft den Zusammenhang. Wer selbst betroffen ist oder gemeldet hat, gibt die Prüfung ab. Wir beschränken den Zugang zu den Angaben auf die nötigen Personen. Eine Sperre in MITTE OS wirkt nicht auf GitHub.
-- Je nach Schwere und Wiederholung kommen eine Klarstellung, die Entfernung des Beitrags oder eine Zugangsbeschränkung in Betracht. Wir begründen Entscheidungen gegenüber den Beteiligten. Für eine erneute Prüfung schicke Fallnummer oder Link und deinen Einwand an dieselbe Adresse.
+- Use the flag on the content or email [christian@mitte.de](mailto:christian@mitte.de) privately. For GitHub, send a link and a short description. Keep private data out of public issues. For technical vulnerabilities, follow the [security policy](SECURITY.md).
+- In immediate danger in Germany, call **110** without waiting for MITTE to respond.
+- Administrators review the context and restrict access to those who need it. Anyone involved or reporting the incident must hand the review to someone else. A MITTE OS block has no effect on GitHub.
+- Depending on severity and repetition, we may clarify the issue, remove content or restrict access. We explain decisions to those involved. For a second review, send the case number or link and your objection to the same address.
 
-Die [Teilnahmeregeln](https://mitte.de/teilnahme/#pruefung) beschreiben die vorläufige Sperre und ihre Ausnahmen. Hier steht, [welche Daten bei einer Meldung verarbeitet werden](https://mitte.de/datenschutz/#meldungen).
+See the [participation rules](https://mitte.de/teilnahme/#pruefung) for temporary restrictions and exceptions, and the [privacy notice](https://mitte.de/datenschutz/#meldungen) for how we process reports.

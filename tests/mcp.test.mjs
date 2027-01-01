@@ -149,7 +149,8 @@ test('Every local MCP tool has an entry in the public guide',async t=>{
     MITTE_SCHREIBEN:'1',MITTE_RELEASES:'1',MITTE_UMFRAGEN:'1',MITTE_PRIVATE_UMFRAGEN:'1',MITTE_BEWERBUNGEN:'1'
   })
   const text=await readFile(new URL('../apps/mcp/README.md',import.meta.url),'utf8')
-  const table=text.split('## Was der lokale Agent kann')[1].split('Du musst dir')[0]
+  const table=text.split(/^## Local tools\r?$/m)[1]?.split(/^## /m)[0]
+  assert.ok(table,'The guide needs a local tool table')
   const names=[...table.matchAll(/`([a-z_]+)`/g)].map(t=>t[1])
   assert.deepEqual(names.sort(),(await client.listTools()).tools.map(w=>w.name).sort())
 })

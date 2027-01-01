@@ -1,87 +1,53 @@
 # Passkeys
 
-[Zur Architektur](../README.md) · [Betrieb der Beta](staging.md)
+[Architecture](../README.md) · [Operations](staging.md) · [Account recovery](../apps/staging/return-path.mjs)
 
-Passkeys sind freiwillig. Mit einem Passkey meldest du dich per Fingerabdruck, Gesichtserkennung oder Gerätesperre an. Dein Passwort und die Authenticator-App bleiben bestehen. Sie sind dein Rückweg, wenn ein Gerät verloren geht.
+A passkey can replace both password and authenticator code at sign-in because the service requires device verification by biometrics or screen lock as well as key possession. Domain binding protects against lookalike login pages. Password and authenticator remain available as a fallback. Supabase verifies those credentials and MITTE OS issues sessions for both paths.
 
-## Für Mitglieder
+## Manage passkeys
 
-**Einrichten.** Öffne [Sicherheit](https://mitte.de/os/konto/sicherheit) und wähle **Passkey hinzufügen**. Bestätige zuerst, dass du es bist: mit Passwort und App-Code oder mit einem vorhandenen Passkey. Wähle danach **Passkey jetzt einrichten** und bestätige im Dialog deiner Passwortverwaltung. Warte, bis MITTE OS den neuen Passkey in der Liste anzeigt. Der neue Eintrag trägt den Namen deines Browsers und Systems. Du kannst ihn umbenennen. Möglich sind bis zu zehn Passkeys.
+- In [Sicherheit](https://mitte.de/os/konto/sicherheit) choose **Passkey hinzufügen**, confirm with password and app code or an existing passkey, then choose **Passkey jetzt einrichten**. Confirm in the password manager and wait for the entry named after the browser and OS. Each account can have ten passkeys.
+- Sign in through the email field's passkey suggestion or **Mit Passkey anmelden**. No email, password or app code is needed.
+- The verification form pairs the fixed login address with the current password. The authenticator field is marked as a one-time code and excluded from 1Password saving. See [adding a passkey to a login](https://support.1password.com/save-use-passkeys/) and [extension settings](https://support.1password.com/save-fill-passwords/).
+- Removal requires **Entfernen** and **Jetzt entfernen**. It invalidates the key immediately. Delete the remaining copy in the password manager. Adding or removing requires fresh verification in the same browser within five minutes. Renaming does not. Registration and removal generate an audit entry and email.
 
-**Anmelden.** Geeignete Browser bieten den Passkey im Feld für die E-Mail-Adresse an. Alternativ wählst du **Mit Passkey anmelden**. E-Mail-Adresse, Passwort und App-Code sind dafür nicht nötig. Der Weg mit Passwort und Code bleibt jederzeit offen.
+Synced passkeys ease device changes but also depend on the security of the associated cloud or password manager account. Someone with the device and its unlock code may access MITTE. The service relies on the authenticator's user verification and does not require manufacturer attestation.
 
-**1Password.** Beim Bestätigen gehören die feste Anmeldeadresse und das aktuelle Passwort zu einem eigenen Formular. Der App-Code ist als Einmalcode markiert und vom Speichern in 1Password ausgenommen. Du kannst einen [Passkey zu einem vorhandenen Login hinzufügen](https://support.1password.com/save-use-passkeys/). Ob ein Passwort zum Speichern angeboten wird, hängt auch von den [Einstellungen der Erweiterung](https://support.1password.com/save-fill-passwords/) ab.
+## Lost devices and credentials
 
-**Entfernen.** Wähle beim Eintrag **Entfernen** und **Jetzt entfernen**. Auch hier bestätigst du, dass du es bist. Der Passkey gilt danach sofort nicht mehr. In der Passwortverwaltung deines Geräts bleibt er sichtbar. Lösche ihn dort selbst.
-
-Eine Bestätigung gilt fünf Minuten und nur in dem Browser, in dem du sie gegeben hast.
-
-## Was bei welchem Verlust hilft
-
-| Situation | Rückweg |
+| Situation | Recovery |
 | --- | --- |
-| Du wechselst das Gerät | Melde dich auf dem neuen Gerät mit Passwort und App-Code an. Richte dort einen Passkey ein und entferne den alten. Überträgt deine Passwortverwaltung den Passkey, kannst du ihn auf dem neuen Gerät direkt verwenden. |
-| Ein Gerät ist verloren, die Authenticator-App hast du noch | Melde dich mit Passwort und App-Code an. Entferne den Passkey und beende unter **Angemeldete Geräte** die Sitzung des verlorenen Geräts. Das Entfernen allein beendet keine Sitzung. |
-| Zusätzlich fehlt dir das Passwort | Wähle **Passwort vergessen?** und bestätige den Code aus der E-Mail. Danach meldest du dich mit dem neuen Passwort und dem App-Code an. Alle Passkeys und Sitzungen sind dann gelöscht. |
-| Die Authenticator-App ist verloren, ein Passkey funktioniert noch | Mit dem Passkey anmelden und unter **Kontozugang → App wechseln** Passwort und Passkey bestätigen. Fehlt auch das Passwort, zuerst mit dem Passkey Ersatzcodes erstellen und sicher ablegen. |
-| Das letzte Gerät mit Passkey und App ist verloren | Nach dem Passwort **Kein Zugriff auf die App?** wählen. Nutze einen Wiederherstellungscode oder fordere eine persönliche Prüfung an. |
+| New device | Use a synced passkey or sign in with password and app code, add the new key and remove the old one. |
+| Lost device, authenticator available | Sign in with password and app code, remove the lost key and end its session under **Angemeldete Geräte**. Removing a key alone leaves sessions active. |
+| Password also lost | Use **Passwort vergessen?**, confirm the email code, reset the password and sign in with the new password and app code. |
+| Authenticator lost, passkey available | Sign in by passkey. Under **Kontozugang → App wechseln** confirm password and passkey. If the password is missing too, first use the passkey to generate and store recovery codes. |
+| Last device with both factors lost | After the password step choose **Kein Zugriff auf die App?** and use a recovery code or request independent review. |
 
-## Entscheidung: Ein Passkey ersetzt Passwort und App-Code
+**Password changes invalidate sessions and passkeys.** Account blocking also removes passkeys. Warn users when requesting the reset email and again before changing the password, since losing the authenticator can remove the last sign-in path. An email code alone can neither open a session nor register a key.
 
-Der Dienst nimmt einen Passkey nur an, wenn das Gerät die Person geprüft hat. Damit kommen zwei Merkmale zusammen: der Besitz des Schlüssels und die Biometrie oder Gerätesperre. Der Schlüssel ist an die Domain gebunden. Eine nachgebaute Anmeldeseite kann ihn nicht verwenden. Einen App-Code könnte sie dagegen abfragen und weiterreichen. Ein zusätzlicher App-Code würde die Anmeldung erschweren, ohne sie wesentlich sicherer zu machen.
+## Replace an authenticator
 
-**Geprüfte Alternativen**
+The [recovery service](../apps/staging/return-path.mjs) follows [OWASP](https://cheatsheetseries.owasp.org/cheatsheets/Multifactor_Authentication_Cheat_Sheet.html#resetting-mfa) and [NIST](https://pages.nist.gov/800-63-4/sp800-63b.html#recovery).
 
-- **Passkey statt Passwort, App-Code bleibt Pflicht.** Dieser Weg ist umständlicher und schützt kaum besser. Der Code lässt sich auf einer falschen Seite abgreifen, der Passkey nicht.
-- **Passkey nur als zweiter Faktor nach dem Passwort.** Das Passwort bliebe bei jeder Anmeldung nötig. Der Vorteil für Mitglieder wäre gering.
-- **Anmeldung über Supabase umbauen.** Supabase prüft bisher Passwort und App-Code. Die Sitzungen stellt MITTE OS selbst aus. Eine eigene Prüfung passt deshalb in den vorhandenen Ablauf und lässt bestehende Konten unberührt.
+1. After fresh verification, generate eight single-use recovery codes and store them separately from the phone. The service stores only verification values. A new set invalidates the previous one.
+2. **Planned switch.** Confirm the password and old app code. The old app remains active until the new app supplies a valid code. Cancellation is safe until then.
+3. **Lost app.** Signed-in members can confirm password and passkey. Alternatively use **Kein Zugriff auf die App?** after password entry and supply a recovery or approval code. The service blocks normal password sign-in and ends sessions before changing factors in [Supabase](https://supabase.com/docs/reference/javascript/auth-mfa-enroll). It may remove the old app immediately. An interrupted attempt requires fresh proof.
+4. **No code.** After password verification request admin help. Email directs reviewers to **Sicherheit**. Verify identity through an independently known channel and deny if uncertain. No self-approval. A member needs another administrator, an administrator needs two distinct other administrators. Without enough reviewers the path stays closed. Arrange independent reviewers and backup codes in advance.
+5. Reviewers must reauthenticate. Requests expire after 24 hours. Final approval sends a single-use 15-minute code only to the existing email address. Administrators never see it. Direct messages cannot grant access.
+6. Confirm the new code and sign in again. Old sessions and recovery codes become invalid. Recovery or approval codes also invalidate passkeys. Confirming the old app or a passkey preserves passkeys. Generate fresh recovery codes. Logs record events and participants without codes. Check signed-in devices separately.
 
-**Offene Einwände**
+## Server checks
 
-- Passkeys können über iCloud, Google oder eine Passwortverwaltung auf mehrere Geräte gelangen. Ihr Schutz hängt dann auch von diesem Konto ab. Die Liste weist darauf hin. Wir schließen solche Passkeys nicht aus, weil sie den Gerätewechsel erleichtern.
-- Wer die Gerätesperre kennt und das Gerät hat, kommt in das Konto. Verlorene Geräte daher zügig entfernen.
-- Der Dienst verlangt keinen Nachweis über den Hersteller des Geräts. Er vertraut der Angabe des Geräts, dass die Person geprüft wurde.
-- Beim Einrichten oder Entfernen eines Passkeys benachrichtigen wir die hinterlegte Adresse. Das Protokoll hält beide Vorgänge fest.
+[passkeys.mjs](../apps/staging/passkeys.mjs) uses [SimpleWebAuthn](https://simplewebauthn.dev/docs/packages/server). Each login or registration uses a new random challenge for one browser and one attempt within five minutes. Consume it before verification. Pending management challenges and management confirmation survive service restart in the session for up to five minutes. Login credentials stay outside the session.
 
-## Wiederherstellung
+Check exact origin and relying party domain, signature, user verification, counter, account ownership and active status. Responses cannot cross between `mitte.de` and `staging.mitte.de`. Accepted algorithms are ES256, EdDSA and RS256. Confirmation uses password sign-in rate limits. `mitte.passkey` holds the public key, ID, counter, name, timestamps and device metadata. The server receives neither biometric data nor private keys.
 
-Nach dem Code per E-Mail und dem neuen Passwort ist weiterhin der App-Code nötig. Mit einem E-Mail-Code lässt sich weder eine Sitzung öffnen noch ein Passkey einrichten.
+<a id="veröffentlichen"></a>
 
-Passwortwechsel und Kontosperre löschen alle Passkeys. Andernfalls könnte ein heimlich eingerichteter Passkey den Wechsel überstehen. Bei Verlust der Authenticator-App kann das den letzten Zugang entfernen. Deshalb erklären wir die Folgen beim Anfordern des Codes und vor der Passwortänderung.
+## Deployment and rollback
 
-### App wechseln oder ersetzen
-
-Die [Kontowiederherstellung](../apps/staging/return-path.mjs) orientiert sich an [OWASP zum Wechsel von Anmeldefaktoren](https://cheatsheetseries.owasp.org/cheatsheets/Multifactor_Authentication_Cheat_Sheet.html#resetting-mfa) und [NIST zur Kontowiederherstellung](https://pages.nist.gov/800-63-4/sp800-63b.html#recovery).
-
-1. Im Konto lassen sich nach erneuter Bestätigung acht Wiederherstellungscodes erstellen. Speichere sie getrennt vom Handy. Der Dienst legt nur Prüfwerte ab. Jeder Code funktioniert einmal. Neue Codes ersetzen den gesamten bisherigen Satz.
-2. Beim geplanten Wechsel bestätigst du Passwort und bisherigen App-Code. Erst nach gültigem Code aus der neuen App wird die alte entfernt. Du kannst bis dahin abbrechen.
-3. Bei Verlust bestätigt ein angemeldetes Mitglied Passwort und Passkey. Alternativ führt die Passwortanmeldung über **Kein Zugriff auf die App?** zum Wiederherstellungs- oder Freigabecode. Die bisherige App kann in diesen Fällen sofort entfernt werden. Wir sperren die normale Passwortanmeldung vor dem Eingriff bei [Supabase](https://supabase.com/docs/reference/javascript/auth-mfa-enroll) und beenden die Sitzungen. Bei einem Abbruch mit einem weiteren Nachweis erneut beginnen.
-4. Wer keinen Code hat, kann nach der Passwortprüfung die Verwaltung um Hilfe bitten. Der Hinweis per E-Mail führt zur geschützten Prüfung unter **Sicherheit**. Identität über einen bereits bekannten unabhängigen Kontaktweg prüfen. Bei Unsicherheit ablehnen. Niemand darf sich selbst freigeben. Ein Mitglied braucht eine andere Verwaltungsperson, ein Verwaltungskonto zwei verschiedene andere. Gibt es zu wenige, bleibt der Weg gesperrt. Vor dem Start ausreichend unabhängige Personen und getrennte Ersatzcodes sicherstellen.
-5. Die Verwaltung muss sich vor der Entscheidung erneut bestätigen. Die Anfrage gilt 24 Stunden. Erst nach der letzten Freigabe geht ein einmaliger Code für 15 Minuten an die bisherige E-Mail-Adresse. Die Verwaltung erhält diesen Code nie. Ein Direktnachrichtenverlauf gibt keinen Zugang frei.
-6. Den neuen App-Code bestätigen und erneut anmelden. Frühere Sitzungen und Wiederherstellungscodes sind ungültig. Bei Ersatz über einen Wiederherstellungs- oder Freigabecode werden zusätzlich die Passkeys entfernt. Wer die bisherige App oder den Passkey selbst bestätigt hat, behält die Passkeys. Anschließend neue Codes erstellen. Das Protokoll enthält Vorgänge und Beteiligte, keine Codes.
-
-Die [Prüfungen zum Kontozugang](../tests/return-path.staging.mjs) umfassen gleichzeitiges Einlösen, Abbruch, Ablehnung, Rollen und Fristen. Bei Dienstunterbrechung kann eine neue Anmeldung erforderlich sein. Die Hinweise per E-Mail sind kein Ersatz für die Kontrolle der Geräte im Konto.
-
-## So prüft der Dienst
-
-Die Prüfung steht in [passkeys.mjs](../apps/staging/passkeys.mjs) und verwendet die Bibliothek [SimpleWebAuthn](https://simplewebauthn.dev/docs/packages/server).
-
-- **Abfrage:** Jede Anmeldung und jede Einrichtung braucht eine neue zufällige Abfrage. Sie gilt fünf Minuten, für einen Browser und für einen Versuch.
-- **Herkunft:** Adresse und Domain müssen genau stimmen. Eine Antwort von `staging.mitte.de` gilt nicht auf `mitte.de` und umgekehrt.
-- **Schlüssel:** Der Dienst prüft Signatur, Nutzerprüfung und Zähler. Zugelassen sind ES256, EdDSA und RS256. ML-DSA ist in Node noch experimentell und bleibt außen vor.
-- **Konto:** Der Passkey muss zum genannten Konto gehören. Gesperrte Konten bleiben ausgeschlossen.
-- **Einrichten und Entfernen:** Beides verlangt eine frische Bestätigung. Umbenennen geht ohne sie.
-- **Versuche:** Für Bestätigungen gilt dieselbe Begrenzung wie für die Anmeldung mit Passwort.
-
-Die Bestätigung für die Verwaltung und die offene Abfrage liegen in der jeweiligen Sitzung. Beide gelten höchstens fünf Minuten und überstehen einen Neustart des Dienstes. Der Dienst verbraucht eine Abfrage vor der Prüfung. Die Anmeldedaten selbst werden dabei nicht in der Sitzung abgelegt.
-
-Die Tabelle `mitte.passkey` enthält den öffentlichen Schlüssel mit Kennung und Zähler, den Namen, die Zeitpunkte und technische Angaben zum Gerät. Biometrische Daten und private Schlüssel verlassen das Gerät nicht. Programme, die sich mit Passwort und App-Code anmelden, funktionieren unverändert.
-
-## Veröffentlichen
-
-Vor dem Update die Weiterleitungen für beide Domains aktualisieren. Sie müssen zusätzlich den jeweiligen Cookie für die Passkey-Abfrage weiterreichen. So verdrängt eine Hintergrundabfrage den laufenden zweiten Faktor einer Passwortanmeldung nicht.
-
-Vor dem Start der neuen Version in beiden Umgebungen einmal die beiden optionalen Felder an der gemeinsamen Sitzungstabelle ergänzen. Sie benötigen keine neuen Zugriffsrechte. Die bisherige Version funktioniert damit weiter.
+1. Update both domain proxies to forward their own challenge cookie separately from the password second-factor cookie.
+2. Before either service starts, obtain [shared database approval](approval.md) and verify backup and recovery. The following additive session fields require no new grants. Apply once to the shared database.
 
 ```sql
 ALTER TABLE mitte.sitzung
@@ -89,24 +55,14 @@ ALTER TABLE mitte.sitzung
   ADD COLUMN IF NOT EXISTS passkey_abfrage jsonb;
 ```
 
-1. **Tabelle anlegen.** Vor dem ersten Start die Ergänzungen zu `mitte.passkey` und `mitte.rueckweg` aus [schema.sql](../apps/staging/schema.sql) einspielen, danach die Rechte und die Richtlinie aus [access-rights.sql](../apps/staging/access-rights.sql). Ohne die Tabelle startet der Dienst nicht.
-2. **Beide Dienste aktualisieren.** Die Testversion nimmt Passkeys zur Anmeldung an. Einrichten, Umbenennen und Entfernen geht nur auf mitte.de.
-3. **Mit einem eigenen Konto prüfen.** Einrichten, Anmelden und Entfernen auf den Geräten unten ausprobieren.
+3. For initial setup add `mitte.passkey` and `mitte.rueckweg` from [schema.sql](../apps/staging/schema.sql), then apply grants and policy from [access-rights.sql](../apps/staging/access-rights.sql). Missing tables prevent startup.
+4. Update both services under the [release process](../CONTRIBUTING.md#release-process). Staging allows passkey sign-in. Registration, renaming and removal are restricted to production. Both environments use real accounts.
+5. Reconcile confirmed factors and revoked keys with the authentication provider before rollback. While replacement is pending, prevent older services without lock checks from accepting sign-ins.
 
-**Rückkehr zu einer älteren Fassung** erfordert zuerst einen Abgleich mit dem Anmeldedienst. Solange eine Ersatzeinrichtung offen ist, dürfen ältere Dienste ohne Sperrprüfung keine Anmeldung annehmen. Anmeldewege erst nach Prüfung der bestätigten Faktoren und widerrufenen Passkeys wieder öffnen.
+[Backups](data-backup.md) omit passkeys, recovery codes and approvals. Restored accounts stay locked until confirmed factors are reconciled with Supabase. Members must recreate passkeys and codes.
 
-Die [Datensicherung](data-backup.md) enthält weder Passkeys noch Ersatzcodes oder Freigaben. Nach einer Wiederherstellung sind die Konten gesperrt. Vor der Freigabe die bestätigten Faktoren mit Supabase abgleichen. Mitglieder richten Passkeys und Codes neu ein.
+## Test coverage
 
-## Geprüft und nicht geprüft
+[Chrome tests](../tests/passkey.mjs) use a virtual authenticator. [Service tests](../tests/passkey.staging.mjs) and [recovery tests](../tests/return-path.staging.mjs) simulate Supabase and mail, covering registration, login, rename, removal, replacement, loss, blocking, expired or replayed responses, concurrent redemption, cancellation, denial and role checks. SQLite preview has local password sign-in only.
 
-Automatische Tests decken Einrichten, Anmelden, Umbenennen, Entfernen, Gerätewechsel, Geräteverlust, gesperrte Konten sowie abgelaufene, wiederholte und gefälschte Antworten ab. Der [Browsertest](../tests/passkey.mjs) nutzt Chrome mit einem virtuellen Gerät. Der [Servertest](../tests/passkey.staging.mjs) verfälscht einzelne Angaben gezielt. Supabase und der Mailversand sind simuliert.
-
-**Noch nicht geprüft:**
-
-- echte Geräte mit Face ID, Touch ID, Android oder Windows Hello
-- Safari, Firefox und Sicherheitsschlüssel
-- die Übertragung zwischen Geräten durch eine Passwortverwaltung
-- die Anmeldung über Cloudflare auf `mitte.de` und `staging.mitte.de`
-- die Bestätigung mit einem echten Supabase-Konto
-
-Die lokale Vorschau mit SQLite hat keine Anmeldung und daher auch keine Passkeys.
+Separately verify physical devices, Face ID, Touch ID, Android, Windows Hello, hardware keys, Safari, Firefox, password-manager sync, Cloudflare routing and real Supabase integration in an approved environment.

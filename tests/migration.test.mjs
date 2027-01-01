@@ -8,9 +8,9 @@ const state = 'a'.repeat(40)
 
 test('Only a full commit and an ordered list of file names are allowed', () => {
   assert.deepEqual(details(state, '009_recordings.sql,010_neu.sql'), ['009_recordings.sql', '010_neu.sql'])
-  for (const value of [undefined, '', 'main', 'a'.repeat(39), '--output=x']) assert.throws(() => details(value, '009_a.sql'), /Commit/)
+  for (const value of [undefined, '', 'main', 'a'.repeat(39), '--output=x']) assert.throws(() => details(value, '009_a.sql'), /commit SHA/)
   for (const value of [undefined, '', '../009_a.sql', '009_a.sql, 010_b.sql', '010_b.sql,009_a.sql', '009_a.sql,009_a.sql',
-    '009_a.sql\n', '$(id).sql']) assert.throws(() => details(state, value), /Dateinamen/)
+    '009_a.sql\n', '$(id).sql']) assert.throws(() => details(state, value), /filenames/)
 })
 
 test('The database check must succeed for the commit', () => {
@@ -26,10 +26,10 @@ test('Missing files, links and invisible characters stop the preview', () => {
   const source = (kind, sql) => command => command === 'ls-tree' ? kind : sql
   assert.equal(read(state, '009_a.sql', source('100644 blob x', '-- Übergröße\nSELECT 1;\n')), '-- Übergröße\nSELECT 1;\n')
   for (const kind of ['', '120000 blob x', '040000 tree x']) {
-    assert.throws(() => read(state, '009_a.sql', source(kind, 'SELECT 1')), /fehlt/)
+    assert.throws(() => read(state, '009_a.sql', source(kind, 'SELECT 1')), /missing/)
   }
   for (const sign of ['\u202e', '\u200b', '\r', '\u001b']) {
-    assert.throws(() => read(state, '009_a.sql', source('100644 blob x', 'SELECT ' + sign + '1')), /unsichtbare/)
+    assert.throws(() => read(state, '009_a.sql', source('100644 blob x', 'SELECT ' + sign + '1')), /invisible/)
   }
   const page = preview(state, [{name: '009_a.sql', sql: "SELECT '</pre><b>' < 1 & 2;"}])
   assert.match(page, /<pre>SELECT '&lt;\/pre&gt;&lt;b&gt;' &lt; 1 &amp; 2;<\/pre>/)

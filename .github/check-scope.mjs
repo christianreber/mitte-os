@@ -41,6 +41,33 @@ export function scope(files) {
   return level
 }
 
+// Use the full git diff, including both sides of renames. GitHub's paths filter
+// considers only the first 300 files. A missing comparison must select both suites.
+const docs = [
+  /^(?:README|AGENTS|CONTRIBUTING|SECURITY|CODE_OF_CONDUCT)\.md$/,
+  /^(?:apps\/[a-z]+|preview|design|packages\/[a-z]+)\/(?:README|AGENTS)\.md$/,
+  /^(?:docs\/[a-z-]+|\.github\/pull_request_template)\.md$/
+]
+const expo = /^(?:apps\/expo\/|tests\/expo-[^/]+\.mjs$)/
+const shared = [
+  /^(?:preview|apps\/(?:api|staging))\//,
+  /^(?:tests\/collaboration-preview\.mjs|package(?:-lock)?\.json)$/,
+  /^\.github\/(?:workflows\/(?:expo|checks)\.yml|check-scope\.mjs)$/
+]
+
+export function selectChecks(files, baseBranch) {
+  const changes = files.filter(path => !docs.some(pattern => pattern.test(path)))
+  // The server imports the route map. Keep server checks for routes, build
+  // scripts, dependencies, configuration and any new top-level directories.
+  const clientOnly = path => path !== 'apps/expo/src/domain/routes.ts' &&
+    /^(?:apps\/expo\/(?:src|assets|tests)\/[^\r\n]+|tests\/expo-[a-z.-]+\.mjs)$/.test(path)
+  const fast = baseBranch === 'dev' && files.length > 0 && changes.every(clientOnly)
+  return {
+    level: fast ? 'development' : scope(files),
+    expo: !files.length || changes.some(path => expo.test(path) || shared.some(pattern => pattern.test(path)))
+  }
+}
+
 const git = (...args) => execFileSync('git', args, {encoding: 'utf8'}).trimEnd()
 
 export function proof(event, ref, data, parent, state) {
@@ -93,7 +120,7 @@ async function approval(state) {
 }
 
 export function workflowOutputs(level, state, run) {
-  return {plan: run ? 'reuse' : level, proof_level: proofLevels[level], state, run_id: run ?? ''}
+  return {plan: run ? 'reuse' : level, proof_level: proofLevels[level] ?? '', state, run_id: run ?? ''}
 }
 
 async function plan() {
@@ -106,12 +133,19 @@ async function plan() {
   const base = data.pull_request?.base.sha ?? data.before
   let level = 'full'
   let run
+  const pull = event === 'pull_request'
+  let expo = pull
+  let toolGuide = false
   const normal = event === 'pull_request' || (event === 'push' && ['refs/heads/staging', 'refs/heads/main'].includes(ref))
   if (normal && /^[0-9a-f]{40}$/.test(base) && !data.forced && !data.created) {
     try {
       git('merge-base', '--is-ancestor', base, 'HEAD')
       const paths = git('diff', '--name-only', '--no-renames', '-z', base, 'HEAD', '--')
-      level = scope(paths.split('\0').filter(Boolean))
+      const files = paths.split('\0').filter(Boolean)
+      toolGuide = files.includes('apps/mcp/README.md')
+      const checks = selectChecks(files, pull ? data.pull_request?.base.ref : undefined)
+      level = checks.level
+      expo = pull && checks.expo
       const parent = git('show', '-s', '--format=%P', 'HEAD').split(' ')
       const target = proof(event, ref, data, parent, proofLevels[level] + ' ' + state)
       if (target && process.env.GITHUB_REPOSITORY === project &&
@@ -122,10 +156,11 @@ async function plan() {
     } catch {
       console.log('No reliable comparison available. Running all tests again.')
       level = 'full'
+      expo = pull
     }
   }
-  const outputs = workflowOutputs(level, state, run)
-  const notice = run ? 'Reusing identical revision from https://github.com/' + project + '/actions/runs/' + run : 'Check scope ' + outputs.plan
+  const outputs = { ...workflowOutputs(level, state, run), expo, tool_guide: toolGuide }
+  const notice = run ? 'Reusing identical revision from https://github.com/' + project + '/actions/runs/' + run : 'Check scope ' + outputs.plan + (expo ? ' + Expo' : '')
   console.log(notice)
   appendFileSync(process.env.GITHUB_STEP_SUMMARY, notice + '\n')
   appendFileSync(process.env.GITHUB_OUTPUT, Object.entries(outputs).map(([key, value]) => key + '=' + value + '\n').join(''))

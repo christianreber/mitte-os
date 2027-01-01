@@ -18,7 +18,7 @@ Promote reviewed changes from `dev` to `staging`, then the verified tree from `s
 
 - Write code in English across all platforms. This includes identifiers, comments, filenames, directories, test names, scripts, new branch names, commit messages, developer documentation and PR descriptions.
 - Preserve German product copy and content. Keep existing API and database contracts, stored keys, public links and integration identifiers compatible until a separately reviewed migration changes them. Never rewrite a released migration or rename a required status check in isolation.
-- Define the observable goal. Reproduce defects with synthetic data and add a regression test. Make small changes and reuse existing components, accessibility support and [selection controls](README.md#gestaltung-von-auswahlfeldern).
+- Define the observable goal. Reproduce defects with synthetic data and add a regression test. Make small changes and reuse existing components, accessibility support and [selection controls](README.md#selection-controls).
 - Check read and write permissions on the server. Show recipients and content before sending or granting access. Label internal notes, preserve input on errors and make recovery clear.
 
 ## Roadmap

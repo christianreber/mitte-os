@@ -11,22 +11,22 @@ const teams = [{ id: 'design', name: 'Gestaltung', mitglieder: ['Max'] }]
 const task = newTask({ id: 'a', nummer: 1, titel: 'Aufgabe', inhalt: '', projekt: project.id, person: '', erstelltVon: 'Kim' })
 
 test('Projects keep the previous phase order, including planned and completed projects', () => {
-  const projekte = [3, 0, 4, 2, 1].map(phase => ({ ...project, phase, id: String(phase) }))
-  const rows = projectDirectory({ projekte, teams, aufgaben: [] }, '')
+  const projects = [3, 0, 4, 2, 1].map(phase => ({ ...project, phase, id: String(phase) }))
+  const rows = projectDirectory({ projekte: projects, teams, aufgaben: [] }, '')
   assert.deepEqual(rows.map(row => row.project.phase), [0, 1, 2, 4, 3])
-  assert.deepEqual(projekte.map(item => item.phase), [3, 0, 4, 2, 1])
+  assert.deepEqual(projects.map(item => item.phase), [3, 0, 4, 2, 1])
   assert.equal(rows[0]?.progress, undefined)
 })
 
 test('Search includes the team and lead. Rejected and unrelated tasks never affect progress', () => {
-  const aufgaben = [task, withStatus({ ...task, id: 'b' }, 'fertig'), withStatus({ ...task, id: 'c' }, 'abgelehnt'),
+  const tasks = [task, withStatus({ ...task, id: 'b' }, 'fertig'), withStatus({ ...task, id: 'c' }, 'abgelehnt'),
     withStatus({ ...task, id: 'd' }, 'arbeit'), { ...task, id: 'e', projekt: 'other' }]
-  const data = { projekte: [project], aufgaben, teams }
+  const data = { projekte: [project], aufgaben: tasks, teams }
   for (const search of ['mitte', ' GESTALTUNG ', 'kim']) {
     assert.deepEqual(projectDirectory(data, search)[0]?.progress, { done: 1, total: 3 })
   }
   assert.equal(projectDirectory(data, 'other').length, 0)
-  assert.deepEqual(projectTasks(aufgaben, project.id).map(item => item.id), ['d', 'a', 'b'])
+  assert.deepEqual(projectTasks(tasks, project.id).map(item => item.id), ['d', 'a', 'b'])
 })
 
 test('Only administrators, team members or the creator of a teamless project see the edit action', () => {

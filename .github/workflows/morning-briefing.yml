@@ -1,4 +1,4 @@
-name: Bereitschaft für den Morgenüberblick prüfen
+name: Check morning briefing readiness
 on:
   schedule:
     - cron: '54 7 * * *'

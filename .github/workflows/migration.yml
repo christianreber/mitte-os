@@ -1,14 +1,14 @@
-name: Migration nach Freigabe anwenden
-run-name: ${{ inputs.migrationen && format('Migration {0}', inputs.migrationen) || 'Wartungszugang prüfen (nur lesen)' }}
+name: Apply approved migrations
+run-name: ${{ inputs.migrationen && format('Migration {0}', inputs.migrationen) || 'Check maintenance access (read only)' }}
 on:
   workflow_dispatch:
     inputs:
       stand:
-        description: Vollständiger Commit. Für den Lesetest beide Felder leer lassen.
+        description: Full commit SHA. Leave both fields empty for the read-only check.
         required: false
         type: string
       migrationen:
-        description: Alle ausstehenden Dateinamen in Reihenfolge, mit Komma ohne Leerzeichen getrennt
+        description: All pending filenames in order, comma-separated without spaces
         required: false
         type: string
 
@@ -17,7 +17,7 @@ concurrency: mitte-migration
 
 jobs:
   preview:
-    name: SQL ohne Datenbankzugang zeigen
+    name: Preview SQL without database access
     if: github.repository == 'christianreber/mitte-os' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -49,7 +49,7 @@ jobs:
         run: node .github/migration.mjs --vorschau
 
   apply:
-    name: ${{ inputs.migrationen && 'Nach Freigabe anwenden' || 'Nach Freigabe nur lesen' }}
+    name: ${{ inputs.migrationen && 'Apply after approval' || 'Read only after approval' }}
     needs: preview
     runs-on: ubuntu-24.04
     # The environment requires an approval and only hands out the secrets on main.

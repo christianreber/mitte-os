@@ -7,8 +7,10 @@ const keys = ['titel', 'ziel', 'team', 'person', 'phase', 'symbol', 'frage'] as 
 
 export function startProjectDraft(id: string, current?: Project, defaults?: Pick<Project, 'team' | 'frage'>): ProjectDraft {
   if (!current) return { id, fields: { titel: '', ziel: '', team: defaults?.team ?? '', person: '', phase: planned, ...(defaults?.frage && { frage: defaults.frage }) } }
-  const { titel, ziel, team, person, phase, symbol, frage } = current
-  const base = { titel, ziel, team, person, phase, symbol, frage }
+  const base = {
+    titel: current.titel, ziel: current.ziel, team: current.team, person: current.person,
+    phase: current.phase, symbol: current.symbol, frage: current.frage
+  }
   return { id, base, fields: base }
 }
 

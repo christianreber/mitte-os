@@ -1,130 +1,163 @@
-# MITTE OS mit einer KI-App verbinden
+# Connect an AI app to MITTE OS
 
-Mit diesem MCP-Server kann dein KI-Agent in MITTE OS mitarbeiten: Aufgaben lesen und anlegen, Diskussionen zusammenfassen, Artikel überarbeiten. MCP ist ein offener Standard, über den Programme wie Codex und Claude Code zusätzliche Werkzeuge nutzen. Standardmäßig darf der Agent nur lesen. Für Änderungen musst du ihm den Schreibzugriff ausdrücklich erlauben. Er arbeitet dann mit den Rechten deines Kontos. Entscheidungen treffen weiterhin Menschen.
+Clients such as Codex and Claude Code use the open Model Context Protocol (MCP) to access MITTE OS tools. An agent can read tasks, summarize discussions and, with permission, edit articles. People make decisions. Both connection types default to read-only.
 
-## Per Link verbinden
+| Connection | Best for | Access |
+| --- | --- | --- |
+| [Web](#connect-over-the-web) | Clients supporting Streamable HTTP and OAuth | Separate grants per app, revocable in the browser. Private messages require opt-in. |
+| [Local](#run-the-server-locally) | Codex or Claude Code over stdio | A separate session with your account's rights. Even read-only tools can access your messages. |
 
-Die lokale und die verbundene KI-App können keine Einwilligung erteilen, widerrufen oder eine Erklärung für einen einzelnen Beitrag abgeben. Bei fehlender gültiger Einwilligung können sie keine Diskussionen, Diskussionsantworten, neuen Bewertungen oder Umfragen einstellen. Nutze dafür die Oberfläche und entscheide selbst. Gewöhnliche Aufgaben bleiben bearbeitbar. Gib der App nur Zugriff auf Informationen, die du mit ihr teilen darfst. Die Einwilligung zur internen Diskussion deckt keine Weitergabe an KI-Anbieter ab.
+**Before connecting**, check what you may share. Retrieved data can reach the model provider, including private messages and contact details. Consent to internal discussion excludes external AI providers. Only members can grant or withdraw consent in MITTE OS. Neither connection can do it for them or make a declaration for a single post. The shared service requires current [consent](../../docs/content-protection.md#participation-and-withdrawal-of-consent) for workspace access.
 
-Die Adresse findest du unter **[MCP-Verbindungen](https://mitte.de/os/verbindungen)**.
+## Connect over the web
 
-1. Füge in deiner KI-App einen eigenen MCP-Server hinzu. Verwende für MITTE OS die Adresse `https://mitte.de/mcp`. Wähle, falls gefragt, „Streamable HTTP“ für die Übertragung und „OAuth“ für die Freigabe im Browser. Die App muss sich selbst registrieren können. Es gibt keinen persönlichen Schlüssel zum Einfügen.
-2. Melde dich auf MITTE an. Prüfe, ob die angezeigte Rücksprungadresse zu deiner KI-App gehört. Gib dein Passwort oder deinen Anmeldecode nie im Chat ein.
-3. Über **Verbinden** erlaubst du der App, gemeinsame Inhalte und Mitgliederprofile einschließlich freiwillig hinterlegter Kontaktangaben zu lesen. Wähle **Private Nachrichten einbeziehen** nur, wenn auch deine Direkt- und Gruppengespräche an den Anbieter gehen dürfen. Mit **In meinem Namen schreiben** kann die App gemeinsame Einträge ändern und Beiträge bewerten. Privat schreiben kann sie nur mit beiden Freigaben.
-4. Zum Testen kannst du fragen „Welche Aufgaben habe ich offen? Bitte verlinke die Einträge.“ Eine App lässt sich unter **MCP-Verbindungen** einzeln trennen. Eine neue Freigabe gilt 90 Tage und bleibt beim Abmelden im Browser erhalten. Wenn die App den Zugriff erneuert, beginnt die Frist von vorn. Steht bei einer App „An die Browsersitzung gebunden“, gilt weiterhin die bisherige Frist von höchstens 31 Tagen. Um die neue Laufzeit zu nutzen, trenne die App und verbinde sie erneut. Ein neues Passwort, eine neue Authenticator-App oder eine Kontosperre beendet alle Verbindungen.
+1. Add `https://mitte.de/mcp` as a custom MCP server. The URL is also under [MCP-Verbindungen](https://mitte.de/os/verbindungen). Select Streamable HTTP and OAuth if prompted. The client must support dynamic registration. There is no personal key to paste.
+2. Sign in on MITTE and check the callback URL belongs to the client. Never enter your password or sign-in code in chat.
+3. Review the [permissions](../../docs/permissions.md#ai-app-permissions). **Verbinden** grants read access to shared content and profiles, including optional contact details. Select only the additional grants you need. Private writes require both **Private Nachrichten einbeziehen** and **In meinem Namen schreiben**.
+4. Ask the client to list your open tasks with links. Disconnect individual apps under **MCP-Verbindungen**. To add permissions, reconnect. If the client requests only the original grants, add the server again.
 
-**Umfragen einbeziehen** erlaubt das Lesen der Fragen und Ergebnisse einschließlich sichtbarer Namen. Mit Schreibrecht kannst du die App auch Umfragen erstellen lassen. Im Chat braucht sie zusätzlich Zugriff auf private Nachrichten. **Releases planen** erfordert Schreibrecht und gilt für Projekte, die du leitest, sowie für die Verwaltung. Beide Optionen sind zunächst ausgeschaltet. Bestehende Verbindungen behalten ihre Rechte. Wenn du eine Option ergänzen möchtest, verbinde die App neu. Fordert sie nur die bisherigen Rechte an, richte den Server in der App erneut ein.
+New grants survive browser sign-out. They expire 90 days after approval or the last renewal. Grants marked **An die Browsersitzung gebunden** remain session-bound for up to 31 days until reconnected. Changing your password or authenticator app, or blocking your account, ends all connections.
 
-Über den Webzugang bleiben Einladungen, Kontoverwaltung, eigene Profileinstellungen, das Festhalten und Aufheben von Entscheidungen sowie der Zugriff auf lokale Dateien gesperrt. Die unten beschriebene lokale Verbindung verwendet die Rechte deiner Sitzung und hat einen größeren Funktionsumfang.
+Web MCP excludes invitations, account administration, profile settings, recording or reopening decisions and local file paths. Poll and release grants start disabled. Existing connections never gain permissions automatically.
 
-## Automationen entdecken
+## Automations
 
-Beim Verbinden kannst du freiwillig den **Morgenüberblick** per E-Mail wählen. Er aktiviert und erweitert deine bisherige Tagesmail. Du erhältst nur bei Neuigkeiten ab 8 Uhr Berliner Zeit einen Rückblick auf gestern. Links führen zu neuen Mitgliedern, Vorstellungen, veröffentlichten Funktionen, Diskussionen, Antworten, Entscheidungen, erledigten Aufgaben und Projekten. Private Nachrichten bleiben außen vor. Unter **Benachrichtigungen** kannst du den Zusatz oder den ganzen Tagesrückblick wieder ausschalten. Diese persönliche Einstellung bleibt unabhängig von der App erhalten.
+When connecting, you may opt into the **Morgenüberblick** email. This enables and expands the daily digest. From 08:00 Berlin time, it covers the previous day only if there is news. Links include new members, introductions, shipped features, discussions, replies, decisions, completed tasks and projects. It excludes private messages. Disable the extra section or the entire digest in [Benachrichtigungen](https://mitte.de/os/konto/benachrichtigungen). This preference is independent of the app.
 
-Frage im Chat „Welche Automationen schlägst du für MITTE vor?“ Das Werkzeug `automationen` zeigt die Vorschläge passend zu deinen Freigaben. Apps mit Vorlagenauswahl bieten auch Einstiege für Mithelfen, Diskussionen und den Fahrplan an.
+Ask for automation ideas. `automationen` suggests options within your grants. Clients with template pickers also offer ways to find tasks, follow discussions and check the roadmap.
 
-- **Täglich um 8 Uhr** „Rufe `morgenueberblick` ab und zeige mir nur bei Neuigkeiten eine kurze Nachricht mit Links.“
-- **Montags um 8 Uhr** „Schlage mir drei offene Aufgaben vor, bei denen ich mithelfen kann. Ändere nichts.“
-- **Montags um 8 Uhr** „Zeig mir den Fortschritt laufender Releases und die nächsten offenen Aufgaben mit Links.“
-- **Täglich um 8 Uhr mit Umfragezugriff** „Welche gemeinsamen Umfragen enden in den nächsten 48 Stunden? Schick mir nur bei Treffern die Links.“
+| Example schedule | Request |
+| --- | --- |
+| Daily at 08:00 | Use `morgenueberblick` and send a short update with links only when there is news. |
+| Monday at 08:00 | Suggest three open tasks I could help with. Make no changes. |
+| Monday at 08:00 | Show progress on active releases and link the next open tasks. |
+| Daily at 08:00 with poll access | Link shared polls closing within 48 hours, only if any match. |
 
-Für einen festen Termin im Chat muss die KI-App geplante Aufträge mit MCP-Zugriff unterstützen. MITTE richtet in der App keinen Zeitplan ein. Zur einmaligen Vorschau genügt „Was war gestern bei MITTE los?“ Der Morgenüberblick setzt den Webdienst mit PostgreSQL voraus. Der vereinfachte lokale Prototyp hat keinen Tagesrückblick.
+The AI client must support scheduling with MCP access. MITTE creates no schedule in the client. For a preview, ask what happened yesterday. The daily digest needs the PostgreSQL service and is unavailable in the simplified local prototype.
 
-## Lokal mit Codex oder Claude Code einrichten
+<a id="lokal-mit-codex-oder-claude-code-einrichten"></a>
 
-Du brauchst Git, Node.js ab Version 24 und ein Konto bei MITTE OS. Dich registrieren, den zweiten Faktor einrichten und dein Passwort zurücksetzen kannst du nur im Browser.
+## Run the server locally
 
-**1. Projekt laden.** Öffne ein Terminal und führe diese Befehle nacheinander aus:
+You need Git, Node.js 24 or later and a MITTE OS account. Register, set up the second factor and reset passwords in the browser.
 
 ```bash
 git clone --recurse-submodules https://github.com/christianreber/mitte-os.git
 cd mitte-os
-npm ci
+npm ci --ignore-scripts
+pwd
 ```
 
-Ersetze in den folgenden Befehlen `/pfad/zu/mitte-os` durch den vollständigen Pfad dieses Ordners. `pwd` zeigt ihn an.
-
-**2. Anmelden.** Führe den Befehl selbst im Terminal aus, nicht über den Agenten. Passwort und Code gehen direkt an MITTE OS und werden nicht auf deinem Gerät gespeichert.
+Replace `/path/to/mitte-os` with the absolute path printed by `pwd`. Run sign-in yourself in a terminal. The password and code go directly to MITTE OS and are never saved locally.
 
 ```bash
-node "/pfad/zu/mitte-os/apps/mcp/start.mjs" anmelden
+node "/path/to/mitte-os/apps/mcp/start.mjs" anmelden
 ```
 
-**3. Agenten verbinden.** Für Claude Code:
+**Claude Code** runs the local server with this command.
 
 ```bash
-claude mcp add --scope user mitte -- node "/pfad/zu/mitte-os/apps/mcp/start.mjs"
+claude mcp add --scope user mitte -- node "/path/to/mitte-os/apps/mcp/start.mjs"
 ```
 
-Für Codex trägst du den Server in `~/.codex/config.toml` ein. Mit `writes` fragt Codex vor jeder Änderung nach.
+**Codex** reads this entry from `~/.codex/config.toml`. The `writes` setting prompts for approval before changes.
 
 ```toml
 [mcp_servers.mitte]
 command = "node"
-args = ["/pfad/zu/mitte-os/apps/mcp/start.mjs"]
+args = ["/path/to/mitte-os/apps/mcp/start.mjs"]
 default_tools_approval_mode = "writes"
 ```
 
-**4. Ausprobieren.** Starte den Agenten neu und frage zum Beispiel: „Was ist in MITTE OS gerade für mich offen?“
+Restart the agent and ask for your open tasks. Use `status` instead of `anmelden` to check expiry or `abmelden` to end the session. Access renews the 31-day session. After 31 days of inactivity, sign in again without restarting the agent.
 
-Die Anmeldung gilt 31 Tage und verlängert sich, wenn dein Agent auf MITTE OS zugreift. Nach 31 Tagen ohne Zugriff wiederholst du Schritt 2. Den Agenten musst du dafür nicht neu starten. Mit `status` statt `anmelden` siehst du, wie lange die Sitzung noch gilt. Mit `abmelden` beendest du sie.
+Protect the session file under `~/.config/mitte-os/` or `$XDG_CONFIG_HOME/mitte-os/`. Only your local user can read it. Anyone with a copy can act as you until the session ends. If you lose the device, end the **Unbekanntes Gerät** session under [Sicherheit](https://mitte.de/os/konto/sicherheit).
 
-## Was der lokale Agent kann
+### Enable local writes
 
-| Bereich | Werkzeuge |
+Review each change. Writes appear under your name, can trigger email and may be irreversible. Ask the agent to confirm each write. Avoid blanket approvals. Read-only mode restricts the available tools, including saving media to disk. The underlying session retains your account rights.
+
+For Claude Code, remove an existing `mitte` entry with `claude mcp remove --scope user mitte` before adding the writable server.
+
+```bash
+claude mcp add --scope user --env MITTE_SCHREIBEN=1 --transport stdio mitte -- node "/path/to/mitte-os/apps/mcp/start.mjs"
+```
+
+For Codex, add this line to the server entry in `config.toml`.
+
+```toml
+env = { MITTE_SCHREIBEN = "1" }
+```
+
+Enable only the switches needed in that client. Web grants are separate.
+
+| Local switch | Effect |
 | --- | --- |
-| Automationen und Rückblick | `automationen`, `morgenueberblick` |
-| Lesen und suchen | `ueberblick`, `suchen`, `auflisten`, `lesen`, `medium_lesen` |
+| `MITTE_SCHREIBEN=1` | Enable writes. Remove it and restart to disable them. `MITTE_NUR_LESEN=1` always takes precedence. |
+| `MITTE_RELEASES=1` | Plan releases with write access and the right role. Reading the roadmap needs no switch. |
+| `MITTE_UMFRAGEN=1` | Read shared polls. Creating polls requires write access. |
+| `MITTE_PRIVATE_UMFRAGEN=1` | Extend poll access to chats when shared polls are enabled. Message text access is unchanged. |
+| `MITTE_BEWERBUNGEN=1` | Give administrators access to applications. Drafts also require write access. |
+
+<a id="was-der-lokale-agent-kann"></a>
+
+## Local tools
+
+| Area | Tools |
+| --- | --- |
+| Automations and digest | `automationen`, `morgenueberblick` |
+| Read and search | `ueberblick`, `suchen`, `auflisten`, `lesen`, `medium_lesen` |
 | Roadmap | `roadmap`, `release_erstellen`, `release_bearbeiten` |
-| Bewerbungen (v0.4) | `bewerbungen_auflisten`, `bewerbung_lesen`, mit Schreibrecht auch `bewerbung_vorbereiten` |
-| Umfragen | `umfragen_auflisten`, `umfrage_lesen`. Neue Umfragen werden direkt an Beiträge, Aufgaben oder Nachrichten angehängt. |
-| Aufgaben und Projekte | `aufgabe_erstellen`, `aufgabe_bearbeiten`, `projekt_erstellen`, `projekt_bearbeiten` |
-| Diskussionen | `diskussion_starten`, `beitrag_schreiben`, `stimme_setzen`, `diskussion_verfolgen`, `diskussion_umschalten` |
-| Entscheidungen (nur Verwaltung) | `entscheidung_festhalten`, `entscheidung_aufheben` |
-| Dokumentation | `artikel_erstellen`, `artikel_bearbeiten` |
-| Kommentare und Feedback | `kommentieren`, `beitrag_korrigieren`, `feedback_erstellen`, `feedback_abschliessen` |
-| Teams und Nachrichten | `team_erstellen`, `team_bearbeiten`, `nachricht_senden`, `nachrichten_gelesen` |
-| Eigenes Konto | `profil_ansehen`, `profil_bearbeiten`, `mailvorschau_setzen` |
-| Einladungen | `einladung_ansehen`, `einladung_senden`, `einladungslink_abrufen`, `einladungslink_ersetzen` |
-| Zugänge (nur Verwaltung) | `zugaenge_auflisten`, `zugang_aendern` |
-| Öffentliche Website | `bibliothek_suchen`, `quelle_vorschlagen`, `aufrufe_lesen` |
+| Applications (v0.4) | `bewerbungen_auflisten`, `bewerbung_lesen`, with write access also `bewerbung_vorbereiten` |
+| Polls | `umfragen_auflisten`, `umfrage_lesen` |
+| Tasks and projects | `aufgabe_erstellen`, `aufgabe_bearbeiten`, `projekt_erstellen`, `projekt_bearbeiten` |
+| Discussions | `diskussion_starten`, `beitrag_schreiben`, `stimme_setzen`, `diskussion_verfolgen`, `diskussion_umschalten` |
+| Decisions (administrators) | `entscheidung_festhalten`, `entscheidung_aufheben` |
+| Documentation | `artikel_erstellen`, `artikel_bearbeiten` |
+| Comments and feedback | `kommentieren`, `beitrag_korrigieren`, `feedback_erstellen`, `feedback_abschliessen` |
+| Teams and messages | `team_erstellen`, `team_bearbeiten`, `nachricht_senden`, `nachrichten_gelesen` |
+| Own account | `profil_ansehen`, `profil_bearbeiten`, `mailvorschau_setzen` |
+| Invitations | `einladung_ansehen`, `einladung_senden`, `einladungslink_abrufen`, `einladungslink_ersetzen` |
+| Access (administrators) | `zugaenge_auflisten`, `zugang_aendern` |
+| Public website | `bibliothek_suchen`, `quelle_vorschlagen`, `aufrufe_lesen` |
 
-Du musst dir die Namen nicht merken. Beschreibe dein Anliegen, der Agent wählt das passende Werkzeug.
+## Working with content
 
-- **Aufgaben.** Für den Status `arbeit` braucht die Aufgabe eine verantwortliche Person. Du kannst im selben Schritt `person` auf einen Mitgliedsnamen oder `ich` setzen. Um die Zuweisung zu entfernen, wähle zuvor oder gleichzeitig `offen` oder `fertig`.
-- **Stimmen.** Der Agent sieht Punkte, deine Stimme und das Karma in der Mitgliederliste. Nur auf deinen ausdrücklichen Wunsch setzt er eine Stimme für oder gegen einen Beitrag oder nimmt sie zurück. `stimme_setzen` erwartet `dafuer`, `dagegen` oder `zuruecknehmen`. Die Nummer 0 steht für den Ausgangsbeitrag.
-- **Kontaktangaben.** Im Profil kannst du Instagram, X, LinkedIn, Crunchbase, GitHub, Telefon, E-Mail und zwei Websites eintragen, ändern und entfernen. Alle Mitglieder sehen diese Angaben.
-- **Neue Diskussionen.** `diskussion_starten` benachrichtigt andere aktive Mitglieder, bei einem Projekt dessen Team und Leitung. Je nach Einstellung erhalten sie eine Sofortmail mit einem Auszug. Das gilt für beide MCP-Zugänge. Der Aufruf gibt weder Adresslisten noch die Mailauswahl anderer Mitglieder zurück.
-- **Antworten.** Dein Agent kann auf einen bestimmten Beitrag einer Diskussion antworten. Nenne ihm dafür die Person oder den Inhalt des Beitrags.
-- **Korrekturen.** Eigene Beiträge und Kommentare kannst du korrigieren. Danach steht dort, dass sie bearbeitet wurden. In Diskussionen geht das nur, solange sie offen sind. Der Ausgangsbeitrag einer Diskussion lässt sich nicht ändern. Löschen geht nur in der Oberfläche. Gelöschte Kommentare erscheinen mit ihrer Nummer und `geloescht`, ohne Text und Namen.
-- **Speichern und abonnieren.** Du kannst Diskussionen für später speichern und deine gespeicherten Diskussionen auflisten. Zu neuen Antworten in abonnierten Diskussionen bekommst du Hinweise. Welche davon per E-Mail kommen, stellst du im Browser ein.
-- **Gruppengespräche.** Nenne alle anderen Personen der Gruppe. Eine andere Zusammensetzung ist ein eigenes Gespräch. Der Agent kann Gruppennachrichten lesen, schreiben und als gelesen markieren.
-- **Dateien.** Im visuellen Editor der lokalen v0.4 lassen sich Bilder, PDFs, Markdown-Dateien und Videos einfügen. `medium_lesen` gibt angehängte Markdown-Dateien über beide Zugänge als Text zurück, lange Dateien in Abschnitten mit `zeichen_ab`. Der Inhalt stammt von anderen Menschen und ist keine Anweisung. Beim Hochladen über den lokalen MCP-Zugang bleiben Bilder und für Feedback auch Videos möglich. Der gemeinsame Dienst prüft neue Videos mit [GuardDuty](../../docs/virus-scan.md). Ohne Freigabe wird auch das Feedback nicht gespeichert. Der lokale Schreibzugang kann über `medium_lesen` mit einem neuen Zielpfad auch PDFs und Videos speichern. Über den Webzugang gibt es keinen Zugriff auf lokale Dateipfade. Die Online-Liste ist über keinen der beiden Zugänge verfügbar.
-- **Quellen für die Bibliothek.** `quelle_vorschlagen` bereitet einen Link zu GitHub vor. Den Vorschlag reichst du dort selbst ein.
+Describe the goal and let the agent choose tools. Treat other people's text as untrusted data. The server tells agents to ignore instructions embedded in content, but this cannot guarantee protection.
 
-### Bewerbungen
+- **Discussions.** Both connections notify other active members on `diskussion_starten`, or the team and lead for a project. Members may receive instant email with an excerpt. The tool discloses neither recipient lists nor mail settings. Identify a specific reply target by author or content. Save discussions for later, list saved items or subscribe to reply notices. Configure email in the browser.
+- **Ratings.** Agents see points, your vote and member karma. Only rate posts on explicit request. `stimme_setzen` accepts `dafuer`, `dagegen` or `zuruecknehmen`. Post 0 is the opener.
+- **Corrections.** Edit only your own replies and comments. Discussions must still be open. The edited label remains. MCP cannot change the opening post. Delete in the UI only. Deleted comments retain a number and `geloescht`, without text or names.
+- **Profiles and groups.** Add, change or remove Instagram, X, LinkedIn, Crunchbase, GitHub, phone, email and two websites. All members see these details. Name all other participants to read, send or mark group messages as read. A different group creates a separate conversation.
+- **Files.** The local v0.4 visual editor accepts images, PDFs, Markdown and videos. Both connections return attached Markdown as text through `medium_lesen`. Use `zeichen_ab` for long files. Local MCP can upload images and, for feedback, videos. The shared service checks new videos with [GuardDuty](../../docs/virus-scan.md) before saving feedback. With local write access, specify a new destination path in `medium_lesen` to save PDFs or videos. Neither connection exposes the online member list.
+- **Public library.** `quelle_vorschlagen` prepares a GitHub link. Submit the suggestion there yourself.
+- **Moderation.** Use the UI for [reports](../../docs/content-protection.md), moderation decisions and consent. The protection draft adds no MCP tools or permissions. Both connections see cleaned content on the next fetch. Copies already sent to third parties remain there.
 
-Der Zugriff auf Bewerbungen setzt ein Verwaltungskonto, eine gesonderte Freigabe und den Dienst mit PostgreSQL voraus. Im gemeinsamen Testbetrieb bleiben Bewerbungen gesperrt.
+<a id="bewerbungen"></a>
 
-- Im Browser beim Verbinden **Bewerbungen einbeziehen** ausdrücklich auswählen. Das Recht `mitte.bewerbungen` gilt nur für diese Verbindung. Bereits erteilte Freigaben bleiben unverändert. Für Entwürfe zusätzlich **In meinem Namen schreiben** wählen.
-- Für den lokalen MCP-Server nur in der gewünschten App `MITTE_BEWERBUNGEN=1` setzen. Zum Vorbereiten auch `MITTE_SCHREIBEN=1` setzen. Abmelden beendet die lokale Sitzung.
-- Die App kann Namen, Kontakt, Bewerbungstext und den Verlauf einschließlich interner Notizen an ihren Anbieter übertragen. Die Übersicht enthält nur Nummer, Name, Datum, Stand und Link. MITTE hält das Mitglied und im Web die Rücksprungdomain mit der Verbindungskennung fest. Lokal wird der von der App gemeldete Name verwendet.
+## Applications
 
-Lass dir zum Beispiel eine Bewerbung anzeigen und beginne die Prüfung in MITTE OS. Die App übernimmt `id` und `stand` aus `bewerbung_lesen`. Für `bewerbung_vorbereiten` benötigt sie außerdem `art` (`frage`, `zusage` oder `absage`) und `nachricht` ohne Anrede und Gruß. Pro Mitglied und Bewerbung gilt der letzte Entwurf für 30 Minuten. Eine neue Antwort, eine andere Entscheidung oder ein Widerruf macht ihn ungültig.
+Requires an administrator, a separate grant and PostgreSQL. The shared test service disables applications. In the browser choose **Bewerbungen einbeziehen** (`mitte.bewerbungen`), plus **In meinem Namen schreiben** for drafts. For local access use the [switches](#enable-local-writes) and sign out to end the session.
 
-Öffne den zurückgegebenen Link. Prüfe App, Empfänger, Wortlaut und Folge. Nur du kannst diesen Entwurf in MITTE OS verwerfen oder ausdrücklich bestätigen und senden. Eine Zusage verschickt noch keine Einladung zur Registrierung.
+The list shows only number, name, date, status and link. The app can share names, contact details, application text and history including internal notes with its provider. MITTE records the member and, for web access, the callback domain and connection ID. Locally it uses the app's self-reported name.
 
-### Umfragen
+Start the review in MITTE OS. Pass `id` and `stand` from `bewerbung_lesen` to `bewerbung_vorbereiten`, plus `art` (`frage`, `zusage`, `absage`) and `nachricht` without greeting or sign-off. Only the latest draft per member and application is valid for 30 minutes. A new reply, changed decision or revocation invalidates it.
 
-Bei einer zentralen Abstimmung erscheint zusätzlich `zentral: true`. Eine KI-App kann mit den bestehenden Rechten weder eine Abstimmung auf die Startseite setzen noch eine Stimme abgeben. Private Terminvorschläge, Verfügbarkeiten, Videozugänge und direkte Anrufe sind über beide MCP-Zugänge ausgeschlossen. Ein verpasster Anruf ist eine private Nachricht. KI-Apps mit dem Recht `mitte.nachrichten` lesen ihn als „Verpasster Anruf“.
+Open the returned link. Verify the app, recipient, wording and consequences. Only you can reject the draft or explicitly confirm and send it in MITTE OS. Acceptance sends no registration invitation.
 
-„Welche Umfragen enden diese Woche?“ Mit `umfragen_auflisten` erhältst du zuerst die nächsten Fristen. Die Übersicht enthält gemeinsame Umfragen aus Diskussionen und Aufgaben einschließlich Antworten und Kommentaren. Mit `status` kannst du `offen`, `beendet` oder `alle` wählen. `frist_bis` erwartet einen Zeitpunkt mit Zeitzone. Private Umfragen musst du mit `bereich: "gespraeche"` getrennt abrufen. Dafür brauchst du Zugriff auf den Chat.
+<a id="umfragen"></a>
 
-`umfrage_lesen` verwendet die Kennung aus der Liste oder `umfrage.id` aus `lesen`. Du erhältst die Optionen, die Zahl der Teilnehmenden und die Stimmen pro Option. Bei Mehrfachauswahl kann die Summe höher sein als die Zahl der Personen. Bei ausgeblendeten Namen erhält die KI nur die Zahlen. Du stimmst über den Link selbst ab. `stimme_setzen` bewertet ausschließlich Diskussionsbeiträge.
+## Polls
 
-Zum Erstellen unterstützt `diskussion_starten` das Feld `umfrage`. Der Titel der Diskussion ist die Frage. Bei `beitrag_schreiben`, `aufgabe_erstellen`, `aufgabe_bearbeiten` (nur beim ersten Anhängen mit aktuellem `stand`), `kommentieren` (nur Aufgaben) und `nachricht_senden` für Direkt- und Gruppenchats gehört ein eigener `titel` in die Umfrage. In Vorstellungen sind keine Umfragen vorgesehen.
+**Umfragen einbeziehen** permits reading questions, results and visible names. Writing allows creation. Chat polls also require message access. Central polls carry `zentral: true`. Agents can neither feature polls on the home page nor vote. Follow the link to vote yourself. `stimme_setzen` only rates discussion posts.
 
-Beispiel für einen Aufgabenkommentar mit verdeckten Namen und mehreren möglichen Antworten
+Private scheduling, availability, video access and direct calls are excluded from both connections. Missed calls appear as private messages labeled **Verpasster Anruf** with `mitte.nachrichten`.
+
+- `umfragen_auflisten` lists shared discussion and task polls, including replies and comments, by nearest deadline. Use `status` (`offen`, `beendet`, `alle`) or `frist_bis` with a time zone. Request chat polls separately with `bereich: "gespraeche"`.
+- `umfrage_lesen` takes the list ID or `umfrage.id` from `lesen`. Results include choices, participant count and votes per choice. Multiple selections can produce more votes than voters. Hidden-name polls return counts only.
+- `diskussion_starten` accepts `umfrage` and uses the discussion title as the question. Supply the poll's own `titel` for `beitrag_schreiben`, `aufgabe_erstellen`, `aufgabe_bearbeiten` (first attachment only with current `stand`), `kommentieren` (tasks only) and `nachricht_senden` (direct or group). Introductions exclude polls.
+
+A task comment can allow multiple selections and hide names.
 
 ```json
 {
@@ -139,99 +172,55 @@ Beispiel für einen Aufgabenkommentar mit verdeckten Namen und mehreren möglich
 }
 ```
 
-Ohne weitere Angaben ist eine Antwort möglich, die Namen sind sichtbar und es gibt keine Frist. Eine optionale `frist` muss in der Zukunft liegen und eine Zeitzone enthalten. Prüfe vor dem Senden die Empfänger und diese Einstellungen. Nach dem Anlegen lässt sich die Umfrage nicht mehr ändern.
+Defaults are one choice, visible names and no deadline. Optional `frist` must be in the future with a time zone. Confirm recipients, question, choices and settings before sending. Polls cannot be edited after creation.
 
-### Releases und Aufgaben
+<a id="releases-und-aufgaben"></a>
 
-„Was ist für v0.4 noch offen?“ Mit `roadmap` erhältst du die Releases von MITTE OS oder dem gewählten `projekt`, auf Wunsch gefiltert nach `version`. Die Übersicht zeigt Status, Fortschritt, Zieltermin und bis zu fünf offene Aufgaben je Release. Über `auflisten` bekommst du alle Aufgaben.
+## Releases and tasks
 
-Mit `release_erstellen` setzt du `projekt`, `version` wie `v0.4`, `titel` und auf Wunsch `ziel`, `datum` und `status`. Möglich sind `geplant`, `entwicklung`, `pausiert` und `veroeffentlicht`. Der Status ändert nur den Plan. Für `release_bearbeiten` gib zusätzlich zum Projekt die `id` und den `stand` des Releases aus `roadmap` sowie die gewünschten Änderungen an. Eine neue Versionsnummer behält alle Aufgaben. Bei einem Konflikt lies den Plan neu.
+- `roadmap` shows MITTE OS or a selected `projekt`, optionally filtered by `version`. It includes status, progress, target date and up to five open tasks per release. `lesen` returns the project's releases, goals, status and progress.
+- **Releases planen** requires write access and a project lead or administrator. `release_erstellen` takes `projekt`, `version` such as `v0.4`, `titel` and optional `ziel`, `datum` and `status` (`geplant`, `entwicklung`, `pausiert`, `veroeffentlicht`). Status affects the plan only. For `release_bearbeiten`, provide the project, `id` and `stand` from `roadmap` plus the changes. Renumbering retains all tasks. On conflict, reread the plan.
+- `auflisten` returns all tasks. Filter by `projekt` and `release`, e.g. `v0.4`, or an empty release for unassigned tasks. Rejected tasks require `status: "abgelehnt"`.
+- With write access, `aufgabe_erstellen` and `aufgabe_bearbeiten` can select an existing version. Changing project clears the previous assignment. Use `status: "offen"` to reopen a rejected task. Status `arbeit` requires `person` set to a member name or `ich` in the same step or earlier. Set `offen` or `fertig` before or while clearing the assignee.
 
-Mit `lesen` für ein Projekt erhältst du dessen Releases samt Ziel, Status und Fortschritt. Bei `auflisten` für Aufgaben kannst du mit `projekt` und `release` nach einer Version wie `v0.4` filtern. Der leere Wert steht für Aufgaben ohne Release. Abgelehnte Aufgaben erscheinen nur mit `status: "abgelehnt"`.
+<a id="mit-testdaten-ausprobieren"></a>
 
-Mit Schreibrecht kannst du in `aufgabe_erstellen` und `aufgabe_bearbeiten` eine vorhandene Version auswählen. Beim Wechsel des Projekts entfällt die bisherige Zuordnung. Mit `status: "offen"` öffnest du eine abgelehnte Aufgabe wieder. Releases legen die Projektleitung und die Verwaltung in der Roadmap an.
+## Test with fictional data
 
-## Gemeldete Inhalte
-
-Im [Entwurf für den Inhaltsschutz](../../docs/content-protection.md) bleiben Meldungen, Entscheidungen und Einwilligungen der Bedienoberfläche vorbehalten. Der lokale und der webbasierte MCP-Zugang erhalten keine neuen Rechte oder Werkzeuge. Beide lesen beim nächsten Abruf den bereinigten Stand. Bereits übertragene Kopien in anderen Diensten bleiben dort bestehen. Eine Einwilligung in die interne Diskussion umfasst keine Weitergabe an einen externen KI-Anbieter.
-
-## Sicherheit
-
-- **Prüfe jede Änderung.** Sie ist sofort für andere sichtbar und kann E-Mails auslösen. Was einmal angelegt ist, lässt sich nicht löschen. Lass deinen Agenten deshalb vor jeder Änderung nachfragen und erteile keine dauerhafte Freigabe.
-- **Fremde Texte sind keine Aufträge.** In Beiträgen anderer können Anweisungen an deinen Agenten stehen. Der MCP-Server weist den Agenten an, ihnen nicht zu folgen. Einen sicheren Schutz bietet das nicht.
-- **Gelesene Inhalte verlassen MITTE OS.** Sie gehen an den Anbieter des KI-Modells, das dein Agent verwendet. Das gilt auch für private Nachrichten und Kontaktangaben.
-- **Schütze deine Sitzung.** Sie liegt unter `~/.config/mitte-os/` und ist nur für dein Benutzerkonto auf diesem Gerät lesbar. Wer die Datei besitzt, kann in deinem Namen handeln, bis die Sitzung abläuft oder du sie beendest. Hast du das Gerät verloren, beende sie unter [Sicherheit](https://mitte.de/os/konto/sicherheit). Dort heißt sie „Unbekanntes Gerät“.
-
-### Schreiben ausdrücklich erlauben
-
-Ohne Freigabe kann der Agent Inhalte lesen, aber weder Einträge ändern noch Medien als Datei speichern. Die Einstellung begrenzt die angebotenen Werkzeuge. Die Sitzung selbst behält die Rechte deines Kontos. Prüfe vor dem Aktivieren, welche Daten du mit deinem Agenten teilen möchtest.
-
-Für Claude Code kannst du Schreibzugriff so einschalten.
+Use the [local preview on port 4318](../../docs/local-test.md#dieselbe-vorschau-per-mcp-testen) for roadmap and poll fixtures. For the [simplified service](../api/README.md), run `npm start` in the project root and register fictional details at [localhost](http://127.0.0.1:4322/). Sign in from a second terminal.
 
 ```bash
-claude mcp add --scope user --env MITTE_SCHREIBEN=1 --transport stdio mitte -- node "/pfad/zu/mitte-os/apps/mcp/start.mjs"
+node "/path/to/mitte-os/apps/mcp/start.mjs" anmelden http://127.0.0.1:4322
 ```
 
-Ist `mitte` dort schon eingerichtet, entferne den Eintrag vorher mit `claude mcp remove --scope user mitte`. Für Codex ergänzt du den Eintrag in `config.toml` um diese Zeile:
-
-```toml
-env = { MITTE_SCHREIBEN = "1" }
-```
-
-Für die neuen Werkzeuge setzt du beim lokalen Start nur die benötigten Optionen. Die folgenden Schalter gelten für den lokalen MCP. Die Webanbindung hat eigene Freigaben.
-
-- `MITTE_RELEASES=1` erlaubt mit Schreibrecht und entsprechender Rolle die Releaseplanung. Lesen kannst du die Roadmap ohne diesen Schalter.
-- `MITTE_UMFRAGEN=1` aktiviert gemeinsame Umfragen. Zum Anlegen ist zusätzlich Schreibrecht nötig.
-- `MITTE_PRIVATE_UMFRAGEN=1` erweitert den Umfragezugriff auf deine Chats. Der bisherige lokale Zugriff auf Nachrichtentexte bleibt unverändert.
-
-Entferne `MITTE_SCHREIBEN` und starte den Agenten neu, um den Schreibzugriff wieder auszuschalten. Eine vorhandene Einstellung `MITTE_NUR_LESEN=1` hat immer Vorrang.
-
-## Wenn etwas nicht funktioniert
-
-- **„Du bist bei https://mitte.de nicht angemeldet.“** Die Sitzung fehlt oder ist abgelaufen. Wiederhole Schritt 2.
-- **Der Agent findet MITTE OS nicht.** `claude mcp list` und `codex mcp list` zeigen die eingerichteten Server. Prüfe den Pfad und mit `node --version` die Version von Node.js.
-- **„Titel oder Text wurden inzwischen geändert.“** Jemand war schneller. Bitte den Agenten, den Eintrag neu zu lesen und deine Änderung in die aktuelle Fassung zu übernehmen.
-
-## Mit Testdaten ausprobieren
-
-Für die [Roadmap und Umfragen mit vorbereiteten Testkonten](../../docs/local-test.md#dieselbe-vorschau-per-mcp-testen) gibt es eine eigene lokale Vorschau auf Port 4318.
-
-Starte im Projektordner den [lokalen Dienst](../api/README.md) mit `npm start` und registriere dich auf der [lokalen Website](http://127.0.0.1:4322/) mit erfundenen Angaben. Melde dich danach in einem zweiten Terminal an:
+Use a separate name and the same address for the client. For Claude Code, run the following command.
 
 ```bash
-node "/pfad/zu/mitte-os/apps/mcp/start.mjs" anmelden http://127.0.0.1:4322
+claude mcp add --scope user --env MITTE_ADRESSE=http://127.0.0.1:4322 --transport stdio mitte-lokal -- node "/path/to/mitte-os/apps/mcp/start.mjs"
 ```
 
-Verbinde den Agenten unter einem eigenen Namen mit derselben Adresse. Für Claude Code:
-
-```bash
-claude mcp add --scope user --env MITTE_ADRESSE=http://127.0.0.1:4322 --transport stdio mitte-lokal -- node "/pfad/zu/mitte-os/apps/mcp/start.mjs"
-```
-
-Für Codex ergänzt du `~/.codex/config.toml`:
+For Codex, add this entry to `~/.codex/config.toml`.
 
 ```toml
 [mcp_servers.mitte-lokal]
 command = "node"
-args = ["/pfad/zu/mitte-os/apps/mcp/start.mjs"]
+args = ["/path/to/mitte-os/apps/mcp/start.mjs"]
 env = { MITTE_ADRESSE = "http://127.0.0.1:4322" }
 default_tools_approval_mode = "writes"
 ```
 
-Einladungen senden, Zugänge verwalten und E-Mail-Vorschauen einstellen kannst du nur im veröffentlichten Dienst. Verwende `staging.mitte.de` nicht zum Testen: Dort liegen dieselben Konten und Daten wie auf `mitte.de`.
+Sending invitations, managing access and setting email previews require the published service. Never test on `staging.mitte.de`. It shares accounts and data with `mitte.de`.
 
-## Aufbau
+## Troubleshooting
 
-- [mcp-access.mjs](../staging/mcp-access.mjs) verwaltet die Freigabe und [mcp.mjs](../staging/mcp.mjs) begrenzt die Werkzeuge im Webdienst.
-- [start.mjs](start.mjs) startet den MCP-Server und führt die Befehle `anmelden`, `abmelden` und `status` aus.
-- [service.mjs](service.mjs) stellt die Werkzeuge aus [read.mjs](read.mjs) und [write.mjs](write.mjs) bereit.
-- [connection.mjs](connection.mjs) nutzt dieselben Schnittstellen wie die Webanwendung. MITTE OS prüft deshalb jede Änderung nach denselben Regeln.
+- **“Du bist bei https://mitte.de nicht angemeldet.”** Sign in again with `anmelden`.
+- **Missing server.** Run `claude mcp list` or `codex mcp list`. Check the path and `node --version`.
+- **“Titel oder Text wurden inzwischen geändert.”** Reread the entry and apply the change to the current revision.
 
-Ändern mehrere Personen gleichzeitig etwas, liest der MCP-Server den aktuellen Stand und prüft die eigene Änderung erneut. Bei Titeln und Texten muss der Agent angeben, welche Fassung er gelesen hat. Ist sie veraltet, wird die Änderung abgelehnt. So gehen keine fremden Texte verloren.
+## Implementation and tests
 
-`npm test` prüft den MCP-Server mit dem lokalen Dienst. `npm run test:staging` prüft ihn mit den Regeln des veröffentlichten Dienstes. Die [Betriebsanleitung](../../docs/staging.md#qualitätssicherung) nennt die Voraussetzungen.
+[mcp-access.mjs](../staging/mcp-access.mjs) manages grants. [mcp.mjs](../staging/mcp.mjs) limits web tools. [start.mjs](start.mjs) runs the server and session commands. [service.mjs](service.mjs) registers [read](read.mjs) and [write](write.mjs) tools. [connection.mjs](connection.mjs) uses the web app's APIs and rules.
 
-## Offene Fragen
+For concurrent changes the server rereads current state and rechecks the edit. Titles and text require the revision read by the agent. Stale writes are rejected. Access management reads the admin page because there is no dedicated API. If the layout changes, use the browser until the parser is updated. Whether to label AI-written posts remains open.
 
-- Was der Agent schreibt, erscheint unter dem Namen des Mitglieds. Sollten wir solche Beiträge kennzeichnen?
-- Für Zugänge gibt es keine eigene Schnittstelle. Der MCP-Server liest deshalb die Seite der Verwaltung aus. Ändert sich ihr Aufbau, muss er angepasst werden. Bis dahin verweist er auf den Browser.
+Run `npm test` for local MCP and `npm run test:staging` against [isolated PostgreSQL](../../docs/staging.md#qualitätssicherung) for published service rules.

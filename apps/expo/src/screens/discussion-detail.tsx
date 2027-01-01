@@ -67,9 +67,9 @@ export function DiscussionDetailScreen({ id }: { id: string }) {
     const result = await save('fragen', id, latest => changeClosed(latest, profile, steps, !closed))
     if (!result.ok) showError(result.message)
   }
-  async function toggle(art: 'gemerkt' | 'abos', aktiv: boolean) {
+  async function toggle(kind: 'gemerkt' | 'abos', active: boolean) {
     setPrivateChange(true)
-    if (!await savePersonal({ art, id, aktiv })) showError('Die Einstellung konnte nicht gespeichert werden. Versuche es erneut.')
+    if (!await savePersonal({ art: kind, id, aktiv: active })) showError('Die Einstellung konnte nicht gespeichert werden. Versuche es erneut.')
     setPrivateChange(false)
   }
   const footer = closed ? undefined : (

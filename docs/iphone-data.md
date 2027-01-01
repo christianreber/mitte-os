@@ -1,64 +1,66 @@
-# iPhone-Datenzugriff und Rückfallprüfung
+# Legacy iPhone data API
 
-[OpenAPI-Vertrag](api/ios-v1.yaml) · [Zugang und Mindestversion](iphone-access.md) · [Datenzugriff](../apps/staging/mobile-data.mjs) · [Prüfung mit drei Testkonten](../tests/mobile-data.staging.mjs)
+[OpenAPI](api/ios-v1.yaml) · [Access and minimum build](iphone-access.md) · [Server](../apps/staging/mobile-data.mjs) · [Three-account tests](../tests/mobile-data.staging.mjs)
 
-## Zugriff und sichtbare Inhalte
+## Access and visibility
 
-Alle folgenden Pfade beginnen mit `/api/v1/`. Jede Fachanfrage braucht eine gültige Gerätesitzung per Bearer-Token und `X-Mitte-Build`. Der Server prüft die Mindestversion vor dem Zugriff auf Inhalte. Bei `403 APP_UPDATE_REQUIRED` blendet die App die Inhalte aus. Bei `401` muss sie den Zugang erneuern oder zur Anmeldung zurückkehren. Die Gerätefreigabe erweitert weder lokale noch webbasierte MCP-Rechte.
+All paths below start with `/api/v1/`. Data requests require a device Bearer token and `X-Mitte-Build`. The server checks the minimum before serving content. Mobile authorization leaves both local and web MCP grants unchanged.
 
-- `me` liefert die eigene Kennung, den Namen, die Verwaltungsrolle und verfügbare Aktionen. Die Rollenprüfung erfolgt für jede Änderung auf dem Server. `home` zeigt eigene offene Aufgaben, den nächsten sichtbaren festen Termin, offene Abstimmungen, Hinweise und die Zahl ungelesener Nachrichten.
-- `tasks`, `discussions`, `polls`, `projects`, `teams`, `decisions` und `documents` verwenden dieselben Einträge wie das Web. Die Aufgabenfilter `mine=1` und `hilfe=1` beschränken die Liste auf offene oder laufende Aufgaben. Die Dokumentation zeigt die letzte Fassung. `members` liefert aktive Mitglieder mit Kurzprofil, optionaler Foto-ID und dem Online-Status der aktuellen Dienstinstanz. E-Mail-Adressen und Kontaktfelder bleiben ausgeblendet.
-- `messages`, `media/{id}` und `search` berücksichtigen die Sichtbarkeit über die Kontokennungen. Ein drittes Konto erhält keinen Einblick in einen privaten Chat, seine Anhänge oder Suchauszüge. Gelöschte Kommentare behalten ihre Position. Ihr früherer Inhalt fehlt auch in der Suche.
-- `events` und `events/{id}/calendar` sind auf den Einladungskreis begrenzt. Der Kalenderexport enthält keine Teilnehmeradressen. `calls` und `calls/{id}` zeigen nur eigene Anrufe. Liste und Einzelansicht liefern keine Raumzugänge.
-- Listen liefern `eintraege` und bei Bedarf einen `cursor`. Diesen beim nächsten Abruf mit denselben Filtern übergeben. Standard sind 30 Einträge, maximal 100. Bei einem ungültigen Cursor die Liste neu laden. Bei zeitlich sortierten Listen können neue Beiträge die Reihenfolge ändern.
-
-**Entwurf MIT-154.** Ohne [aktuelle Einwilligung](content-protection.md#teilnahme-und-widerruf) antwortet der Dienst beim Lesen und Schreiben im Arbeitsbereich mit `412 CONSENT_REQUIRED`. Die Geräteverwaltung bleibt erreichbar. Die Entscheidung erfolgt in MITTE OS im Web. Eine Gerätefreigabe oder die frühere Bestätigung für einen einzelnen Beitrag genügt dafür nicht.
-
-## Schreibaktionen und Wiederholungen
-
-Für Aufgaben, Diskussionen und Nachrichten je beabsichtigter Änderung einen UUID-Wert als `Idempotency-Key` erzeugen. Bei einem Verbindungsabbruch denselben Befehl mit demselben Schlüssel wiederholen. Die Antwort enthält `id` und `fassung`. Der Server speichert die Bestätigung in derselben Transaktion wie die Änderung. Auch zwei gleichzeitige Anfragen erzeugen nur einen Beitrag. Der Schlüssel gilt pro Konto. Eine andere Anfrage unter demselben Schlüssel ergibt `409`. Die Bestätigung enthält eine Prüfsumme, keine Kopie des Texts oder der Dateien. Nach sieben Tagen darf der Server sie beim nächsten Schreibvorgang bereinigen. Danach vor dem erneuten Senden den tatsächlichen Stand prüfen.
-
-| Methode und Pfad | Verhalten |
+| Response | Client action |
 | --- | --- |
-| `PUT home/read` | Einen eigenen Hinweis mit seiner `id` als Zeichenkette bestätigen. Die Antwort ist auch bei Wiederholung `204`. Fremde oder fehlende Hinweise ergeben `404`. |
-| `POST tasks`, `PUT tasks/{id}` | Aufgabe anlegen oder einzelne Felder ändern. Die Nummer vergibt der Server. Das Release muss zum Projekt gehören. |
-| `PUT tasks/{id}/status`, `POST tasks/{id}/comments` | Status setzen oder kommentieren. Der Wechsel zu „In Arbeit“ erfordert ein aktives zuständiges Mitglied. |
-| `POST discussions`, `POST discussions/{id}/replies` | Frage mit optionaler Umfrage erstellen oder antworten. `antwortAuf` zählt ab eins. Nach Abschluss bleiben Antworten gesperrt. |
-| `PUT discussions/{id}/vote` | Eigene Stimme setzen oder entfernen. Nummer null bezeichnet den Ausgangsbeitrag. |
-| `PUT discussions/{id}/preferences` | Persönlich merken, abonnieren oder Lesestand erhöhen. Die Beitragsfassung bleibt gleich. |
-| `POST messages`, `PUT messages/{id}/read` | Nachricht an aktive Mitglieder senden oder eine eingegangene Nachricht lesen. Gruppenlesestände gelten pro Konto. |
-| `PUT polls/{id}` | Eigene Auswahl mit der bisherigen Auswahl in `vorher` abgleichen. Die erste Option trägt die Nummer null. Nur namentliche Umfragen zeigen die Namen aktiver Abstimmender. Nach Frist oder Abschluss werden keine Stimmen angenommen. |
-| `POST events` | Festen Termin oder Zeitvorschläge mit Gästen erstellen. Bei erneuter Übermittlung dieselbe `vorgang`-UUID verwenden. Änderungen des Plans unter derselben UUID und bereits abgesagte Termine ergeben `409`. Den gespeicherten Stand über `GET events/{vorgang}` abrufen. Der App-Aufruf löst keinen zusätzlichen Einladungsversand aus. |
-| `PUT events/{id}` | Mit `antwort` Verfügbarkeit angeben, mit `teilnahme` verbindlich antworten. Die einladende Person darf den Termin mit `festlegen` bestätigen oder mit `absagen` für alle absagen. Der Server prüft Version, eigene vorige Antwort und bei Teilnahme die Terminfolge. |
-| `POST events/{id}/join` | Kurzlebigen LiveKit-Zugang nur im zulässigen Zeitfenster und nach erforderlicher Zustimmung zu einer laufenden Aufnahme ausgeben. |
-| `POST calls`, `POST calls/{id}/join`, `POST calls/{id}/end` | Direktanruf beginnen, als Beteiligter beitreten oder beenden. Nach Verbindungsabbruch zuerst den Stand abrufen. |
+| `401` | Refresh or sign in again. |
+| `403 APP_UPDATE_REQUIRED` | Hide workspace content until updated. |
+| `412 CONSENT_REQUIRED` (MIT-154) | Obtain [current consent](content-protection.md#teilnahme-und-widerruf) on the web. Device management remains available. Device authorization and previous per-post confirmation do not satisfy workspace consent. |
 
-Änderungen an bestehenden Aufgaben, Fragen und Nachrichten verwenden die zuletzt gelesene `fassung`. Die persönlichen Diskussionseinstellungen sind davon unabhängig. Bei `409` neu laden und die gewünschte Änderung erneut bestätigen lassen. Für den geänderten Befehl einen neuen Schlüssel verwenden. Bei Abstimmungen und Terminen gilt der eigene Versionsabgleich der Fachlogik. Vor einem erneuten Beitritt oder Anruf den aktuellen Zustand prüfen.
+- `me` returns ID, name, admin role and actions. The server rechecks roles for each write. `home` shows open assignments, the next visible fixed meeting, open polls, notices and unread message count.
+- `tasks`, `discussions`, `polls`, `projects`, `teams`, `decisions` and `documents` share web records. Task filters `mine=1` and `hilfe=1` include only open or ongoing tasks. Documents show the latest revision. `members` exposes active profiles, optional photo IDs and instance-local presence. Email and contact fields stay private.
+- `messages`, `media/{id}` and `search` enforce account visibility for chats, files and snippets. Deleted comments retain their positions. Their text disappears from search too.
+- `events` and `events/{id}/calendar` require an invitation. Calendar exports omit attendee addresses. `calls` and `calls/{id}` show only personal calls without room credentials.
+- Lists return `eintraege` and an optional `cursor`. Reuse the same filters and reload on invalid cursors. The default page size is 30, maximum 100. New activity can reorder lists.
 
-Die Liste `GET polls` enthält Diskussionen mit Umfrage im Ausgangsbeitrag. Aufgaben, Kommentare, Antworten und Nachrichten können zusätzlich eine eigene Umfrage mit Titel tragen. Sie erscheint am jeweiligen Beitrag. Eine Umfrage lässt sich beim Anlegen mitsenden und bei einer Aufgabe einmalig nachtragen. Bestehende Vorgaben bleiben unverändert.
+## Writes and retries
 
-Bei `GET` und `PUT polls/{id}` wählt `bereich` zwischen `fragen` (Voreinstellung), `aufgaben` und `nachrichten`. `nr=0` bezeichnet den Haupteintrag. `nr=1` bezeichnet den ersten Kommentar oder die erste Antwort. Beispiel für den zweiten Kommentar einer Aufgabe ist `polls/{id}?bereich=aufgaben&nr=2`. Bei Nachrichten ist nur `nr=0` zulässig. Außerhalb des Gesprächs und nach dem Löschen eines Kommentars sind dessen Umfrage und Ergebnis nicht abrufbar.
+For tasks, discussions and messages use a UUID `Idempotency-Key` per intended change. Retry identical requests with the original key after connection loss. The server commits `id` and `fassung` receipts atomically with the change, deduplicating concurrent requests per account. Receipts store checksums only and can be pruned on writes after seven days. Check the actual state before retrying then.
 
-Bilder und Dateien gehen zusammen mit dem Beitrag an den Server. Die vorhandenen Format-, Größen- und Virenprüfungen laufen vor der Speicherung. Eine abgelehnte Datei oder ausgefallene Prüfung hinterlässt weder einen Beitrag noch eine Empfangsbestätigung.
+Changing a request under the same key returns `409`. Existing tasks, questions and messages require the latest `fassung` except for personal discussion settings. On conflict reload, reconfirm the intended change and use a new key for a changed command. Polls and meetings have separate conflict checks.
 
-## Freigabe und Rückfall
+| Method and path | Behavior |
+| --- | --- |
+| `PUT home/read` | Acknowledge a personal notice using a string `id`. Repeats return 204. Unknown or other accounts' notices return 404. |
+| `POST tasks`, `PUT tasks/{id}` | Create or patch fields. The server assigns the number. The release must belong to the project. |
+| `PUT tasks/{id}/status`, `POST tasks/{id}/comments` | Set status or comment. **In Arbeit** requires an active assignee. |
+| `POST discussions`, `POST discussions/{id}/replies` | Create a question with an optional poll or reply before closure. `antwortAuf` starts at 1. |
+| `PUT discussions/{id}/vote` | Set or clear a personal vote. Index 0 is the opening post. |
+| `PUT discussions/{id}/preferences` | Bookmark, subscribe or advance read state without changing the post revision. |
+| `POST messages`, `PUT messages/{id}/read` | Send to active members or acknowledge an incoming message. Group read state is per account. |
+| `PUT polls/{id}` | Compare prior choices in `vorher`. Options start at 0. Only named polls show active voter names. Voting ends at deadline or closure. |
+| `POST events` | Create a fixed meeting or time proposals with guests. Retry with the same `vorgang` UUID. A changed plan under that UUID or cancelled event returns 409. Read back via `GET events/{vorgang}`. No extra invitation is sent. |
+| `PUT events/{id}` | Use `antwort` for availability and `teilnahme` for attendance. Organizers can use `festlegen` or `absagen`. The server checks version, prior reply and the attendance sequence. |
+| `POST events/{id}/join` | Short-lived LiveKit access requires the admission window and any required consent to an active recording. |
+| `POST calls`, `POST calls/{id}/join`, `POST calls/{id}/end` | Start, join as a participant or end a direct call. Check state before retrying calls or joins. |
 
-Die additive Migration [011](../apps/staging/migrations/011_mobile.sql) legt Gerätefreigaben an. [012](../apps/staging/migrations/012_mobile_operations.sql) ergänzt Empfangsbestätigungen mit Zeilenschutz. Bestehende Facheinträge bleiben unverändert. Änderungen der gemeinsamen Datenbank brauchen [eine gesonderte Freigabe mit Sicherung und Wiederherstellungsweg](approval.md). Der gemeinsame Staging-Dienst enthält echte Daten und dient hier keinem iPhone-Test.
+`GET polls` lists discussions with a poll in the opening post. Tasks, comments, replies and messages may carry titled polls. Attach at creation or add once to an existing task. Existing definitions are immutable. For `GET` and `PUT polls/{id}` use `bereich=fragen` (default), `aufgaben` or `nachrichten`. `nr=0` means the main entry. Comments and replies start at 1, e.g. `polls/{id}?bereich=aufgaben&nr=2`. Messages allow only 0. Neither poll nor results are visible outside the conversation or after comment deletion.
 
-Bei einem Rückfall die App-Routen deaktivieren und den bisherigen Dienst mit dem erweiterten Schema betreiben. Die Tabellen erhalten. Nur auf einen Stand mit [aktivem Meldeschutz](content-protection.md#vor-einer-freigabe) zurückgehen. Die frühere Fachlogik kann die Einträge weiterhin lesen und ändern. Der bisherige Dienst stellt selbst keine iPhone-API bereit. Nach Wiederaktivierung Mindestversion und Gerätesitzungen erneut prüfen.
+Submit files with the post. Format, size and malware checks run before saving. Rejection or scanner failure leaves neither post nor receipt.
 
-### Lokal nachprüfen
+<a id="freigabe-und-rückfall"></a>
 
-Die [isolierte PostgreSQL-Instanz aus CONTRIBUTING](../CONTRIBUTING.md#lokal-prüfen) verwenden. Der Test legt je Fall eine eigene Datenbank an. `transition.staging.mjs` prüft die Migration vom früheren Schema, Wiederholung und Prüfsummen.
+## Release and rollback
 
-Der [Rückfalltest](../tests/iphone-fallback.mjs) war mit der Datenlogik aus `origin/main` bei `53412e02d01e9949c1f96d55f8f9f227ea737def` erfolgreich. Die iPhone-API legte eine Testaufgabe an. Der bisherige Code setzte sie auf „In Arbeit“. Danach schloss der API-Client die Aufgabe ab und der bisherige Code las Fassung 3.
+[011](../apps/staging/migrations/011_mobile.sql) adds device authorization and [012](../apps/staging/migrations/012_mobile_operations.sql) adds receipts with row-level security. Both preserve existing records. Shared database changes require [separate approval, verified backup and recovery](approval.md). Staging contains live data and must not be used for iPhone testing.
+
+On rollback disable mobile routes, retain the tables and run the previous service with the extended schema. Only use versions with [active reporting protections](content-protection.md#vor-einer-freigabe). The old service can read and write records but lacks the iPhone API. Recheck minimum build and device sessions before reactivation.
+
+### Verify locally
+
+Use [isolated PostgreSQL](../CONTRIBUTING.md#local-testing). Each scenario gets its own database. The transition test checks upgrades, reapplication and checksums. The [rollback test](../tests/iphone-fallback.mjs) uses a pinned historical revision including its original German paths. The API creates a task, the old service sets **In Arbeit**, the API completes it and the old service reads revision 3.
 
 ```sh
 node --test tests/mobile-data.staging.mjs tests/transition.staging.mjs tests/account-deletion.staging.mjs
-ALT=$(mktemp -d)
-git archive 53412e02d01e9949c1f96d55f8f9f227ea737def apps/api apps/staging apps/web apps/desktop/medien | tar -xf - -C "$ALT"
-ln -s "$PWD/node_modules" "$ALT/node_modules"
-node tests/iphone-fallback.mjs "$ALT"
+previous=$(mktemp -d)
+git archive 53412e02d01e9949c1f96d55f8f9f227ea737def apps/api apps/staging apps/web apps/desktop/medien | tar -xf - -C "$previous"
+ln -s "$PWD/node_modules" "$previous/node_modules"
+node tests/iphone-fallback.mjs "$previous"
 ```
 
-Der [Browservergleich](../tests/iphone-browser.mjs) prüft den HTTP-Ablauf mit echter Weboberfläche. Für Video werden lokale Zugangsberechtigungen und die Ablehnung eines dritten Kontos geprüft. Bild, Ton und Unterbrechungen bleiben auf zwei echten Geräten zu testen.
+The [browser test](../tests/iphone-browser.mjs) compares HTTP behavior with the web UI. Local video tests check credentials and denial for a third account. Verify audio, video and interruptions separately on two devices.

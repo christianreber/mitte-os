@@ -6,11 +6,11 @@ type Write = (account: number, changes: Change[], signal: AbortSignal) => Promis
 /** Only incoming direct messages can be acknowledged. Rebuild from the latest
  * snapshot on every attempt so another reader's changes are never undone. */
 function batch(snapshot: Snapshot, ids: Set<string>) {
-  const { profil: { name }, daten, fassungen } = snapshot
+  const { name } = snapshot.profil
   const changes: Change[] = []
-  for (const message of daten.nachrichten) {
+  for (const message of snapshot.daten.nachrichten) {
     if (!ids.has(message.id) || message.an !== name || message.gelesen.includes(name)) continue
-    const revision = fassungen['nachrichten/' + message.id]
+    const revision = snapshot.fassungen['nachrichten/' + message.id]
     if (!revision) continue
     changes.push({ bereich: 'nachrichten', wert: { ...message, gelesen: [name] }, fassung: revision })
     if (changes.length === 100) break
@@ -63,7 +63,7 @@ export function createReadReceipts(read: () => Snapshot | null, write: Write, re
       }
       if (controller.signal.aborted) return
       if (response.ok) {
-        for (const { wert } of changes) ids.delete(wert.id)
+        for (const change of changes) ids.delete(change.wert.id)
         failures = conflicts = 0
         await refresh()
       } else if (response.status === 409 && conflicts++ < 2) {

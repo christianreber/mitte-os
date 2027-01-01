@@ -1,374 +1,351 @@
-# Geschlossene Beta testen
+# Staging and production operations
 
-[Zur Architektur](../README.md) · [Lokalen Prototyp starten](local-test.md)
+**[Staging](https://staging.mitte.de/) and [production](https://mitte.de/) share real accounts, content and files.** Staging can change read receipts, subscriptions and bookmarks, send real email and put posts in production digests. Rehearse only approved releases there. Use [local fixtures](local-test.md) or [isolated development](../preview/README.md) for experiments. Keep automated writes, deletions and delivery tests local.
 
-## Umgebung einrichten
+[Deployment](#ci-and-deployment) · [Verification](#verification) · [Release checklist](approval.md) · [Recovery](data-backup.md) · [Architecture](../README.md)
 
-**Achtung, gemeinsame Daten.** [staging.mitte.de](https://staging.mitte.de/) und [mitte.de](https://mitte.de/) verwenden getrennte Programme, aber dasselbe Supabase-Projekt und denselben Dateispeicher. Wer auf Staging schreibt, ändert echte Inhalte und kann E-Mails an alle Mitglieder auslösen. Das gilt auch für Abos, gespeicherte Fragen und den Lesestand. Beiträge können später im Rückblick des Produktivdienstes erscheinen. Für Testeinträge, automatisierte Prüfungen und Löschversuche die lokale Testdatenbank verwenden.
+## Services
 
-Die Website ist als Git-Submodul eingebunden. Das ist ein Verweis auf eine feste Fassung des öffentlichen Repositorys. [Render lädt die verknüpfte Fassung beim Bereitstellen](https://render.com/docs/git-provider). Für lokale Staging-Tests zuerst `git submodule update --init sources/mitte.de` ausführen. Nur Dateien aus `sources/mitte.de/website/` werden als Website ausgeliefert. Die Statistik zeigt den mitgelieferten Stand. Testaufrufe werden auf mitte.de nicht mitgezählt.
-
-Für ein Website-Update die gewünschte veröffentlichte Fassung in `sources/mitte.de` auswählen, den Verweis auf `main` festhalten und die Tests wiederholen. Auf der Startseite und in der Bibliothek müssen ausgeloggte Besucher **Anmelden** und **Bewerben** sehen. Nach dem Anmelden müssen **Dashboard** und **Abmelden** erscheinen. Über das Mitte-Logo gelangt man aus dem Arbeitsbereich zurück zur Website.
-
-1. **Supabase in Frankfurt** – Öffentliche Selbstregistrierung abschalten. Passwortanmeldung und [zeitbasierte Einmalcodes per Authenticator-App](https://supabase.com/docs/guides/auth/auth-mfa/totp) aktivieren. Das [Schema](../apps/staging/schema.sql) und anschließend einmalig die [Zugriffsrechte](../apps/staging/access-rights.sql) mit der Verwaltungsrolle einrichten. Für `mitte_staging` ein zufälliges Passwort und die Anmeldung freigeben. Der Dienst benötigt keine Rechte zum Ändern der Tabellen. Er prüft den privaten Medienspeicher `mitte-staging` beim Start und legt ihn bei Bedarf an. Ein bestehender privater Speicher erhält bei Bedarf die Freigabe für MP4, MOV und WebM.
-2. **Amazon SES in Frankfurt** – `updates@mitte.de` als Absender verifizieren, die von SES angegebenen Einträge zur Bestätigung der Domain in Cloudflare prüfen und die [Versandrechte](#echter-mailversand-auf-staging) auf diesen Absender begrenzen. Im [SES-Testbetrieb](https://docs.aws.amazon.com/ses/latest/dg/request-production-access.html) die Empfänger ebenfalls verifizieren. Der Server verwendet die [HTTPS-Schnittstelle](https://docs.aws.amazon.com/ses/latest/APIReference-V2/API_SendEmail.html). Damit entfallen die [im kostenlosen Render-Tarif gesperrten Mailports](https://render.com/docs/free).
-3. **Render in Frankfurt** – Den [Bauplan](../render.yaml) mit der freigegebenen Codequelle verbinden. Eine Instanz genügt für den Test. Die laufende Anmeldung bis zum zweiten Faktor liegt fünf Minuten im Arbeitsspeicher. Ein Neustart erfordert dann eine erneute Anmeldung. Die erste Anfrage nach einer Ruhephase kann im kostenlosen Tarif länger dauern.
-4. **Veröffentlichung** – Der Dienst `mitte-os-produktion-4ghk` liefert `main` für mitte.de. Cloudflare ruft ihn über die feste Adresse `mitte-os-staging-4ghk.onrender.com` auf. Nur dieser Dienst verarbeitet den gemeinsamen Postausgang, verschickt Rückblicke und erstellt Sicherungen. Der Dienst `mitte-os-testbetrieb-4ghk` liefert `staging` für staging.mitte.de über `mitte-os-test-4ghk.onrender.com`. Er verwendet einen eigenen Versandzugang und erhält keine Zugangsdaten für Sicherungen. `/gesundheit` muss „Bereit“ melden. Die Prüfung der Sicherung läuft über die Weiterleitung von mitte.de.
-
-### Termine und Video im Testbetrieb
-
-Der Testdienst bietet die [Terminfindung](https://staging.mitte.de/os/termine) unabhängig vom Hauptdienst an. Beide benötigen die [vierte und fünfte Datenbankerweiterung](approval.md). Für Video einen eigenen [LiveKit-Projektschlüssel](https://docs.livekit.io/reference/api/projects/keys/) erstellen und `LIVEKIT_URL`, `LIVEKIT_API_KEY` und `LIVEKIT_API_SECRET` direkt beim Testdienst hinterlegen. Die Adresse beginnt mit `wss://` und endet auf `.livekit.cloud`. Ohne diese drei Einstellungen lassen sich Treffen mit einem eigenen Link oder vor Ort planen. Der Dienst erzeugt den Videozugang nur für eingeladene, angemeldete Mitglieder. Nur die Raumseite erlaubt die Freigabe von Kamera, Mikrofon und Bildschirm.
-
-**Desktop-Apps.** Ab Version 0.2.0.5 öffnen [Mac](../apps/macos/README.md#mitte-video) und [Windows](../apps/windows/README.md#mitte-video) Videotermine in einem eigenen Fenster. Die öffentliche Linkzuordnung gilt nur für `mitte.de`. Ältere Apps bieten den Link zum Kopieren an. Vor der Freigabe auf beiden Systemen mit einem Testprofil das Erlauben und Ablehnen der Geräte, das Teilen und Beenden einer Freigabe sowie den Wechsel zum Browser prüfen. Beim Rückwechsel zur bisherigen Webversion erscheint wieder die Browseradresse. Nach Veröffentlichung der Apps den Abschnitt „Was passiert bei einem Videoanruf?“ und die Grafik im Artikel „Infrastruktur von MITTE“ anpassen.
-
-Für mitte.de die [Virenprüfung](virus-scan.md), eigene LiveKit-Zugangsdaten, den Kalenderempfang und das auf den Absender beschränkte SES-Recht `ses:SendRawEmail` einrichten. Erst dann `MITTE_TERMINE=aktiv` setzen. Termine auf mitte.de tragen intern die Kennzeichnung `live`. Ohne diese Kennzeichnung bleiben sie beim Testdienst. Die Listen, Räume und ausgehenden Einladungen der beiden Dienste sind getrennt. Das persönliche Entfernen eines vergangenen Termins ändert weder den Kalender noch die Sichtbarkeit für andere.
-
-„Termin finden“ öffnen, Personen und Zeiten wählen und anschließend einen Vorschlag bestätigen. Die Eingeladenen sehen ihn unter „Termine“. Der Raum öffnet 15 Minuten vor Beginn. Die Kalenderdatei enthält einen Link zu Staging, keine Zugangsdaten. Bei aktiviertem Versand erhalten die Gäste nach dem Speichern echte Mails. Die bisherige Sicherung auf `main` erfasst die neue Termintabelle erst nach Übernahme des Sicherungscodes. Für den Test nur entbehrliche Termine verwenden. Beiträge mit Umfragen sind auch auf mitte.de als gewöhnliche Beiträge sichtbar.
-
-Vor der Freigabe des Raumchats die [lokale Anleitung](local-test.md#abstimmungen-terminfindung-und-video-lokal-testen) mit zwei Testkonten prüfen. Für den Chat erlaubt der Videozugang auch das Senden von Daten im jeweiligen Raum (`canPublishData`). Nur Anwesende erhalten die Nachrichten. MITTE OS legt dafür weder Gesprächseinträge noch Datenbanktabellen an. Die beiden MCP-Zugänge erhalten keine zusätzlichen Rechte.
-
-**Einlassanfragen.** Ein Anruflink allein gewährt keinen Zugang. Angemeldete Mitglieder ohne Einladung können für einen geöffneten Raum anfragen. Der Dienst prüft vor der Entscheidung und beim Beitritt über die [LiveKit-Raumschnittstelle](https://docs.livekit.io/reference/other/roomservice-api/), ob die freigebende Person eingeladen und verbunden ist. Einlass gewährt einmalig Zugang zum Anruf und zum laufenden Raumchat. Termindetails, Gästeliste und E-Mail-Adressen bleiben den Eingeladenen vorbehalten. Aktuelle Desktop-Apps öffnen den Raum in einem eigenen Fenster, ältere verweisen auf den Browser.
-
-Die einzelne Webinstanz hält Einlassanfragen bis zu 90 Sekunden im Arbeitsspeicher. Eine Zusage gilt 60 Sekunden für den Beitritt. Bei verbundenen Gästen verfällt der Eintrag zwei Minuten nach dem letzten Statusabruf. So übersteht er auch das Prüfintervall und die Wartezeit vor dem ersten Fehler. Ein erneuter Beitritt mit derselben Freigabe bleibt ausgeschlossen. Bei einem Neustart müssen Gäste erneut Einlass anfragen. Vor einer Verteilung auf mehrere Instanzen muss dieser Zustand gemeinsam verfügbar sein. Prüfe mit Testkonten auch das Entfernen einer bereits verbundenen Person. Der Dienst fordert die Trennung bei LiveKit an. Bei einer Absage, einem neuen Zeitpunkt oder einem neuen Ort schließt er den bisherigen Raum für alle. Die Raumseite prüft den Zugang zusätzlich alle 15 Sekunden. Eine Ablehnung beendet den Anruf sofort. Antwortet der Dienst nicht, versucht sie es alle fünf Sekunden erneut und beendet den Anruf erst nach einer Minute ohne Bestätigung.
-
-**Direkte Anrufe.** Zwei Mitglieder sprechen ohne Termin über dieselbe Raumseite und dieselben LiveKit-Zugangsdaten. Ohne eingerichtetes LiveKit fehlt der Knopf **Anrufen**. Nur die beiden Beteiligten erhalten einen Raumzugang, für alle anderen verhält sich die Adresse wie ein unbekannter Raum. Pro Konto sind 30 Anrufe in zehn Minuten möglich. Der [Anrufdienst](../apps/api/calls.mjs) hält laufende Anrufe wie die Einlassanfragen im Arbeitsspeicher der einzelnen Webinstanz. Es gibt dafür keine Datenbanktabelle und keinen Zugriff über MCP. Nur ein verpasster Anruf wird als private Nachricht zwischen den beiden gespeichert. Er zählt als ungelesen, erzeugt aber unabhängig von den Einstellungen keine E-Mail. Mitglieder können diesen Vermerk nicht selbst anlegen. Ältere Fassungen zeigen ihn als Nachricht „Verpasster Anruf“. Ein Neustart bricht das Klingeln ohne Vermerk ab. Vor einer Verteilung auf mehrere Instanzen muss auch dieser Zustand gemeinsam verfügbar sein. Der Testdienst und mitte.de sind getrennt: Es klingelt nur bei Mitgliedern, die denselben Dienst geöffnet haben.
-
-Ein Anruf klingelt höchstens 45 Sekunden. Schließt die anrufende Person ihr Fenster, hört es spätestens nach 15 Sekunden auf. Pro Browser wartet ein Tab mit einer offenen Anfrage von bis zu 25 Sekunden auf Anrufe und gibt sie an die übrigen Tabs weiter.
-
-### Aufnahmen von Terminen
-
-Ohne die folgende Einrichtung bleibt die Funktion ausgeblendet. Sind nur einzelne der fünf Speicherwerte gesetzt, startet der Dienst nicht. Direkte Anrufe lassen sich nicht aufzeichnen.
-
-Bei aktivierter Aufnahmefunktion steht der Hinweis auf mögliche oder laufende Aufnahmen unter **Beitreten**. Der Klick bestätigt die Zustimmung. Alte Eintrittskarten gelten nur in Räumen ohne Aufnahmefunktion. Aktiviere oder deaktiviere die Funktion daher außerhalb laufender Termine.
-
-Alle im Gespräch sehen einen ausblendbaren Hinweis und können die Aufnahme starten. Der erste Start gilt für alle. Solange LiveKit auf Ton oder Bild wartet, zeigt MITTE „Aufnahme startet …“ an. Erst wenn LiveKit den Start bestätigt, zeigt der rote Punkt „Aufnahme läuft“ an. Nur wer gestartet hat, kann die Aufnahme stoppen. Bis zur Bestätigung des Stopps bleiben neue Starts und der Beitritt gesperrt. LiveKit zeichnet die [Galerie und geteilte Bildschirme](https://github.com/livekit/egress/blob/main/template-default/src/Room.tsx) als ein Video mit Ton auf. Der Chat bleibt außen vor.
-
-MITTE übergibt die Bildschirmfreigabe direkt an LiveKit. [LiveKit Cloud](https://docs.livekit.io/transport/media/ingress-egress/egress/composite-recording/) setzt Bild und Ton des Raums zu einer MP4 zusammen. Die Browser senden die Spuren mit den Standardeinstellungen von LiveKit.
-
-Für die MP4 fordert MITTE 1280 × 720 Pixel mit 30 Bildern pro Sekunde und Ton mit 48 kHz an. Die [Aufnahmetests](local-test.md#aufnahmen-mit-livekit-cloud) in Safari und Chrome mit einem eigenen Cloud-Testprojekt durchführen. Bei wechselnder Bandbreite und erneutem Teilen besonders auf Lesbarkeit, Standbilder und die zeitliche Übereinstimmung mit dem Ton achten.
-
-Fertige Aufnahmen haben kein automatisches Ablaufdatum. Die aktuell Eingeladenen können sie ansehen und als MP4 herunterladen. Der Dienst prüft die Einladung bei jedem Abruf. Auch ein weitergegebener Downloadlink erfordert die Anmeldung und eine aktuelle Einladung.
-
-Wer bei der Aufnahme dabei war, kann sie für alle aus MITTE löschen. Eingelassene Gäste können dazu den Anruflink öffnen, erhalten aber keinen Zugriff auf die Videodatei. Bereits gespeicherte Kopien auf Geräten bleiben erhalten. Die Löschung sperrt neue Abrufe sofort. Falls das Entfernen der Datei fehlschlägt, wiederholt der Dienst es. Erst 30 Tage nach erfolgreicher Bereinigung entfernt er den Eintrag eines gelöschten oder fehlgeschlagenen Mitschnitts. Aufnahmen von Staging und mitte.de sind getrennt.
-
-1. Vor dem ersten Einsatz die [Datenschutzhinweise](https://mitte.de/datenschutz/) ergänzen. Sie müssen Zweck, Einwilligung und Widerruf, Ton, Bild, Namen und geteilte Bildschirme, den Kreis der Berechtigten, die Downloadmöglichkeit, die Speicherung bis zur manuellen Löschung sowie LiveKit und Amazon S3 nennen. Vor der Aktivierung festlegen, wer regelmäßig prüft, ob die gespeicherten Aufnahmen noch benötigt werden. Verträge zur Auftragsverarbeitung prüfen. LiveKit sichert eine Verarbeitung in der EU [erst im Tarif Scale](https://docs.livekit.io/deploy/admin/regions/data-residency/) zu.
-2. Die [neunte Erweiterung](approval.md) anwenden.
-3. Je Dienst die [CloudFormation-Vorlage](recording-storage.yaml) getrennt in `eu-central-1` anwenden. Das [Skript](recording-storage.sh) erledigt diesen und den nächsten Schritt in der AWS CloudShell und zeigt am Ende die Werte für Render. Die Schlüssel nicht weitergeben. Die Vorlage legt einen privaten, verschlüsselten S3-Speicher und zwei IAM-Zugänge an. **Versionierung ausgeschaltet lassen**, sonst bleiben gelöschte Aufnahmen als alte Fassung erhalten. Für fertige Videos unter `aufnahmen/` keine automatische Löschfrist ergänzen. Auch übergeordnete Regeln prüfen. Nur unvollständige Uploads bricht S3 nach einem Tag ab. Die [Hinweise zur Wiederherstellung](data-backup.md) beachten.
-4. Für beide Zugänge je einen Schlüssel erstellen. `Dienstzugang` liest und löscht Videos. Sein Recht `s3:ListBucket` ist nötig, weil S3 fehlende Dateien sonst als gesperrt meldet und der Dienst eine verlorene Aufnahme nicht abschließen kann. `Schreibzugang` geht bei jedem Start einer Aufnahme an LiveKit und darf nur schreiben und eigene Uploads abbrechen. Vor dem Eintragen mit einer harmlosen Probedatei prüfen, dass LiveKit weder lesen, auflisten noch löschen und der Dienst nicht schreiben kann.
-5. Beim Dienst `MITTE_AUFNAHME_SPEICHER` mit der Ausgabe `Speicher` sowie `MITTE_AUFNAHME_ID` und `MITTE_AUFNAHME_SCHLUESSEL` für den Dienstzugang und `MITTE_AUFNAHME_SCHREIB_ID` und `MITTE_AUFNAHME_SCHREIB_SCHLUESSEL` für den Schreibzugang hinterlegen. Sind nur einige der fünf Werte gesetzt, startet der Dienst nicht. Fehlen alle, bleibt die Aufnahme ausgeblendet. Für Staging einen eigenen Speicher verwenden.
-6. Nach Freigabe auf Staging mit zwei Testkonten den Hinweis schließen und auf der anderen Seite starten. Den roten Punkt auf beiden Seiten prüfen. Den Bildschirm teilen und die Aufnahme auf der Seite stoppen, die sie gestartet hat. Ton und Bild einschließlich der geteilten Inhalte im Termin und in der heruntergeladenen Datei prüfen. Danach die Aufnahme löschen, den bisherigen Downloadlink prüfen und im Speicher kontrollieren, dass keine Datei übrig ist.
-
-LiveKit berechnet Aufnahmen [nach Minuten](https://livekit.com/pricing). Im kostenlosen Tarif sind höchstens zwei Aufnahmen gleichzeitig möglich. Eine Datei endet nach [drei Stunden](https://docs.livekit.io/deploy/admin/quotas-and-limits/).
-
-### Kalenderantworten vor der Freigabe prüfen
-
-1. Starte mit dem [lokalen Testpostfach](local-test.md#kalendereinladungen-und-antworten). Für die Kalenderdatei und für die E-Mail gelten dieselbe Kennung, Antwortadresse und Versionsnummer. Die organisierende Person nimmt bereits teil. Bei einer neuen Uhrzeit werden bisherige Zusagen zurückgesetzt. Eine neue Adresse allein ändert den Status nicht.
-2. Der Webdienst setzt für feste Termine mit [Nodemailer](https://nodemailer.com/message/calendar-events) eine mehrteilige Einladung zusammen, die Amazon SES als [vollständige E-Mail](https://docs.aws.amazon.com/ses/latest/dg/send-email-raw.html) verschickt. Prüfe vor dem ersten echten Versand Absender, Berechtigungen und Darstellung mit eigenen Testkonten. Die Mail verlinkt auf den Termin. Erst eine bestätigte Aktion nach Anmeldung ändert die Antwort im Browser.
-3. Der Versandstatus allein bestätigt keinen Empfang. Für native Antworten aus dem Kalender auch den [Posteingang](#posteingang-für-bewerbungen) für die Subdomain `antwort.mitte.de` einrichten. Die aktualisierte Funktion benötigt zusätzlich [calendar-reply.mjs](../apps/staging/calendar-reply.mjs) und `ical.js`. Die Regel muss auch Adressen mit dem Präfix `t-` erreichen. Bewerbungspost mit `b-` bleibt beim Hauptdienst.
-4. Einen eigenen zufälligen Schlüssel mit mindestens 32 Byte als `MITTE_TERMINPOST_GEHEIMNIS` im Empfänger und im Testdienst hinterlegen. Den Schlüssel der Bewerbungen getrennt halten. Die Funktion sendet signierte Antworten mit `t-` an `https://staging.mitte.de/api/termine/kalenderantwort`. Für `l-` verwendet sie ausschließlich `MITTE_LIVE_TERMINPOST_GEHEIMNIS` und `https://mitte.de/api/termine/kalenderantwort`. Diesen zweiten Schlüssel auf dem Hauptdienst als `MITTE_TERMINPOST_GEHEIMNIS` hinterlegen. Der Dienst prüft Signatur, Frist, Konto, persönliche Antwortadresse und Fassung des Termins. Ohne Schlüssel bleibt die Antwort über den Link zu MITTE OS möglich. Kalenderprogramme werden dann nicht um eine Antwort gebeten.
-5. Mit freigegebenen Testkonten eine echte Einladung, Zu- und Absage sowie Terminänderung prüfen. Die Kalender-App muss eine Antwort von der eingeladenen Adresse senden. Lokal im Kalender abgelegte Termine ohne Rückmeldung ändern den Status in MITTE OS nicht. Die beiden MCP-Zugänge erhalten keine zusätzlichen Rechte. Die Desktop-App verwendet für Antworten dieselbe Terminansicht.
-
-#### Empfang für Staging in Frankfurt einrichten
-
-Für den ersten Empfang ohne vorhandenen Regelsatz dient [calendar-mail.yaml](calendar-mail.yaml). Ein bereits aktiver Regelsatz darf dabei nicht ersetzt werden. Die [Empfangsregel](https://docs.aws.amazon.com/ses/latest/dg/receiving-email-setting-up.html) gilt ausschließlich für `antwort.mitte.de`. Die normale Post von `mitte.de` bleibt unverändert.
-
-1. Die Subdomain in Amazon SES verifizieren. Die Vorlage in Frankfurt zuerst ohne `Paket` anlegen. Aus dem geprüften Stand `inbox.mjs`, `calendar-reply.mjs` und die über `package-lock.json` festgelegten Laufzeitabhängigkeiten von `postal-mime`, `ical.js` und `@aws-sdk/client-s3` als ZIP packen. Beide Module liegen auf der obersten Ebene, die Pakete in `node_modules`. Keine Konfigurationsdateien oder Zugangsdaten einpacken.
-2. Unter `pakete/<SHA-256 des ZIP>.zip` in den privaten Speicher der Vorlage laden. Den Pfad als `Paket` setzen und die Vorlage aktualisieren. Nur die Empfangsregel darf dort Post unter `eingang/` ablegen. Nach einem Tag greift die Löschregel. Die Empfangsfunktion kann nur die Rohpost lesen. Ohne Bewerbungsschlüssel überspringt sie Bewerbungspost vor dem Lesen.
-3. Funktion, Rechte, Spam- und Virenprüfung kontrollieren. Erst bei freiem Empfang den Regelsatz aktivieren. Den MX-Eintrag ausschließlich für `antwort.mitte.de` auf `10 inbound-smtp.eu-central-1.amazonaws.com` setzen. Den erzeugten Schlüssel aus Secrets Manager ausschließlich als `MITTE_TERMINPOST_GEHEIMNIS` an den Testdienst übergeben. Weder Schlüssel noch Adressen oder Mailinhalte protokollieren.
-4. Mit erfundener, nicht existierender Terminkennung die signierte Übergabe prüfen. Der Dienst antwortet bei unbekanntem Termin mit 404 und bei ungültiger Signatur mit 403. Die Funktion gibt nur Statuscodes zurück. Echte Änderungen und Wiederholungen mit der lokalen Testdatenbank prüfen. Beim Rückbau zuerst den Kalenderempfang im Testdienst deaktivieren. Bei einem Schlüsselwechsel ändern sich die persönlichen Antwortadressen. Frühere Einladungen können dann über den Link im Browser beantwortet werden.
-
-### Einstellungen bei Render
-
-Render ergänzt bei diesem Bauplan die Dienstnamen um `-4ghk`. In der Datei stehen die Namen ohne diesen Zusatz, auch bei den sechs Verweisen über `fromService`. Vergleiche vor einem Abgleich die Namen im Dashboard, die Dienstkennungen, beide festen Adressen und die Tarife. Brich ab, wenn die Vorschau bei einer Umbenennung Dienste anlegen, ersetzen oder entfernen würde.
-
-Der [Bauplan](../render.yaml) liegt auf `main`. Die Ergänzung `MITTE_BETRIEB=test` ist ausschließlich für den Zweig `staging` vorgesehen. Ein Widerspruch zwischen Zweig und Betriebsart verhindert den Start. Änderungen am Bauplan erfordern eine manuelle Prüfung bei Render. Die Dienste übernehmen referenzierte Konfigurationen erst beim Abgleich des Bauplans. Nach einem Schlüsselwechsel beide Dienste prüfen.
-
-Für `staging.mitte.de/*` gilt eine [eigene Weiterleitung](../apps/staging/redirect.mjs) auf Cloudflare. Sie sendet nur Sitzungscookies der Testversion an den Testdienst. Das Kennzeichen „Staging · Echte Daten“ erinnert an die gemeinsame Datenbank. Passwortwechsel und Verwaltung bleiben auf mitte.de.
-
-### Echter Mailversand auf Staging
-
-Für den Testdienst in Render die beiden Geheimnisse `MITTE_TESTVERSAND_ID` und `MITTE_TESTVERSAND_SCHLUESSEL` eines eigenen Zugangs für Amazon SES in Frankfurt hinterlegen. Für normale Nachrichten braucht der Dienst `ses:SendEmail`. Für fertige Nachrichten mit Kalendereinladung, Änderung oder Absage braucht er zusätzlich `ses:SendRawEmail`. Beide [Versandrechte](https://docs.aws.amazon.com/ses/latest/dg/control-user-access.html) auf die Domain `mitte.de` in Frankfurt und den Absender `updates@mitte.de` beschränken.
-
-Mit `MITTE_TESTVERSAND=aktiv` neu bereitstellen. Der [Versandstatus](https://staging.mitte.de/gesundheit/versand) prüft über `ses:GetAccount` die Freigabe des Kontos. „Bereit“ kann auch bei fehlenden Versandrechten erscheinen. Vor der Freigabe beide Aktionen für den tatsächlich verwendeten Zugang im IAM-Richtliniensimulator prüfen. Für einen anderen Absender oder eine andere Region müssen beide Aktionen gesperrt bleiben. Diese Prüfung verschickt keine Mail. Zum Abschalten die Freigabe entfernen und erneut bereitstellen. Offene Terminmails können nach dem Wiedereinschalten weiterlaufen.
-
-- Direkt versandte Einladungen tragen „[MITTE Staging]“ im Betreff. Alle Mitglieder können E-Mails erhalten. Die Benachrichtigungseinstellungen gelten für beide Dienste. Allgemeine Hinweise laufen einmal über den gemeinsamen Postausgang.
-- Bei der Terminfindung bekommen nur aktive Gäste mit eingeschalteten Terminmails eine Nachricht. Einzelne Antworten lösen dabei keine Post aus. Ändert die Organisation Zeiten, erhalten bei aktiviertem Versand nur Gäste mit mindestens einer offenen Antwort die Nachricht „Zeiten geändert“. Neu Eingeladene bekommen die erste Einladung. Eine reine Änderung der Gästeliste informiert bei einer offenen Suche nur neu Eingeladene. Bei festen Terminen, Änderungen und Absagen gilt dieselbe Einstellung auch für die organisierende Person. Nur die Organisation erhält die aktuellen Gäste und ihren Status in der Kalenderdatei. Gäste sehen in ihrer eigenen Kalenderdatei nur die eigene Teilnahmeadresse. Der manuelle Import über „In Kalender eintragen“ bleibt frei von Teilnehmeradressen.
-- Bei neu versandten festen Terminen aktualisiert eine geänderte Antwort aus dem Kalender oder aus MITTE OS nur den Kalender der Organisation. Der Dienst bündelt Antworten für 30 Sekunden und prüft vor dem Versand die Benachrichtigungseinstellung. Die Aktualisierung kann als E-Mail erscheinen. Kennung und Versionsnummer bleiben gleich, der Zeitstempel wird erneuert ([RFC 5546, Abschnitt 3.2.2.2](https://www.rfc-editor.org/rfc/rfc5546.html#section-3.2.2.2)). Antworten auf Zeitvorschläge, unveränderte Antworten und Alttermine ohne Versandauftrag lösen keine Aktualisierung aus.
-- Bei einer reinen Änderung der Gästeliste erhalten neu Eingeladene eine Einladung und entfernte Gäste eines festen Termins eine persönliche Absage für die bisherige Zeit. Bei festen Terminen bekommt die Organisation die neue Gästeliste. Andere Zusagen und der Videoraum bleiben bestehen. Die organisierende Person ist bereits als teilnehmend eingetragen. Prüfe den manuellen Import bei einer Weiterleitung an eine andere Kalenderadresse.
-- Die Warteschlange liegt im bestehenden Termindatensatz. Bei Fehlern gibt es bis zu fünf Versuche pro Gast. Eine neuere Fassung ersetzt noch ausstehende Nachrichten für denselben Termin.
-
-`GET /api/sitzung` prüft die Anmeldung für das öffentliche Menü. Nur `PUT /api/sitzung` verlängert eine bestehende Sitzung. Der Dienst prüft Herkunft, Profilnummer, aktives Konto und Ablaufzeit. Die [Frist](../apps/api/session.mjs) für Datenbank und Cookie beträgt 31 Tage. Die Fristen der Einmalcodes und des zweiten Faktors bleiben unverändert. Sitzungen nach einer Anmeldung mit [Passkey](passkeys.md) gelten genauso lange. Abmelden, Passwortwechsel und Kontosperre widerrufen die betroffenen Sitzungen. Bereits abgelaufene Sitzungen erfordern eine neue Anmeldung.
-
-Werte direkt im Dienst hinterlegen. Zugangsdaten gehören weder in Git noch in Protokolle oder Testberichte.
-
-| Variable | Wert |
-| --- | --- |
-| `MITTE_STAGING_PROJEKT` | Kennung des gemeinsamen Supabase-Projekts |
-| `MITTE_STAGING_DATENBANK` | PostgreSQL-Verbindungsadresse dieses Projekts mit Datenbank `postgres`, ohne URL-Optionen. Direktverbindung oder Sitzungspool auf Port 5432. |
-| `MITTE_STAGING_CA` | Falls erforderlich das Stammzertifikat des Projekts für die verschlüsselte Datenbankverbindung. Die Zertifikatsprüfung bleibt aktiv. |
-| `MITTE_SUPABASE_PUBLIC` und `MITTE_SUPABASE_SECRET` | Öffentlicher und geheimer Schlüssel des gemeinsamen Projekts. Beide bleiben auf dem Server. |
-| `MITTE_STAGING_VERWALTUNG` | Vorab festgelegte E-Mail-Adresse der ersten Verwaltung. Die Reihenfolge der Registrierungen ist unerheblich. |
-| `MITTE_SES_ID` und `MITTE_SES_SCHLUESSEL` | Kennung und geheimer AWS-Zugriffsschlüssel für die SES-Schnittstelle |
-| `MITTE_SES_TESTADRESSEN` | Durch Kommas getrennte Testpostfächer einschließlich der Verwaltung. Im Testmodus erreichen wir ausschließlich diese Adressen. |
-| `MITTE_SES_MODUS` | `automatisch` prüft alle fünf Minuten über `ses:GetAccount` die Freigabe und die Sperrlisten in Frankfurt. Ohne diese Einstellung bleibt die Begrenzung auf Testadressen aktiv. |
-| `MITTE_ANSCHRIFT` | Öffentliche Anschrift im Impressum, in zwei Zeilen wie bei Cloudflare |
-| `MITTE_SICHERUNG_SPEICHER`, `MITTE_SICHERUNG_ID`, `MITTE_SICHERUNG_SCHLUESSEL` | Privater Speicher und eigener Schreibzugang für die [Datensicherung](data-backup.md) |
-| `MITTE_AUFNAHME_SPEICHER` | Optional. Eigener S3-Speicher in Frankfurt für [Aufnahmen](#aufnahmen-von-terminen) |
-| `MITTE_AUFNAHME_ID`, `MITTE_AUFNAHME_SCHLUESSEL` | Zugang des Dienstes zum Lesen und Löschen von Aufnahmen |
-| `MITTE_AUFNAHME_SCHREIB_ID`, `MITTE_AUFNAHME_SCHREIB_SCHLUESSEL` | Getrennter Zugang für LiveKit, nur zum Schreiben |
-
-Unter `/registrieren` führt der Weg zur Bewerbung für das Kernteam. Die vorab freigegebene Verwaltung erstellt ihr Konto unter `/einladung`. Unter **Mitglieder → Einladen** können alle Mitglieder die Willkommensmail vorab ansehen. **Einladung senden** gibt eine neue Adresse zur Registrierung frei und versendet die Mail mit einem öffentlichen Beispielbild. Im Testbetrieb müssen Empfänger in `MITTE_SES_TESTADRESSEN` stehen und von AWS zugelassen sein. Im Produktivbetrieb nur angeforderte Einladungen verschicken.
-
-Mitglieder können eigene offene Einladungen nach einer Minute erneut versenden. Bereits registrierte oder gesperrte Personen erhalten keine weiteren Einladungen. Die Antwort an Mitglieder verrät weder den Kontostatus einer fremden Adresse noch, ob jemand anderes sie eingeladen hat. Nur die Verwaltung kann fremde Einladungen erneut versenden, Adressen ohne Versand freigeben und Konten sperren. Eine Sperre beendet die Sitzungen der Person. Das Zurücksetzen des Passworts lässt den zweiten Faktor bestehen. Beides löscht alle [Passkeys](passkeys.md) des Kontos. Bei einem Verlust der Authenticator-App zuerst verfügbare Anmeldewege klären. Unter **Sicherheit** können Mitglieder Wiederherstellungscodes sichern. Geht die App verloren, hilft ein solcher Code zusammen mit dem Passwort. Für ein Verwaltungskonto ohne Ersatzcode müssen zwei andere Administratoren die Wiederherstellung freigeben. Ein Passwortwechsel kann den letzten funktionierenden Passkey entwerten.
-
-### Persönliche Einladungslinks
-
-Jedes angemeldete Mitglied kann unter **Mitglieder → Einladen** den eigenen Link kopieren. Für bestehende Installationen vor dem Update die Ergänzungen für `eingeladen_von`, `einladungslink` und `linkcode` aus dem Schema und die zugehörigen Rechte und Richtlinien aus `access-rights.sql` einspielen.
-
-Der zufällige Schlüssel steht hinter dem `#` im Link. Der Browser entfernt ihn aus der Adresszeile und übermittelt ihn per Formular an `/einladung`. Dafür muss JavaScript aktiv sein. Die Anwendung [prüft den Link](../apps/staging/invitation-link.mjs) und zeigt den Namen der einladenden Person. Das Öffnen verschickt keine Mail. Erst nach Eingabe der Adresse wird ein Code angefordert. Für einen Link sind pro laufender Instanz bis zu 20 Anforderungen in zehn Minuten möglich. Die bisherigen Versandbeschränkungen gelten auch hier.
-
-Erst die Kontoerstellung speichert die Zuordnung zur einladenden Person. Bei einer offenen E-Mail-Einladung zählt der tatsächlich zur Registrierung benutzte Weg. Wer einen Link weiterleitet, ändert dessen Zuordnung nicht. Die Verwaltung sieht sie unter **Mitglieder → Einladen** und **Zugänge**. Der Link und alle zugehörigen Bestätigungen verfallen beim Erneuern oder Sperren des einladenden Kontos. Die tägliche Sicherung umfasst die Zuordnung, aber keine Links oder Codes.
-
-### Bewerbungen
-
-Die öffentliche Website verlinkt unter **Bewerben** das Formular `/api/bewerben`. Der Browser prüft den vollständigen sechsstelligen Code automatisch. Erst die bestätigte Adresse schaltet die Angaben und das freiwillige Foto frei. Die einmalige Freigabe gilt 60 Minuten. Der Code gilt zehn Minuten und höchstens fünf Versuche. Beides bleibt im Speicher des Dienstes. Nach einem Neustart einen neuen anfordern. Bei mehr als einer Instanz die Bestätigungen und Versandgrenzen zentral verwalten. Name und Beitrag sind nötig. LinkedIn, X und Foto sind freiwillig. Bilder werden neu kodiert und ohne Metadaten auf 256 × 256 Pixel zugeschnitten. Die Daten bleiben getrennt vom Mitgliederprofil.
-
-Unter **Mitglieder → Bewerbungen** sieht nur die Verwaltung die Liste und den Verlauf. Sie kann eine per E-Mail erhaltene Bewerbung von Hand eintragen. Im Testbetrieb mit gemeinsamen Daten sind Verwaltung und Versand gesperrt. Nutze für Schreibtests ausschließlich lokale Beispieldaten.
-
-- **Prüfung beginnen** verändert nur den Stand. Interne Notizen und Entscheidungen bleiben intern.
-- **E-Mail ansehen** öffnet eine Vorschau ohne Versand. Die Schaltfläche darin ist ein Platzhalter. **E-Mail senden** verschickt die Mail mit Anrede, Text, Gruß und persönlichem Antwortlink. Rückfragen setzen den Stand auf „Rückfrage offen“. Eine Antwort öffnet die Prüfung wieder. Eine allgemeine Nachricht lässt den Stand unverändert. **Absage senden** versendet die Absage und schließt die Bewerbung.
-- **Zusage vermerken** sendet nichts. Erst **Einladung senden** verschickt die Einladung und gibt die Adresse frei. Die freie Registrierung bleibt gesperrt. Die bestehenden persönlichen Einladungen durch Mitglieder sind davon unabhängig.
-- Beim Eingang einer Bewerbung oder Antwort erhalten aktive Verwaltungskonten einen Hinweis ohne Bewerbungstext. Über **Verlauf → Aktualisieren** den aktuellen Stand laden. Der Verlauf unterscheidet interne Handlungen, versendete Nachrichten und Antworten. Der Dienst prüft den Stand beim Senden und erkennt wiederholte Übermittlungen desselben Auftrags. Bei unklarer Versandbestätigung zuerst Verlauf und Status beim Maildienst prüfen. Die Datenbank und der externe Versand können unabhängig voneinander ausfallen.
-- **Bewerbung löschen** entfernt auch Foto, Verlauf und Antwortwege. Versendete Einladungen bleiben erhalten. Sicherungen können die Angaben noch rund 31 Tage enthalten. Vor dem Echtbetrieb Aufbewahrungsfrist und Datenschutzhinweis prüfen. Bis zur Entscheidung löscht die Verwaltung von Hand.
-
-### Entwürfe aus KI-Apps in v0.4
-
-Die [lokale Vorschau](local-test.md#profile-texte-und-bewerbungen) benötigt die [Migration 006](../apps/staging/migrations/006_application_draft.sql). Auf der gemeinsamen Datenbank nur nach separater Freigabe und Sicherung anwenden. Ohne diese Migration funktioniert die bisherige manuelle Bearbeitung weiter. Staging sperrt Bewerbungen auch für KI-Apps.
-
-Die Tabelle `mitte.bewerbungsentwurf` bindet den Text an Bewerbung, Mitglied und je nach Zugang an die lokale Sitzung oder die Webfreigabe. Der Dienst prüft beim Bestätigen den Empfänger und den Stand unter einer Datenbanksperre. Entwürfe laufen nach 30 Minuten ab. Beim nächsten Vorbereiten entfernt der Dienst abgelaufene Einträge. Das Löschen der Bewerbung, Sitzung oder Freigabe entfernt zugehörige Entwürfe sofort. Die Tagessicherung enthält den bestätigten Verlauf, offene Entwürfe bleiben ausgenommen. Der Nachweis von Lesezugriffen und Entwürfen im Protokoll enthält keine Nachrichtentexte.
-
-### Posteingang für Bewerbungen
-
-Der [Antwortlink](../apps/staging/application-mail.mjs) gilt 30 Tage. Er erlaubt ausschließlich eine Nachricht an das Team. Wer den Link hat, kann schreiben. Der Link gibt keine Auskunft über Bewerbungsdetails. Ohne gesondert eingerichteten Empfang gehen direkte Antworten aus dem Mailprogramm an das bisherige Postfach. Der Text der Oberfläche und der E-Mail nennt den jeweils verfügbaren Weg.
-
-Für direkte Antworten ist ein getrennter [Empfänger für Amazon SES](../apps/staging/inbox.mjs) vorbereitet. Vor der Aktivierung in Frankfurt mit einem eigenen Testpostfach verifizieren. Es wird kein vorhandenes Postfach gelesen.
-
-1. Nur für `antwort.mitte.de` den E-Mail-Empfang einrichten. Die Zustellung an `mitte.de` unverändert lassen. Spam- und Virenprüfung aktivieren. SES muss zunächst die Originalnachricht in einem privaten, verschlüsselten S3-Speicher unter `eingang/` ablegen und danach die Funktion über das [SES-Empfangsereignis](https://docs.aws.amazon.com/ses/latest/dg/receiving-email-action-lambda-event.html) aufrufen. Zugriff auf genau diese Regel begrenzen. Rohdaten nach einem Tag löschen. Keine Nachrichtentexte, Adressen oder Antwortlinks in Protokolle übernehmen.
-2. Die Funktion mit Node.js, den Abhängigkeiten `postal-mime` und `@aws-sdk/client-s3` sowie dem Einstieg `posteingang.handler` betreiben. Sie benötigt lediglich Lesezugriff auf das Präfix im Speicher `MITTE_POST_EIMER`. In Funktion und Webdienst denselben zufälligen, geheimen Wert mit mindestens 32 Byte als `MITTE_POST_GEHEIMNIS` hinterlegen. Erst nach erfolgreichem Empfangstest im Webdienst aktivieren. Den Wert nie ins Repository übernehmen.
-3. Die Funktion prüft Empfänger, Viren-, Spam- und Absenderprüfungen, verwirft automatische Antworten und übergibt signierten Klartext. Der Dienst prüft zusätzlich Frist, Signatur und ursprüngliche Bewerbungsadresse. Doppelte Ereignisse werden zusammengefasst. Anhänge und reines HTML werden nicht übernommen. Grenzen sind 2 MiB pro Nachricht und 20.000 Zeichen Text. Für abgewiesene Mails bleibt der Weblink in Rückfragen, Nachrichten und Absagen. Fehlerüberwachung und Wiederholungen vor dem Echtbetrieb einrichten.
-4. Vor dem Update [Schema](../apps/staging/schema.sql) und die neuen Rechte aus [access-rights.sql](../apps/staging/access-rights.sql) für beide Dienste einspielen. Bei vorhandener Rolle nur fehlende Rechte und Richtlinien ergänzen. Für Bewerbungen sind `bewerbung`, `bewerbungsverlauf` und `antwortweg` nötig. Den Website-Stand zuerst im Website-Repository verfügbar machen und den öffentlichen Link erst mit laufendem Formular freigeben.
-
-### Einmalcodes und Passwörter
-
-Bei der Registrierung und einem neuen Passwort prüft der Dienst nach der Adressbestätigung, ob das Passwort bereits aus einem Datenleck bekannt ist. An [Pwned Passwords](https://haveibeenpwned.com/API/v3#PwnedPasswords) gehen lediglich die ersten fünf Zeichen eines berechneten Prüfwertes. Die Antwort wird mit Fülldaten angefordert und lokal ausgewertet. Bei einem Ausfall später erneut versuchen. Bestehende Anmeldungen bleiben davon unabhängig.
-
-Bei der Registrierung und beim Zurücksetzen des Passworts bestätigt das Mitglied zuerst den sechsstelligen E-Mail-Code. Ein falscher Code lässt das Feld für den nächsten Versuch offen. Der Code gilt zehn Minuten und erlaubt fünf Versuche. Nach einer Minute lässt sich ein neuer anfordern. Damit verfällt der alte.
-
-Nach der Prüfung ersetzt der Server den Code durch eine einmalige Bestätigung für den jeweiligen Vorgang. Sie gilt zehn Minuten und ist über ein geschütztes Cookie an den Browser gebunden. Erst jetzt erscheinen E-Mail-Adresse und neues Passwort zusammen. Die Codefelder sind für [Einmalcodes in Safari](https://developer.apple.com/documentation/security/enabling-password-autofill-on-an-html-input-element) gekennzeichnet und von den [Speicher- und Ausfüllvorschlägen von 1Password](https://www.1password.dev/web/compatible-website-design) ausgenommen.
-
-Bei einer Neuanmeldung sind Ort und Profilbild Pflicht. Ein kurzer Text zur Mitarbeit ist freiwillig. Die Mitglieder sehen diese Angaben im Arbeitsbereich. Der Server speichert nur eine quadratische Kopie des Bilds ohne Metadaten. Bestehende Konten behalten ihre bisherigen Daten.
-
-Nach der Registrierung geht es direkt zur Einrichtung der Authenticator-App. Nach einem Passwortwechsel ist eine erneute Anmeldung erforderlich. Ein falscher App-Code lässt sich direkt korrigieren. Nach fünf Fehlversuchen oder fünf Minuten ist eine neue Anmeldung nötig.
-
-## KI-Apps über MCP verbinden
-
-Die [Anleitung für Mitglieder](../apps/mcp/README.md) beschreibt beide Wege. Die Webanbindung teilt die bestehende Anwendung, Anmeldung und Datenbank. Die KI-App erhält nach der Freigabe im Browser einen eigenen befristeten Zugang über OAuth. Beide Domains verlangen getrennte Freigaben.
-
-Bestehende Verbindungen behalten ihre bisherigen Rechte. Für Umfragen braucht die App `mitte.umfragen`, in Chats zusätzlich `mitte.nachrichten`. Schreiben setzt `mitte.schreiben` voraus. Zum Planen von Releases müssen auch `mitte.releases` und die passende Rolle vorliegen. Die Rechte liegen in den vorhandenen Listen pro App und Verbindung. Bei einer erneuten Freigabe mit einer älteren App-Registrierung kann eine neue Registrierung nötig sein. Die Umfragedaten benötigen die [vierte Datenbankerweiterung](approval.md).
-
-1. Vor dem ersten Start das gemeinsame Schema einmal ergänzen. In einer Transaktion nur den Abschnitt ab `-- MCP-Verbindungen` aus [schema.sql](../apps/staging/schema.sql) und anschließend den Block ab `GRANT SELECT, INSERT, UPDATE, DELETE ON mitte.mcp_programm` aus [access-rights.sql](../apps/staging/access-rights.sql) anwenden. Die bestehende Rolle bleibt erhalten. Der Start prüft alle drei Tabellen.
-2. Auf Staging den Dienst und die [Weiterleitung](../apps/staging/redirect.mjs) gemeinsam aktualisieren. Im Livebetrieb gehört die Weiterleitung zur Website (`website/worker.mjs` im Repository mitte.de). Nur die Maschinenrouten für `/mcp`, Registrierung, Token und Metadaten übernehmen die Autorisierung der App. Sie erhalten keine Sitzungscookies. Die Freigabe verwendet die eigene Browsersitzung.
-3. Ohne Anmeldung muss `/mcp` mit Status 401 auf `/.well-known/oauth-protected-resource/mcp` verweisen. Ressource und Aussteller müssen zur aufgerufenen Domain passen. Erst lokal mit erfundenen Daten testen. Auf Staging mit dem eigenen Konto ausschließlich Lesen freigeben, `ueberblick` abrufen, unter **MCP-Verbindungen** trennen und den Entzug prüfen.
-4. Für einen Rückbau zuerst die Weiterleitungen und den Dienst auf den vorherigen Stand bringen. Datenbanktabellen bis zur Abstimmung beider Dienste behalten.
-
-Die App registriert ihre Rücksprungadressen selbst. Die Oberfläche zeigt das tatsächliche Ziel. Die Freigabeanfrage liegt zehn Minuten im Arbeitsspeicher der einzelnen Instanz. Bei einem Neustart beginnt die Verbindung erneut. Vor einer Verteilung auf mehrere Instanzen diese Anfragen gemeinsam speichern. Für den einmaligen Code gelten 90 Sekunden und der Nachweis PKCE mit S256. Der Zugriff läuft nach einer Stunde ab. Bei Erneuerung ersetzt ein neuer Schlüssel den alten. Geht die Antwort verloren oder erneuern zwei Fenster gleichzeitig, liefert der alte Schlüssel eine Minute lang denselben Nachfolger. Jede spätere Verwendung entzieht die Freigabe. Der einmalige Freigabecode ist von dieser Wiederholung ausgeschlossen. Neue Freigaben gehören zum Konto und gelten ab dem ersten Austausch sowie nach jeder Erneuerung jeweils 90 Tage. Frühere Freigaben enden weiterhin mit der Browsersitzung oder spätestens nach 31 Tagen. Nur eine neue Zustimmung wechselt auf die längere Laufzeit. Passwortwechsel, Ersatz der Authenticator-App und Kontosperre beenden sie sofort. Dafür ist die [achte Datenbankerweiterung](approval.md) nötig. Die Sicherung enthält keine KI-Verbindungen. Nach einer Wiederherstellung müssen die Mitglieder ihre Apps neu verbinden.
-
-## Stimmen und Karma in Diskussionen
-
-In der Liste gehören die Pfeile zur ursprünglichen Frage. Die Zahl der ungelesenen Antworten steht neben dem Titel. In der Diskussion hat jede Antwort ihre eigenen Pfeile. Ein zweiter Klick auf denselben Pfeil nimmt die Stimme zurück, der andere Pfeil wechselt die Richtung. Der Server erlaubt nur Änderungen der eigenen Stimme. Bei abgeschlossenen Diskussionen bleibt der Stand unverändert.
-
-Der Punktestand ergibt sich aus den Stimmen dafür abzüglich der Stimmen dagegen. Die Summe der Punkte auf den eigenen Fragen und Antworten ergibt das Karma im Profil und in der Mitgliederliste. Eigene Stimmen zählen dafür nicht. Die Abstimmung ist nicht anonym. Der Browser erhält die Namen in den Listen `zustimmung` und `ablehnung` und berechnet das Karma daraus.
-
-**Vor dem ersten Start mit Gegenstimmen** das [Schema](../apps/staging/schema.sql) in der gemeinsamen Datenbank aktualisieren. Der bisherige Dienst ersetzt beim Speichern sowohl `inhalt` als auch `zusatz`. Deshalb liegen die Gegenstimmen separat in `mitte.eintrag.gegenstimmen`. Die Nummer 0 bezeichnet die Frage, die Nummern ab 1 die Antworten. Die Sicherung erfasst diese Spalte mit dem jeweiligen Eintrag.
-
-Ein älterer Dienst sieht nur Zustimmungen. Bei einem neuen Like entfernt die Datenbank die Gegenstimme dieser Person zum selben Beitrag. Antworten, Bearbeitungen und das spätere Entfernen des Likes lassen die übrigen Stimmen unverändert. Auch beim Zurückwechseln auf die frühere Anwendung die zusätzliche Spalte und die Funktion `alte_zustimmung` beibehalten.
-
-Ändern zwei Fenster gleichzeitig Stimmen, lädt der Browser die Diskussion erneut. Er übernimmt die eigene Auswahl als einen Wert (dafür, dagegen oder neutral) und behält die Stimmen anderer Mitglieder bei. Nach höchstens drei weiteren Versuchen meldet er einen Konflikt. Inzwischen abgeschlossene Diskussionen bleiben geschlossen.
-
-## Kontaktangaben im Profil
-
-Unter „Mein Profil“ kann jedes Mitglied freiwillig Links zu Instagram, X, LinkedIn, Crunchbase und GitHub, eine Telefonnummer, eine E-Mail-Adresse und bis zu zwei Websites eintragen. Alle angemeldeten Mitglieder sehen die ausgefüllten Angaben im Profil. Leere Felder erscheinen nicht. Die E-Mail-Adresse für die Anmeldung ist davon getrennt. Das Formular übernimmt sie nicht, und andere Mitglieder sehen sie nicht.
-
-[Der Server prüft jede Angabe](../apps/api/contact.mjs). Ein Link zu einem Netzwerk muss auf dessen eigene Domain und auf ein Profil führen. Aus einem Namen wie `@kim` wird die vollständige Adresse. Websites sind nur mit `http` oder `https` möglich. Das Konto ergibt sich immer aus der Anmeldung. Ein Mitglied kann daher nur das eigene Profil ändern.
-
-Die Angaben liegen im Profileintrag unter `kontakt`. Bestehende Profile funktionieren ohne Umstellung. Ein Client übermittelt nur geänderte Felder und ihren bisherigen Wert. Kennt er die Kontaktfelder nicht, bleiben sie erhalten. Hat inzwischen ein anderes Gerät dasselbe Feld geändert, lehnt der Server die Änderung mit Status 409 ab.
-
-## Feedback
-
-Alle angemeldeten Mitglieder sehen die Tickets und dürfen auch nach dem Abschluss antworten. Die Verwaltung erhält einen Hinweis zu neuen Tickets. Antworten erreichen die Person, die das Ticket erstellt hat, bisherige Beteiligte und die Verwaltung. Für eigene Beiträge gibt es keine Benachrichtigung.
-
-## Medien und Anwesenheit in der lokalen v0.4
-
-Der gemeinsame Editor unterstützt Bilder, PDFs, Markdown-Dateien und Videos in Beiträgen und Gesprächen. Pro Datei gelten 10 MB, bei Markdown 1 MB, pro Beitrag 25 MB und höchstens 20 neue Dateien. Der Server prüft das Dateiformat und die Leserechte. Die PDF-Vorschau zeichnet die Seiten mit lokal ausgeliefertem PDF.js. Markdown muss gültiger UTF-8-Text sein und wird nur zum Herunterladen ausgeliefert. Die Vorschau zeigt weder HTML noch fremde Bilder. Nur die Beteiligten können Dateien aus privaten Nachrichten abrufen. Ohne eingerichtete [Virenprüfung](virus-scan.md) sind neue PDFs, Videos und Markdown-Dateien im gemeinsamen Betrieb gesperrt. Bilder werden weiterhin aus den Bildpunkten neu erzeugt.
-
-Die Online-Liste steht auf allen Seiten des Arbeitsbereichs bereit und ist nur mit einer Mitgliedersitzung erreichbar. Auf der Seite für die Zugangsverwaltung und bei der Freigabe und Verwaltung von MCP-Verbindungen erscheint die Anzahl der aktiven Mitglieder. Der Link öffnet die Liste im Arbeitsbereich. MITTE Video meldet Aktivität, zeigt aber keine Online-Liste. Ein sichtbarer Tab mit Online-Anzeige ruft die Liste alle 20 Sekunden ab. Das bloße Abrufen verlängert die eigene Sichtbarkeit nicht. Sie gilt für den jeweiligen Serverprozess. Er hält aktive Kontokennungen bis zu fünf Minuten im Arbeitsspeicher. Es gibt keine Verlaufstabelle und keinen Zugriff über MCP. Mehrere gleichzeitig laufende Instanzen haben jeweils ihre eigene Liste.
-
-## Geöffnete Desktop-App aktualisieren
-
-Der [Dienst](../apps/staging/files.mjs) berechnet eine Kennung aus der HTML-Seite mit den Versionsangaben ihrer Dateien. Die Kennung steht im Dokument und im Antwortfeld `X-Mitte-Oberflaeche` des normalen Datenabgleichs, auch wenn dieser keine geänderten Daten liefert. Reine Änderungen am Server lösen keinen Neustart der Oberfläche aus.
-
-Die [Desktop-Ansicht](../apps/web/storage.js) wartet auf zwei übereinstimmende Antworten und zehn Sekunden Ruhe in einer Übersicht. Bei offenen Entwürfen, laufenden Speichervorgängen, Konflikten oder ausgeblendetem Fenster wartet sie weiter. Je Zielversion und Fenster lädt sie höchstens einmal. Browser-Tabs bleiben unverändert.
-
-Beim ersten Ausrollen müssen zuvor geöffnete Apps einmal neu geladen werden. Die Aktualisierung der installierten App bleibt ein eigener Vorgang. Der [Mac-Test](../apps/desktop/tests/app.cjs) prüft den Wechsel mit einem Entwurf und einer veralteten Oberfläche.
-
-## v0.2 schrittweise veröffentlichen
-
-1. **Lokal prüfen.** Die Tests mit einer eigenen Datenbank ausführen. Das Zusammenspiel beider Versionen besonders bei Gruppenchats, bearbeiteten Kommentaren, Hilfegesuchen und Vorstellungen prüfen.
-2. **Gemeinsame Datenbank vorbereiten.** Zuerst eine Sicherung anlegen. Vor der ersten Veröffentlichung die Ergänzungen aus [schema.sql](../apps/staging/schema.sql) anwenden. Dazu gehören `konto.persoenlich`, `konto.beigetreten`, `eintrag.angelegt`, `eintrag.erledigt_am`, `eintrag.weitere`, `eintrag.zusatz` und der eindeutige Index `ein_rueckblick`. Unbekannte Zeitpunkte älterer Einträge bleiben leer.
-3. **Parallelbetrieb prüfen.** Die Merkmale `bearbeitet`, `hilfe` und `vorstellung` liegen getrennt vom bisherigen Inhalt in `eintrag.zusatz`. So bleibt der Inhalt unter v0.1 bearbeitbar. Die Reihenfolge der Kommentare und Antworten muss erhalten bleiben. Die Markierung einer Korrektur bezieht sich auf die Position des Beitrags. Ein [gelöschter Kommentar](../apps/web/deleted.js) behält seine Position. Seine Nummer steht getrennt in `eintrag.geloescht`, deshalb kann eine frühere Version die Löschung beim Speichern nicht verlieren. Der Hinweistext im Inhalt ist nur für diese Version da und löst selbst keine Löschung aus. Dort kann die ursprüngliche Person ihn noch bearbeiten. Die aktuelle Version zeigt den Kommentar trotzdem weiter als gelöscht. Vor dem Aktualisieren die [Migration 007](approval.md#staging-und-gemeinsamer-datenbestand) anwenden. Ohne sie funktioniert alles außer dem Löschen. Hochgeladene Dateien sind nach dem Löschen nicht mehr abrufbar, sofern sie kein anderer Eintrag verwendet. Im Speicher und in früheren Sicherungen bleiben sie, weil der Dienst dort nichts entfernen darf.
-4. **Vorschau auf `staging` prüfen.** Nach erfolgreichem Prüflauf die Versionskennung, Anmeldung, Navigation und Anzeige bestehender Daten kontrollieren. Die Vorschau darf keinen Versand starten. Gruppenchats sind erst mit v0.2 sichtbar. Bei unterschiedlichen Versionen erreichen Antworten zunächst nur Mitglieder, die die neue Oberfläche öffnen.
-5. **Nach Freigabe veröffentlichen.** Die geprüfte Fassung in `main` übernehmen und den Produktivdienst bei Render manuell aktualisieren. Die Version im Render-Dashboard und die Anmeldung auf beiden Domains prüfen. Für eine Rückkehr eine kompatible Fassung verwenden, die alle gespeicherten Felder und die neuen Auftragsarten im Postausgang unterstützt. Die zusätzlichen Spalten erhalten.
-
-### Automatische Prüfung und Testversion
-
-Der [Prüflauf](../.github/workflows/checks.yml) startet für Pull Requests und Änderungen an beiden Zweigen. Er verwendet nur lokale Testkonten und eine kurzlebige PostgreSQL-Datenbank ohne Netzwerkzugriff. Nur der Veröffentlichungsschritt auf `staging` erhält den Auslöser des Testdienstes. Er läuft vor dem Abruf des Prüfskripts für die öffentlichen Bilder.
-
-Die [Auswahl](../.github/check-scope.mjs) berücksichtigt alle geänderten, verschobenen und entfernten Dateien. Der umfangreichste betroffene Bereich entscheidet. Die fünf Pflichtprüfungen bleiben auf beiden Zweigen aktiv.
-
-| Umfang | Beispiele | Prüfungen |
+| Site | Branch and Render service | Fixed origin behind Cloudflare |
 | --- | --- | --- |
-| Klein | Dokumentation, ausgewählte Stile und Symbole | Programm, Sicherheit, Datenbank und Chrome |
-| Standard | Aufgaben, Diskussionen, Terminoberfläche und Fachfunktionen von MCP | Zusätzlich die aktuelle App mit Passkeys auf Apple Silicon und Windows x64 |
-| Vollständig | Anmeldung, Rechte, Datenbank, Desktop, Abhängigkeiten, Prüflogik und alles Unbekannte | Zusätzlich Intel-Mac und Windows ARM64, frühere Desktop-Versionen sowie Bau, Installation und Deinstallation der Windows-Pakete |
+| mitte.de | `main` · `mitte-os-produktion-4ghk` | `mitte-os-staging-4ghk.onrender.com` |
+| staging.mitte.de | `staging` · `mitte-os-testbetrieb-4ghk` | `mitte-os-test-4ghk.onrender.com` |
 
-Die Desktop-Aufträge auf GitHub bestätigen den vorgesehenen Umfang auch dann, wenn ihr Plattformtest erst im vollständigen Lauf folgt. Neue Commits in einem Pull Request brechen dessen älteren Prüflauf ab.
+Only production handles the shared outbox, recaps, scheduled account deletions and [daily backups](data-backup.md). Staging has [separate email credentials](#staging-email). The [staging Worker](../apps/staging/redirect.mjs) forwards only staging session cookies for `staging.mitte.de/*`. The banner says **Staging · Echte Daten**. Password changes and administration stay on mitte.de.
 
-Die Zusammenfassung in GitHub zeigt den Umfang oder verlinkt den übernommenen Lauf. Bei einem internen Pull Request für `staging` müssen Ausgangsstand und eingereichter Commit zum tatsächlichen Merge passen. Für `main` zählt nur der erfolgreich veröffentlichte Stand des Testzweigs. In beiden Fällen müssen alle fünf Prüfungen, der gesamte Dateibaum samt Website, die Desktop-Markierungen und der Umfang übereinstimmen. Ein Nachweis gilt höchstens 24 Stunden. Ohne passenden Nachweis laufen die Tests erneut. Bei einem Fehler im Vergleich gilt der vollständige Umfang.
+### Setup in Frankfurt
 
-Der Zwischenspeicher enthält nur npm-Downloads, Electron und die PostgreSQL-Archive, getrennt nach System, Prozessor und Abhängigkeiten. Die Neuinstallation und die Prüfung der Downloads bleiben aktiv. Keine Testdaten, Zugangsdaten oder installierten Programme aufnehmen.
+1. **Supabase.** Disable public signup. Enable password login and [authenticator codes](https://supabase.com/docs/guides/auth/auth-mfa/totp). For a new installation, apply the [schema](../apps/staging/schema.sql), then [access rights](../apps/staging/access-rights.sql) once as administrator. Give `mitte_staging` a random password and login access without schema modification rights. Production can provision the private `mitte-staging` bucket and enable MP4, MOV and WebM. Staging normally verifies the existing bucket. See the [Markdown exception](virus-scan.md#setup-in-frankfurt).
+2. **Amazon SES.** Verify `updates@mitte.de` and check SES domain records in Cloudflare. Limit delivery to this sender and region. [Sandbox](https://docs.aws.amazon.com/ses/latest/dg/request-production-access.html) recipients also need verification. The [HTTPS API](https://docs.aws.amazon.com/ses/latest/APIReference-V2/API_SendEmail.html) avoids [Render's blocked mail ports](https://render.com/docs/free).
+3. **Render.** Use the [blueprint](../render.yaml) on `main`. Both services use Node 24, `npm ci --omit=dev --ignore-scripts`, `npm run staging` and `/gesundheit` returning `Bereit`. Disable auto-deploy on both. Only staging sets `MITTE_BETRIEB=test`. A branch mismatch or production `MITTE_SES_*` or `MITTE_SICHERUNG_*` settings on staging stop startup.
+4. **Before syncing.** Compare dashboard names, IDs, fixed origins and plans. Render appends `-4ghk` to names. The blueprint and its `fromService` references omit that suffix. Abort any rename that creates, replaces or deletes services. Review blueprint changes manually. Referenced settings update on sync. Check both services after rotation.
+5. **Website.** [Render loads the pinned submodule](https://render.com/docs/git-provider). Run `git submodule update --init sources/mitte.de` locally. Serve only `sources/mitte.de/website/`. Staging shows bundled statistics and does not increment production counts. Pin approved public revisions through the normal branch process. Confirm **Anmelden** and **Bewerben** on the homepage and library when signed out, **Dashboard** and **Abmelden** when signed in, and the logo's return link.
 
-Der vollständige Lauf startet außerdem jede Nacht um 01:37 UTC, bei einem manuellen Start und bei Versionsmarkierungen. Diese zusätzlichen Läufe veröffentlichen nichts. Vor einem offiziellen Release die [Freigabeprüfung](approval.md#veröffentlichung) ausführen.
+Keep a single instance unless the in-memory state below is shared across instances. Free instances can take longer to answer after idle periods.
 
-1. In GitHub unter „Settings → Secrets and variables → Actions“ den [Deploy Hook](https://render.com/docs/deploy-hooks) von **mitte-os-testbetrieb-4ghk** als `MITTE_STAGING_DEPLOY_HOOK` hinterlegen. Die Adresse bleibt geheim. Bei einem Wechsel des Dienstes auch die geprüfte Dienstkennung im Prüflauf anpassen.
-2. Den automatischen Start bei Render für beide Dienste deaktivieren. So startet der Testdienst erst nach erfolgreicher Prüfung. Die Veröffentlichung von `main` erfolgt weiter separat.
-3. GitHub vergleicht den aktuellen Zweig mit der geprüften Version und prüft nach der Veröffentlichung [Versionskennung](https://staging.mitte.de/gesundheit/version) und [Betriebsbereitschaft](https://staging.mitte.de/gesundheit). Bei einem Fehler zuerst den Zweig und den letzten Render-Vorgang vergleichen. Danach den fehlgeschlagenen Auftrag für den aktuellen Stand erneut starten.
+### Render settings
 
-Für die Geräteübersicht vor dem ersten Start die Ergänzungen zu `mitte.sitzung` im [Schema](../apps/staging/schema.sql) anwenden. Die neue Nummer ist unabhängig vom Sitzungscookie. Der Dienst speichert nur eine grobe Gerätebezeichnung und die letzte Verlängerung. Der vorherige Programmstand kann die ergänzte Tabelle weiter nutzen.
+Keep credentials in protected service settings, outside Git, logs and test reports. Configure [forwarding](approval.md#release), [malware scanning](virus-scan.md), [meetings](#meetings-and-video) and [recordings](#recordings) separately.
 
-Für [Passkeys](passkeys.md#veröffentlichen) vor dem Start beider Dienste die Sitzungsspalten `passkey_bis` und `passkey_abfrage` ergänzen. Bei der Ersteinrichtung außerdem die Tabelle `mitte.passkey` sowie ihre Rechte und Richtlinie einspielen. Ohne die Tabelle startet der Dienst nicht. Das gilt für beide Dienste.
+| Variable | Value |
+| --- | --- |
+| `MITTE_STAGING_PROJEKT` | Shared Supabase project ID. |
+| `MITTE_STAGING_DATENBANK` | PostgreSQL URL for that project's `postgres` database, direct or via session pooler on port 5432, without URL options. |
+| `MITTE_STAGING_CA` | Optional project root certificate. Keep certificate verification enabled. |
+| `MITTE_SUPABASE_PUBLIC`, `MITTE_SUPABASE_SECRET` | Both project keys stay server-side. |
+| `MITTE_STAGING_VERWALTUNG` | Preselected first administrator email. Registration order is irrelevant. Production must allow delivery to it. |
+| `MITTE_ANSCHRIFT` | Two-line public imprint address matching Cloudflare. |
+| `MITTE_SES_ID`, `MITTE_SES_SCHLUESSEL` | Production SES credentials. |
+| `MITTE_SES_TESTADRESSEN` | Comma-separated fallback recipients, including the administrator. |
+| `MITTE_SES_MODUS` | `automatisch` checks production access and suppression lists every five minutes via `ses:GetAccount`. Otherwise the test list applies. |
+| `MITTE_SICHERUNG_SPEICHER`, `MITTE_SICHERUNG_ID`, `MITTE_SICHERUNG_SCHLUESSEL` | Private production backup bucket and dedicated write access. |
 
-### Dauer der Veröffentlichung messen
+<a id="automatische-prüfung-und-testversion"></a>
 
-Für einen Vergleich die Erstellungszeit des ersten GitHub-Prüflaufs für den Pull Request nach `staging` als Start nehmen. Für beide Dienste jeweils die Zeit bis zur Live-Meldung von Render für den zugehörigen Merge-Commit messen. Den Zeitpunkt der Bestätigung über die Domain und eine eventuelle Pause vor der Freigabe getrennt festhalten. Prüfumfang und Treffer im Zwischenspeicher mit angeben.
+## CI and deployment
 
-Nach der Freigabe im Repository den ausgelieferten Stand prüfen. Die [Dateiauslieferung](../apps/staging/files.mjs) ergänzt bei einer gültigen Versionskennung auch die Verweise auf Schriftdateien. Deshalb jede Adresse mit ihrer eigenen lokalen Fassung vergleichen. Bei reinen Dokumentationsänderungen zusätzlich die Commit-Kennungen kontrollieren, da die Oberfläche unverändert bleibt.
+The [checks workflow](../.github/workflows/checks.yml) uses synthetic accounts and temporary PostgreSQL. [Scope selection](../.github/check-scope.mjs) includes additions, moves and deletions. The highest applicable level wins. New commits supersede earlier PR runs.
+
+**PRs targeting `dev`** use a shorter path for guides and Expo changes. Documentation checks validate local links and headings. When the MCP guide changes, they also compare its inventory with the available tools. For changes to Expo source, assets or tests, [Expo checks](../.github/workflows/expo.yml) also run a native export in parallel with types, lint, unit tests, the web export, storage checks and isolated browser tests. The browser suite includes bundle size and list regressions. Pushes to `dev` still verify the merged Expo revision.
+
+The shared route map, service, desktop, build configuration, dependencies and unknown files use the regular checks. An Expo change in a mixed PR still runs the Expo suite. These shortcuts never qualify as release evidence. Keep historical check names and proof labels in sync with GitHub rules and the migration workflow.
+
+For release branches, the five required checks cover these levels. Desktop jobs can confirm the selected scope even when platform tests are unnecessary.
+
+| Scope | Examples | Coverage |
+| --- | --- | --- |
+| Small | Known documentation, selected styles and icons | Application, security, database and Chrome |
+| Standard | Selected web features and MCP logic | Also current desktop app and passkeys on Apple Silicon and Windows x64 |
+| Full | Authentication, permissions, database, desktop, dependencies, checks and unknown paths | Also Intel Mac, Windows ARM64, previous desktop versions and Windows builds, installation and removal |
+
+The run summary shows scope or links reused evidence. A staging push can reuse an internal PR's successful checks only for the matching merge parents. Promotion to `main` requires the successfully deployed staging revision for reuse. All five checks, scope, tree including website and desktop release tags must match. Evidence expires after 24 hours. Without matching evidence tests run again. Comparison errors require full checks.
+
+Cache only npm downloads, Electron and PostgreSQL archives, keyed by platform, architecture and dependencies. Keep clean installs and download verification. Exclude credentials, test data and installed programs. Full checks also run nightly at 01:37 UTC, on manual dispatch and on version tags. Those runs do not deploy. Follow the [release checklist](approval.md#release) before an official release.
+
+1. Store the [deploy hook](https://render.com/docs/deploy-hooks) for **mitte-os-testbetrieb-4ghk** as the GitHub Actions secret `MITTE_STAGING_DEPLOY_HOOK`. If the service changes, update the expected service ID in the workflow. Only the staging deployment step receives this secret.
+2. After successful checks GitHub compares the current staging branch with the tested SHA, deploys that revision and verifies [version](https://staging.mitte.de/gesundheit/version) and [health](https://staging.mitte.de/gesundheit). Public contributor images are checked afterward. On failure compare the branch and latest Render deployment before retrying the failed job for the current revision.
+3. Deploy production separately after explicit approval. Check the revision and sign-in on both domains. To measure rollout time, record the first staging PR run's creation time, each matching Render live timestamp, domain confirmation, approval wait, scope and cache hits separately.
+
+### Verify published assets
+
+From the exact released checkout, compare both URLs against their local equivalents. [Versioned CSS](../apps/staging/files.mjs) also versions font references. Check the commit IDs even when documentation is the only change. Run the comparison only when both services should serve that checkout.
 
 ```sh
 node --input-type=module <<'JS'
 import assert from 'node:assert/strict'
-import {oberflaeche, statischeDatei} from './apps/staging/files.mjs'
-const pfad = oberflaeche.match(/\/os\/gestaltung\.css\?v=[0-9a-f]+/)[0]
+import {ui, staticFile} from './apps/staging/files.mjs'
+const path = ui.match(/\/os\/base\.css\?v=[0-9a-f]+/)[0]
 for (const domain of ['staging.mitte.de', 'mitte.de']) {
-  for (const weg of [pfad, pfad.split('?')[0]]) {
-    const url = new URL(weg, 'https://' + domain)
-    const {inhalt} = await statischeDatei(url, {setHeader() {}})
-    const antwort = await fetch(url, {signal: AbortSignal.timeout(15000)})
-    assert.equal(antwort.status, 200, url.href)
-    assert.ok(inhalt.equals(Buffer.from(await antwort.arrayBuffer())), url.href)
-    console.log(new Date().toISOString(), url.href, 'stimmt überein')
+  for (const asset of [path, path.split('?')[0]]) {
+    const url = new URL(asset, 'https://' + domain)
+    const {inhalt: content} = await staticFile(url, {setHeader() {}})
+    const response = await fetch(url, {signal: AbortSignal.timeout(15000)})
+    assert.equal(response.status, 200, url.href)
+    assert.ok(content.equals(Buffer.from(await response.arrayBuffer())), url.href)
+    console.log(new Date().toISOString(), url.href, 'matched')
   }
 }
 JS
 ```
 
-## Freigabe für Kontomails
 
-Der Versandzugang darf nur als `updates@mitte.de` über Frankfurt senden und den Kontostatus lesen. Die [Produktivfreigabe](https://docs.aws.amazon.com/ses/latest/dg/request-production-access.html) erfolgt durch Amazon. Die Anwendung verlangt zusätzlich aktiven Versand und die [Sperrlisten für dauerhafte Rückläufer und Beschwerden](https://docs.aws.amazon.com/ses/latest/dg/sending-email-suppression-list.html). Nach 15 Minuten ohne erfolgreiche Bestätigung gilt wieder die Testliste. Bei Störungen die Meldungen im Render-Protokoll sowie den Status im SES-Konto prüfen. Rückmeldungen zum Absenderpostfach kontrollieren. Bei einer Beschwerde weitere Einladungen stoppen und die Ursache klären. Gesperrte Empfänger erst nach Klärung und ausdrücklichem Wunsch erneut anschreiben. Der Zugang ist für Kontomails, Einladungen und interne Benachrichtigungen vorgesehen. Keine Werbung versenden.
+## Accounts and access
 
-### Posteingang und Sofortmails
+For existing installations use the [migration approval process](approval.md#migration-approval) before changing any shared schema, grants or policies. Preserve the existing role. Both services need the changes before rollout.
 
-Beim ersten Anwenden des Schemas starten bestehende Konten mit den bisherigen Antworten und Hinweisen als gelesen. Die Lesestände von Direktnachrichten bleiben erhalten.
+- **Invitations** require `eingeladen_von`, `einladungslink` and `linkcode`.
+- **Applications** require `bewerbung`, `bewerbungsverlauf` and `antwortweg`. Publish the website revision in its own repository first. Enable the public link once the form works.
+- **Devices and [passkeys](passkeys.md#deployment-and-rollback)** require the additions to `mitte.sitzung`, including `passkey_bis` and `passkey_abfrage`, and the `mitte.passkey` table with grants and policy. The service requires that table at startup. The device number is independent of the cookie. Only a coarse device description and last renewal are retained for the overview. Earlier versions tolerate these additions.
 
-Der **Posteingang** erscheint auf **Start** nur bei ungelesenen Hinweisen. Er fasst die letzten 100 Hinweise nach Thema zusammen. Die ersten drei Themen sind direkt sichtbar, weitere lassen sich aufklappen. Die bisherigen Links zum Posteingang führen auf **Start**. Direkt- und Gruppennachrichten stehen separat unter **Nachrichten**. Über **Mein Profil → Benachrichtigungen** auf mitte.de lassen sich Sofortmails nach Art ein- und ausschalten. Hinweise zu Artikelkommentaren und Antworten auf Feedback gehören zu den Antworten. Die Einstellung ändert nur den Versand. Aktivitätsmails, Einladungen und Rückblicke verlinken diese Einstellungen im Fußbereich und in der Textfassung. Sicherheitscodes bleiben unabhängig davon.
+### Invitations
 
-| Ereignis | Empfänger |
+`/registrieren` leads to a core team application. The preapproved administrator starts at `/einladung`. Under **Mitglieder → Einladen**, members can preview the welcome email. **Einladung senden** allows registration and sends the email with a public sample image. Send only requested invitations and observe [delivery restrictions](#outbound-email).
+
+Members can resend their own pending invitations after one minute. Existing or blocked accounts receive no repeat invitation. Responses conceal account status and other members' invitations. Only administrators can resend another member's invitation, approve an address without sending mail or block accounts.
+
+**Personal links.** Members can copy their [invitation link](../apps/staging/invitation-link.mjs) in the same view. JavaScript removes the random fragment from the address bar and posts it to `/einladung`. Opening shows the inviter's name. Entering an address requests a code, subject to normal limits and 20 requests per link per instance in ten minutes.
+
+The registration path used at account creation determines attribution, even with a pending email invitation or a forwarded link. Administrators can check it under **Mitglieder → Einladen** and **Zugänge**. Renewal or blocking the inviter invalidates the link and related confirmations. Backups retain attribution only.
+
+### Sign-in and recovery
+
+`GET /api/sitzung` checks menu state. Only `PUT /api/sitzung` renews a valid session after origin, profile ID, active account and expiry checks. [Database and cookie](../apps/api/session.mjs) both expire after 31 days, including passkey sessions. Sign-out, password changes and blocking revoke affected sessions. Expired sessions require sign-in. Pending second-factor checks live in memory for five minutes. Restart sign-in after service restart.
+
+- Registration and password reset require a six-digit email code, valid for ten minutes and five attempts. A wrong code allows immediate correction. A replacement after one minute invalidates the old code. Mark inputs for [Safari](https://developer.apple.com/documentation/security/enabling-password-autofill-on-an-html-input-element) and exclude [1Password suggestions](https://www.1password.dev/web/compatible-website-design).
+- Verification issues a single-use, operation-specific confirmation bound to a protected browser cookie for ten minutes. Show email and new password fields together only then. [Pwned Passwords](https://haveibeenpwned.com/API/v3#PwnedPasswords) receives only the first five hash characters. Check the padded response locally. Retry later on failure. Existing sign-ins remain available.
+- New members provide a location and photo, optionally a contribution statement. Workspace members see these details. Store a square copy stripped of metadata. Preserve existing profiles. Registration leads to authenticator setup. Password changes require sign-in again. Allow correction of authenticator codes until five failures or five minutes.
+- Blocking ends sessions. A password reset retains the second factor. Both remove all passkeys. Check alternative sign-in methods **before** a password change. Members can save recovery codes in **Sicherheit** and use one with their password if the authenticator is lost. Administrator recovery without a code requires approval from two other administrators.
+
+<a id="bewerbungen"></a>
+
+### Applications
+
+**Bewerben** links to `/api/bewerben`. The form submits the complete six-digit code automatically. It allows five attempts in ten minutes. Verification grants one submission within 60 minutes. Codes and confirmations live in memory. Request another code after restart. Share state and rate limits before scaling.
+
+Only verified applicants can enter a name and contribution (required), LinkedIn, X and a photo (optional). Re-encode and crop photos to 256 × 256 without metadata. Keep application data separate from profiles.
+
+Only administrators see **Mitglieder → Bewerbungen** and its history, including manual entries from email. Staging blocks administration and sending. Use local fixtures for the following checks.
+
+| Action | Result |
 | --- | --- |
-| Direktnachricht | Ausschließlich die angeschriebene Person |
-| Gruppennachricht | Je eine einzelne Mail an alle anderen Beteiligten, nach deren Einstellungen für Direkt- und Gruppennachrichten |
-| Erwähnung über die Suche mit `@` oder ausgeschrieben als `@Anzeigename` | Die erwähnte Person im gemeinsamen Arbeitsbereich |
-| Zuweisung | Die neu zuständige Person |
-| Neue Diskussion | Alle anderen aktiven Mitglieder, bei Projekten nur Team und Leitung |
-| Antwort in einer Diskussion | Verfasser, bisherige Beteiligte und Abonnenten |
-| Änderung einer Aufgabe | Zuständige, Ersteller und bisherige Beteiligte |
-| Entscheidung | Alle aktiven Mitglieder |
-| Kommentar zu einem Artikel | Erstautor, letzte Bearbeitung und bisherige Beteiligte |
-| Neues Feedback | Verwaltung |
-| Antwort auf Feedback | Verwaltung, Verfasser und bisherige Beteiligte |
+| **Prüfung beginnen** | Status change only. Notes and decisions stay internal. |
+| **E-Mail ansehen** | Preview with a placeholder button. |
+| **E-Mail senden** | Greeting, body, closing and [personal reply link](#application-replies). Questions set **Rückfrage offen** until a reply reopens review. General messages preserve status. |
+| **Absage senden** | Send the rejection and close the application. |
+| **Zusage vermerken** | Record acceptance silently. **Einladung senden** separately grants registration and sends mail. Public registration stays closed. Member invitations remain independent. |
+| **Bewerbung löschen** | Remove photo, history and reply routes. Sent invitations survive. Backups may retain data for about 31 days. Confirm retention and privacy terms before launch. Until then administrators delete manually. |
 
-Die Sofortmail für neue Diskussionen ist voreingestellt. Beim Planen und erneut beim Versand gilt die persönliche Auswahl. Pro Autor werden in einer Stunde bis zu drei neue Themen per Mail angekündigt. Dabei zählt das Thema einmal für die ganze Gruppe. Weitere Themen bleiben im Posteingang. Das Kontingent für einzelne Benachrichtigungen bleibt unabhängig. Ohne die zweite Datenbankerweiterung gibt es nur interne Diskussionshinweise. Beim Wechsel der Versionen unterdrückt der alte gemeinsame Postausgang noch die neuen Diskussionsmails.
+Active administrators get a notice without application text on submission or reply. **Verlauf → Aktualisieren** separates internal actions, outgoing mail and replies. The service checks state and repeated requests. Delivery and database writes can fail independently. Check history and provider status before retrying uncertain sends.
 
-Allgemeine Projektaktivität und Vorstellungen erscheinen weiter ohne eigene Sofortmail im Posteingang. Bei mehreren Gründen für dasselbe Ereignis gilt der persönlichste Hinweis. Eigene Aktionen, Lesebestätigungen und Zustimmungen bleiben still. Beim Bearbeiten eigener Kommentare erhalten nur neu erwähnte Personen einen Hinweis.
+### AI application drafts
 
-Vor der ersten Veröffentlichung die beiden Ergänzungen für `mitte.hinweis.kontext` und `mitte.konto.mailvorschau` aus dem [Datenbankschema](../apps/staging/schema.sql) anwenden. Ältere Aufträge ohne Kontext verwenden die bisherige Vorlage.
+[Local testing](local-test.md#profiles-editing-and-applications) requires [migration 006](approval.md#compatibility-by-migration). Manual review works without it. Staging blocks AI application access too.
 
-[Die Mail](../apps/api/notice-mail.mjs) zeigt die auslösende Person und die Änderung. Bei Kommentaren verweist die laufende Nummer auf die Stelle im Verlauf. Das funktioniert, weil der Dienst nur neue Kommentare am Ende zulässt und gelöschte ihre Nummer behalten. Vor dem Versand prüft er, ob der Kommentar noch besteht. Zu einem gelöschten geht keine Mail mehr raus. Profilbilder werden vor dem Versand auf 88 × 88 Pixel verkleinert und eingebettet. Wenn das Foto fehlt, erscheinen Initialen. Die übrigen Bilder und Videos bleiben im Arbeitsbereich.
+`mitte.bewerbungsentwurf` binds each draft to the application, member and local session or web authorization. Confirmation locks the database record and rechecks recipient and state. Drafts expire after 30 minutes. Preparing a draft removes expired records. Deleting the application, session or authorization removes related drafts immediately. Backups include confirmed history only. Read and draft audit logs omit message bodies.
 
-**Gruppenchats.** Beim Speichern löst der Dienst die Namen der gewählten Mitglieder in aktive Kontokennungen auf. Die erste Kennung steht wie bisher in `empfang`, die übrigen stehen für Gruppennachrichten in der zusätzlichen Spalte `weitere` von `mitte.eintrag`. Diese Spalte muss vor dem Start der neuen Fassung vorhanden sein. Das Schema ergänzt sie, ohne bestehende Nachrichten umzuschreiben. Für die Anzeige von Bildern gelten dieselben Zugriffsrechte wie für die zugehörige Nachricht. In jeder Runde dient die erste Nachricht als Kennung für den eigenen Lesestand. Dieser zählt nur empfangene Nachrichten und wird unter `persoenlich.gruppen` gespeichert.
+## MCP access
 
-Für Direkt- und Gruppennachrichten stehen im Auftragskontext nur die Kennungen von Absender und Nachricht. Der Dienst liest die Nachricht bei jedem Versandversuch mit der Empfängerkennung und der aktuellen Einstellung für die Textvorschau. Für gemeinsame Beiträge speichert er einen kurzen Auszug im Auftrag. Sobald der Auftrag abgeschlossen ist, entfernt er den Kontext. Antworten erfolgen über MITTE OS. Aktivitätsmails verwenden `nicht-antworten@mitte.de` als Antwortadresse. Für diese Adresse ist keine Übernahme von E-Mail-Antworten in MITTE OS eingerichtet.
+Both [MCP methods](../apps/mcp/README.md) use existing business rules. Web clients get temporary OAuth access via browser consent on each domain separately. Preserve existing scopes. Polls require migration 004 and `mitte.umfragen`, plus `mitte.nachrichten` in chats. Writes require `mitte.schreiben`. Release planning also requires `mitte.releases` and the appropriate role. Check both app registration and connection scopes. Older apps may need to register again.
 
-Der [Postausgang](../apps/staging/outbox.mjs) wird nach dem Speichern sofort angestoßen und prüft beim Start sowie alle 30 Sekunden offene Aufträge. Nach fünf fehlgeschlagenen Versuchen ist der Status `fehlgeschlagen`. `versandt` bedeutet von SES angenommen. Bei einem Verbindungsabbruch nach Annahme durch SES kann die Wiederholung zu einer zweiten E-Mail führen.
+1. For an existing installation, review the three MCP tables beginning with `mitte.mcp_programm` in [schema.sql](../apps/staging/schema.sql) and the corresponding section starting at `GRANT SELECT, INSERT, UPDATE, DELETE ON mitte.mcp_programm` in [access-rights.sql](../apps/staging/access-rights.sql). Apply approved changes together, retaining the role. Startup checks all three tables. Account-based grants require migration 008.
+2. Update the service and [staging routing](../apps/staging/redirect.mjs) together. Production routing lives in `website/worker.mjs` in the mitte.de repository. Only machine routes for `/mcp`, registration, tokens and metadata accept app authorization without cookies. Consent uses the browser session.
+3. Signed-out `/mcp` must return 401 pointing to `/.well-known/oauth-protected-resource/mcp`. Match resource and issuer to the requested domain. Locally grant read-only access, run `ueberblick`, disconnect under **MCP-Verbindungen** and verify revocation. Check redirects on both public domains without a session.
+4. To roll back, revert routing and service together. Retain tables until both services agree.
 
-### Tages- und Wochenrückblick
+The app registers its redirect addresses. Display the actual destination. Pending consent lasts ten minutes in one instance's memory. Restart authorization after service restart. Share requests before scaling.
 
-Beide Rückblicke sind für bestehende und neue Konten standardmäßig aktiv. Eine gespeicherte Abmeldung gilt weiterhin für den jeweiligen Rückblick. Bei aktiver SES-Produktivfreigabe prüft der [Produktivdienst](../apps/staging/recap.mjs) beim Start und zur vollen und halben Stunde ab 8 Uhr Berliner Zeit, ob es Neuigkeiten gibt. Der Tagesbrief bündelt die Diskussionen, Entscheidungen, erledigten Aufgaben und neuen Projekte des Vortags. Der Wochenbrief fasst montags die Vorwoche zusammen und ergänzt neue Hilfegesuche und Mitglieder. Wer beide abonniert, erhält montags nur den Wochenbrief. Er umfasst auch den Sonntag. Der Dienst plant ihn deshalb zuerst und lässt den Tagesbrief für dieses Konto aus. Gibt es keinen Inhalt für den Wochenbrief, bleibt der Tagesbrief möglich.
+- The single-use code lasts 90 seconds and requires PKCE S256. Access tokens last one hour.
+- Refresh rotates the token. For one minute a retry returns the same successor to tolerate a lost response or competing windows. Later reuse revokes the grant. Authorization codes never allow replay.
+- New account grants last 90 days from exchange or renewal. Earlier grants end with the browser session or after 31 days at most. Only renewed consent extends the term. Password change, authenticator replacement or account blocking revoke grants immediately. Reconnect after restore because backups exclude connections.
 
-Pro Rubrik erscheinen bis zu fünf Links. Direkt- und Gruppennachrichten sowie Kommentartexte bleiben außen vor. Der Index `ein_rueckblick` verhindert doppelte Aufträge je Konto, Zeitraum und Art. Beide Rückblicke werden in einer gemeinsamen Transaktion geplant. Eine Datenbanksperre verhindert, dass zwei gleichzeitig laufende Dienste für dasselbe Konto und denselben Morgen unterschiedliche Übersichten einplanen. Auch nach einer Aboänderung zählt ein bereits geplanter Auftrag für beide Arten. Vor jedem Versandversuch prüft der Dienst die aktuelle Einstellung erneut. Die [Mail](../apps/api/recap-mail.mjs) verlinkt die Einstellungen zum Abbestellen.
+<a id="termine-und-video-im-testbetrieb"></a>
 
-Im [kostenlosen Render-Tarif](https://render.com/docs/free#spinning-down-on-idle) kann der Dienst nach 15 Minuten ohne eingehenden Verkehr einschlafen. Dann pausieren die Prüfungen. Beim nächsten Start prüft der Dienst den laufenden Versandtag. Bleibt er etwa den ganzen Montag inaktiv, entfällt der Wochenbrief dieser Woche.
+## Meetings and video
 
-Der optionale Morgenüberblick (`mail.morgen`) erweitert `mail.tag`. Beim Einschalten wird der Tagesrückblick aktiv, beim Abbestellen des Tagesrückblicks endet auch die Erweiterung. Pro Konto und Tag entsteht maximal ein Tagesbrief. Eine [tägliche Erreichbarkeitsprüfung](../.github/workflows/morning-briefing.yml) ist im Hauptrepository für 7:54 Uhr [Berliner Zeit](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#onschedule) vorgesehen. Damit kann der Dienst vor 8 Uhr starten. Die Prüfung erhält keine Mitgliederdaten. Wenn sich der Start verzögert, plant der Dienst die Zustellung beim nächsten Start am selben Tag ein. Das MCP-Werkzeug `morgenueberblick` nutzt dieselben Daten des Vortags und löst keinen Versand aus. Montags ersetzt der Wochenbrief auch den erweiterten Tagesbrief.
+[Staging meetings](https://staging.mitte.de/os/termine) and production share [migrations 004 and 005](approval.md#compatibility-by-migration). Lists, rooms and outgoing invitations are separate. Production meetings carry the internal `live` marker. Unmarked meetings belong to staging. Hiding a past meeting affects only the member's list. Verify backup coverage on production. Poll posts can also appear there as ordinary posts.
 
-Für neue Funktionen im [Changelog](../apps/web/release-notes.js) eine Gruppe mit `version`, `kurz` und `eintraege` anlegen. `tag` erst bei Veröffentlichung im Format `JJJJ-MM-TT` nach Berliner Zeit setzen. So erscheinen Vorschauen ohne Datum ausschließlich im Changelog.
+1. For each service use a dedicated [LiveKit project key](https://docs.livekit.io/reference/api/projects/keys/). Configure `LIVEKIT_URL` (`wss://<project>.livekit.cloud`), `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET`. Without them members can still schedule in-person meetings and external links.
+2. Before setting `MITTE_TERMINE=aktiv` on production, configure [malware scanning](virus-scan.md), LiveKit, [calendar replies](#calendar-replies) and sender-restricted SES `ses:SendRawEmail`.
+3. With [two local profiles](local-test.md#ballots-scheduling-and-video), open **Termin finden**, select invitees and times and confirm a proposal. Check **Termine** and the calendar link to the correct domain without credentials. Rooms open 15 minutes early. Saving with delivery enabled can send real mail.
+4. Only the room page can request camera, microphone and screen sharing. Test permission grants, denial, start and stop sharing and browser fallback. Since 0.2.0.5 [Mac](../apps/macos/README.md#mitte-video) and [Windows](../apps/windows/README.md#mitte-video) open a dedicated window. Public app links apply only to mitte.de. Older clients and rolled-back web versions offer browser links. After releasing clients, update **Was passiert bei einem Videoanruf?** and its diagram in **Infrastruktur von MITTE**.
 
-### Verweise mit @
+### Room access and chat
 
-Die Suche speichert einen gewöhnlichen Markdown-Link mit einem `@` am Anfang des Linktexts.
+A link alone grants no entry. Signed-in invitees can join directly. Other signed-in members may request admission once the room opens. At approval and join, verify that the approver is invited and connected via [LiveKit](https://docs.livekit.io/reference/other/roomservice-api/). A one-use admission covers the call and current chat only. Guests cannot see event details, addresses or the invitee list.
 
-- Mitglied: `[@Kim](/os/mitglieder/1)`
-- Seite: `[@Handbuch](/os/wissen/{Kennung})`, ebenso für Aufgaben, Projekte, Diskussionen, Entscheidungen, Feedback und Teams
+Room-scoped `canPublishData` allows chat with current participants. There are no conversation records, tables or extra MCP rights. Verify with two local accounts.
 
-Maßgeblich ist die Kennung in der Adresse. [Die Webversion](../apps/web/references.js) zeigt dazu den aktuellen Namen oder Titel. Bei einem gelöschten Ziel bleibt der gespeicherte Text stehen. Links ohne `@` am Anfang behalten immer ihren eigenen Text.
+- Requests last 90 seconds, approval allows 60 seconds to join and a connected guest entry expires two minutes after the last status check. State lives in one instance. Request again after restart and share state before scaling.
+- Removing a connected participant requests disconnection via LiveKit. Cancellation, rescheduling or a venue change closes the old room for everyone.
+- The room checks access every 15 seconds. Denial ends the call immediately. On service failure retry every five seconds and leave after a minute without confirmation.
 
-[Der Dienst](../apps/api/notifications.mjs) erkennt erwähnte Mitglieder an der Kontonummer. Er zählt jede Person pro Beitrag einmal, auch wenn sie mehrfach oder zusätzlich mit ausgeschriebenem Namen vorkommt. Wird ein Beitrag überarbeitet, erhalten nur neu erwähnte Personen einen Hinweis. Verweise auf Seiten lösen keinen Hinweis aus.
+### Direct calls
 
-Beim Speichern eines Artikels vergleicht der Dienst den Text mit der vorigen Fassung. Nur neu erwähnte Mitglieder erhalten eine Mail mit dem Link zum Artikel. Kommentare zählen einzeln. Codebeispiele und Bildbeschreibungen lösen keine Erwähnung aus. In Direkt- und Gruppennachrichten erhalten ausschließlich die angeschriebenen Personen eine Benachrichtigung.
+[Calls](../apps/api/calls.mjs) use the same room page and LiveKit credentials. **Anrufen** appears only with LiveKit configured. Only the two parties see the room. Others get the same response as for an unknown room. Only members on the same service receive ringing. Limit each account to 30 calls in ten minutes.
 
-Im Textfeld ist beim Schreiben die vollständige Linkadresse zu sehen. Der Markdown-Link bleibt auch in älteren Versionen und in exportierten Texten lesbar.
+One browser tab waits up to 25 seconds per request and forwards calls to the others. Ringing lasts up to 45 seconds or at most 15 seconds after the caller closes the window. Restarting clears in-memory calls silently. Share state before scaling. Calls have no dedicated table or MCP access. Only missed calls create an unread private message. Members cannot forge it. It never sends mail. Older clients show **Verpasster Anruf**.
 
-## Qualitätssicherung
+<a id="aufnahmen-von-terminen"></a>
 
-`npm ci` und `npm test` prüfen den lokalen Dienst, Navigation und Benachrichtigungsregeln. Für die weiteren Prüfungen wird ein lokaler PostgreSQL-Server benötigt. Das lokale Benutzerkonto muss leere Testdatenbanken erstellen dürfen. `MITTE_TEST_SOCKET` ist der absolute Pfad zum Ordner des lokalen Datenbankanschlusses. `MITTE_TEST_PORT` ist optional und steht standardmäßig auf 5432.
+### Recordings
+
+Direct calls cannot be recorded. Enable or disable meeting recordings outside active meetings. Earlier tickets only work in rooms without recording support.
+
+1. Review processing agreements and update the [privacy notice](https://mitte.de/datenschutz/) with purpose, consent and withdrawal, sound, video, names, screen shares, access, downloads, retention until manual deletion, LiveKit and Amazon S3. Assign regular retention reviews. LiveKit guarantees [EU processing](https://docs.livekit.io/deploy/admin/regions/data-residency/) starting at Scale.
+2. Apply [migration 009](approval.md#compatibility-by-migration) after approval. Use the [CloudFormation template](recording-storage.yaml) separately per service in `eu-central-1`. The [CloudShell script](recording-storage.sh) provisions encrypted private storage and both IAM keys and prints confidential Render settings.
+3. **Keep versioning off. Never expire finished videos in `aufnahmen/`.** Check inherited rules. Abort incomplete uploads after one day. Review [recovery](data-backup.md).
+4. Verify permissions with a harmless test file in isolated storage. `Dienstzugang` reads and deletes videos and needs `s3:ListBucket` to distinguish missing files from access errors. Deny writes. LiveKit receives `Schreibzugang` at each start. Permit writes and aborting its uploads only. Deny read, list and delete.
+5. Set `MITTE_AUFNAHME_SPEICHER` from `Speicher`. Use `MITTE_AUFNAHME_ID` and `MITTE_AUFNAHME_SCHLUESSEL` for service access, `MITTE_AUFNAHME_SCHREIB_ID` and `MITTE_AUFNAHME_SCHREIB_SCHLUESSEL` for LiveKit. Leaving all five unset hides recording. Partial configuration prevents startup.
+
+**Consent and capture.** **Beitreten** confirms the notice about possible or ongoing recording. All participants can dismiss the notice and start recording. The first start applies to everyone. **Aufnahme startet …** persists until LiveKit confirms capture. Check the red dot and **Aufnahme läuft** on both devices. Only the initiator can stop. Block new starts and joins until stop confirmation.
+
+Browsers publish tracks with LiveKit defaults. [LiveKit Cloud](https://docs.livekit.io/transport/media/ingress-egress/egress/composite-recording/) combines [gallery and screen sharing](https://github.com/livekit/egress/blob/main/template-default/src/Room.tsx) with audio into an MP4, excluding chat. MITTE requests 1280 × 720, 30 fps and 48 kHz audio. [Pricing](https://livekit.com/pricing) is per minute. Check the free tier limit of two concurrent recordings and the [three-hour file limit](https://docs.livekit.io/deploy/admin/quotas-and-limits/).
+
+**Playback and deletion.** Check the current invitation for each stream or download, even with a forwarded link. Anyone who participated in the recording can delete it for everyone. Admitted guests can use the call link for deletion without file access. Block new reads immediately. Retry failed storage deletion. Purge failed or deleted records 30 days after successful cleanup. Copies already saved on devices survive.
+
+[Test in Safari and Chrome](local-test.md#cloud-recordings) with two synthetic accounts and a separate LiveKit project. Start from the second account after dismissing the notice on the first. Share, stop and reshare under changing bandwidth. Check readability, freezes and audio sync in playback and download. Delete and verify both the old link and storage.
+
+## Outbound email
+
+Reserve SES for account mail, invitations and internal notifications. Restrict [sending](https://docs.aws.amazon.com/ses/latest/dg/control-user-access.html) to the `mitte.de` identity in Frankfurt and sender `updates@mitte.de`. Grant `ses:GetAccount`. Production delivery requires AWS approval, active sending and [suppression of permanent bounces and complaints](https://docs.aws.amazon.com/ses/latest/dg/sending-email-suppression-list.html). After 15 minutes without verification, production falls back to `MITTE_SES_TESTADRESSEN` and AWS recipient restrictions.
+
+Check Render logs, SES and sender mailbox responses on failures. Stop invitations on complaints. Contact suppressed recipients again only after investigation and an explicit request.
+
+<a id="echter-mailversand-auf-staging"></a>
+
+### Staging email
+
+Use dedicated `MITTE_TESTVERSAND_ID` and `MITTE_TESTVERSAND_SCHLUESSEL`. Verify `ses:SendEmail` and `ses:SendRawEmail` (calendar invites, changes and cancellations) in IAM Policy Simulator for this identity. Check denial for other senders and regions. No mail is needed for this check.
+
+Redeploy with `MITTE_TESTVERSAND=aktiv` to enable. [Delivery health](https://staging.mitte.de/gesundheit/versand) checks account status. **Bereit** cannot prove sending permissions. Remove the flag and redeploy to disable. Pending calendar mail may resume on reactivation.
+
+**All members can receive real messages.** Direct invitations carry `[MITTE Staging]` in the subject. Preferences are shared. General notifications use the common production outbox.
+
+### Calendar delivery
+
+- While finding a time, notify active invitees with meeting mail enabled. Individual answers stay silent. Changed times trigger **Zeiten geändert** only for guests with outstanding answers. New invitees get the first invitation. Guest-list changes alone notify only new invitees.
+- For fixed meetings, changes and cancellations honor each recipient's preference, including the organizer's. The organizer is attending by default. Only their file includes the full guest list and statuses. Guest files contain only the recipient's participation address. **In Kalender eintragen** omits attendee addresses. Check manual import when forwarding to another calendar.
+- Changing only the fixed guest list sends new invitations, personal cancellations for removed guests at the previous time and an updated organizer list. Other acceptances and the room survive.
+- Changed replies in MITTE or the calendar for newly mailed fixed events update only the organizer's calendar, possibly by email. Batch for 30 seconds, recheck preferences, preserve UID and sequence and refresh the timestamp ([RFC 5546](https://www.rfc-editor.org/rfc/rfc5546.html#section-3.2.2.2)). Exclude unchanged replies, proposals and old events without a send order.
+- Queue mail in the meeting record. Retry up to five attempts per guest. Newer revisions replace pending messages for that event.
+
+### Inbox and immediate mail
+
+On initial schema setup, earlier replies and notices start read. Preserve direct message read states. **Start** shows **Posteingang** for unread notices, grouping the latest 100 by topic. Expo shows up to five topics with **Alle ansehen** linking to the inbox. The classic client shows ten at a time on **Start**. Private conversations remain under **Nachrichten**.
+
+**Mein Profil → Benachrichtigungen** controls mail only. Activity mail, invitations and recaps link there in HTML and text. Security codes are independent. Treat article comments and feedback responses as replies.
+
+| Event | Recipients subject to preferences |
+| --- | --- |
+| Direct or group message | Recipient or each other participant separately |
+| [Mention](#mentions) or assignment | Mentioned member or new assignee |
+| New discussion | Other active members, limited to team and leads for projects |
+| Discussion reply | Author, prior participants and subscribers |
+| Task change | Assignees, creator and prior participants |
+| Decision | Active members |
+| Article comment | First author, last editor and prior participants |
+| Feedback | Administrators, plus author and prior participants for replies |
+
+Suppress self-notifications, read receipts and agreements. For multiple reasons prefer the most personal one. General project activity and introductions stay in the inbox without their own immediate mail.
+
+**Before rollout.** Add `mitte.hinweis.kontext`, `mitte.konto.mailvorschau` and `mitte.eintrag.weitere` through the approved schema process. Preserve old messages. Group chats resolve active account IDs when saved, storing the first in `empfang` and others in `weitere`. Images inherit message access. Read state in `persoenlich.gruppen` uses each group's first message ID and counts incoming messages only.
+
+[Mail](../apps/api/notice-mail.mjs) identifies actor and change. Comment numbers stay stable through append-only history and deletion placeholders. Skip deleted comments. Embed 88 × 88 avatars or initials. Keep other media in the workspace. Older jobs without context use the previous template.
+
+For private messages store only sender and message IDs in the job context. Check recipient access and preview settings on every attempt. Shared items use a short excerpt. Clear context after completion. Reply in MITTE OS. Activity mail sets `nicht-antworten@mitte.de` as Reply-To without inbound processing.
+
+### Scheduling and retries
+
+[The outbox](../apps/staging/outbox.mjs) runs on save, at startup and every 30 seconds. Five failed attempts set `fehlgeschlagen`. `versandt` means SES accepted the message. Losing the response after acceptance can cause duplicate mail on retry.
+
+After [migration 002](approval.md#compatibility-by-migration), check the [delivery plan](../apps/staging/delivery-plan.mjs). Cap scheduled notifications at 100 per triggering account per hour. Account mail and recaps have separate limits. Keep all notices in the inbox.
+
+- **New discussions** default to immediate mail. Check preferences at scheduling and delivery. Announce up to three topics per author per hour, counting each topic once across the group. Keep the individual limit separate. Without migration 002 or with the old outbox, only internal notices appear.
+- **Direct messages and mentions** send immediately, then at most one combined message per conversation, recipient and type in the next five minutes.
+- **Replies, article comments and task changes** send immediately, then at most one [digest](../apps/api/digest-mail.mjs) every 30 minutes per person across topics. Reset after 30 quiet minutes. Store up to 100 events. Recheck preferences, unsubscribes and discussion read state for each before grouping. Use current comment text. Show up to 20 topics with one excerpt each and count the rest. Send a full single message for one remaining event. Clear content after completion. Older production versions send only the first event from a staging digest. Upgrade both services close together. This grouping excludes direct messages, mentions and assignments.
+
+### Daily and weekly recaps
+
+Both [recaps](../apps/staging/recap.mjs) default on and retain opt-outs. With production SES active, check at startup and every half hour from 08:00 Berlin time. Daily mail covers yesterday's discussions, decisions, completed tasks and new projects. Monday weekly mail covers the prior week including Sunday, plus new help requests and members. Schedule weekly first. Skip daily when weekly is scheduled. Show up to five links per section. Exclude private messages and comment text.
+
+Plan both in one transaction. `ein_rueckblick` deduplicates per account, period and type. Locking prevents concurrent plans for the same morning. A scheduled job counts for both even after subscription changes. Recheck preferences before delivery and include [unsubscribe settings](../apps/api/recap-mail.mjs).
+
+Optional `mail.morgen` enables and extends `mail.tag`. Disabling daily mail removes the extension. Monday weekly delivery also replaces the extended daily. MCP `morgenueberblick` uses the same prior-day data without sending.
+
+[Free Render instances](https://render.com/docs/free#spinning-down-on-idle) may sleep after 15 idle minutes. The [07:54 Berlin check](../.github/workflows/morning-briefing.yml) in the main repository can wake production without member data. Delays retry on startup only for the current day. Missing all of Monday skips the weekly recap.
+
+Group [changelog](../apps/web/release-notes.js) entries by `version`, `kurz` and `eintraege`. Set `tag` to the Berlin release date (`YYYY-MM-DD`) on publication. Undated previews appear only in the changelog.
+
+<a id="verweise-mit-"></a>
+
+### Mentions
+
+Store Markdown such as `[@Kim](/os/mitglieder/1)` or `[@Handbuch](/os/wissen/{id})`. Tasks, projects, discussions, decisions, feedback and teams follow the same pattern. The [web app](../apps/web/references.js) resolves current names and titles by ID, preserving stored text for deleted targets and ordinary links. Editors, exports and older clients retain readable full links.
+
+[Notifications](../apps/api/notifications.mjs) count each account once per post, including repeated links and plain `@Anzeigename`. Edits notify newly mentioned members only. Compare articles against the previous revision and include the article link. Count comments separately. Ignore page references, code samples and image descriptions. In private messages only recipients receive notifications.
+
+## Inbound email
+
+Configure [Amazon SES receipt](https://docs.aws.amazon.com/ses/latest/dg/receiving-email-setting-up.html) only for `antwort.mitte.de` in Frankfurt. Leave normal delivery for mitte.de intact. **Never replace an active rule set.** [The template](calendar-mail.yaml) is for first setup without an existing rule set. Validate with an isolated mailbox. The receiver reads no existing mailbox.
+
+1. Verify the subdomain in SES and deploy the template without `Paket`. Use a reviewed checkout to package [inbox.mjs](../apps/staging/inbox.mjs) **as `posteingang.mjs`** for the configured Lambda entry point `posteingang.handler`. Place it beside [calendar-reply.mjs](../apps/staging/calendar-reply.mjs) at the ZIP root. Include the locked runtime dependencies of `postal-mime`, `ical.js` and `@aws-sdk/client-s3` in `node_modules`. Exclude credentials and configuration.
+2. Upload to private storage as `pakete/<ZIP SHA-256>.zip`. Set `Paket` to this path and update the stack. Only the SES rule may deposit raw mail in the encrypted `eingang/` prefix before invoking Lambda via the [SES receipt event](https://docs.aws.amazon.com/ses/latest/dg/receiving-email-action-lambda-event.html). Expire raw messages after one day. Limit mailbox access to Lambda reads under this prefix in `MITTE_POST_EIMER`.
+3. Check function, permissions, spam and malware scanning. Require a single verified recipient, DMARC and either DKIM or SPF. Reject messages over 2 MiB. Configure separate random keys of at least 32 bytes per route. Use Secrets Manager for template-generated keys. The receiver skips routes with no key before reading mail. Application replies require additional configuration.
+4. Activate only after confirming the rule set is available. Set MX only for `antwort.mitte.de` to `10 inbound-smtp.eu-central-1.amazonaws.com`. Set up monitoring and retries. Log no addresses, contents, links or keys. Return only HTTP statuses.
+
+| Prefix | Lambda key | Signed destination and service key |
+| --- | --- | --- |
+| `t-` | `MITTE_TERMINPOST_GEHEIMNIS` | `https://staging.mitte.de/api/termine/kalenderantwort` · `MITTE_TERMINPOST_GEHEIMNIS` |
+| `l-` | `MITTE_LIVE_TERMINPOST_GEHEIMNIS` | `https://mitte.de/api/termine/kalenderantwort` · `MITTE_TERMINPOST_GEHEIMNIS` |
+| `b-` | `MITTE_POST_GEHEIMNIS` | `https://mitte.de/api/bewerben/post` · `MITTE_POST_GEHEIMNIS` |
+
+<a id="kalenderantworten-vor-der-freigabe-prüfen"></a>
+
+### Calendar replies
+
+Use the [local mailbox](local-test.md#calendar-mail-and-replies) to check sender, permissions and rendering of [Nodemailer](https://nodemailer.com/message/calendar-events) multipart invitations sent via [SES raw mail](https://docs.aws.amazon.com/ses/latest/dg/send-email-raw.html). Match ID, reply address and sequence in the calendar file and email. Changing time resets acceptances. Changing the venue alone preserves them.
+
+Check acceptance, decline, time changes and duplicate delivery with synthetic data. Native clients must send a response from the invited address. Saving to a calendar alone has no effect. Verify signature, age, account, personal reply address and meeting revision. Expect 404 for a signed request for a nonexistent meeting and 403 for a bad signature.
+
+Without a key, invitations skip native RSVP requests. Browser replies require sign-in and confirmation via the meeting link. Desktop uses the same view. MCP gains no extra rights. To roll back, first disable calendar receipt in the service. Key rotation changes personal reply addresses. Older invitations retain their browser link.
+
+### Application replies
+
+Anyone with the [30-day reply link](../apps/staging/application-mail.mjs) can send a message to the team without seeing application details. Keep it in questions, messages and rejections. Until direct receipt is configured, email replies use the previous mailbox. Show available methods in the UI and mail.
+
+Enable `MITTE_POST_GEHEIMNIS` on production only after a successful isolated receipt test. Discard automatic responses, attachments and HTML-only messages. Forward signed plain text up to 20,000 characters. Verify age, signature and original applicant address. Deduplicate repeated events.
+
+<a id="qualitätssicherung"></a>
+
+## Verification
+
+Run [local tests](../CONTRIBUTING.md#local-testing) with `npm ci` and `npm test`. For database and browser checks, use local PostgreSQL with permission to create empty databases. Set `MITTE_TEST_SOCKET` to the absolute socket directory and optional `MITTE_TEST_PORT` (default 5432).
 
 ```sh
 MITTE_TEST_SOCKET=/tmp npm run test:staging
 MITTE_TEST_SOCKET=/tmp npm run test:browser
 ```
 
-Die Tests erstellen eigene zufällig benannte Datenbanken und entfernen sie wieder. Die Browserprüfung braucht Chrome, die PostgreSQL-Werkzeuge und die freien lokalen Ports 4347 bis 4349, 4351 und 4355. Sie verwendet getrennte Browserprofile, prüft die freiwillige Anmeldung mit einem virtuellen Passkey, führt erfundene Bewerbungen bis zur Zusage und Absage und vergleicht die gespeicherten Einträge mit einer wiederhergestellten Kopie. Anmeldung beim Anbieter, Medienspeicher und Mailzustellung sind in diesen Tests simuliert.
+Tests create and drop randomly named databases. Browser checks need Chrome, PostgreSQL tools and free local ports 4347–4349, 4351 and 4355. Separate profiles cover virtual passkeys, application approval and rejection and restored data. Identity provider, storage and delivery are simulated.
 
-**In einer separaten Testumgebung** mit zwei erlaubten Postfächern Registrierung, QR-Code, erneutes Anmelden, Passwortwechsel, Abmeldung und Sperre prüfen. Eine Aufgabe zuweisen, eine Diskussion beantworten, eine Entscheidung festhalten und einen privaten Bildanhang versenden. Mit einem dritten Konto den Zugriff auf Nachricht und Bild ausschließen. Eingehende E-Mails und Links prüfen. Bei unberechtigtem Zugriff, Datenverlust oder Fehlversand den Test stoppen und den Dienst sperren.
+In isolation with two test mailboxes check registration, QR setup, sign-in, password change, sign-out and blocking. Assign a task, answer a discussion, record a decision and send a private image. Verify links and recipients. A third account must have no access to the private message or attachment. **Stop and restrict access on unauthorized access, data loss or misdelivery.**
 
-## Betrieb und Wiederherstellung
+### Compatibility checks
 
-- `/gesundheit` prüft den Datenbankzugriff. Für Fehler die Render-Protokolle und `SELECT status, count(*) FROM mitte.hinweis GROUP BY status` prüfen. Keine Nachrichteninhalte oder Schlüssel protokollieren.
-- Vor Änderungen an der Datenstruktur gesonderte Sicherungen von PostgreSQL, Benutzerkonten und privaten Bildern vorsehen. [Supabase-Datenbanksicherungen enthalten die Bilddateien nicht](https://supabase.com/docs/guides/platform/backups). Wiederherstellungen in einer isolierten Umgebung ohne Mailversand prüfen. Alte Sitzungen und Einmalcodes verwerfen und frühere Versandaufträge deaktivieren.
-- Bei einem reinen Fehler der Anwendung die vorherige kompatible Version auf Render wiederherstellen. Automatische Veröffentlichungen sind im Bauplan aus. Die [Wiederherstellungsanleitung](data-backup.md) beschreibt den Tagesstand und die getrennte Probe. Rückläufer und Löschabläufe regelmäßig prüfen.
+Test old and current clients against synthetic data before promotion. Preserve additive fields on rollback.
 
-## v0.3 prüfen
+- **Discussions.** List arrows affect the question. Unread replies appear by the title. Answers have independent votes. Repeating a vote clears it, choosing the opposite switches it. Only personal votes can change, and closed discussions stay closed. Score equals upvotes minus downvotes. Profile and directory karma sum scores on authored questions and replies excluding self-votes. Voting is public to members. The browser uses names in `zustimmung` and `ablehnung`. Concurrent edits reload and reapply only the member's choice, preserving other votes. Report a conflict after three retries.
+- **Legacy votes.** Before enabling downvotes add `mitte.eintrag.gegenstimmen` and retain `alte_zustimmung`. Older services replace `inhalt` and `zusatz` and see only likes. Back up downvotes separately with each entry (0 for the question, 1 onward for replies). Adding an old-client like clears that person's matching downvote. Removing the like or editing leaves other votes intact.
+- **Profiles.** Optional Instagram, X, LinkedIn, Crunchbase and GitHub profiles, phone number, public contact email and up to two websites appear to signed-in members only when filled. Keep the sign-in address separate and never prefill it. [Validate](../apps/api/contact.mjs) ownership from the session, convert handles such as `@kim` to profile URLs on the expected domain and require HTTP(S) websites. Preserve `kontakt` on older clients. Send only changed fields with prior values. Conflicting edits return 409.
+- **Feedback.** Members can see and answer closed tickets. Check [recipient rules](#inbox-and-immediate-mail).
+- **Media.** Allow images, PDFs, Markdown and videos up to 10 MB per file (1 MB for Markdown), 25 MB and 20 new files per post. Validate format and access server-side. Restrict message files to participants. Use local PDF.js. Require valid UTF-8 for download-only Markdown and exclude HTML and external images from previews. [Scanning](virus-scan.md) gates new PDFs, videos and Markdown on shared services. Rebuild images from pixels.
+- **Presence.** Only signed-in members see the workspace list. Account administration and MCP consent and management show the count and link. Video reports activity without showing the list. Visible tabs poll every 20 seconds. Polling alone cannot extend presence. Each process separately retains active IDs for up to five minutes in memory. No history or MCP access.
+- **Desktop reload.** [The service](../apps/staging/files.mjs) hashes HTML with versioned assets. Verify the document ID and `X-Mitte-Oberflaeche` on sync, including unchanged responses. Server-only changes should leave the UI loaded. [Desktop](../apps/web/storage.js) waits for two matching responses and ten idle seconds in an overview. Pending drafts, saves, conflicts and hidden windows defer reload. Reload once per target and window. Browser tabs stay unchanged. Reload already open apps once on initial rollout. Installed client updates are separate. See the [Mac stale-client test](../apps/desktop/tests/app.cjs).
+- **Upgrades from v0.1.** Review `konto.persoenlich`, `konto.beigetreten`, `eintrag.angelegt`, `eintrag.erledigt_am`, `eintrag.weitere`, `eintrag.zusatz` and unique index `ein_rueckblick`. Leave unknown dates empty. Keep `bearbeitet`, `hilfe` and `vorstellung` in `zusatz` and preserve reply positions. Group chats require v0.2 or newer. During mixed deployment only users of newer clients see those messages.
+- **Comment deletion.** [Migration 007](approval.md#compatibility-by-migration) enables deletion. [Deleted comments](../apps/web/deleted.js) retain position and number in `eintrag.geloescht` even if an old client edits the placeholder. Placeholder text alone never deletes. Unreferenced files lose access but remain in storage and earlier backups. The service lacks deletion rights there.
 
-Die [Freigabecheckliste](approval.md) beschreibt die Übergänge zwischen beiden Fassungen und die gesonderte Datenbankfreigabe. Bis zur Freigabe bleibt der bisherige Versand aktiv. Danach geht bei Direktnachrichten und Erwähnungen die erste Mail sofort raus. Innerhalb der nächsten fünf Minuten folgt höchstens eine gemeinsame Mail pro Unterhaltung, Empfänger und Art. Der Posteingang enthält weiterhin alle Hinweise.
+### Recovery
 
-Antworten, Kommentare zu Artikeln und Aufgabenänderungen bündelt der [Versandplan](../apps/staging/delivery-plan.mjs) pro Person über alle Themen. Die erste Mail geht sofort raus, danach folgt höchstens alle 30 Minuten eine [Sammelmail](../apps/api/digest-mail.mjs). Nach 30 ruhigen Minuten kommt die nächste Neuigkeit wieder sofort. Der Auftrag speichert jedes Ereignis einzeln. Vor dem Versand prüft der Dienst für jedes davon Einstellungen, abbestellte Diskussionen und den Lesestand von Diskussionen und fasst erst danach pro Thema zusammen. Inzwischen korrigierte Kommentare zitiert die Mail in der aktuellen Fassung. Bleibt nur ein Ereignis übrig, erhält es die ausführliche Einzelmail. Der Auftrag enthält höchstens 100 Ereignisse, die Mail zeigt höchstens 20 Themen mit je einem kurzen Auszug und nennt darüber hinaus nur die Anzahl. Nach dem Abschluss verliert der Auftrag seinen Inhalt. Ein älterer Produktivdienst zeigt aus einem Sammelauftrag von Staging nur die erste Neuigkeit. Beide Dienste deshalb kurz nacheinander aktualisieren. Direktnachrichten, Erwähnungen und Zuweisungen bleiben davon unberührt.
+Check database reachability at `/gesundheit`, Render logs and `SELECT status, count(*) FROM mitte.hinweis GROUP BY status`. Keep content and secrets out of logs. Review bounces and deletion jobs regularly.
 
-Pro auslösendem Konto werden innerhalb einer Stunde höchstens 100 neue Benachrichtigungsmails eingeplant. Kontomails und Rückblicke laufen getrennt.
+Before schema changes, back up PostgreSQL, accounts and private files separately. [Supabase backups omit files](https://supabase.com/docs/guides/platform/backups). Follow the [restore procedure](data-backup.md) in isolation with sending disabled. Invalidate sessions and codes and disable previous send jobs. For application-only failures restore a compatible Render version supporting all stored fields and outbox jobs. Keep automatic deployment off.
