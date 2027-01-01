@@ -48,7 +48,13 @@ async function signedIn(name,viewport={width:1280,height:820}) {
   return page
 }
 const shot=async(page,name)=>{ if (shots) { await mkdir(shots,{recursive:true}); await page.screenshot({path:`${shots}/web-${name}.png`}) } }
-const step=async(name,run)=>{ await run(); console.log('✔ '+name) }
+let currentStep='Start the isolated browser and sign in'
+const step=async(name,run)=>{
+  currentStep=name
+  await run()
+  console.log('✔ '+name)
+  currentStep='Check the browser session between steps'
+}
 
 try {
   await ready
@@ -318,8 +324,16 @@ try {
     await second.waitForURL(origin+'/')
     await kim.waitForURL(/\/anmelden/,{timeout:40000})
   })
+  currentStep='Check for unexpected browser errors'
   assert.deepEqual(problems.filter(text=>!/status of (?:401|412)/.test(text)),[])
 } catch (error) {
+  // Keep page content, request data and the full exception out of the check summary.
+  if (process.env.GITHUB_ACTIONS==='true') {
+    const source=error.stack?.match(/(tests\/expo-[\w-]+\.mjs):(\d+):/)
+    const location=source?` file=${source[1]},line=${source[2]}`:''
+    const reason=error.name==='TimeoutError'?'Timed out':'Failed'
+    console.error(`::error${location}::${reason} · ${currentStep}`)
+  }
   console.error('Console output of the page:',problems)
   if (shots) for (const [index,page] of browser.contexts().flatMap(context=>context.pages()).entries()) await shot(page,'error-'+index)
   throw error
