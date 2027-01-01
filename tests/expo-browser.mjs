@@ -59,6 +59,41 @@ try {
     await shot(kim,'home')
   })
 
+  await step('First navigation has no empty frame and switching rooms preserves the conversation list',async()=>{
+    // Sample painted frames instead of asserting wall-clock thresholds on shared runners.
+    const watch=await kim.evaluateHandle(()=>{
+      const sample={empty:0,frames:0,stopped:false}
+      function frame(){
+        if (sample.stopped) return
+        const main=document.querySelector('[role=main]')
+        if (!main?.innerText.trim()) sample.empty++
+        sample.frames++
+        requestAnimationFrame(frame)
+      }
+      frame()
+      return sample
+    })
+    await kim.getByRole('link',{name:'Nachrichten',exact:true}).click()
+    const rooms=kim.getByRole('navigation',{name:'Gespräche'})
+    const list=await rooms.elementHandle()
+    for (const name of ['Max Beispiel','Lea Beispiel','Max Beispiel']) {
+      const row=rooms.getByRole('link',{name:new RegExp(name)})
+      await row.click()
+      await kim.getByRole('textbox',{name:'Nachricht an '+name}).waitFor()
+      assert.equal(await list.evaluate(node=>node.isConnected),true)
+      assert.equal(await row.getAttribute('aria-current'),'page')
+    }
+    await kim.getByRole('link',{name:'Projekte',exact:true}).click()
+    await kim.getByRole('textbox',{name:'Projekte suchen'}).waitFor()
+    const {empty,frames}=await watch.evaluate(sample=>{sample.stopped=true;return sample})
+    await watch.dispose()
+    await list.dispose()
+    assert.ok(frames>1)
+    assert.equal(empty,0,'The workspace went blank during navigation')
+    await kim.getByRole('link',{name:'Start',exact:true}).click()
+    await kim.getByRole('heading',{name:'Hallo, Kim'}).waitFor()
+  })
+
   await step('Projects and the advanced editor use the same Expo workspace',async()=>{
     await kim.getByRole('link',{name:'Projekte',exact:true}).click()
     await kim.waitForURL(origin+'/os/projects')

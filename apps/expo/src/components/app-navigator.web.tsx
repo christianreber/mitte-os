@@ -11,6 +11,7 @@ import { colors, spacing } from '@/theme/tokens'
 
 import { Avatar } from './avatar'
 import { IconButton } from './button'
+import { ConversationList, splitMessagesAt } from './chat/conversation-list'
 import { Icon } from './icon'
 import type { IconName } from './icon-names'
 import { Badge, Row } from './list'
@@ -84,7 +85,10 @@ export function AppNavigator() {
       )}
       <View role="main" style={styles.main}>
         {offline && <View role="status" style={styles.offline}><T variant="small">Der Dienst ist nicht erreichbar. Du siehst den letzten Stand.</T></View>}
-        <Slot />
+        <View style={styles.shell}>
+          {width >= splitMessagesAt && (path === '/messages' || path.startsWith('/messages/')) && <ConversationList />}
+          <View style={styles.main}><Slot /></View>
+        </View>
       </View>
       {!wide && open && (
         <>
