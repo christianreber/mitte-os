@@ -7,6 +7,7 @@ import { useConversations } from '@/data/use-conversations'
 import { plainText } from '@/domain/markdown'
 import { clock } from '@/domain/time'
 import { geist, morning, useMorning } from '@/theme/morning'
+import { desktopLayout } from '@/theme/tokens'
 
 import { Avatar } from './avatar'
 import { MorningIcon } from './morning-icon'
@@ -49,7 +50,7 @@ function HomePreview() {
       <Pressable accessibilityRole="button" accessibilityLabel={'Nachricht von ' + message.von + ' öffnen'}
         onPress={() => router.push(('/messages/' + encodeURIComponent(slug)) as Href)} style={styles.open}>
         <View>
-          <Avatar morning name={message.von} size={compact ? 30 : 36} />
+          <Avatar morning name={message.von} size={compact ? desktopLayout.avatar : 36} />
           <View style={styles.dot} />
         </View>
         <View style={styles.copy}>

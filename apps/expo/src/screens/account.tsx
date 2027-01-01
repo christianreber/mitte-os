@@ -37,7 +37,7 @@ function EditProfile({ member }: { member: Member }) {
   const { busy, submit } = usePrivateWrite()
   const [picking, setPicking] = useState(false)
   const [contacts, setContacts] = useState(false)
-  const { phone } = useMorning()
+  const { split } = useMorning()
   const [draft, set, clear] = useFormDraft<Draft>('profile/' + profile.id, {
     previous: valuesOf(member), values: valuesOf(member), originalPhoto: member.foto
   })
@@ -93,7 +93,7 @@ function EditProfile({ member }: { member: Member }) {
       <Button label="Profil speichern" busy={busy} disabled={picking || !dirty || changes.ort === ''} onPress={save} />
       {dirty && <Button variant="plain" label="Änderungen verwerfen" disabled={busy || picking} onPress={clear} />}
     </View>
-    {phone && <AccountLinks inline />}
+    {!split && <AccountLinks inline />}
   </Page>
 }
 

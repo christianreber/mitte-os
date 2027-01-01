@@ -7,6 +7,7 @@ import { useSelection } from '@/data/workspace'
 import { geist, morning, useMorning } from '@/theme/morning'
 import { colors, isWeb } from '@/theme/tokens'
 
+import type { Filter } from './discussion-filters'
 import { DiscussionRail } from './discussion-rail'
 import { OnlineList } from './home-actions'
 import { OpenMenu } from './workspace-header'
@@ -18,24 +19,31 @@ import { NavigationMenu } from './navigation-menu'
 
 export function NavigationLayout({ children }: { children: ReactNode }) {
   const { left, right, top, bottom } = useSafeAreaInsets()
-  const { phone, duo } = useMorning()
+  const { phone, duo, compact, split } = useMorning()
   const path = usePathname()
+  const [picked, pick] = useState<Filter>()
   const messages = /^\/messages(?:\/|$)/.test(path)
-  const [, question, topic] = (duo && /^\/question\/([^/]+)(?:\/([^/]+))?$/.exec(path)) || []
-  const showQuestions = question && question !== 'new' && topic !== 'edit'
+  const [, question, topic] = /^\/question\/([^/]+)(?:\/([^/]+))?$/.exec(path) || []
+  const detail = question && question !== 'new' && topic !== 'edit'
+  if (picked && !detail) pick(undefined)
+  const showQuestions = duo && split && detail
   const contextual = messages || showQuestions
     || /^\/library\/(?!new$)[^/]+/.test(path)
     || /^\/(?:(?:account|applications|support)(?:\/|$)|about$|updates$|members\/invite$)/.test(path)
-  const drawer = phone || (duo && contextual)
+  const drawer = phone || (!compact && duo && contextual)
   const offline = useSelection(state => state.offline)
   const [collapsed, setCollapsed] = useState(false)
-  const [surface, setSurface] = useState<{ name: Panel; path: string } | null>(null)
+  const rail = compact && !phone && (duo || collapsed)
+  const hidden = !compact && collapsed
+  // Expanding the rail on a narrow desktop must leave room for secondary panes.
+  const overlay = compact && duo
+  const [surface, setSurface] = useState<{ name: Panel; path: string; overlay: boolean } | null>(null)
   const [groups, setGroups] = useState({ projects: false, teams: false })
   const trigger = useRef<HTMLElement | null>(null)
   const active = surface?.name
-  const hover = useOnlineHover(isWeb && !phone && !active, path)
+  const hover = useOnlineHover(isWeb && (compact || !phone) && !active, path)
   // Only the navigation drawer disappears on unfold. Keep search text and scroll positions.
-  if (surface && (path !== surface.path || (active === 'menu' && !drawer))) setSurface(null)
+  if (surface && (path !== surface.path || (active === 'menu' && !(surface.overlay ? overlay : drawer)))) setSurface(null)
   const close = () => setSurface(null)
   function dismiss() {
     close()
@@ -43,13 +51,15 @@ export function NavigationLayout({ children }: { children: ReactNode }) {
     // The modal may already have restored focus, or a new interaction may
     // have moved it elsewhere. Only recover focus if the page lost it.
     if (previous) requestAnimationFrame(() => {
-      if (previous.isConnected && document.activeElement === document.body) previous.focus({ preventScroll: true })
+      if (document.activeElement !== document.body) return
+      const next = previous.isConnected ? previous : document.querySelector<HTMLElement>('#workspace-menu, [role="navigation"] a[href$="/search"]')
+      next?.focus({ preventScroll: true })
     })
   }
   const open = useCallback((name: Panel) => {
     if (isWeb && !active) trigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
-    setSurface({ name, path })
-  }, [active, path])
+    setSurface({ name, path, overlay })
+  }, [active, path, overlay])
   useEffect(() => {
     if (!isWeb) return
     function keyboard(event: KeyboardEvent) {
@@ -62,19 +72,21 @@ export function NavigationLayout({ children }: { children: ReactNode }) {
     window.addEventListener('keydown', keyboard, true)
     return () => window.removeEventListener('keydown', keyboard, true)
   }, [active, open, path])
-  const showMenu = () => drawer ? open('menu') : setCollapsed(false)
-  const menu = (
-    <NavigationMenu drawer={drawer} close={close} hide={() => setCollapsed(true)} groups={groups}
+  const showMenu = () => drawer || overlay ? open('menu') : setCollapsed(false)
+  const menu = (modal = false) => (
+    <NavigationMenu drawer={drawer} rail={rail && !modal} close={close}
+      resize={modal ? dismiss : rail ? showMenu : () => setCollapsed(true)} groups={groups}
       toggle={group => setGroups(current => ({ ...current, [group]: !current[group] }))} />
   )
 
   return (
     <Panels.Provider value={{ open, active, hover }}>
-      <OpenMenu.Provider value={drawer || collapsed ? showMenu : null}>
-        <View style={[styles.layout, { paddingLeft: left, paddingRight: right }]}>
-          {!drawer && !collapsed && menu}
+      <OpenMenu.Provider value={drawer || hidden ? showMenu : null}>
+        <View style={[styles.layout, { paddingLeft: left, paddingRight: right }]}
+          {...(isWeb && active === 'menu' && { inert: true, 'aria-hidden': true })}>
+          {!drawer && !hidden && menu()}
           {showQuestions && <View style={{ paddingTop: top, paddingBottom: bottom, backgroundColor: morning.sidebar }}>
-            <DiscussionRail id={question} topic={topic} />
+            <DiscussionRail id={question} topic={topic} picked={picked} pick={pick} />
           </View>}
           <View role="main" style={styles.fill}>
             {offline && <View role="status" style={styles.offline}>
@@ -91,10 +103,10 @@ export function NavigationLayout({ children }: { children: ReactNode }) {
         {active && (
           <Modal visible transparent supportedOrientations={['portrait', 'landscape']}
             {...(isWeb && { 'aria-label': panelLabels[active] })} onRequestClose={dismiss}>
-            {active === 'menu' && (phone ? menu : (
+            {active === 'menu' && (phone && !compact ? menu(true) : (
               <View style={styles.drawer}>
                 <Pressable accessible={false} aria-hidden tabIndex={-1} style={StyleSheet.absoluteFill} onPress={dismiss} />
-                {menu}
+                {menu(true)}
               </View>
             ))}
             {active !== 'menu' && (

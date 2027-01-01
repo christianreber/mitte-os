@@ -84,7 +84,7 @@ function ReleaseEditor({ project, release, close }: EditorProps) {
 
 function Assignment({ project, task, options }: { project: Project; task: Task; options: ChoiceProps['options'] }) {
   const { pending } = useWorkspace()
-  const { phone } = useMorning()
+  const { phone, compact } = useMorning()
   async function assign(release: string) {
     if (pending.has('aufgaben/' + task.id)) return
     const result = await save('aufgaben', task.id, latest => latest ? moveTask(latest, project, task.release ?? '', release) : null)
@@ -93,9 +93,9 @@ function Assignment({ project, task, options }: { project: Project; task: Task; 
   }
   return (
     <View style={styles.assignment}>
-      <View style={styles.task}><TaskRow task={task} inProject inRelease /></View>
+      <View style={[styles.task, compact && styles.compactTask]}><TaskRow task={task} inProject inRelease /></View>
       {!!options.length && (
-        <View style={[styles.move, phone && styles.phoneMove]}>
+        <View style={[styles.move, phone && !compact && styles.phoneMove]}>
           <FilterChoice label={'Release für ' + taskLabel(task)} options={options}
             value={task.release ?? ''} onChange={value => { void assign(value) }} />
         </View>
@@ -198,6 +198,7 @@ const styles = StyleSheet.create({
   editor: { gap: spacing.md, padding: spacing.md, backgroundColor: colors.muted, borderRadius: radius.md },
   assignment: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: spacing.sm },
   task: { flex: 1, minWidth: 220 },
-  move: { width: 115, maxWidth: '100%' },
+  compactTask: { minWidth: 0, flexBasis: 300, maxWidth: '100%' },
+  move: { marginLeft: 'auto', width: 115, maxWidth: '100%' },
   phoneMove: { width: 106, marginLeft: 'auto' }
 })

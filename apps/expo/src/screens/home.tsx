@@ -21,10 +21,14 @@ import { filterTasks, groupByStatus, statusNames, taskLabel } from '@/domain/tas
 import { clock, dateTime, dayKey } from '@/domain/time'
 import type { Discussion } from '@/domain/types'
 import { geist, georgia, morning, useMorning } from '@/theme/morning'
-import { isWeb } from '@/theme/tokens'
+import { desktopLayout, isWeb } from '@/theme/tokens'
 
 const firstName = (name: string) => name.trim().split(/\s+/)[0]!
 
+const pointerRows = {
+  top: 20, gap: 20, taskHeight: desktopLayout.taskHeight,
+  topicHeight: desktopLayout.discussionHeight, avatar: desktopLayout.avatar
+}
 const layouts = {
   phone: { top: 16, gap: 16, taskHeight: 48, topicHeight: 60, avatar: 34 },
   duo: { top: 10, gap: 14, taskHeight: 42, topicHeight: 54, avatar: 32 },
@@ -47,10 +51,10 @@ function HomeLink({ href, children, label, style }: { href: Href; children: Reac
 }
 
 function SectionTitle({ title, href }: { title: string; href: Href }) {
-  const { type, target } = useMorning()
+  const { type, target, compact } = useMorning()
   return (
     <HomeLink href={href} label={title} style={{ minHeight: target, alignSelf: 'flex-start', gap: 4 }}>
-      <Text role="heading" aria-level={2} style={[styles.sectionTitle, { fontSize: type.section }]}>{title}</Text>
+      <Text role="heading" aria-level={2} style={[styles.sectionTitle, { fontSize: type.section, ...geist(compact ? desktopLayout.sectionWeight : 615) }]}>{title}</Text>
       <MorningIcon name="next" size={14} color={morning.muted} />
     </HomeLink>
   )
@@ -58,7 +62,7 @@ function SectionTitle({ title, href }: { title: string; href: Href }) {
 
 function UpcomingEvent({ now, event, reload }: { now: number; event: Meeting; reload: () => void }) {
   const { profile } = useWorkspace()
-  const { phone, desktop, target, type } = useMorning()
+  const { phone, desktop, target, type, compact } = useMorning()
   const start = event.zeit
   const date = start && new Date(start)
   const join = joinTarget(event, profile.konferenz, now)
@@ -70,8 +74,8 @@ function UpcomingEvent({ now, event, reload }: { now: number; event: Meeting; re
   }
   const meta = { ...styles.meta, fontSize: type.meta }
   return (
-    <View style={[styles.event, { paddingHorizontal: phone ? 11 : 15 }]}>
-      <HomeLink href={`/events/${event.id}`} style={{ flex: 1, gap: phone ? 10 : 12, alignSelf: 'stretch' }}>
+    <View style={[styles.event, compact && styles.compactEvent, { paddingHorizontal: phone ? 11 : 15 }]}>
+      <HomeLink href={`/events/${event.id}`} style={{ flex: 1, gap: phone && !compact ? 10 : 12, alignSelf: 'stretch' }}>
         <View style={styles.date}>
           {date ? <>
             <Text style={styles.month}>{date.toLocaleDateString('de-DE', { month: 'short' }).replace('.', '').toUpperCase()}</Text>
@@ -79,17 +83,17 @@ function UpcomingEvent({ now, event, reload }: { now: number; event: Meeting; re
           </> : <MorningIcon name="calendar" size={20} color={morning.accent} />}
         </View>
         <View style={styles.detail}>
-          <Text style={[styles.eventTitle, { fontSize: desktop ? 15 : 16 }]} numberOfLines={2}>{event.titel}</Text>
+          <Text style={[styles.eventTitle, { fontSize: compact ? type.body : desktop ? 15 : 16, ...geist(compact ? 525 : 615) }]} numberOfLines={compact ? undefined : 2}>{event.titel}</Text>
           <View style={styles.eventTime}>
-            <Text style={meta}>{start ? clock(start) + '–' + clock(start + event.dauer * 60_000) + (phone ? '' : ' Uhr') : 'Terminfindung'}</Text>
+            <Text style={meta}>{start ? clock(start) + '–' + clock(start + event.dauer * 60_000) + (phone && !compact ? '' : ' Uhr') : 'Terminfindung'}</Text>
             <View style={styles.privacy}><MorningIcon name="lock" size={13} color={morning.muted} /><Text style={meta}>Privat</Text></View>
           </View>
         </View>
       </HomeLink>
       {join && <Pressable role="button" accessibilityLabel="Videoanruf beitreten" onPress={enter}
         style={({ pressed }) => [{ minHeight: target, justifyContent: 'center' }, pressed && styles.pressed]}>
-        <View style={[styles.pill, { minHeight: phone ? 36 : 32 }]}>
-          {!phone && <MorningIcon name="video" size={15} color={morning.white} />}
+        <View style={[styles.pill, { minHeight: compact ? target : phone ? 36 : 32 }]}>
+          {(compact || !phone) && <MorningIcon name="video" size={15} color={morning.white} />}
           <Text style={[styles.pillText, { fontSize: type.action }]}>Beitreten</Text>
         </View>
       </Pressable>}
@@ -98,8 +102,8 @@ function UpcomingEvent({ now, event, reload }: { now: number; event: Meeting; re
 }
 
 function CurrentPoll({ poll, now }: { poll: Discussion; now: number }) {
-  const { size, phone, type } = useMorning()
-  const m = layouts[size]
+  const { size, phone, type, compact, target } = useMorning()
+  const m = compact ? pointerRows : layouts[size]
   const { value } = usePrivateResource<{ teilnahmen: number }>(`/api/umfragen/${poll.id}`)
   const end = poll.umfrage?.frist
   const limit = end && (dayKey(end) === dayKey(now) ? 'heute, ' + clock(end).replace(/:00$/, '') : dateTime(end))
@@ -111,10 +115,10 @@ function CurrentPoll({ poll, now }: { poll: Discussion; now: number }) {
       <HomeLink href={`/question/${poll.id}`} style={{ minHeight: m.topicHeight }}>
         <View style={[styles.poll, { width: m.avatar, height: m.avatar }]}><MorningIcon name="poll" color={morning.accent} size={16} /></View>
         <View style={styles.detail}>
-          <Text style={[styles.topic, { fontSize: type.body }]} numberOfLines={3}>{poll.titel}</Text>
+          <Text style={[styles.topic, { fontSize: type.body }]} numberOfLines={compact ? undefined : 3}>{poll.titel}</Text>
           <Text style={[styles.meta, { fontSize: type.meta }]}>{info.filter(Boolean).join('\u2002·\u2002')}</Text>
         </View>
-        <View style={[styles.pill, { minHeight: phone ? 36 : 32 }]}>
+        <View style={[styles.pill, { minHeight: compact ? target : phone ? 36 : 32 }]}>
           <Text style={[styles.pillText, { fontSize: type.action }]}>Abstimmen</Text>
         </View>
       </HomeLink>
@@ -123,21 +127,21 @@ function CurrentPoll({ poll, now }: { poll: Discussion; now: number }) {
 }
 
 function InboxSummary({ now }: { now: number }) {
-  const { size } = useMorning()
+  const { size, compact } = useMorning()
   const state = useInbox()
   if (!state.groups.length) return null
   return (
     <View>
       <SectionTitle title="Posteingang" href="/inbox" />
-      <InboxRows state={state} now={now} summary={layouts[size]} />
+      <InboxRows state={state} now={now} summary={compact ? pointerRows : layouts[size]} />
     </View>
   )
 }
 
 export function HomeScreen() {
   const { data, profile } = useWorkspace()
-  const { size, phone, duo, desktop, target, type, contentWidth } = useMorning()
-  const m = layouts[size]
+  const { size, phone, duo, desktop, target, type, contentWidth, compact, inset } = useMorning()
+  const m = compact ? pointerRows : layouts[size]
   const now = useNow()
   const { value, reload } = useMeetings(!!profile.konferenz)
   const event = eventList(value ?? [], now, false).find(item => relevantEvent(item, profile.id, now))
@@ -153,7 +157,7 @@ export function HomeScreen() {
   const taskHeight = Math.max(target, m.taskHeight)
   return (
     <ScrollView style={styles.page} contentContainerStyle={{
-      alignItems: 'center', paddingHorizontal: phone ? 20 : 36, paddingTop: m.top, paddingBottom: 84
+      alignItems: 'center', paddingHorizontal: inset, paddingTop: m.top, paddingBottom: 84
     }}>
       <View style={{ width: '100%', maxWidth: contentWidth, gap: m.gap }}>
         <Text role="heading" aria-level={1} style={[styles.greeting, { fontSize: type.title, lineHeight: type.titleLine, letterSpacing: -type.title * 0.03 }]}>
@@ -162,15 +166,15 @@ export function HomeScreen() {
         {event && <UpcomingEvent now={now} event={event} reload={reload} />}
         <View>
           <SectionTitle title="Meine Aufgaben" href="/tasks/mine" />
-          {tasks.slice(0, desktop ? 3 : 2).map((task, index) => (
+          {tasks.slice(0, compact || desktop ? 3 : 2).map((task, index) => (
             <HomeLink key={task.id} href={`/task/${task.id}`} label={`${task.titel}, ${statusNames[task.status]}, ${taskLabel(task)}`}
               style={{ minHeight: taskHeight }}>
               {!!index && <View style={styles.rule} />}
               <View style={[styles.status, task.status === 'arbeit' && styles.active]} aria-hidden>
                 {task.status === 'arbeit' && <View style={styles.half} />}
               </View>
-              <Text style={[styles.topic, styles.flex, { fontSize: type.body }]} numberOfLines={2}>{task.titel}</Text>
-              {!phone && <Text style={[styles.meta, { fontSize: type.meta }]}>{taskLabel(task)}</Text>}
+              <Text style={[styles.topic, styles.flex, { fontSize: type.body }]} numberOfLines={compact ? undefined : 2}>{task.titel}</Text>
+              {(compact || !phone) && <Text style={[styles.meta, { fontSize: type.meta }]}>{taskLabel(task)}</Text>}
             </HomeLink>
           ))}
           {!tasks.length && <Text style={[styles.meta, { fontSize: type.meta, paddingVertical: 6 }]}>Gerade ist dir keine offene Aufgabe zugewiesen.</Text>}
@@ -178,15 +182,15 @@ export function HomeScreen() {
 
         <View>
           <SectionTitle title="Diskussionen" href="/questions" />
-          {topics.slice(0, duo ? 2 : 3).map(item => {
+          {topics.slice(0, !compact && duo ? 2 : 3).map(item => {
             const count = existingReplies(item).length
-            const project = !phone && projectById(data.projekte, item.projekt)?.titel
+            const project = (compact || !phone) && projectById(data.projekte, item.projekt)?.titel
             const details = [item.person, `${count}\u00a0${count === 1 ? 'Antwort' : 'Antworten'}`, project]
             return (
               <HomeLink key={item.id} href={`/question/${item.id}`} style={{ minHeight: m.topicHeight }}>
                 <Avatar morning name={item.person} size={m.avatar} />
                 <View style={styles.detail}>
-                  <Text style={[styles.topic, { fontSize: type.body }]} numberOfLines={2}>{item.titel}</Text>
+                  <Text style={[styles.topic, { fontSize: type.body }]} numberOfLines={compact ? undefined : 2}>{item.titel}</Text>
                   <Text style={[styles.meta, { fontSize: type.meta }]} numberOfLines={1}>{details.filter(Boolean).join('\u2002·\u2002')}</Text>
                 </View>
                 {!phone && <MorningIcon name="next" size={15} color={morning.muted} />}
@@ -219,7 +223,7 @@ const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: morning.background },
   flex: { flex: 1 },
   greeting: { ...georgia(), color: morning.text },
-  sectionTitle: { ...geist(615), color: morning.text, letterSpacing: -0.3, lineHeight: 22 },
+  sectionTitle: { color: morning.text, letterSpacing: -0.3, lineHeight: 22 },
   action: { ...geist(525), color: morning.accent, letterSpacing: -0.1 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 5 },
   pressed: { opacity: 0.6 },
@@ -228,10 +232,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: morning.card,
     minHeight: 72, borderRadius: 14, borderWidth: 1, borderColor: '#E4DCD1', boxShadow: '0px 2px 6px rgba(46,34,22,0.04)'
   },
+  compactEvent: { boxShadow: 'none', borderColor: morning.line, minHeight: 64 },
   date: { width: 40, minHeight: 40, justifyContent: 'center', alignItems: 'center', borderRadius: 10, borderWidth: 1, borderColor: '#E7DBD1', backgroundColor: '#FFFDFC' },
   month: { ...geist(615), fontSize: 10, color: morning.accent, letterSpacing: 0.3, textAlign: 'center' },
   day: { ...geist(615), fontSize: 17, color: morning.text },
-  eventTitle: { ...geist(615), color: morning.text, letterSpacing: -0.2 },
+  eventTitle: { color: morning.text, letterSpacing: -0.2 },
   eventTime: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: 9 },
   privacy: { flexDirection: 'row', gap: 3, alignItems: 'center' },
   pill: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, paddingHorizontal: 12, borderRadius: 60, backgroundColor: morning.accent,

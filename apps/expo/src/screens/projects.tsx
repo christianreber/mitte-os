@@ -15,28 +15,28 @@ import { useWorkspace } from '@/data/workspace'
 import { plainText } from '@/domain/markdown'
 import { phaseNames, projectDirectory } from '@/domain/projects'
 import { geist, morning, useMorning } from '@/theme/morning'
-import { colors, spacing, useDensity } from '@/theme/tokens'
+import { colors, desktopLayout, spacing, useDensity } from '@/theme/tokens'
 
 const phases = [{ value: '', label: 'Alle Status' }, ...phaseNames.map((label, index) => ({ value: String(index), label }))]
 
 function ProjectRow({ entry, locked }: { entry: ReturnType<typeof projectDirectory>[number]; locked: boolean }) {
   const { project, team, progress } = entry
-  const { type, phone } = useMorning()
+  const { type, phone, compact } = useMorning()
   const [hovered, setHovered] = useState(false)
   const description = !locked && project.ziel.trim() ? plainText(project.ziel) : ''
   return (
     <Link href={`/project/${project.id}`} asChild>
-      <Pressable accessibilityRole="link" style={StyleSheet.flatten([styles.row, hovered && styles.hover])}
+      <Pressable accessibilityRole="link" style={StyleSheet.flatten([styles.row, compact && styles.compact, hovered && styles.hover])}
         onHoverIn={() => setHovered(true)} onHoverOut={() => setHovered(false)}>
         <View style={styles.heading}>
           <ProjectSymbol value={project.symbol} size={24} />
-          <T style={[styles.title, { fontSize: type.section }]} numberOfLines={2}>{project.titel}</T>
+          <T style={[styles.title, { fontSize: compact ? type.body : type.section }]} numberOfLines={2}>{project.titel}</T>
           <PhaseBadge label={phaseNames[project.phase]} active={project.phase === 0} />
         </View>
         <View style={[styles.details, !phone && styles.inset]}>
           {!!description && <T muted numberOfLines={2}>{description}</T>}
           <View style={styles.metadata}>
-            {!!project.person && <Avatar morning name={project.person} size={22} />}
+            {!!project.person && <Avatar morning name={project.person} size={compact ? desktopLayout.avatar : 22} />}
             <T variant="small" style={styles.owner}>{project.person || 'Verantwortung noch offen'}</T>
             <MorningIcon name="members" size={15} color={morning.muted} />
             <T variant="small" muted>{team || 'Team noch offen'}</T>
@@ -84,6 +84,7 @@ const styles = StyleSheet.create({
   search: { marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.sm, maxWidth: '100%' },
   input: { ...geist(), color: colors.text, width: 154, flexShrink: 1, lineHeight: undefined },
   row: { paddingVertical: spacing.lg, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: morning.line, gap: spacing.sm },
+  compact: { paddingVertical: spacing.md, gap: spacing.xs },
   hover: { backgroundColor: morning.sidebar },
   heading: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   title: { ...geist('list'), flex: 1 },

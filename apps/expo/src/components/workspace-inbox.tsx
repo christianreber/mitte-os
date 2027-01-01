@@ -10,6 +10,7 @@ import { isClosed } from '@/domain/discussions'
 import { noticeSubject } from '@/domain/notifications'
 import { dayKey } from '@/domain/time'
 import { geist, georgia, morning, useMorning } from '@/theme/morning'
+import { desktopLayout } from '@/theme/tokens'
 
 import { Avatar } from './avatar'
 import { MorningIcon } from './morning-icon'
@@ -61,9 +62,9 @@ type RowsProps = {
 }
 
 export function InboxRows({ state: { groups, busy, mark }, now, summary, close, standalone }: RowsProps) {
-  const { phone, type, target } = useMorning()
-  const size = summary ? summary.avatar - 2 : phone ? 36 : 32
-  const minHeight = summary ? summary.topicHeight : phone ? 74 : 62
+  const { compact, phone, type, target } = useMorning()
+  const size = compact ? desktopLayout.avatar : summary ? summary.avatar - 2 : phone ? 36 : 32
+  const minHeight = compact ? desktopLayout.discussionHeight : summary ? summary.topicHeight : phone ? 74 : 62
   const meta = [styles.meta, { fontSize: type.meta }]
   const checks = standalone && groups.some(group => !group.read)
   return (summary ? groups.slice(0, 3) : groups).map(group => {
@@ -89,7 +90,9 @@ export function InboxRows({ state: { groups, busy, mark }, now, summary, close, 
           style={({ pressed }) => [styles.row, { minHeight, marginRight: checks && group.read ? target : 0 }, pressed && styles.pressed]}>
           <View>
             {author ? <Avatar morning name={author} size={size} />
-              : <View style={[styles.bell, { width: size, height: size }]}><MorningIcon name="bell" color={morning.accent} size={16} /></View>}
+              : <View style={[styles.center, !compact && styles.bell, { width: size, height: size }]}>
+                  <MorningIcon name="bell" color={compact ? morning.muted : morning.accent} size={16} />
+                </View>}
             {!group.read && <View style={[styles.dot, summary && styles.homeDot]} />}
           </View>
           <View style={styles.detail}>
@@ -111,12 +114,13 @@ export function InboxRows({ state: { groups, busy, mark }, now, summary, close, 
 }
 
 function Shortcuts({ close }: { close: () => void }) {
-  const { phone, type } = useMorning()
+  const { compact, phone, type } = useMorning()
+  const stacked = phone && !compact
   const people = useIntroductions()
   const avatars = people.length ? (
     <View style={styles.line}>
       {people.map((name, i) => <View key={name + i} style={i > 0 && styles.overlap}>
-        <Avatar morning name={name} size={phone ? 25 : 21} />
+        <Avatar morning name={name} size={compact ? desktopLayout.avatar : phone ? 25 : 21} />
       </View>)}
     </View>
   ) : <MorningIcon name="members" />
@@ -126,16 +130,16 @@ function Shortcuts({ close }: { close: () => void }) {
     { href: '/updates', title: 'Neu in MITTE OS', detail: 'Letzte Änderungen', icon: <MorningIcon name="history" /> }
   ] as const
   return (
-    <View style={!phone && styles.tiles}>
+    <View style={!stacked && styles.tiles}>
       {items.map(item => (
         <Link key={item.href} href={item.href} asChild>
-          <Pressable accessibilityRole="link" accessibilityLabel={item.title} onPress={close} style={phone ? styles.shortcut : styles.tile}>
-            <View style={[styles.line, phone ? styles.symbol : styles.tileTop]}>
+          <Pressable accessibilityRole="link" accessibilityLabel={item.title} onPress={close} style={stacked ? styles.shortcut : styles.tile}>
+            <View style={[styles.line, stacked ? styles.symbol : styles.tileTop]}>
               {item.icon}
-              {!phone && <MorningIcon name="next" size={14} color={morning.muted} />}
+              {!stacked && <MorningIcon name="next" size={14} color={morning.muted} />}
             </View>
-            <Text style={[styles.title, { fontSize: type.body }, phone && styles.flex]}>{item.title}</Text>
-            {phone ? <MorningIcon name="next" size={16} color={morning.muted} />
+            <Text style={[styles.title, { fontSize: type.body }, stacked && styles.flex]}>{item.title}</Text>
+            {stacked ? <MorningIcon name="next" size={16} color={morning.muted} />
               : !!item.detail && <Text style={[styles.meta, { fontSize: type.meta }]} numberOfLines={1}>{item.detail}</Text>}
           </Pressable>
         </Link>
@@ -147,13 +151,15 @@ function Shortcuts({ close }: { close: () => void }) {
 type InboxProps = { close: () => void; dismiss?: () => void; standalone?: boolean }
 
 export function WorkspaceInbox({ close, dismiss, standalone }: InboxProps) {
-  const { phone, type, target } = useMorning()
+  const { compact, phone, type, target } = useMorning()
   const { height, fontScale } = useWindowDimensions()
   const stacked = phone || fontScale > 1.1
   const state = useInbox('feed')
   const { groups, busy, mark } = state
   const now = useNow()
-  const heading = <Text role="heading" aria-level={1} style={[styles.heading, { fontSize: phone ? 26 : 21 }]}>Posteingang</Text>
+  const heading = <Text role="heading" aria-level={1} style={[styles.heading, compact
+    ? { ...geist(desktopLayout.sectionWeight), fontSize: type.section }
+    : { ...georgia(), fontSize: phone ? 26 : 21 }]}>Posteingang</Text>
   const all = groups.some(group => !group.read) && (
     <Pressable role="button" disabled={busy} onPress={() => mark(groups)}
       style={({ pressed }) => [styles.action, { minHeight: target }, (pressed || busy) && styles.pressed]}>
@@ -177,7 +183,7 @@ export function WorkspaceInbox({ close, dismiss, standalone }: InboxProps) {
     </>
   )
   return (
-    <View style={[styles.panel, { paddingHorizontal: phone ? 20 : 16 }]}>
+    <View style={[styles.panel, { paddingHorizontal: phone && !compact ? 20 : 16 }]}>
       <View style={phone && styles.divider}>
         <View style={styles.header}>
           <View style={styles.flex}>
@@ -214,7 +220,7 @@ const styles = StyleSheet.create({
   panel: { flexShrink: 1, minHeight: 0, paddingVertical: 12 },
   scroll: { flexGrow: 0, flexShrink: 1, minHeight: 0 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  heading: { ...georgia(), color: morning.text, letterSpacing: -0.5, flexShrink: 1 },
+  heading: { color: morning.text, letterSpacing: -0.5, flexShrink: 1 },
   divider: { borderBottomWidth: StyleSheet.hairlineWidth, borderColor: morning.line },
   action: { flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start' },
   accent: { ...geist(525), color: morning.accent, flexShrink: 1 },
@@ -223,7 +229,7 @@ const styles = StyleSheet.create({
   line: { flexDirection: 'row', alignItems: 'center' },
   center: { alignItems: 'center', justifyContent: 'center' },
   row: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 5 },
-  bell: { borderRadius: 30, alignItems: 'center', justifyContent: 'center', backgroundColor: morning.selected },
+  bell: { borderRadius: 30, backgroundColor: morning.selected },
   dot: { position: 'absolute', top: -1, right: -1, width: 10, height: 10, borderRadius: 5, borderWidth: 1.5, borderColor: morning.card, backgroundColor: morning.accent },
   homeDot: { borderColor: morning.background },
   detail: { flex: 1, gap: 1 },

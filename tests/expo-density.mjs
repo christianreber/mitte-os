@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 
 // Both profiles and browser sessions below come from the isolated fixture server.
 export async function runDensity({max,origin,step}) {
-  await step('Resizing keeps the focused input and adapts typography, targets and CSS menus',async()=>{
+  await step('Resizing preserves the composer, draft, cursor, desktop targets and menus',async()=>{
     await max.goto(origin+'/os/messages/member-Kim%20Beispiel')
     const composer=max.getByTestId('composer')
     const send=max.getByTestId('send')
@@ -15,18 +15,44 @@ export async function runDensity({max,origin,step}) {
     await max.keyboard.press('Escape')
     await field.waitFor({state:'hidden'})
     await composer.and(max.locator(':focus')).waitFor()
-    for (const [width,size,target] of [[1280,14,32],[390,16,44],[1024,14,32]]) {
+    const size=14
+    const target=32
+    await composer.evaluate(node=>node.setSelectionRange(3,6))
+    for (const width of [1280,960,959,820,819,768,640,639,390,480,640,820,1024]) {
       await max.setViewportSize({width,height:820})
       await max.waitForFunction(size=>getComputedStyle(document.body).fontSize===size+'px',size)
       assert.equal(await composer.evaluate(node=>getComputedStyle(node).fontSize),size+'px')
       assert.equal(await composer.evaluate(node=>node===document.activeElement),true)
       assert.equal(await composer.inputValue(),'Lokaler Entwurf')
+      assert.deepEqual(await composer.evaluate(node=>[node.selectionStart,node.selectionEnd]),[3,6])
       for (const control of [send,menu]) {
         const rect=await control.boundingBox()
-        assert.ok(rect.width>=target && rect.height>=target)
+        assert.ok(rect.width===target && rect.height===target)
       }
     }
     await composer.fill('')
+  })
+
+  await step('The conversation filter and discussion editor keep focus through column changes',async()=>{
+    const page=await max.context().newPage()
+    try {
+      for (const [path,label] of [['messages','Gespräche suchen'],['question/new','Hintergrund']]) {
+        await page.goto(origin+'/os/'+path)
+        const field=page.getByRole('textbox',{name:label,exact:true})
+        await field.fill('Beispiel')
+        const input=await field.elementHandle()
+        const height=(await field.boundingBox()).height
+        for (const width of [1024,820,640,390,820,1280]) {
+          await page.setViewportSize({width,height:800})
+          await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))
+          assert.ok(await input.evaluate(node=>node===document.activeElement),label+' focus at '+width)
+          assert.equal(await field.inputValue(),'Beispiel')
+          assert.equal((await field.boundingBox()).height,height)
+          assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+        }
+        await field.fill('')
+      }
+    } finally { await page.close() }
   })
 
   await step('A wide touch screen keeps native-sized inputs and honors a live palette change',async()=>{
@@ -52,7 +78,7 @@ export async function runDensity({max,origin,step}) {
       await nav.getByRole('link',{name:'Start',exact:true}).tap()
       const allTasks=tablet.getByRole('main').getByRole('link',{name:'Meine Aufgaben',exact:true})
       await allTasks.waitFor()
-      for (const width of [1180,900]) {
+      for (const width of [1440,1180,900]) {
         await tablet.setViewportSize({width,height:632})
         for (const target of [nav.getByRole('link',{name:'Termine'}),nav.getByRole('link',{name:'Suche'}),
           tablet.getByRole('button',{name:'Posteingang',exact:true}),allTasks]) {
@@ -60,6 +86,20 @@ export async function runDensity({max,origin,step}) {
           assert.ok(box.width>=44 && box.height>=44,'Touch targets stay usable at '+width)
         }
       }
+      await tablet.setViewportSize({width:402,height:874})
+      const open=tablet.getByRole('button',{name:'Menü öffnen'})
+      await open.waitFor()
+      assert.equal(await tablet.getByRole('heading',{level:1}).evaluate(node=>getComputedStyle(node).fontSize),'30px')
+      assert.ok((await allTasks.boundingBox()).height>=44)
+      await open.tap()
+      await nav.waitFor()
+      assert.equal((await nav.boundingBox()).width,402)
+      for (const name of ['Suche','Start','Nachrichten','Einstellungen']) {
+        const box=await nav.getByRole('link',{name,exact:true}).boundingBox()
+        assert.ok(box.width>=44 && box.height>=44,name)
+      }
+      await tablet.keyboard.press('Escape')
+      await nav.waitFor({state:'hidden'})
     } finally { await context.close() }
   })
 }

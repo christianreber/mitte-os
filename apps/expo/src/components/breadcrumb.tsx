@@ -38,7 +38,8 @@ function useParent(): [string, Href] | undefined {
 
 export function Breadcrumb({ title, native = false }: { title: string; native?: boolean }) {
   const parent = useParent()
-  const { phone, target } = useMorning()
+  const { phone, compact, type, target } = useMorning()
+  const labelSize = compact ? type.nav : phone ? 14 : 13
   if (!parent) return native ? <Text numberOfLines={1} style={styles.nativeTitle}>{title}</Text> : phone && <Wordmark width={70} />
   const [label, href] = parent
   return (
@@ -46,12 +47,12 @@ export function Breadcrumb({ title, native = false }: { title: string; native?: 
       <Link href={href} asChild replace>
         <Pressable accessibilityRole="link" accessibilityLabel={label} style={{ ...styles.link, minHeight: target }}>
           {phone && <MorningIcon name="previous" size={16} color={morning.muted} />}
-          <Text numberOfLines={1} style={[styles.label, phone && styles.phone]}>{label}</Text>
+          <Text numberOfLines={1} style={[styles.label, { fontSize: labelSize }, phone && styles.phone]}>{label}</Text>
         </Pressable>
       </Link>
       {!phone && <>
         <MorningIcon name="next" size={13} color={morning.muted} />
-        <Text numberOfLines={1} aria-current="page" style={styles.current}>{title}</Text>
+        <Text numberOfLines={1} aria-current="page" style={[styles.current, { fontSize: labelSize }]}>{title}</Text>
       </>}
     </View>
   )
@@ -60,8 +61,8 @@ export function Breadcrumb({ title, native = false }: { title: string; native?: 
 const styles = StyleSheet.create({
   trail: { flexDirection: 'row', alignItems: 'center', flexShrink: 1, minWidth: 0, gap: 5 },
   link: { flexDirection: 'row', alignItems: 'center', flexShrink: 1, gap: 2 },
-  label: { ...geist(), color: morning.muted, fontSize: 13, flexShrink: 1 },
-  phone: { fontSize: 14, color: morning.text },
-  current: { ...geist('list'), color: morning.text, fontSize: 13, flexShrink: 1, maxWidth: 310 },
+  label: { ...geist(), color: morning.muted, flexShrink: 1 },
+  phone: { color: morning.text },
+  current: { ...geist('list'), color: morning.text, flexShrink: 1, maxWidth: 310 },
   nativeTitle: { ...geist(615), color: morning.text, fontSize: 17 }
 })

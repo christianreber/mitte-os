@@ -42,7 +42,7 @@ export async function runWorkspace({kim,max,origin,step,shot}) {
         assert.ok((await trail.boundingBox()).x>=rail.x+rail.width)
       } else {
         await trail.locator('[aria-current=page]').waitFor({state:'hidden'})
-        assert.ok((await parent.boundingBox()).height>=44)
+        assert.ok((await parent.boundingBox()).height>=32)
       }
     }
     await kim.setViewportSize(viewport)

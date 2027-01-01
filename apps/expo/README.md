@@ -20,9 +20,35 @@ Lists, forms and detail screens share the Morgenlicht palette, Geist weights and
 
 Home section headings open their destination directly. My tasks opens the personal filter. On the web, the page owns the header so secondary navigation can use the full height. Detail screens show a clickable parent and the visible page title. Narrow screens keep just the parent. Native phones use the system back button. Save and subscription controls live in the discussion menu. Web pickers support typing, arrow keys, Enter and Escape.
 
-Use the [shared sizes](src/theme/morning.ts) as each screen is reviewed. Width sets the layout and typography. The [input density](src/theme/tokens.ts) sets a minimum target of 32 for a pointer and 44 for touch, including on wide screens. Keep text scaling enabled and allow rows to grow. Use `geist('list')` for list titles and reserve the large serif greeting for Home.
+### Responsive desktop layout
 
-Compare 402 × 874, 900 × 632, 1440 × 900 and a short 1424 × 716 browser window. At the last size, the desktop test account should see the meeting, three tasks, two discussions and the poll action before scrolling. Also check a member without tasks. The next section should follow the empty state naturally.
+Use [useMorning](src/theme/morning.ts) for columns, navigation and horizontal insets. Use [useDensity and desktopLayout](src/theme/tokens.ts) for typography, targets and row metrics. The web provider observes media query transitions. A mouse or trackpad keeps desktop metrics at every window width. Coarse pointers and touch-capable hybrids keep touch targets even on a large display. Native layouts keep their existing phone, unfolded and wide typography.
+
+| Pointer viewport | Navigation | Main column |
+| --- | --- | --- |
+| 1200 px and up | 224 px sidebar | Centered, up to 780 px with generous margins |
+| 960–1199 px | 224 px sidebar | 20 px minimum horizontal inset |
+| 640–959 px | 60 px icon rail | Expand navigation over the current screen |
+| Below 640 px | Menu button and drawer | 16 px horizontal inset |
+
+Use `split` for secondary panes that need at least 820 px. Keep form controls mounted when columns change. Move metadata below long titles and wrap actions before reducing text space. Keep the same list data, vertical padding and minimum row heights across desktop layouts. Allow extra height for wrapping and respect text scaling.
+
+| Desktop element | Metric in logical pixels |
+| --- | --- |
+| Greeting | Georgia 28 |
+| Section heading | Geist 16, weight 525 |
+| Text and list titles | Geist 14, `geist('list')` for titles |
+| Metadata | Geist 12.5 |
+| Navigation | Geist 13, icons 16, rows at least 32 |
+| Header and list avatars | 44 and 26 respectively |
+| Task and discussion rows | At least 40 and 52 respectively |
+| Buttons | At least 32 on desktop and 44 on touch |
+
+Use the shared cream surfaces, a neutral active row and restrained secondary actions. Keep the bell unframed. Provide a label and a hover and keyboard hint for each icon-only destination.
+
+The [desktop screenshots](screenshots/desktop/) show the same fictional workspace across window sizes. Files starting with `before-` show the previous layout. The number in each filename is the viewport width in CSS pixels.
+
+Compare desktop widths of 1920, 1440, 1280, 1024, 820, 768, 640, 480 and 390. Drag across the thresholds in both directions with a selection in an editor. Check touch separately at 402 × 874, 900 × 632 and 1440 × 900. On a short 1424 × 716 desktop window the fixture account should see the meeting, three tasks, two discussions and the poll action before scrolling. Also check a member without tasks.
 
 The header uses the existing presence endpoint. Real activity updates presence, idle windows only read it. The message preview is local to the signed-in home screen. Dismissing it never confirms a read receipt.
 

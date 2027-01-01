@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { useSelection } from '@/data/workspace'
 import { geist, morning, useMorning } from '@/theme/morning'
-import { radius, spacing } from '@/theme/tokens'
+import { desktopLayout, radius, spacing } from '@/theme/tokens'
 
 import { IconButton } from './button'
 import { Field } from './form'
@@ -26,14 +26,17 @@ export function useDocuments(query: string) {
   }).sort((a, b) => b.zeit - a.zeit), [documents, hidden, term])
 }
 
-function ArticleRail({ id }: { id: string }) {
+function ArticleRail({ id, query, setQuery }: { id: string; query: string | null; setQuery: (value: string | null) => void }) {
   const { top } = useSafeAreaInsets()
-  const [query, setQuery] = useState<string | null>(null)
+  const { compact, target, type, header, split } = useMorning()
   const entries = useDocuments(query ?? '')
   return (
-    <View role="navigation" aria-label="Artikel" style={[styles.rail, { paddingTop: top }]}>
-      <View style={styles.header}>
-        <Link href="/library" style={styles.content} numberOfLines={1}><T style={styles.title}>Dokumentation</T></Link>
+    <View role="navigation" aria-label="Artikel"
+      style={[styles.rail, { paddingTop: top }, compact && { width: desktopLayout.sidebar }, !split && styles.inline]}>
+      <View style={[styles.header, compact && { minHeight: header }]}>
+        <Link href="/library" style={styles.content} numberOfLines={1}>
+          <T variant="heading" style={!compact && styles.title}>Dokumentation</T>
+        </Link>
         <IconButton label="Artikel suchen" icon={query === null ? 'search' : 'close'} aria-expanded={query !== null}
           onPress={() => setQuery(query === null ? '' : null)} />
         <IconButton label="Neuer Artikel" icon="add" color={morning.accent} onPress={() => router.push('/library/new')} />
@@ -47,9 +50,9 @@ function ArticleRail({ id }: { id: string }) {
           return (
             <Link href={'/library/' + item.article} asChild replace>
               <Pressable accessibilityRole="link" aria-current={selected ? 'page' : undefined}
-                style={selected ? styles.selected : styles.item}>
-                <MorningIcon name="book" size={16} color={selected ? morning.accent : morning.muted} />
-                <T numberOfLines={2} style={styles.label}>{item.titel}</T>
+                style={StyleSheet.flatten([selected ? styles.selected : styles.item, compact && { minHeight: target, paddingVertical: spacing.xs }])}>
+                <MorningIcon name="book" size={desktopLayout.navIcon} color={selected ? morning.accent : morning.muted} />
+                <T numberOfLines={2} style={[styles.label, compact && { fontSize: type.nav }]}>{item.titel}</T>
               </Pressable>
             </Link>
           )
@@ -59,10 +62,12 @@ function ArticleRail({ id }: { id: string }) {
 }
 
 export function DocumentLayout({ children, id }: { children: ReactNode; id: string }) {
-  const { phone } = useMorning()
+  const { compact, split } = useMorning()
+  const [query, setQuery] = useState<string | null>(null)
   return (
-    <View style={styles.layout}>
-      {!phone && <ArticleRail id={id} />}
+    <View style={[styles.layout, compact && !split && styles.stacked]}>
+      {/* Keep a focused search and its results above the article when the rail folds. */}
+      {(split || (compact && query !== null)) && <ArticleRail id={id} query={query} setQuery={setQuery} />}
       <View style={styles.content}>{children}</View>
     </View>
   )
@@ -72,6 +77,8 @@ const entry = { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, pad
 const styles = StyleSheet.create({
   layout: { flexDirection: 'row', flex: 1, minHeight: 0 },
   content: { flex: 1, minWidth: 0, minHeight: 0 },
+  stacked: { flexDirection: 'column' },
+  inline: { width: '100%', maxHeight: '40%', borderRightWidth: 0 },
   rail: { width: 250, gap: spacing.sm, paddingHorizontal: spacing.md, borderRightWidth: 1, borderRightColor: morning.line, backgroundColor: morning.sidebar },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 48 },
   title: { ...geist(615), fontSize: 15 },

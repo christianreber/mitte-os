@@ -59,12 +59,13 @@ export function useOnlineHover(enabled: boolean, path: string) {
 }
 
 export function PanelClose({ onPress }: { onPress: () => void }) {
-  const { phone, target } = useMorning()
+  const { phone, compact, target } = useMorning()
+  const round = phone && !compact
   return (
     <Pressable accessibilityRole="button" accessibilityLabel="Schließen" onPress={onPress}
       style={({ pressed }) => [styles.close, { width: target, height: target }, pressed && styles.pressed]}>
-      <View style={phone && styles.circle}>
-        <MorningIcon name="close" size={16} color={phone ? morning.text : morning.muted} />
+      <View style={round && styles.circle}>
+        <MorningIcon name="close" size={16} color={round ? morning.text : morning.muted} />
       </View>
     </Pressable>
   )
@@ -74,26 +75,27 @@ export function PanelClose({ onPress }: { onPress: () => void }) {
 export function MorningPanel({ name, close, children, hover }: {
   name: Exclude<Panel, 'menu'>; close: () => void; children: ReactNode; hover?: OnlineHover
 }) {
-  const { phone, duo, header } = useMorning()
+  const { phone, duo, compact, header } = useMorning()
   const { top, bottom, left, right } = useSafeAreaInsets()
   const search = name === 'search'
   const inbox = name === 'inbox'
   const start = useRef(0)
-  const gap = phone ? (inbox || search ? 0 : 10) : 14
-  const placement = phone ? (search ? styles.full : inbox ? styles.sheet : styles.round)
+  const bottomSheet = phone && !hover
+  const gap = bottomSheet ? (inbox || search ? 0 : 10) : 14
+  const placement = bottomSheet ? (search ? styles.full : inbox ? styles.sheet : styles.round)
     : search ? { width: duo ? 566 : 636, height: duo ? 436 : 460 }
       : { width: inbox ? (duo ? 436 : 424) : (duo ? 354 : 316) }
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' && search ? 'padding' : undefined}
       role={hover ? 'dialog' : undefined} accessibilityLabel={hover ? panelLabels[name] : undefined}
-      style={[styles.layer, hover && styles.preview, search ? styles.center : phone ? styles.lower : styles.floating, phone && search && styles.opaque,
+      style={[styles.layer, hover && styles.preview, search ? styles.center : bottomSheet ? styles.lower : styles.floating, phone && search && styles.opaque,
         { paddingTop: top + (search ? gap : header), paddingLeft: left + gap, paddingRight: right + gap,
           paddingBottom: phone && inbox ? 0 : bottom + gap }]}>
       {!hover && <Pressable accessible={false} aria-hidden tabIndex={-1} style={StyleSheet.absoluteFill} onPress={close} />}
       <View nativeID="morning-panel" testID="morning-panel" accessibilityViewIsModal={!hover} onAccessibilityEscape={close}
         onPointerEnter={hover?.cancel} onPointerLeave={hover?.leave}
         style={[styles.panel, placement, phone && inbox && { paddingBottom: bottom }]}>
-        {phone && inbox && (
+        {phone && !compact && inbox && (
           <View onStartShouldSetResponder={() => true}
             onResponderGrant={event => { start.current = event.nativeEvent.pageY }}
             onResponderRelease={event => { if (event.nativeEvent.pageY - start.current > 48) close() }}>

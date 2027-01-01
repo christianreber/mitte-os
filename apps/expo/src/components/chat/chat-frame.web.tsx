@@ -10,11 +10,12 @@ import { useOnline } from '@/data/presence'
 import { startCall } from '@/data/start-call'
 import { useSelection } from '@/data/workspace'
 import { geist, morning, useMorning } from '@/theme/morning'
+import { desktopLayout } from '@/theme/tokens'
 
 import type { ChatFrameProps } from './types'
 
 function CallButton({ name }: { name: string }) {
-  const { target } = useMorning()
+  const { compact, target } = useMorning()
   const [calling, setCalling] = useState(false)
   const account = useSelection(({ profile }) => profile.id)
   const recipient = useSelection(({ profile, data }) => {
@@ -34,20 +35,20 @@ function CallButton({ name }: { name: string }) {
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={name + ' anrufen'} disabled={calling}
       onPress={call} style={[styles.button, { width: target, height: target }]}>
-      <View style={styles.circle}><MorningIcon name="phone" size={16} /></View>
+      <View style={!compact && styles.circle}><MorningIcon name="phone" size={16} /></View>
     </Pressable>
   )
 }
 
 function ChatHeader({ onBack, children }: { onBack: () => void; children: ReactNode }) {
-  const { phone, target, header } = useMorning()
+  const { compact, phone, split, target, header } = useMorning()
   return (
-    <View style={[styles.head, { minHeight: header + 14, paddingHorizontal: phone ? 4 : 16 }]}>
-      {phone && <>
+    <View style={[styles.head, { minHeight: compact ? header : header + 14, paddingHorizontal: phone ? 4 : 16 }]}>
+      {!split && <>
         <MenuButton />
         <Pressable accessibilityRole="button" accessibilityLabel="Zurück" onPress={onBack}
           style={[styles.button, { width: target, height: target }]}>
-          <View style={[styles.circle, styles.back]}><MorningIcon name="next" size={16} /></View>
+          <View style={[!compact && styles.circle, styles.back]}><MorningIcon name="next" size={16} /></View>
         </Pressable>
       </>}
       {children}
@@ -57,14 +58,15 @@ function ChatHeader({ onBack, children }: { onBack: () => void; children: ReactN
 }
 
 export function ChatFrame({ title, members, subtitle, onBack, list, composer }: ChatFrameProps) {
-  const { compact, phone, type, contentWidth } = useMorning()
+  const { compact, phone, type, contentWidth, split } = useMorning()
   useEffect(() => { document.title = title + ' · MITTE OS' }, [title])
   return (
     <View style={styles.frame}>
       <ChatHeader onBack={onBack}>
-        {members.length > 0 && <ConversationAvatar members={members} size={phone ? 30 : compact ? 34 : 38} />}
+        {members.length > 0 && <ConversationAvatar members={members} size={compact ? desktopLayout.avatar : phone ? 30 : 38} />}
         <View style={styles.names}>
-          {(members.length > 0 || phone) && <Text role="heading" aria-level={2} style={[styles.name, { fontSize: type.body }]} numberOfLines={1}>
+          {(members.length > 0 || !split) && <Text role="heading" aria-level={2} numberOfLines={1}
+            style={[styles.name, compact && geist(desktopLayout.sectionWeight), { fontSize: type.body }]}>
             {members.length ? title : 'Nachrichten'}
           </Text>}
           {!!subtitle && <Text style={[styles.meta, { fontSize: type.meta }]} numberOfLines={1}>{subtitle}</Text>}
