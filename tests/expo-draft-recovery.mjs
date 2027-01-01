@@ -1,0 +1,84 @@
+import assert from 'node:assert/strict'
+
+// Use the same synthetic member in an independent browser context. Never touch
+// credentials outside the isolated fixture or forward a request to another host.
+export async function runDraftRecovery({kim,origin,step}) {
+  assert.match(origin,/^http:\/\/127\.0\.0\.1:\d+$/)
+  const context=await kim.context().browser().newContext({storageState:await kim.context().storageState()})
+  const page=await context.newPage()
+  const errors=[]
+  page.on('pageerror',error=>errors.push(error.message))
+  const endpoint=origin+'/api/stand'
+  let writes=0,drop=false
+  await page.route(endpoint,async route=>{
+    if (route.request().method()!=='PUT') return route.continue()
+    writes++
+    if (!drop) return route.continue()
+    drop=false
+    const saved=await route.fetch()
+    assert.equal(saved.status(),200)
+    await route.abort()
+  })
+  const chat=origin+'/os/messages/member-Max%20Beispiel'
+  const field=page.getByRole('textbox',{name:'Nachricht an Max Beispiel'})
+  try {
+    await step('A lost comment acknowledgement is reconciled, an intentional repeat is saved',async()=>{
+      await page.goto(origin+'/os/tasks/all')
+      await page.getByRole('link',{name:/Lizenz mit dem Kernteam festlegen/}).click()
+      const text='Gleiches Anliegen'
+      const input=page.getByRole('textbox',{name:'Kommentar schreiben'})
+      const comments=page.getByRole('article').getByText(text,{exact:true})
+      await input.fill(text)
+      drop=true
+      await input.press('Enter')
+      await page.getByText(/Keine Bestätigung erhalten/).waitFor()
+      await comments.waitFor()
+      assert.equal(await input.inputValue(),text)
+      await input.press('Enter')
+      await page.waitForFunction(()=>document.querySelector('[data-testid="composer"]')?.value==='')
+      assert.equal(writes,1)
+      assert.equal(await comments.count(),1)
+      await input.fill(text)
+      const committed=page.waitForResponse(r=>r.url()===endpoint && r.request().method()==='PUT' && r.ok())
+      await input.press('Enter')
+      await committed
+      await page.reload()
+      await comments.nth(1).waitFor()
+      assert.equal(await comments.count(),2)
+    })
+    await step('A delivered message clears its failed status after a lost acknowledgement',async()=>{
+      await page.goto(chat)
+      const text='Nachricht mit verlorener Bestätigung'
+      await field.fill(text)
+      const before=writes
+      drop=true
+      await field.press('Enter')
+      const row=page.locator('.message.own').filter({hasText:text})
+      await row.getByText(/ · (Gesendet|Gelesen)$/).waitFor()
+      assert.equal(await row.count(),1)
+      assert.equal(await row.getByRole('button',{name:'Erneut senden'}).count(),0)
+      assert.equal(writes,before+1)
+    })
+    await step('Only a fresh sign-in to the same account recovers expired composer text once',async()=>{
+      const text='Vor der Anmeldung geschrieben'
+      await field.fill(text)
+      await context.clearCookies()
+      await page.waitForURL(/\/anmelden/,{timeout:40000})
+      await page.fill('[name=mail]','kim@example.org')
+      await page.fill('[name=passwort]','Mitte-Roadmap-2026!')
+      await page.click('button[type=submit]')
+      await page.fill('[name=code]','123456')
+      await page.click('button[type=submit]')
+      await page.waitForURL(/\/os\//)
+      // Some authentication flows return to the start screen instead of the original conversation.
+      if (page.url()!==chat) {
+        await page.getByRole('link',{name:'Nachrichten',exact:true}).click()
+        await page.getByRole('link',{name:/Max Beispiel/}).first().click()
+      }
+      await field.waitFor()
+      assert.equal(await field.inputValue(),text)
+      assert.equal(await page.evaluate(()=>sessionStorage.getItem('mitte.expo.drafts.v1')),null)
+      assert.deepEqual(errors,[])
+    })
+  } finally { await context.close() }
+}

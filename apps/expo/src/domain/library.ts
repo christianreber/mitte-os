@@ -1,4 +1,4 @@
-import type { Comment, Document, Feedback, Profile } from './types.ts'
+import type { Document, Feedback, Profile } from './types.ts'
 
 export type Edition = Document['fassungen'][number]
 
@@ -9,13 +9,6 @@ export function appendEdition(current: Document | undefined, id: string, base: s
   if (last?.id !== base || (current && current.id !== id)) return null
   if (last && last.titel === edition.titel && last.inhalt === edition.inhalt) return current!
   return { ...(current ?? { id, kommentare: [] }), fassungen: [...(current?.fassungen ?? []), edition] }
-}
-
-export function addComment<T extends Document | Feedback>(current: T | undefined, comment: Comment) {
-  if (!current) return null
-  const comments = current.kommentare ?? []
-  if (comments.some(entry => entry.person === comment.person && entry.zeit === comment.zeit && entry.inhalt === comment.inhalt)) return current
-  return { ...current, kommentare: [...comments, comment] }
 }
 
 export function createTicket(current: Feedback | undefined, draft: Feedback): Feedback | null {

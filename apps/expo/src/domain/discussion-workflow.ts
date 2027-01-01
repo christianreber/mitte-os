@@ -1,6 +1,7 @@
 import { decisionOf, isClosed, latestActivity, newDiscussion } from './discussions.ts'
 import { buildPoll, pollProblem } from './polls.ts'
 import type { PollDraft } from './polls.ts'
+import { alreadyAppended } from './submissions.ts'
 import type { Discussion, Profile, Reply } from './types.ts'
 
 export const inTopic = (entry: Discussion, topic: string) =>
@@ -120,9 +121,6 @@ export function appendReply(current: Discussion | undefined, profile: Profile, o
     person: profile.name, zeit: now, inhalt: content, anzahl: 0, zustimmung: [],
     ...(replyTo && { antwortAuf: replyTo }), ...(poll && { umfrage: buildPoll(poll) })
   }
-  // Another tab or a previous attempt may already have appended this answer.
-  if (current.beitraege.slice(offset).some(other => other.person === reply.person && other.inhalt === reply.inhalt &&
-    other.antwortAuf === reply.antwortAuf && !other.geloescht &&
-    JSON.stringify(other.umfrage) === JSON.stringify(reply.umfrage))) return current
+  if (alreadyAppended(current.beitraege, offset, reply)) return current
   return { ...current, zeit: now, beitraege: [...current.beitraege, reply] }
 }

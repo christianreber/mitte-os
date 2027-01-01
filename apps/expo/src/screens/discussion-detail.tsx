@@ -15,7 +15,7 @@ import { PollCard } from '@/components/poll'
 import { ReportButton } from '@/components/report-button'
 import { T } from '@/components/text'
 import { Votes } from '@/components/votes'
-import { setDraft, useDraftField, useFormDraft } from '@/data/drafts'
+import { setDraft, useDraftField } from '@/data/drafts'
 import { useComment } from '@/data/use-comment'
 import { save, savePersonal, useWorkspace } from '@/data/workspace'
 import { appendReply, canEdit, changeClosed, inTopic, restricted, subscribed } from '@/domain/discussion-workflow'
@@ -38,15 +38,10 @@ export function DiscussionDetailScreen({ id }: { id: string }) {
   const discussion = data.fragen.find(entry => entry.id === id)
   const count = discussion?.beitraege.length ?? 0
   const read = profile.persoenlich?.gelesen?.[id] ?? 0
-  const [attempt, setAttempt, clearAttempt] = useFormDraft(draftKey + '/send', { offset: count, signature: '' })
 
-  const { busy, send, poll, setPoll } = useComment(draftKey, ({ content, now, images, replyTo, poll }) => {
-    const signature = JSON.stringify([content, replyTo, poll])
-    const offset = attempt.signature === signature ? attempt.offset : count
-    setAttempt({ signature, offset })
-    return save('fragen', id, latest =>
-      appendReply(latest, profile, offset, content, replyTo ? Number(replyTo) : undefined, poll, now), { images })
-  }, clearAttempt)
+  const { busy, send, poll, setPoll } = useComment(draftKey, count, ({ content, now, images, replyTo, poll, offset }) =>
+    save('fragen', id, latest =>
+      appendReply(latest, profile, offset, content, replyTo ? Number(replyTo) : undefined, poll, now), { images }))
 
   useEffect(() => {
     if (!focused || count <= read) return

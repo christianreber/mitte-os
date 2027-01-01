@@ -25,7 +25,8 @@ import { save, useWorkspace } from '@/data/workspace'
 import { decisionOf } from '@/domain/discussions'
 import { buildPoll } from '@/domain/polls'
 import { reviseTaskComment } from '@/domain/task-editor'
-import { isDone, priorityNames, statusNames, taskLabel, withComment } from '@/domain/tasks'
+import { addComment } from '@/domain/submissions'
+import { isDone, priorityNames, statusNames, taskLabel } from '@/domain/tasks'
 import type { Comment as Entry, TaskStatus } from '@/domain/types'
 import { colors, radius, spacing } from '@/theme/tokens'
 
@@ -85,11 +86,11 @@ export function TaskDetailScreen({ id }: { id: string }) {
   const { data, profile } = useWorkspace()
   const comment = Number(useLocalSearchParams().comment)
   const draftKey = `task/${profile.id}/${id}`
-  const { busy, send, poll, setPoll } = useComment(draftKey, ({ content, now, images, poll }) => {
-    const entry = { person: profile.name, zeit: now, inhalt: content, ...(poll && { umfrage: buildPoll(poll) }) }
-    return save('aufgaben', id, latest => latest ? withComment(latest, entry) : null, { images })
-  })
   const task = data.aufgaben.find(entry => entry.id === id)
+  const { busy, send, poll, setPoll } = useComment(draftKey, task?.kommentare.length ?? 0, ({ content, now, images, poll, offset }) => {
+    const entry = { person: profile.name, zeit: now, inhalt: content, ...(poll && { umfrage: buildPoll(poll) }) }
+    return save('aufgaben', id, latest => addComment(latest, entry, offset), { images })
+  })
   if (!task) return <MissingScreen text="Diese Aufgabe gibt es nicht mehr oder du kannst sie nicht sehen." />
   const project = data.projekte.find(entry => entry.id === task.projekt)
   const release = project?.releases?.find(entry => entry.id === task.release)

@@ -1,4 +1,4 @@
-import type { Comment, Task, TaskPriority, TaskStatus } from './types.ts'
+import type { Task, TaskPriority, TaskStatus } from './types.ts'
 
 export const statusNames: Record<TaskStatus, string> = {
   offen: 'Offen', arbeit: 'In Arbeit', fertig: 'Erledigt', abgelehnt: 'Abgelehnt'
@@ -34,7 +34,6 @@ export function groupByStatus(tasks: Task[]): { status: TaskStatus; tasks: Task[
 }
 
 export const withStatus = (task: Task, status: TaskStatus): Task => ({ ...task, status, fertig: status === 'fertig' })
-export const withComment = (task: Task, comment: Comment): Task => ({ ...task, kommentare: [...task.kommentare, comment] })
 
 export const newTask = (
   fields: { id: string; nummer: number; titel: string; inhalt: string; person: string; erstelltVon: string; projekt: string }

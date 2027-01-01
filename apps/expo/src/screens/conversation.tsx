@@ -14,7 +14,7 @@ import { T } from '@/components/text'
 import { markConversationRead, sendMessage } from '@/data/actions'
 import { toUploads, withAttachments } from '@/data/attachments'
 import { useChatLive, useTypingReport } from '@/data/chat'
-import { getDraft, setDraft, useDraft, useFormDraft } from '@/data/drafts'
+import { getDraft, setDraft, useDraft } from '@/data/drafts'
 import { useConversations } from '@/data/use-conversations'
 import { discard, retry, useWorkspace } from '@/data/workspace'
 import { deliveryOf, groupMessages, typingText } from '@/domain/chat'
@@ -96,7 +96,8 @@ function MessageComposer({ room, draftKey, anchor, byId }: {
   const { profile } = useWorkspace()
   const group = room.members.length > 1
   const draft = useDraft(draftKey)
-  const [poll, setPoll, clearPoll] = useFormDraft<PollDraft | undefined>(draftKey + '/poll', undefined)
+  const { poll } = draft
+  const setPoll = (value?: PollDraft) => setDraft(draftKey, { poll: value })
   const [events, setEvents] = useState(false)
   const typing = useTypingReport(anchor, profile.id, !!profile.chat)
   const target = draft.replyTo ? byId.get(draft.replyTo) : undefined
@@ -109,8 +110,7 @@ function MessageComposer({ room, draftKey, anchor, byId }: {
     if (!content) return
     // Text leaves the field at once. If sending fails, the message stays in the history with a retry button.
     void sendMessage(room.members, group, content, toUploads(images), replyTo, poll && buildPoll(poll))
-    clearPoll()
-    setDraft(draftKey, { text: '', images: [], replyTo: undefined })
+    setDraft(draftKey, { text: '', images: [], replyTo: undefined, poll: undefined })
     typing.stop()
     tapFeedback()
   }

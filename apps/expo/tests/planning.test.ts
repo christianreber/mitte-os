@@ -6,7 +6,8 @@ import { applyProjectDraft, startProjectDraft } from '../src/domain/project-edit
 import { canEditProject } from '../src/domain/projects.ts'
 import { applyRelease, canPlan, moveTask, prepareRelease, releaseProblem, roadmap } from '../src/domain/roadmap.ts'
 import { applyTaskDraft, reviewTaskDraft, reviseTaskComment, taskProblem } from '../src/domain/task-editor.ts'
-import { filterTasks, newTask, withComment, withStatus } from '../src/domain/tasks.ts'
+import { addComment } from '../src/domain/submissions.ts'
+import { filterTasks, newTask, withStatus } from '../src/domain/tasks.ts'
 import { applyTeamDraft, canEditTeam, teamProblem } from '../src/domain/teams.ts'
 import type { Project, Release } from '../src/domain/types.ts'
 
@@ -113,7 +114,7 @@ test('Task edits require active assignees and valid releases while preserving le
   const old = { ...started, person: 'Inaktiv' }
   assert.equal(taskProblem({ ...old, inhalt: 'Text' }, old, data), undefined)
   const local = { ...task, titel: 'Neu', status: 'fertig' as const }
-  const updated = withComment({ ...task, person: 'Kim' }, { person: 'Max', zeit: 1, inhalt: 'Zeile' })
+  const updated = addComment({ ...task, person: 'Kim' }, { person: 'Max', zeit: 1, inhalt: 'Zeile' }, 0)!
   assert.deepEqual(applyTaskDraft(task, local, updated), { ...updated, titel: 'Neu', status: 'fertig', fertig: true })
   const concurrent = { ...updated, titel: 'Abweichung' }
   assert.equal(applyTaskDraft(task, local, concurrent), null)

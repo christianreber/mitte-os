@@ -18,7 +18,8 @@ import { toUploads, withAttachments } from '@/data/attachments'
 import { setDraft, useDraft, useFormDraft } from '@/data/drafts'
 import { useComment } from '@/data/use-comment'
 import { save, useWorkspace } from '@/data/workspace'
-import { addComment, appendEdition, canCloseTicket, createTicket } from '@/domain/library'
+import { addComment } from '@/domain/submissions'
+import { appendEdition, canCloseTicket, createTicket } from '@/domain/library'
 import { relativeTime } from '@/domain/time'
 import type { Document, Feedback } from '@/domain/types'
 
@@ -119,9 +120,9 @@ function Thread({ section, entry }: { section: Area; entry: Feedback | Document 
   const { profile } = useWorkspace()
   const { comment } = useLocalSearchParams<{ comment?: string }>()
   const key = [profile.id, section, entry.id, 'comments'].join('/')
-  const { busy, send } = useComment(key, ({ content, now, images }) => {
+  const { busy, send } = useComment(key, entry.kommentare?.length ?? 0, ({ content, now, images, offset }) => {
     const next = { person: profile.name, zeit: now, inhalt: content }
-    return save(section, entry.id, current => addComment(current, next), { images })
+    return save(section, entry.id, current => addComment(current, next, offset), { images })
   })
   return <>
     <T variant="heading">Kommentare</T>
