@@ -9,7 +9,7 @@ import { Page } from '@/components/page'
 import { LoadingState, openServicePage, Review } from '@/components/private-page'
 import { ReportButton } from '@/components/report-button'
 import { T } from '@/components/text'
-import { usePrivateResource, usePrivateWrite } from '@/data/private-resource'
+import { useMeetingResource, useMeetingWrite } from '@/data/use-meetings'
 import { useConversations } from '@/data/use-conversations'
 import { useNow } from '@/data/use-now'
 import { useWorkspace } from '@/data/workspace'
@@ -50,8 +50,8 @@ export function EventDetailScreen({ id }: { id: string }) {
   const path = `/api/termine/${id}` as const
   const now = useNow()
   const valid = !!profile.konferenz && /^[a-z0-9-]{1,80}$/i.test(id)
-  const { value: meeting, error, reload, replace } = usePrivateResource<Meeting>(valid ? path : null, 15_000)
-  const { submit, busy } = usePrivateWrite()
+  const { value: meeting, error, reload, replace } = useMeetingResource<Meeting>(valid ? path : null)
+  const { submit, busy } = useMeetingWrite()
   const [fixed, setFixed] = useState<boolean>()
   const [review, setReview] = useState<{ action: 'absagen' | 'ausblenden'; revision: number }>()
   const back = <View style={styles.row}><Button label="Alle Termine" variant="plain" onPress={() => router.navigate('/events')} /></View>

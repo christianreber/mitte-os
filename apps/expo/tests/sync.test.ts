@@ -163,3 +163,18 @@ test('Private meeting lists share short-lived reads, never errors, different acc
   assert.equal(count, 6)
   invalidateMeetings()
 })
+
+test('A pending private meeting response cannot replace the next account or cache invalid JSON', async () => {
+  invalidateMeetings()
+  let resolve!: (response: Response) => void
+  const pending = new Promise<Response>(accept => { resolve = accept })
+  const first = readMeetings(1, () => pending)
+  const current = readMeetings(2, async () => Response.json([{ id: 'current' }]))
+  resolve(Response.json([{ id: 'previous' }]))
+  assert.equal(await first, undefined)
+  assert.deepEqual(await current, { value: [{ id: 'current' }] })
+  assert.equal(readMeetings(2, async () => assert.fail('Unexpected reload')), current)
+  await assert.rejects(readMeetings(2, async () => new Response('{'), true), SyntaxError)
+  assert.deepEqual(await readMeetings(2, async () => Response.json([])), { value: [] })
+  invalidateMeetings()
+})
