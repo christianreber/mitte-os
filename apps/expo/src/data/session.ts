@@ -1,5 +1,5 @@
 import { request } from './http'
-import { signedOut, synchronize } from './workspace'
+import { signedOut, synchronize, workspaceSession } from './workspace'
 
 export type SignInResult = { step: 'code' } | { step: 'done' } | { step: 'error'; message: string }
 
@@ -43,13 +43,17 @@ export async function signOut(): Promise<boolean> {
 }
 
 const renewInterval = 30 * 60 * 1000
+let renewalSession: number | undefined
 let nextRenewal = 0
 /** Only real use extends a session. Polling must not keep an abandoned one alive. */
 export async function renewSession(account: number): Promise<void> {
-  if (Date.now() < nextRenewal) return
+  const session = workspaceSession()
+  if (session === renewalSession && Date.now() < nextRenewal) return
+  renewalSession = session
   nextRenewal = Date.now() + 60_000
   try {
     const response = await request('/api/sitzung', { method: 'PUT', account })
+    if (session !== workspaceSession()) return
     if (response.status === 401) signedOut()
     else if (response.ok) nextRenewal = Date.now() + renewInterval
   } catch {

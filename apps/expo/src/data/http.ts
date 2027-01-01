@@ -23,23 +23,33 @@ export async function request(path: string, options: RequestOptions = {}): Promi
   // Browsers add this themselves. The server refuses every write without it.
   if (Platform.OS !== 'web' && method !== 'GET') headers.Origin = serverOrigin
 
-  const controller = new AbortController()
-  const abort = () => controller.abort()
-  signal?.addEventListener('abort', abort)
-  if (signal?.aborted) abort()
-  const timer = setTimeout(abort, timeout)
-  try {
-    return await fetch(serverOrigin + path, {
-      method,
-      headers,
-      credentials: 'include',
-      signal: controller.signal,
-      body: multipart ? multipart : form ? new URLSearchParams(form).toString() : json === undefined ? undefined : JSON.stringify(json)
-    })
-  } finally {
-    clearTimeout(timer)
-    signal?.removeEventListener('abort', abort)
+  return fetch(serverOrigin + path, {
+    method,
+    headers,
+    credentials: 'include',
+    signal: requestSignal(timeout, signal),
+    body: multipart ? multipart : form ? new URLSearchParams(form).toString() : json === undefined ? undefined : JSON.stringify(json)
+  })
+}
+
+// fetch resolves at the headers. The signal must still cover the caller's body read.
+function requestSignal(timeout: number, caller?: AbortSignal): AbortSignal {
+  if (caller?.aborted) return caller
+  if (typeof AbortSignal.timeout === 'function' && (!caller || typeof AbortSignal.any === 'function')) {
+    const deadline = AbortSignal.timeout(timeout)
+    return caller ? AbortSignal.any([caller, deadline]) : deadline
   }
+
+  // Older web views lack AbortSignal.any. Release the listener at the deadline.
+  const controller = new AbortController()
+  const abort = () => {
+    clearTimeout(timer)
+    caller?.removeEventListener('abort', abort)
+    controller.abort()
+  }
+  const timer = setTimeout(abort, timeout)
+  caller?.addEventListener('abort', abort)
+  return controller.signal
 }
 
 export function writeError(response: Response): string {

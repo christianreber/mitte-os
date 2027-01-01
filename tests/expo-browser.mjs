@@ -287,7 +287,7 @@ try {
     await max.waitForURL(/\/os\/tasks/)
   })
 
-  await step('Without consent only the consent page opens',async()=>{
+  await step('Granting consent starts polling and keyboard activity renews the session',async()=>{
     const jonas=await signedIn('jonas')
     await jonas.getByRole('heading',{name:'Deine Einwilligung'}).waitFor()
     const accept=jonas.getByRole('button',{name:'Einwilligen und fortfahren'})
@@ -295,6 +295,11 @@ try {
     await jonas.getByRole('checkbox').click()
     await accept.click()
     await jonas.getByRole('heading',{name:'Hallo, Jonas'}).waitFor()
+    // No click, tab switch or other wake event after consent.
+    await jonas.waitForRequest(request=>request.url().startsWith(origin+'/api/stand?seit='),{timeout:10000})
+    const renewal=jonas.waitForResponse(response=>response.url()===origin+'/api/sitzung' && response.request().method()==='PUT')
+    await jonas.keyboard.press('Tab')
+    assert.ok((await renewal).ok())
   })
 
   await step('Signing out in one window locks the other',async()=>{
