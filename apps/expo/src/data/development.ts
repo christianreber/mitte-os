@@ -1,0 +1,120 @@
+import { randomUUID } from 'expo-crypto'
+import { useEffect, useRef, useState } from 'react'
+
+import { isActive, operation, type Command, type Detail, type Development } from '@/domain/development'
+
+import { useFormDraft } from './drafts'
+import { connectionError, request, writeError } from './http'
+import { refreshNow } from './polling'
+
+const endpoint = '/api/entwicklung'
+class Rejected extends Error {
+  status: number
+  constructor(status: number, message: string) {
+    super(message)
+    this.status = status
+  }
+}
+
+async function read<T>(response: Response): Promise<T> {
+  if (!response.ok) {
+    const body = await response.json().catch(() => null)
+    throw new Rejected(response.status, body?.error || writeError(response))
+  }
+  return response.json()
+}
+
+/** One mounted viewer per MITTE account and route. Aborting a read never stops a worker. */
+export function useDevelopment(account: number, id?: string) {
+  const path = id ? endpoint + '/' + id : endpoint
+  const [project, setProject] = useState<Development>()
+  const [session, setSession] = useState<Detail>()
+  const [denied, setDenied] = useState(false)
+  const [offline, setOffline] = useState(false)
+  const [failure, setFailure] = useState('')
+  const [revision, refresh] = useState(0)
+  const [busy, setBusy] = useState(false)
+  const mutation = useRef<AbortController | null>(null)
+  const [last, remember, clear] = useFormDraft<ReturnType<typeof operation> | null>(['development', account, id ?? 'new', 'operation'].join('/'), null)
+
+  function reject(error: unknown) {
+    if (!(error instanceof Rejected) || ![401, 403, 404, 412].includes(error.status)) return false
+    setProject(undefined)
+    setSession(undefined)
+    setDenied(true)
+    if (error.status === 401 || error.status === 412) refreshNow()
+    return true
+  }
+
+  useEffect(() => () => mutation.current?.abort(), [])
+  useEffect(() => {
+    if (busy || denied) return
+    let timer: ReturnType<typeof setTimeout>
+    let controller: AbortController | undefined
+    let nextProjectRead = 0
+
+    async function poll() {
+      clearTimeout(timer)
+      controller?.abort()
+      if (document.hidden || mutation.current) return
+      controller = new AbortController()
+      const { signal } = controller
+      const options = { account, signal, timeout: 10_000 }
+      let delay = 5000
+      try {
+        const [workspace, detail] = await Promise.all([
+          Date.now() >= nextProjectRead ? request(endpoint, options).then(read<Development>) : undefined,
+          id ? request(path, options).then(read<Detail>) : undefined
+        ])
+        if (signal.aborted || mutation.current) return
+        if (workspace) {
+          setProject(workspace)
+          if (id) nextProjectRead = Date.now() + 30_000
+        }
+        if (detail) setSession(detail)
+        if (detail ? isActive(detail) : workspace?.sessions.some(isActive)) delay = 1000
+        setOffline(false)
+      } catch (error) {
+        if (signal.aborted || mutation.current || reject(error)) return
+        setOffline(true)
+      }
+      timer = setTimeout(poll, delay)
+    }
+
+    void poll()
+    document.addEventListener('visibilitychange', poll)
+    window.addEventListener('online', poll)
+    return () => {
+      controller?.abort()
+      clearTimeout(timer)
+      document.removeEventListener('visibilitychange', poll)
+      window.removeEventListener('online', poll)
+    }
+  }, [account, busy, denied, id, path, revision])
+
+  async function submit(command: Command) {
+    if (mutation.current || denied) return
+    const controller = new AbortController()
+    mutation.current = controller
+    setBusy(true)
+    setFailure('')
+    try {
+      const attempt = operation(command, last, randomUUID)
+      remember(attempt)
+      const json = { ...command, operationId: attempt.id }
+      const result = await read<Detail>(await request(path, { method: 'POST', json, account, signal: controller.signal }))
+      if (controller.signal.aborted) return
+      clear()
+      if (id) setSession(result)
+      setOffline(false)
+      return result
+    } catch (error) {
+      if (!controller.signal.aborted && !reject(error)) setFailure(error instanceof Rejected ? error.message : connectionError)
+    } finally {
+      mutation.current = null
+      setBusy(false)
+    }
+  }
+
+  return { project, session, submit, busy, failure, denied, offline, retry: () => refresh(n => n + 1) }
+}

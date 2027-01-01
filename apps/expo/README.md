@@ -10,6 +10,8 @@ The browser uses the existing site and sign-in. Direct German links, including c
 
 Drafts survive navigation and failed saves within the session. Signing out or restarting clears the in-memory drafts. The photo picker works across platforms. Additional document and video uploads use the browser file picker. Recordings play inline in a signed-in browser.
 
+The [Entwicklung pilot](../../docs/apps/development/README.md) is available on Expo Web only for invited test profiles in the isolated preview. Its server-gated routes `/os/entwicklung` and `/os/entwicklung/<session UUID>` have no classic equivalent. The client polls while the tab is visible and rechecks access on return. Closing a tab leaves approved work running. Drafts and retry keys stay in the current workspace memory.
+
 See the [rollout and test boundaries](../../docs/expo-rollout.md).
 
 ## Home and navigation

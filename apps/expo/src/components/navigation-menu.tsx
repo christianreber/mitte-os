@@ -8,8 +8,10 @@ import { useSelection } from '@/data/workspace'
 import { isClosed } from '@/domain/discussions'
 import { isDone } from '@/domain/tasks'
 import { geist, morning, useMorning } from '@/theme/morning'
+import { isWeb } from '@/theme/tokens'
 
 import { Avatar } from './avatar'
+import { Icon } from './icon'
 import { MorningIcon, Wordmark } from './morning-icon'
 import { usePanels } from './morning-panel'
 import { ProjectSymbol } from './project-symbol'
@@ -115,6 +117,7 @@ export function NavigationMenu({ drawer, close, hide, groups, toggle }: MenuProp
   const { phone, duo, desktop, sidebar, header, target, type } = useMorning()
   const { top, bottom, left, right } = useSafeAreaInsets()
   const name = useSelection(({ profile }) => profile.name) ?? ''
+  const development = useSelection(({ profile }) => isWeb && profile.development === true)
   const questions = useSelection(({ data }) => data.fragen.filter(item => !item.vorstellung && !isClosed(item)).length)
   const tasks = useSelection(({ data, profile }) => data.aufgaben.filter(item => item.person === profile.name && !isDone(item)).length)
   const unread = useConversations().reduce((sum, room) => sum + room.unread.length, 0)
@@ -148,6 +151,12 @@ export function NavigationMenu({ drawer, close, hide, groups, toggle }: MenuProp
             </MenuLink>
           )
         })}
+        {development && (
+          <MenuLink href="/entwicklung" label="Entwicklung" selected={path.startsWith('/entwicklung')} onPress={close} style={row}>
+            <Icon name="code" color={path.startsWith('/entwicklung') ? morning.accent : morning.text} size={iconSize} />
+            <Text style={[labelStyle, path.startsWith('/entwicklung') && styles.active]}>Entwicklung</Text>
+          </MenuLink>
+        )}
         <View style={{ marginTop: 14 }}>
           <Directory group="projects" groups={groups} toggle={toggle} close={close} />
           <Directory group="teams" groups={groups} toggle={toggle} close={close} />

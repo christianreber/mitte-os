@@ -130,6 +130,7 @@ export type Profile = {
   versand?: boolean
   mailvorschau?: boolean
   testbetrieb?: boolean
+  development?: boolean
   konferenz?: string
   aufnahmen?: boolean
   terminversand?: boolean
