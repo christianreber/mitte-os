@@ -7,7 +7,10 @@ import { Button } from '@/components/button'
 import { Choice, type ChoiceProps } from '@/components/choice'
 import { DateField } from '@/components/date-field'
 import { Field } from '@/components/form'
-import { Icon } from '@/components/icon'
+import { MorningIcon } from '@/components/morning-icon'
+import { PhaseBadge, PlanningToolbar } from '@/components/planning'
+import { FilterChoice } from '@/components/filter-choice'
+import { TaskStatusFilter } from '@/components/task-filters'
 import { showError, showNotice } from '@/components/notice'
 import { Page } from '@/components/page'
 import { ReportButton } from '@/components/report-button'
@@ -18,6 +21,7 @@ import { save, useWorkspace } from '@/data/workspace'
 import { applyRelease, canPlan, moveTask, prepareRelease, releaseProblem, releaseStatuses, roadmap } from '@/domain/roadmap'
 import { taskLabel } from '@/domain/tasks'
 import type { Project, Release, Task } from '@/domain/types'
+import { morning, useMorning } from '@/theme/morning'
 import { colors, radius, spacing } from '@/theme/tokens'
 
 import { MissingScreen } from './missing'
@@ -80,6 +84,7 @@ function ReleaseEditor({ project, release, close }: EditorProps) {
 
 function Assignment({ project, task, options }: { project: Project; task: Task; options: ChoiceProps['options'] }) {
   const { pending } = useWorkspace()
+  const { phone } = useMorning()
   async function assign(release: string) {
     if (pending.has('aufgaben/' + task.id)) return
     const result = await save('aufgaben', task.id, latest => latest ? moveTask(latest, project, task.release ?? '', release) : null)
@@ -88,10 +93,10 @@ function Assignment({ project, task, options }: { project: Project; task: Task; 
   }
   return (
     <View style={styles.assignment}>
-      <View style={styles.task}><TaskRow task={task} /></View>
+      <View style={styles.task}><TaskRow task={task} inProject inRelease /></View>
       {!!options.length && (
-        <View style={styles.move}>
-          <Choice label={'Release für ' + taskLabel(task)} options={options}
+        <View style={[styles.move, phone && styles.phoneMove]}>
+          <FilterChoice label={'Release für ' + taskLabel(task)} options={options}
             value={task.release ?? ''} onChange={value => { void assign(value) }} />
         </View>
       )}
@@ -101,7 +106,8 @@ function Assignment({ project, task, options }: { project: Project; task: Task; 
 
 export function RoadmapScreen({ id }: { id?: string }) {
   const { data, profile } = useWorkspace()
-  const [opened, setOpened] = useState<string[]>([])
+  const [opened, setOpened] = useState<string[]>()
+  const [status, setStatus] = useState('')
   const [editing, setEditing] = useState<string>()
   const project = id ? data.projekte.find(entry => entry.id === id)
     : data.projekte.find(entry => entry.titel.toUpperCase() === 'MITTE OS') ?? data.projekte.find(entry => entry.releases?.length) ?? data.projekte[0]
@@ -117,37 +123,48 @@ export function RoadmapScreen({ id }: { id?: string }) {
   }
   const planning = canPlan(project, profile)
   const { groups, options } = roadmap(project, data.aufgaben)
+  // Do not mount an entire large backlog on first paint.
+  const first = groups[0]
+  const visible = opened ?? (first?.release && first.tasks.length <= 25 ? [first.release.id] : [])
   function close(release?: Release) {
-    if (release) setOpened(keys => [...new Set([...keys, release.id])])
+    if (release) setOpened([...new Set([...visible, release.id])])
     setEditing(undefined)
   }
   return (
-    <Page title="Roadmap">
+    <Page title="Roadmap" actions={[{ label: 'Neue Aufgabe', icon: 'add', onPress: () => router.push({ pathname: '/task/new', params: { project: project.id } }) }]}>
       <TaskTabs active="roadmap" />
-      <Choice label="Projekt für die Roadmap" options={data.projekte.map(entry => ({ label: entry.titel, value: entry.id }))}
-        value={project.id} onChange={value => router.replace(`/tasks/roadmap/${value}`)} />
-      <View style={styles.actions}>
-        <Link href={`/project/${project.id}`}><T color={colors.accent}>Zum Projekt</T></Link>
-        {planning && !editing && <Button label="Neues Release" icon="add" onPress={() => setEditing('new')} />}
-      </View>
+      <PlanningToolbar>
+        <FilterChoice label="Projekt für die Roadmap" options={data.projekte.map(entry => ({ label: entry.titel, value: entry.id }))}
+          value={project.id} onChange={value => router.replace(`/tasks/roadmap/${value}`)} />
+        <TaskStatusFilter value={status} onChange={setStatus} />
+        <Link href={`/project/${project.id}`}><T variant="small" color={colors.accent}>Zum Projekt</T></Link>
+        {planning && !editing && <Button variant="secondary" label="Neues Release" icon="add" onPress={() => setEditing('new')} />}
+      </PlanningToolbar>
       {planning && editing === 'new' && <ReleaseEditor project={project} close={close} />}
       {!project.releases?.length && <T muted>Die Projektleitung und die Verwaltung können Releases anlegen.</T>}
       {groups.map(({ release, tasks, done }) => {
         const key = release?.id ?? 'backlog'
-        const expanded = opened.includes(key)
+        const expanded = visible.includes(key)
         const index = release ? -(project.releases!.indexOf(release) + 1) : 0
         const title = release ? release.version + ' · ' + release.titel : 'Ohne Release'
         return (
           <View key={key} style={styles.group}>
             <Pressable accessibilityRole="button" aria-expanded={expanded} accessibilityLabel={title} style={styles.header}
-              onPress={() => setOpened(previous => expanded ? previous.filter(entry => entry !== key) : [...previous, key])}>
-              <Icon name={expanded ? 'down' : 'next'} />
+              onPress={() => setOpened(expanded ? visible.filter(entry => entry !== key) : [...visible, key])}>
+              <MorningIcon name={expanded ? 'down' : 'next'} size={15} color={morning.muted} />
               <View style={styles.description}>
-                <T variant="heading">{title}</T>
-                {release && <T variant="small" muted>{releaseStatuses[release.status]}
-                  {release.datum && ' · Zieltermin ' + new Date(release.datum + 'T12:00:00').toLocaleDateString('de-DE')}</T>}
+                <View style={styles.actions}>
+                  <T variant="heading" style={styles.title}>{title}</T>
+                  {release && <PhaseBadge label={releaseStatuses[release.status]} active={release.status === 'entwicklung'} />}
+                  {release && tasks.length > 0 && (
+                    <View style={styles.track}>
+                      <View style={[styles.progress, { width: `${100 * done / tasks.length}%` }]} />
+                    </View>
+                  )}
+                  <T variant="small" muted>{release ? `${done} von ${tasks.length} erledigt` : `${tasks.length} offen`}</T>
+                </View>
+                {!!release?.datum && <T variant="small" muted>Zieltermin {new Date(release.datum + 'T12:00:00').toLocaleDateString('de-DE')}</T>}
                 {release?.ziel && !profile.sperren?.includes(`projekte/${project.id}/${index}`) ? <T>{release.ziel}</T> : null}
-                <T variant="small" muted>{release ? `${done} von ${tasks.length} erledigt` : `${tasks.length} offen`}</T>
               </View>
             </Pressable>
             {release && (
@@ -159,7 +176,7 @@ export function RoadmapScreen({ id }: { id?: string }) {
             {release && planning && editing === release.id && <ReleaseEditor project={project} release={release} close={close} />}
             {expanded && (
               <>
-                {tasks.map(task => <Assignment key={task.id} task={task} project={project} options={options} />)}
+                {tasks.filter(task => !status || task.status === status).map(task => <Assignment key={task.id} task={task} project={project} options={options} />)}
                 <Button label={release ? 'Aufgabe für ' + release.version + ' erstellen' : 'Aufgabe erstellen'} variant="plain" icon="add"
                   onPress={() => router.push({ pathname: '/task/new', params: { project: project.id, ...(release && { release: release.id }) } })} />
               </>
@@ -171,12 +188,16 @@ export function RoadmapScreen({ id }: { id?: string }) {
   )
 }
 const styles = StyleSheet.create({
-  group: { borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card, borderRadius: radius.md, padding: spacing.md },
+  group: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line, paddingBottom: spacing.sm },
+  title: { flexShrink: 1 },
+  track: { height: 5, width: 90, marginLeft: 'auto', borderRadius: radius.full, backgroundColor: morning.line },
+  progress: { height: 5, borderRadius: radius.full, backgroundColor: morning.green },
   header: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 44 },
   description: { flex: 1, gap: spacing.xs },
   actions: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.md },
   editor: { gap: spacing.md, padding: spacing.md, backgroundColor: colors.muted, borderRadius: radius.md },
-  assignment: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingVertical: spacing.sm },
-  task: { flex: 1, minWidth: 200 },
-  move: { width: 168, maxWidth: '100%' }
+  assignment: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: spacing.sm },
+  task: { flex: 1, minWidth: 220 },
+  move: { width: 115, maxWidth: '100%' },
+  phoneMove: { width: 106, marginLeft: 'auto' }
 })

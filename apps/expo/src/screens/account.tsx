@@ -1,6 +1,6 @@
 import * as ImagePicker from 'expo-image-picker'
 import { useState } from 'react'
-import { Switch, View } from 'react-native'
+import { StyleSheet, Switch, View } from 'react-native'
 
 import { Avatar } from '@/components/avatar'
 import { Button } from '@/components/button'
@@ -8,7 +8,8 @@ import { Field } from '@/components/form'
 import { Row, Section } from '@/components/list'
 import { showError, showNotice } from '@/components/notice'
 import { openLink } from '@/components/open-link'
-import { Page } from '@/components/page'
+import { AccountLinks, AccountPage as Page } from '@/components/account-layout'
+import { MorningIcon } from '@/components/morning-icon'
 import { Photo } from '@/components/photo'
 import { LoadingState, openServicePage, Review } from '@/components/private-page'
 import { T } from '@/components/text'
@@ -18,6 +19,7 @@ import { savePersonal, synchronize, useWorkspace } from '@/data/workspace'
 import { applicationRestriction } from '@/domain/applications'
 import { contactLabels, preferences, profileChanges, valuesOf } from '@/domain/profile'
 import type { Member } from '@/domain/types'
+import { morning, useMorning } from '@/theme/morning'
 import { isWeb, spacing } from '@/theme/tokens'
 
 import { MissingScreen } from './missing'
@@ -34,6 +36,8 @@ function EditProfile({ member }: { member: Member }) {
   const { profile } = useWorkspace()
   const { busy, submit } = usePrivateWrite()
   const [picking, setPicking] = useState(false)
+  const [contacts, setContacts] = useState(false)
+  const { phone } = useMorning()
   const [draft, set, clear] = useFormDraft<Draft>('profile/' + profile.id, {
     previous: valuesOf(member), values: valuesOf(member), originalPhoto: member.foto
   })
@@ -68,20 +72,28 @@ function EditProfile({ member }: { member: Member }) {
     showNotice('Profil gespeichert.')
   }
   return <Page title="Mein Profil">
-    <View style={{ alignItems: 'center', gap: spacing.sm }}>
-      {photo ? <Photo source={photo.uri} label="Vorschau" style={{ width: 84, height: 84, borderRadius: 42 }} /> : <Avatar name={member.name} size={84} />}
-      <T variant="heading">{member.name}</T>
-      <T muted>{profile.mail}</T>
-      <Button variant="plain" label="Foto auswählen" busy={picking} disabled={busy} onPress={pick} />
+    <View style={styles.identity}>
+      {photo ? <Photo source={photo.uri} label="Vorschau" style={styles.photo} /> : <Avatar morning name={member.name} size={64} />}
+      <View style={styles.name}>
+        <T variant="heading">{member.name}</T>
+        <T variant="small" muted>{profile.mail}</T>
+        <View style={styles.start}>
+          <Button variant="plain" label="Foto auswählen" busy={picking} disabled={busy} onPress={pick} />
+        </View>
+      </View>
     </View>
-    <T muted>Foto, Ort, Beitrag und Kontaktangaben sind für alle Mitglieder sichtbar. Dein Foto kann in E-Mails erscheinen.</T>
+    <T muted variant="small">Foto, Ort, Beitrag und Kontaktangaben sind für alle Mitglieder sichtbar. Dein Foto kann in E-Mails erscheinen.</T>
     <Field label="Ort" editable={!busy} value={values.ort} maxLength={60} onChangeText={update('ort')} />
     <Field label="Wo möchtest du unterstützen?" editable={!busy} value={values.beitrag} maxLength={300} multiline onChangeText={update('beitrag')} />
-    <T variant="heading">Kontakt und Links</T>
-    {Object.entries(contactLabels).map(([field, label]) => <Field key={field} label={label} editable={!busy}
+    <Row title="Kontakt und Links" onPress={() => setContacts(open => !open)}
+      trailing={<MorningIcon name={contacts ? 'down' : 'next'} size={16} color={morning.muted} />} />
+    {contacts && Object.entries(contactLabels).map(([field, label]) => <Field key={field} label={label} editable={!busy}
       autoCapitalize="none" autoCorrect={false} value={values[field] ?? ''} maxLength={field === 'telefon' ? 30 : field === 'kontaktmail' ? 254 : field.startsWith('webseite') ? 200 : 2048} onChangeText={update(field)} />)}
-    <Button label="Profil speichern" busy={busy} disabled={picking || !dirty || changes.ort === ''} onPress={save} />
-    {dirty && <Button variant="plain" label="Änderungen verwerfen" disabled={busy || picking} onPress={clear} />}
+    <View style={styles.actions}>
+      <Button label="Profil speichern" busy={busy} disabled={picking || !dirty || changes.ort === ''} onPress={save} />
+      {dirty && <Button variant="plain" label="Änderungen verwerfen" disabled={busy || picking} onPress={clear} />}
+    </View>
+    {phone && <AccountLinks inline />}
   </Page>
 }
 
@@ -97,20 +109,26 @@ export function SecurityScreen() {
     if (result) { select(undefined); await reload() }
   }
   return <Page title="Sicherheit">
+    <T variant="heading">Anmeldung und Datenschutz</T>
+    {profile.testbetrieb || profile.terminTestpost ? <T muted>Passkeys und Kontowiederherstellung verwaltest du mit deinem MITTE-Konto auf mitte.de.</T>
+      : <Row leading={<MorningIcon name="lock" />} title="Passkeys, Wiederherstellung und Datenschutz im Web"
+          trailing={<MorningIcon name="next" size={16} />} onPress={() => openLink('/os/konto/sicherheit?classic=1')} />}
     <T variant="heading">Angemeldete Geräte</T>
     {!value && <LoadingState error={error} reload={reload} />}
-    {value?.map(session => <View key={session.nummer} style={{ gap: spacing.sm }}>
-      <T>{session.geraet || 'Unbekanntes Gerät'}</T>
-      <T muted>{session.aktuell ? 'Diese Sitzung' : session.aktiv ? 'Zuletzt aktiv am ' + new Date(session.aktiv).toLocaleString('de-DE') : 'Frühere Anmeldung'}</T>
+    {value?.map(session => <View key={session.nummer} style={styles.session}>
+      <View style={styles.setting}>
+        <MorningIcon name="phone" color={morning.muted} />
+        <T style={styles.name}>{session.geraet || 'Unbekanntes Gerät'}</T>
+        <T variant="small" color={session.aktuell ? morning.green : morning.muted} style={styles.lastSeen}>
+          {session.aktuell ? 'Diese Sitzung' : session.aktiv ? 'Zuletzt aktiv am ' + new Date(session.aktiv).toLocaleString('de-DE') : 'Frühere Anmeldung'}
+        </T>
+      </View>
       {!session.aktuell && (selected === session.nummer
         ? <Review busy={busy} confirm="Gerät abmelden" onCancel={() => select(undefined)} onConfirm={() => end(session)}>
           <T>Die Sitzung auf diesem Gerät wird beendet. Nicht gespeicherte Änderungen können verloren gehen.</T>
         </Review>
         : <Button label="Sitzung beenden" disabled={busy} variant="secondary" onPress={() => select(session.nummer)} />)}
     </View>)}
-    <T variant="heading">Anmeldung und Datenschutz</T>
-    {profile.testbetrieb ? <T muted>Passkeys und Kontowiederherstellung verwaltest du mit deinem MITTE-Konto auf mitte.de.</T>
-      : <Button variant="secondary" icon="link" label="Passkeys, Wiederherstellung und Datenschutz im Web" onPress={() => openLink('/os/konto/sicherheit?classic=1')} />}
   </Page>
 }
 
@@ -133,13 +151,24 @@ export function NotificationScreen() {
   return <Page title="Benachrichtigungen">
     <Row title="Posteingang" href="/inbox" />
     {profile.testbetrieb && !profile.terminversand ? <T>In der Testumgebung werden keine E-Mails verschickt.</T> : <>
-      <T variant="heading">E-Mail</T>
       {!profile.versand && <T muted>Vorschau mit Testpostfach. Es werden keine externen E-Mails verschickt.</T>}
-      {options.map(([key, label]) => <View key={key} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-        <T style={{ flex: 1 }}>{label}</T>
-        <Switch accessibilityLabel={label} value={key === 'preview' ? !!profile.mailvorschau : (mail[key] ?? key !== 'morgen')}
-          disabled={!!pending || busy} onValueChange={value => toggle(key, value)} />
-      </View>)}
+      {['Sofort per E-Mail', 'Rückblicke', 'Vorschau'].map((title, index) => {
+        const entries = options.filter(([key]) => (key === 'preview' ? 2 : ['tag', 'morgen', 'woche'].includes(key) ? 1 : 0) === index)
+        if (!entries.length) return null
+        return (
+          <View key={title}>
+            <T variant="heading" role="heading" aria-level={2} style={styles.groupTitle}>{title}</T>
+            {entries.map(([key, label]) => (
+              <View key={key} style={styles.setting}>
+                <T style={styles.name}>{label}</T>
+                <Switch accessibilityLabel={label} value={key === 'preview' ? !!profile.mailvorschau : (mail[key] ?? key !== 'morgen')}
+                  trackColor={{ true: morning.accent, false: morning.badge }} thumbColor={morning.white}
+                  disabled={!!pending || busy} onValueChange={value => toggle(key, value)} />
+              </View>
+            ))}
+          </View>
+        )
+      })}
     </>}
   </Page>
 }
@@ -153,7 +182,22 @@ export function AdministrationScreen() {
       <Row title="Mitglied einladen" href="/members/invite" />
       <Row title="Mitgliederverzeichnis" href="/members" />
     </Section>
-    {profile.testbetrieb ? <T>Zugänge können im Testbetrieb nicht geändert werden.</T>
+    {profile.testbetrieb || profile.terminTestpost ? <T>Zugänge können im Testbetrieb nicht geändert werden.</T>
       : <Button label="Einladungen und Zugänge im Web verwalten" icon="link" onPress={() => openServicePage('/verwaltung')} />}
   </Page>
 }
+
+const styles = StyleSheet.create({
+  identity: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg },
+  photo: { width: 64, height: 64, borderRadius: 32 },
+  name: { flex: 1, minWidth: 0 },
+  start: { alignSelf: 'flex-start' },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  session: { gap: spacing.sm },
+  lastSeen: { flexShrink: 1, maxWidth: '50%', textAlign: 'right' },
+  setting: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 44, paddingVertical: spacing.xs,
+    borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: morning.line
+  },
+  groupTitle: { paddingVertical: spacing.sm }
+})

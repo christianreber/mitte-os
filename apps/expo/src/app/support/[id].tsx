@@ -1,1 +1,1 @@
-export { TicketScreen as default } from '@/screens/library'
+export { TicketScreen as default } from '@/screens/on-demand'

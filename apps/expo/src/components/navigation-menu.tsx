@@ -11,6 +11,7 @@ import { geist, morning, useMorning } from '@/theme/morning'
 
 import { Avatar } from './avatar'
 import { MorningIcon, Wordmark } from './morning-icon'
+import { usePanels } from './morning-panel'
 import { ProjectSymbol } from './project-symbol'
 
 const destinations = [
@@ -45,21 +46,26 @@ function Count({ value }: { value: number }) {
   return <View style={styles.badge}><Text style={styles.number}>{value > 99 ? '99+' : value}</Text></View>
 }
 
-function SearchLink({ close }: { close: () => void }) {
-  const { desktop, duo, target, type } = useMorning()
+function SearchLink() {
+  const { target, phone } = useMorning()
+  const { open } = usePanels()
   return (
-    <MenuLink href="/search" label="Suche" onPress={close}
-      style={[styles.search, { minHeight: target }, desktop ? styles.desktopSearch : duo ? styles.duoSearch : styles.phoneSearch]}>
-      <MorningIcon name="search" color={morning.muted} size={16} />
-      <Text style={[styles.searchLabel, { fontSize: type.nav }]} numberOfLines={1}>Suchen</Text>
-      {desktop && <Text aria-hidden style={styles.shortcut}>⌘ K</Text>}
-    </MenuLink>
+    <Link href="/search" asChild onPress={event => {
+      if ('button' in event && (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)) return
+      event.preventDefault()
+      open('search')
+    }}>
+      <Pressable accessibilityRole="link" accessibilityLabel="Suche" accessibilityHint="⌘ K / Ctrl K"
+        style={StyleSheet.flatten([styles.button, { width: target, height: target }])}>
+        <MorningIcon name="search" color={morning.muted} size={phone ? 19 : 17} />
+      </Pressable>
+    </Link>
   )
 }
 
 type Group = 'projects' | 'teams'
 type Groups = Record<Group, boolean>
-type MenuProps = { close: () => void; hide: () => void; groups: Groups; toggle: (group: Group) => void }
+type MenuProps = { drawer?: boolean; close: () => void; hide: () => void; groups: Groups; toggle: (group: Group) => void }
 
 function Directory({ group, groups, toggle, close }: Pick<MenuProps, 'groups' | 'toggle' | 'close'> & { group: Group }) {
   const { phone, target, type } = useMorning()
@@ -104,7 +110,7 @@ function Directory({ group, groups, toggle, close }: Pick<MenuProps, 'groups' | 
 }
 
 /** The full-screen menu and both sidebar sizes share destinations and live counters. */
-export function NavigationMenu({ close, hide, groups, toggle }: MenuProps) {
+export function NavigationMenu({ drawer, close, hide, groups, toggle }: MenuProps) {
   const path = usePathname()
   const { phone, duo, desktop, sidebar, header, target, type } = useMorning()
   const { top, bottom, left, right } = useSafeAreaInsets()
@@ -123,14 +129,15 @@ export function NavigationMenu({ close, hide, groups, toggle }: MenuProps) {
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
         <View style={[styles.brand, { minHeight: header }]}>
           <Wordmark width={phone ? 80 : 70} />
-          <Pressable accessibilityRole="button" accessibilityLabel={phone ? 'Menü schließen' : 'Seitenleiste ausblenden'}
-            onPress={phone ? close : hide} style={button}>
+          <View style={styles.fill} />
+          <SearchLink />
+          <Pressable accessibilityRole="button" accessibilityLabel={drawer ? 'Menü schließen' : 'Seitenleiste ausblenden'}
+            onPress={drawer ? close : hide} style={button}>
             <View style={!desktop && styles.circle}>
-              <MorningIcon name={phone ? 'close' : 'sidebar'} size={16} />
+              <MorningIcon name={drawer ? 'close' : 'sidebar'} size={16} />
             </View>
           </Pressable>
         </View>
-        {!duo && <SearchLink close={close} />}
         {destinations.map(({ href, label, icon, matches }) => {
           const selected = matches.test(path)
           return (
@@ -152,11 +159,10 @@ export function NavigationMenu({ close, hide, groups, toggle }: MenuProps) {
         <Count value={unread} />
       </MenuLink>
       <View style={[styles.footer, { minHeight: header }, desktop && styles.desktopFooter]}>
-        <MenuLink href="/account" label={name} onPress={close} style={[styles.profile, { minHeight: target }, !duo && styles.fill]}>
+        <MenuLink href="/account" label={name} onPress={close} style={[styles.profile, { minHeight: target }, styles.fill]}>
           <Avatar morning name={name} size={desktop ? 24 : 30} />
-          {!duo && <Text style={labelStyle} numberOfLines={1}>{name}</Text>}
+          <Text style={labelStyle} numberOfLines={1}>{name}</Text>
         </MenuLink>
-        {duo && <SearchLink close={close} />}
         <MenuLink href="/account" label="Einstellungen" onPress={close} style={button}>
           <View style={duo && styles.circle}>
             <MorningIcon name="settings" color={duo ? morning.text : morning.muted} size={iconSize} />
@@ -170,9 +176,9 @@ export function NavigationMenu({ close, hide, groups, toggle }: MenuProps) {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   menu: { backgroundColor: morning.sidebar, borderRightWidth: StyleSheet.hairlineWidth, borderColor: morning.line },
-  content: { paddingBottom: 8 },
-  brand: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: 17, paddingRight: 8 },
-  button: { alignItems: 'center', justifyContent: 'center' },
+  content: { paddingBottom: 8, gap: 1 },
+  brand: { flexDirection: 'row', alignItems: 'center', paddingLeft: 17, paddingRight: 8 },
+  button: { alignItems: 'center', justifyContent: 'center', borderRadius: 10 },
   circle: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center', borderRadius: 16,
     borderWidth: 0.75, borderColor: morning.line, backgroundColor: morning.card },
   row: { flexDirection: 'row', alignItems: 'center', borderRadius: 8 },
@@ -183,12 +189,6 @@ const styles = StyleSheet.create({
   active: { ...geist(525) },
   badge: { backgroundColor: morning.badge, borderRadius: 9, paddingHorizontal: 5, minWidth: 18, minHeight: 18, alignItems: 'center', justifyContent: 'center' },
   number: { ...geist(525), fontSize: 11.5, lineHeight: 15, color: morning.text },
-  search: { gap: 8, paddingHorizontal: 9, borderWidth: 0.85, borderColor: morning.line, borderRadius: 22, backgroundColor: '#faf8f5' },
-  searchLabel: { ...geist(), color: morning.muted, flex: 1 },
-  shortcut: { ...geist(), color: morning.muted, fontSize: 11.5 },
-  phoneSearch: { marginHorizontal: 12, marginTop: 6, marginBottom: 10 },
-  desktopSearch: { marginHorizontal: 8, marginTop: 2, marginBottom: 8 },
-  duoSearch: { flex: 1, marginHorizontal: 4 },
   group: { flexDirection: 'row', alignItems: 'stretch', marginHorizontal: 8 },
   disclosure: { flex: 1, flexDirection: 'row', alignItems: 'center', paddingLeft: 9, gap: 6 },
   groupTitle: { ...geist(525), color: morning.muted, lineHeight: 20, flexShrink: 1 },

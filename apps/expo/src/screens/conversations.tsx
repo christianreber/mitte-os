@@ -1,22 +1,13 @@
 import { router } from 'expo-router'
-import { View } from 'react-native'
 
-import { ConversationRow } from '@/components/conversation-row'
-import { Empty } from '@/components/list'
-import { ListPage } from '@/components/page'
-import { useConversations } from '@/data/use-conversations'
-import { useWorkspace } from '@/data/workspace'
-import { listConversations } from '@/domain/conversations'
+import { ConversationList } from '@/components/chat/conversation-list'
+import { PageHeader } from '@/components/page'
 
 export function ConversationsScreen() {
-  const { profile } = useWorkspace()
-  const { active, idle } = listConversations(useConversations())
   return (
-    <ListPage
-      title="Nachrichten" large data={[...active, ...idle]} keyOf={room => room.slug} top={<View />}
-      actions={[{ label: 'Neue Nachricht', icon: 'add', onPress: () => router.push('/messages/new') }]}
-      empty={<Empty icon="messages" text="Hier erscheinen deine Gespräche." />}
-      renderItem={({ item }) => <ConversationRow room={item} me={profile.name} />}
-    />
+    <>
+      <PageHeader title="Nachrichten" actions={[{ label: 'Neue Nachricht', icon: 'add', onPress: () => router.push('/messages/new') }]} />
+      <ConversationList />
+    </>
   )
 }

@@ -15,6 +15,12 @@ export async function runHome({kim,step,shot}) {
   const tasks=kim.getByRole('heading',{name:'Meine Aufgaben',level:2})
   const event=kim.getByRole('link',{name:/Treffen vor Ort|Videoraum ausprobieren/})
   const fits=()=>kim.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)
+  async function checkToolbar() {
+    const search=link('Suche')
+    assert.ok((await search.boundingBox()).width<=44,'Search stays an icon beside the wordmark')
+    const site=link('MITTE-Website')
+    assert.equal(await site.evaluate(node=>node.href),new URL('/#anfang',kim.url()).href)
+  }
 
   await step('Home fits each reference size with one workspace and an adaptive menu',async()=>{
     await event.waitFor()
@@ -40,6 +46,7 @@ export async function runHome({kim,step,shot}) {
         return title && Math.abs(parseFloat(getComputedStyle(title).fontSize)-expected)<0.6
       },size)
       if (sidebar) {
+        await checkToolbar()
         assert.equal((await navigation.boundingBox()).width,sidebar)
         assert.equal(await link('Start').getAttribute('aria-current'),'page')
       } else {
@@ -82,6 +89,7 @@ export async function runHome({kim,step,shot}) {
     await button('Menü öffnen').click()
     await button('Menü schließen').waitFor()
     assert.equal((await navigation.boundingBox()).width,402)
+    await checkToolbar()
     for (const name of ['Start','Termine','Abstimmungen','Diskussionen','Aufgaben','Dokumentation','Mitglieder','Nachrichten','Suche']) {
       assert.ok((await link(name).boundingBox()).height>=44,name+' phone touch target')
     }
@@ -107,5 +115,14 @@ export async function runHome({kim,step,shot}) {
     await title.waitFor()
     await kim.setViewportSize(original)
     await link('Start').waitFor()
+  })
+  await step('The wordmark opens the current public site even with an active session',async()=>{
+    const page=await kim.context().newPage()
+    try {
+      await page.goto(kim.url())
+      await page.getByRole('link',{name:'MITTE-Website',exact:true}).click()
+      await page.waitForURL(new URL('/#anfang',kim.url()).href)
+      await page.locator('header a[href="/os/"]').first().waitFor({state:'attached'})
+    } finally { await page.close() }
   })
 }

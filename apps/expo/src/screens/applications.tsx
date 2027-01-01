@@ -1,10 +1,13 @@
 import { router } from 'expo-router'
+import { useState } from 'react'
 
+import { ApplicationAvatar } from '@/components/application-avatar'
 import { Button } from '@/components/button'
 import { DateField } from '@/components/date-field'
 import { Field } from '@/components/form'
-import { Empty, Row, Section } from '@/components/list'
-import { Page } from '@/components/page'
+import { Chips, Empty, Row } from '@/components/list'
+import { AccountPage as Page } from '@/components/account-layout'
+import { PhaseBadge } from '@/components/planning'
 import { LoadingState } from '@/components/private-page'
 import { T } from '@/components/text'
 import { useFormDraft } from '@/data/drafts'
@@ -13,26 +16,27 @@ import { useWorkspace } from '@/data/workspace'
 import { applicationRestriction, applicationStatus, day, decided, today } from '@/domain/applications'
 import type { ApplicationSummary } from '@/domain/applications'
 
+const filters = [
+  { value: 'open', label: 'Offen' }, { value: 'zugesagt', label: 'Zugesagt' }, { value: 'abgesagt', label: 'Abgesagt' }
+]
+
 export function ApplicationsScreen() {
   const { profile } = useWorkspace()
+  const [filter, setFilter] = useState('open')
   const restriction = applicationRestriction(profile)
   const { value, error, reload } = usePrivateResource<ApplicationSummary[]>(restriction ? null : '/api/bewerbungen', 30_000)
   if (restriction) return <Page title="Bewerbungen"><T muted>{restriction}</T></Page>
+  const entries = value?.filter(entry => filter === 'open' ? !decided(entry) : entry.zustand === filter)
   return (
     <Page title="Bewerbungen" actions={[{ label: 'Bewerbung eintragen', icon: 'add', onPress: () => router.push('/applications/new') }]}>
       {(!value || error) && <LoadingState error={error} reload={reload} />}
-      {value && [false, true].map(done => {
-        const entries = value.filter(entry => decided(entry) === done)
-        return (
-          <Section key={String(done)} title={done ? 'Entschieden' : 'Offen'}>
-            {entries.map(entry => (
-              <Row key={entry.id} title={entry.name} subtitle={applicationStatus(entry) + ' · Eingang ' + day(entry.eingang)}
-                href={`/applications/${entry.id}`} />
-            ))}
-            {!entries.length && <Empty icon="members" text={done ? 'Noch keine Entscheidungen.' : 'Keine offenen Bewerbungen.'} />}
-          </Section>
-        )
-      })}
+      <Chips label="Bewerbungsstatus" options={filters} value={filter} onChange={setFilter} />
+      {entries?.map(entry => (
+        <Row key={entry.id} title={entry.name} subtitle={'Eingang ' + day(entry.eingang)}
+          leading={<ApplicationAvatar name={entry.name} />} href={`/applications/${entry.id}`}
+          trailing={<PhaseBadge label={applicationStatus(entry)} active={entry.zustand === 'zugesagt'} />} />
+      ))}
+      {entries?.length === 0 && <Empty icon="members" text={filter === 'open' ? 'Keine offenen Bewerbungen.' : 'Noch keine Entscheidungen.'} />}
       <Button label="Aktualisieren" variant="plain" onPress={reload} />
     </Page>
   )

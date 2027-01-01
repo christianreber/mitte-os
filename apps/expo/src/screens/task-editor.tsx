@@ -5,12 +5,13 @@ import { StyleSheet, Switch, View } from 'react-native'
 
 import { Button } from '@/components/button'
 import { Choice } from '@/components/choice'
-import { EditorImages } from '@/components/editor-images'
+import { DiscussionTitle, DiscussionBody } from '@/components/discussion-editor-fields'
 import { Field } from '@/components/form'
 import { successFeedback } from '@/components/haptics'
 import { Chips } from '@/components/list'
 import { showError } from '@/components/notice'
 import { Page } from '@/components/page'
+import { PlanningActions } from '@/components/planning'
 import { PollEditor } from '@/components/poll-editor'
 import { T } from '@/components/text'
 import { toUploads, withAttachments } from '@/data/attachments'
@@ -22,6 +23,7 @@ import { orderedReleases } from '@/domain/roadmap'
 import { applyTaskDraft, reviewTaskDraft, taskProblem } from '@/domain/task-editor'
 import { newTask, priorityNames, statusNames } from '@/domain/tasks'
 import type { Task, TaskPriority, TaskStatus } from '@/domain/types'
+import { useMorning } from '@/theme/morning'
 import { colors, spacing } from '@/theme/tokens'
 
 import { MissingScreen } from './missing'
@@ -35,6 +37,7 @@ const emptyHelp = () => ({ faehigkeiten: '', aufwand: '', kontakt: '', einstieg:
 export function TaskEditor({ id, project, release, discussion, mine, help }: Props) {
   const { data, profile, pending } = useWorkspace()
   const navigation = useNavigation()
+  const { desktop, duo } = useMorning()
   const [newId] = useState(() => id ?? randomUUID())
   const [busy, setBusy] = useState(false)
   const [picking, setPicking] = useState(false)
@@ -105,23 +108,33 @@ export function TaskEditor({ id, project, release, discussion, mine, help }: Pro
   }
   return (
     <Page title={id ? 'Aufgabe bearbeiten' : 'Neue Aufgabe'}>
-      <Field label="Titel" value={fields.titel} maxLength={160} editable={!saving} onChangeText={title => update({ titel: title })} />
+      <DiscussionTitle label="Titel" value={fields.titel} disabled={saving} change={title => update({ titel: title })} />
       {source && <T muted>Aus „{source.titel}“</T>}
-      <Field label="Beschreibung" value={fields.inhalt} multiline maxLength={100000} editable={!saving} onChangeText={description => update({ inhalt: description })} />
-      <EditorImages draftKey={key} disabled={saving} onPicking={setPicking} />
-      {projectOptions.length > 10
-        ? <Choice label="Projekt" options={projectOptions} value={fields.projekt} onChange={changeProject} />
-        : <View>
-            <T variant="label">Projekt</T>
-            <Chips label="Projekt" options={projectOptions} value={fields.projekt} onChange={changeProject} />
-          </View>}
-      {!!(releases.length || fields.release) && (
-        <Choice label="Release" options={[{ value: '', label: 'Ohne Release' }, ...releases.map(entry => ({ value: entry.id, label: entry.version + ' · ' + entry.titel }))]}
-          value={fields.release ?? ''} onChange={release => update({ release })} />
-      )}
-      <Choice label="Verantwortlich" options={choices(fields.person)} value={fields.person} onChange={person => update({ person })} />
-      <Choice label="Status" options={statuses} value={fields.status} onChange={value => update({ status: value as TaskStatus })} />
-      <Choice label="Priorität" options={priorities} value={fields.prioritaet} onChange={value => update({ prioritaet: value as TaskPriority })} />
+      <View style={[styles.groups, desktop && styles.columns]}>
+        <View style={[styles.groups, desktop && styles.description]}>
+          <DiscussionBody label="Beschreibung" value={fields.inhalt} disabled={saving} draftKey={key}
+            change={description => update({ inhalt: description })} onPicking={setPicking} />
+        </View>
+        <View style={[styles.groups, desktop && styles.sidePanel, duo && styles.columns]}>
+          <View style={[styles.groups, duo && styles.column]}>
+            <Choice label="Verantwortlich" options={choices(fields.person)} value={fields.person} onChange={person => update({ person })} />
+            <Choice label="Status" options={statuses} value={fields.status} onChange={value => update({ status: value as TaskStatus })} />
+            <Choice label="Priorität" options={priorities} value={fields.prioritaet} onChange={value => update({ prioritaet: value as TaskPriority })} />
+          </View>
+          <View style={[styles.groups, duo && styles.column]}>
+            {projectOptions.length > 10
+              ? <Choice label="Projekt" options={projectOptions} value={fields.projekt} onChange={changeProject} />
+              : <View>
+                  <T variant="label">Projekt</T>
+                  <Chips label="Projekt" options={projectOptions} value={fields.projekt} onChange={changeProject} />
+                </View>}
+            {!!(releases.length || fields.release) && (
+              <Choice label="Release" options={[{ value: '', label: 'Ohne Release' }, ...releases.map(entry => ({ value: entry.id, label: entry.version + ' · ' + entry.titel }))]}
+                value={fields.release ?? ''} onChange={release => update({ release })} />
+            )}
+          </View>
+        </View>
+      </View>
       <View style={styles.toggle}>
         <T style={styles.name}>Hier wird Unterstützung gesucht</T>
         <Switch accessibilityLabel="Hier wird Unterstützung gesucht" value={!!fields.hilfe} disabled={saving}
@@ -154,11 +167,21 @@ export function TaskEditor({ id, project, release, discussion, mine, help }: Pro
       )}
       {!!issue && !!fields.titel.trim() && <T role="alert" color={colors.warning}>{issue}</T>}
       <T variant="small" muted>Alle Mitglieder können die Aufgabe sehen.</T>
-      <Button label={id ? 'Speichern' : 'Aufgabe anlegen'} busy={saving} disabled={!!issue || !!problem || !next || picking} onPress={() => { void submit() }} />
+      <PlanningActions>
+        <Button label="Abbrechen" variant="plain" disabled={saving || picking}
+          onPress={() => router.canGoBack() ? router.back() : router.replace('/tasks/all')} />
+        <Button label={id ? 'Speichern' : 'Aufgabe anlegen'} icon={id ? undefined : 'add'} busy={saving}
+          disabled={!!issue || !!problem || !next || picking} onPress={() => { void submit() }} />
+      </PlanningActions>
     </Page>
   )
 }
 const styles = StyleSheet.create({
+  groups: { gap: spacing.md, minWidth: 0 },
+  columns: { flexDirection: 'row', gap: spacing.xl },
+  column: { flex: 1 },
+  sidePanel: { width: '39%' },
+  description: { flex: 1 },
   toggle: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   name: { flex: 1 },
   review: { gap: spacing.sm, backgroundColor: colors.muted, padding: spacing.md }

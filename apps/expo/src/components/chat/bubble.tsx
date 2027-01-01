@@ -10,6 +10,7 @@ import { useMembers } from '@/data/workspace'
 import { deliveryNames, isLong, reactionNames, shorten } from '@/domain/chat'
 import { plainText } from '@/domain/markdown'
 import { clock, dayLabel } from '@/domain/time'
+import { geist, morning } from '@/theme/morning'
 import { colors, radius, spacing, useDensity } from '@/theme/tokens'
 
 import type { ChatHandlers, ChatMessage } from './types'
@@ -20,7 +21,7 @@ export function DaySeparator({ time }: { time: number }) {
 export function UnreadLine() {
   return (
     <View style={styles.unread}>
-      <View style={styles.unreadRule} /><T variant="small" color={colors.warning}>Ab hier neu</T><View style={styles.unreadRule} />
+      <View style={styles.unreadRule} /><T variant="small" color={morning.accent}>Ab hier neu</T><View style={styles.unreadRule} />
     </View>
   )
 }
@@ -46,9 +47,12 @@ export function Bubble({ row, group, account, onReact, onRetry, onDiscard }: Pro
   }
   return (
     <View style={[styles.line, own && styles.lineOwn, first && styles.lineFirst]}>
-      {group && !own && <View style={styles.avatar}>{last && <Avatar name={message.von} size={28} />}</View>}
+      {group && !own && <View style={styles.avatar}>{first && <Avatar morning name={message.von} size={compact ? 24 : 28} />}</View>}
       <View style={[styles.column, own && styles.columnOwn]}>
-        {group && !own && first && <T variant="small" muted style={styles.sender}>{message.von}</T>}
+        {group && !own && first && <View style={styles.sender}>
+          <T variant="small" numberOfLines={1} style={styles.author}>{message.von}</T>
+          <T variant="small" muted>{clock(message.zeit)}</T>
+        </View>}
         <View style={[
           styles.bubble, compact && styles.compact, own ? styles.own : styles.other,
           !first && (own ? styles.joinTopOwn : styles.joinTop), !last && (own ? styles.joinBottomOwn : styles.joinBottom)
@@ -91,7 +95,7 @@ export function Bubble({ row, group, account, onReact, onRetry, onDiscard }: Pro
               <Pressable accessibilityRole="button" style={[styles.textAction, { minHeight: touchTarget }]} onPress={() => onDiscard(message)}><T variant="small" muted>Verwerfen</T></Pressable>
             </View>
           </View>
-        ) : last && (
+        ) : last && (!group || own || !first) && (
           <T variant="small" muted style={styles.meta}>
             {clock(message.zeit)}{delivery ? ` · ${deliveryNames[delivery]}` : ''}
           </T>
@@ -105,27 +109,28 @@ const tight = 6
 const styles = StyleSheet.create({
   day: { alignItems: 'center', paddingVertical: spacing.md },
   unread: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.sm },
-  unreadRule: { flex: 1, height: 1, backgroundColor: colors.warning, opacity: 0.35 },
+  unreadRule: { flex: 1, height: 1, backgroundColor: morning.accent, opacity: 0.5 },
   call: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.md },
   line: { flexDirection: 'row', flexShrink: 1, minWidth: 0, gap: spacing.sm, marginTop: 2, maxWidth: '86%', alignSelf: 'flex-start' },
   lineOwn: { alignSelf: 'flex-end' },
   lineFirst: { marginTop: spacing.md },
-  avatar: { width: 28, justifyContent: 'flex-end', paddingBottom: 20 },
-  column: { flexShrink: 1, alignItems: 'flex-start' },
+  avatar: { width: 28, alignItems: 'center' },
+  column: { flexShrink: 1, minWidth: 0, alignItems: 'flex-start' },
   columnOwn: { alignItems: 'flex-end' },
-  sender: { marginLeft: spacing.md, marginBottom: 2 },
-  bubble: { borderRadius: radius.xl, paddingHorizontal: 14, paddingVertical: 9, gap: spacing.sm, maxWidth: '100%' },
+  sender: { flexDirection: 'row', alignItems: 'baseline', gap: 10, marginBottom: 4, paddingTop: 2 },
+  author: { ...geist(615), flexShrink: 1 },
+  bubble: { borderRadius: 16, paddingHorizontal: 13, paddingVertical: 8, gap: spacing.sm, maxWidth: '100%' },
   compact: { paddingHorizontal: spacing.md, paddingVertical: 7 },
   textAction: { justifyContent: 'center' },
-  own: { backgroundColor: colors.accentSoft },
-  other: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line },
+  own: { backgroundColor: morning.selected },
+  other: { backgroundColor: morning.sidebar },
   joinTop: { borderTopLeftRadius: tight },
   joinBottom: { borderBottomLeftRadius: tight },
   joinTopOwn: { borderTopRightRadius: tight },
   joinBottomOwn: { borderBottomRightRadius: tight },
   quote: { borderLeftWidth: 3, borderLeftColor: colors.accent, paddingLeft: spacing.sm },
-  quoteName: { fontWeight: '600' },
-  reactions: { flexDirection: 'row', gap: 4, marginTop: -6, marginLeft: spacing.sm },
+  quoteName: { ...geist(615), color: morning.accent },
+  reactions: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: -6, marginLeft: spacing.sm },
   reactionsOwn: { marginLeft: 0, marginRight: spacing.sm },
   reaction: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: 7, paddingVertical: 1, borderRadius: radius.full, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line },
   reactionActive: { borderColor: colors.accent, backgroundColor: colors.accentSoft },

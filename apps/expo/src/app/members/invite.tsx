@@ -1,1 +1,1 @@
-export { InviteMemberScreen as default } from '@/screens/invite-member'
+export { InviteMemberScreen as default } from '@/screens/on-demand'

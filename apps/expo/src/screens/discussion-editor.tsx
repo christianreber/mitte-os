@@ -1,11 +1,11 @@
 import { randomUUID } from 'expo-crypto'
 import { router, useLocalSearchParams, useNavigation } from 'expo-router'
 import { useRef, useState } from 'react'
+import { StyleSheet, View } from 'react-native'
 
 import { Button } from '@/components/button'
 import { Choice } from '@/components/choice'
-import { EditorImages } from '@/components/editor-images'
-import { Field } from '@/components/form'
+import { DiscussionTitle, DiscussionBody } from '@/components/discussion-editor-fields'
 import { successFeedback } from '@/components/haptics'
 import { Chips } from '@/components/list'
 import { showError } from '@/components/notice'
@@ -17,7 +17,8 @@ import { setDraft, useDraft, useFormDraft } from '@/data/drafts'
 import { save, useWorkspace } from '@/data/workspace'
 import { canEdit, discussionProblem, writeDiscussion, type DiscussionDraft } from '@/domain/discussion-workflow'
 import { startPoll } from '@/domain/polls'
-import { colors } from '@/theme/tokens'
+import { morning } from '@/theme/morning'
+import { colors, spacing } from '@/theme/tokens'
 
 import { MissingScreen } from './missing'
 
@@ -69,15 +70,14 @@ export function DiscussionEditor({ edit = false }: { edit?: boolean }) {
   const select = { label: 'Projekt', value: draft.project, options, onChange: (value: string) => update({ project: value }) }
   return (
     <Page title={title}>
-      <Field label={introduction ? 'Titel deiner Vorstellung' : central ? 'Worüber möchtest du abstimmen?' : 'Titel'}
-        maxLength={160} value={draft.title} onChangeText={value => update({ title: value })} editable={!busy} />
+      <DiscussionTitle label={introduction ? 'Titel deiner Vorstellung' : central ? 'Worüber möchtest du abstimmen?' : 'Titel'}
+        value={draft.title} change={title => update({ title })} disabled={busy} />
       {introduction ? <T>Was führt dich zu MITTE? Erzähl uns, was dich bewegt, was du gern verändern und wie du dich einbringen möchtest.</T>
         : edit ? <T>{options.find(item => item.value === draft.project)?.label}</T>
           : options.length > 6 ? <Choice {...select} /> : <Chips {...select} />}
-      <Field label={introduction ? 'Deine Vorstellung' : 'Hintergrund'} multiline maxLength={100000}
-        value={draft.body} onChangeText={body => update({ body })} editable={!busy} />
-      <EditorImages draftKey={draftKey} disabled={busy} onPicking={setPicking} />
       {!edit && !introduction && <PollEditor opening central={central} value={draft.poll} onChange={value => update({ poll: value })} />}
+      <DiscussionBody label={introduction ? 'Deine Vorstellung' : 'Hintergrund'} draftKey={draftKey} onPicking={setPicking}
+        value={draft.body} change={body => update({ body })} disabled={busy} />
       {changed && current && <>
         <T role="alert">Dieser Beitrag wurde inzwischen geändert. Vergleiche deinen Entwurf mit dem aktuellen Stand.</T>
         <T selectable>{current.titel}{'\n'}{current.grund}</T>
@@ -86,8 +86,17 @@ export function DiscussionEditor({ edit = false }: { edit?: boolean }) {
       </>}
       <T variant="small" muted>Alle Mitglieder können diesen Beitrag sehen.</T>
       {problem && draft.title.trim() && !draft.poll ? <T variant="small" color={colors.warning}>{problem}</T> : null}
-      <Button label={edit ? 'Änderungen speichern' : introduction ? 'Vorstellung teilen' : draft.poll?.central ? 'Abstimmung starten' : 'Frage veröffentlichen'}
-        disabled={!!problem || changed || picking} busy={busy} onPress={() => { void submit() }} />
+      <View style={styles.actions}>
+        <Button label="Abbrechen" variant="plain" disabled={busy || picking}
+          onPress={() => router.canGoBack() ? router.back() : router.replace(central ? '/polls' : '/questions')} />
+        <Button label={edit ? 'Änderungen speichern' : introduction ? 'Vorstellung teilen' : draft.poll?.central ? 'Abstimmung starten' : 'Frage veröffentlichen'}
+          icon="up" disabled={!!problem || changed || picking} busy={busy} onPress={() => { void submit() }} />
+      </View>
     </Page>
   )
 }
+
+const styles = StyleSheet.create({
+  actions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: spacing.sm,
+    paddingTop: spacing.md, borderTopColor: morning.line, borderTopWidth: 1 }
+})

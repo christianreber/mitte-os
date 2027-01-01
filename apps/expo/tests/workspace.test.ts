@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { buildConversations } from '../src/domain/conversations.ts'
 import { inbox, searchWorkspace } from '../src/domain/discovery.ts'
+import type { Meeting } from '../src/domain/events.ts'
 import { addComment } from '../src/domain/submissions.ts'
 import { appendEdition, canCloseTicket, createTicket } from '../src/domain/library.ts'
 import { profileChanges } from '../src/domain/profile.ts'
@@ -55,15 +56,69 @@ test('Related alerts are grouped and deleted comments and direct messages stay o
   assert.equal(inbox(account, { ...data, dokumente: [{ ...article, kommentare: [{ ...fields, geloescht: true }] }] }).length, 0)
 })
 
+test('Inbox excludes restricted topics, revisions and comments without hiding other replies', () => {
+  const source: WorkspaceData = {
+    ...data,
+    fragen: [{
+      ...first, grund: '', projekt: '', entwurf: '', beitraege: [fields, { ...fields, person: 'Alex' }],
+      verlauf: [{ ...fields, ergebnis: 'Beschlossen' }]
+    }]
+  }
+  const account = { ...profile, hinweise: [
+    { id: 1, art: 'artikel', ziel: 'wissen/doc/kommentare?kommentar=1' },
+    { id: 2, art: 'antwort', ziel: 'frage/one?kommentar=1' },
+    { id: 3, art: 'erwaehnung', ziel: 'frage/one?kommentar=2' },
+    { id: 4, art: 'entscheidung', ziel: 'entscheidung/one' },
+    { id: 5, art: 'feedback', ziel: 'feedback/report' }
+  ] }
+  const sperren = ['dokumente/doc/-1', 'fragen/one/1', 'fragen/one/-1', 'feedback/report/0']
+  assert.deepEqual(inbox({ ...account, sperren }, source).map(group => group.notices.map(entry => entry.author)), [['Alex']])
+  assert.deepEqual(inbox({ ...account, sperren: ['fragen/one/0', 'dokumente/doc/1'] }, source).map(group => group.title), [ticket.titel])
+})
+
 test('Search is accent insensitive and uses only conversations the member can read', () => {
   const rooms = buildConversations(profile, [
     { id: 'mine', von: 'Max', an: profile.name, zeit: 1, inhalt: 'Privat', gelesen: [] },
     { id: 'another', von: 'Max', an: 'Kim 2', zeit: 2, inhalt: 'Fremd', gelesen: [] }
   ], ['Max', 'Kim 2'])
-  assert.deepEqual(searchWorkspace('KOLN plan', data, rooms).map(item => item.href), ['/library/doc'])
-  assert.deepEqual(searchWorkspace('privat', data, rooms).map(item => item.href), ['/messages/member-Max?message=mine'])
-  assert.deepEqual(searchWorkspace('Fremd', data, rooms), [])
-  assert.deepEqual(searchWorkspace(' ', data, rooms), [])
+  assert.deepEqual(searchWorkspace('KOLN plan', data, rooms, profile).map(item => item.href), ['/library/doc'])
+  assert.deepEqual(searchWorkspace('privat', data, rooms, profile).map(item => item.href), ['/messages/member-Max?message=mine'])
+  assert.deepEqual(searchWorkspace('privat', data, rooms, { ...profile, sperren: ['nachrichten/mine/0'] }), [])
+  assert.deepEqual(searchWorkspace('Fremd', data, rooms, profile), [])
+  assert.deepEqual(searchWorkspace(' ', data, rooms, profile), [])
+})
+
+test('Search hides restricted content and counts only visible replies', () => {
+  const source: WorkspaceData = {
+    ...data,
+    fragen: [{
+      ...first, grund: '', projekt: '', entwurf: '', beitraege: [fields, fields, { ...fields, geloescht: true }],
+      verlauf: [{ ...fields, ergebnis: 'Plan beschlossen' }]
+    }],
+    konten: [{ konto: 3, name: 'Plan', status: 'inaktiv' }],
+    aufgaben: [{
+      id: 'todo', titel: 'Plan', inhalt: '', nummer: 8, person: '', erstelltVon: 'Max', projekt: '', prioritaet: 'normal',
+      status: 'offen', fertig: false, kommentare: []
+    }]
+  }
+  const account = { ...profile, sperren: ['fragen/one/-1', 'fragen/one/1', 'dokumente/doc/-1', 'aufgaben/todo/0', 'feedback/report/0'] }
+  assert.deepEqual(searchWorkspace('Plan', source, [], account).map(hit => hit.subtitle), ['Diskussion · 1 Antwort'])
+  assert.deepEqual(searchWorkspace('Plan', source, [], { ...account, sperren: [...account.sperren, 'fragen/one/0'] }), [])
+  assert.deepEqual(searchWorkspace('Termin', source, [], account), [])
+  assert.deepEqual(searchWorkspace('MIT-08', source, [], profile).map(hit => hit.href), ['/task/todo'])
+  assert.deepEqual(searchWorkspace('Bibliothek', source, [], profile).map(hit => hit.subtitle), ['Dokumentation'])
+})
+
+test('Meeting search is title-only and limited to the active account’s invitations', () => {
+  const meeting: Meeting = {
+    id: 'meeting', titel: 'Auftakt', ort: { art: 'adresse', wert: 'Hotel' }, von: 3, kreis: [3, profile.id],
+    zeiten: [1000], dauer: 60, folge: 1, version: 1, antworten: {}
+  }
+  const account = { ...profile, konferenz: 'bereit' }
+  const meetings = [meeting, { ...meeting, id: 'other', kreis: [3] }]
+  assert.deepEqual(searchWorkspace('Auftakt', data, [], account, meetings).map(hit => hit.href), ['/events/meeting'])
+  assert.deepEqual(searchWorkspace('Auftakt', data, [], profile, meetings), [])
+  assert.deepEqual(searchWorkspace('Hotel', data, [], account, meetings), [])
 })
 
 test('A lost acknowledgment does not discard a second edited draft with the same ID', () => {

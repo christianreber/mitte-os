@@ -8,6 +8,8 @@ Open [Projects](https://dev.mitte.de/os/projects) directly or follow an existing
 
 ## Login and privacy
 
+The persistent preview adds a one-time set of fictional members, project work, discussions, introductions and articles. Each test profile gets seven assigned tasks and five sample conversations once. Sample authors have no sign-in credentials. Existing edits and deletions survive subsequent logins and restarts. Never restore a production backup into this service.
+
 - The dedicated identity Worker on exactly `https://mitte.de/os/dev-login` uses the `MITTE` service binding to request only `GET /api/sitzung` from the official website Worker. The existing sign-in flow handles passwords, passkeys and authentication factors on the main site.
 - Dev receives a signed, single-use, browser-bound proof valid for 60 seconds. Only a stable, dev-specific pseudonym associates a test profile with the original account. Treat that mapping as personal data. No production cookie, member ID, profile fields, roles, password or content are copied to dev.
 - The dev Worker only proxies the dedicated Render hostname. The only cross-origin write it accepts is a form POST from `https://mitte.de` to `/__preview/finish`. Dev tickets are host-only, HttpOnly and valid for up to eight hours. Sign-out revokes the dev ticket. Restarting Dev ends its sessions. Signing out of one site leaves the other site's existing session independent.

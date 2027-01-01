@@ -10,6 +10,7 @@ import { Field } from '@/components/form'
 import { successFeedback } from '@/components/haptics'
 import { showError } from '@/components/notice'
 import { Page } from '@/components/page'
+import { PlanningActions } from '@/components/planning'
 import { ProjectSymbol, projectSymbols } from '@/components/project-symbol'
 import { T } from '@/components/text'
 import { toUploads, withAttachments } from '@/data/attachments'
@@ -73,21 +74,27 @@ export function ProjectEditor({ id, decision, team }: { id?: string; decision?: 
   return (
     <Page title={id ? 'Projekt bearbeiten' : 'Neues Projekt'}>
       <Field label="Projektname" value={fields.titel} maxLength={60} editable={!saving} onChangeText={title => update({ titel: title })} />
-      <View style={styles.symbol}>
-        <ProjectSymbol value={fields.symbol} />
-        <View style={styles.picker}>
-          <Choice label="Projektsymbol" value={fields.symbol ?? 'projekte'} options={projectSymbols} onChange={symbol => update({ symbol })} />
+      <View style={styles.properties}>
+        <View style={styles.group}>
+          {source && <T muted>Aus der Entscheidung „{decisionOf(source)?.ergebnis}“</T>}
+          {current?.team && !profile.verwaltung
+            ? <T>Team · {teams.find(team => team.id === current.team)?.name}</T>
+            : <Choice label="Team" options={[unassigned, ...teams.map(team => ({ value: team.id, label: team.name }))]}
+                value={fields.team} onChange={team => update({ team })} />}
+          <Choice label="Verantwortlich" options={[unassigned, ...leads]} value={fields.person} onChange={person => update({ person })} />
+          <Choice label="Status" options={phases} value={String(fields.phase)} onChange={phase => update({ phase: Number(phase) })} />
+        </View>
+        <View style={styles.group}>
+          <View style={styles.symbol}>
+            <ProjectSymbol value={fields.symbol} />
+            <View style={styles.picker}>
+              <Choice label="Projektsymbol" value={fields.symbol ?? 'projekte'} options={projectSymbols} onChange={symbol => update({ symbol })} />
+            </View>
+          </View>
+          <Field label="Projektbeschreibung" value={fields.ziel} multiline editable={!saving} onChangeText={description => update({ ziel: description })} />
+          <EditorImages draftKey={key} disabled={saving} onPicking={setPicking} />
         </View>
       </View>
-      {source && <T muted>Aus der Entscheidung „{decisionOf(source)?.ergebnis}“</T>}
-      {current?.team && !profile.verwaltung
-        ? <T>Team · {teams.find(team => team.id === current.team)?.name}</T>
-        : <Choice label="Team" options={[unassigned, ...teams.map(team => ({ value: team.id, label: team.name }))]}
-            value={fields.team} onChange={team => update({ team })} />}
-      <Choice label="Verantwortlich" options={[unassigned, ...leads]} value={fields.person} onChange={person => update({ person })} />
-      <Choice label="Status" options={phases} value={String(fields.phase)} onChange={phase => update({ phase: Number(phase) })} />
-      <Field label="Projektbeschreibung" value={fields.ziel} multiline editable={!saving} onChangeText={description => update({ ziel: description })} />
-      <EditorImages draftKey={key} disabled={saving} onPicking={setPicking} />
       {!next && current && (
         <View style={styles.review}>
           <T variant="label" role="alert">Das Projekt wurde inzwischen geändert. Vergleiche deinen Entwurf mit dem aktuellen Stand.</T>
@@ -98,12 +105,18 @@ export function ProjectEditor({ id, decision, team }: { id?: string; decision?: 
       )}
       {!!issue && !!fields.titel.trim() && <T role="alert" color={colors.warning}>{issue}</T>}
       <T variant="small" muted>Alle Mitglieder können das Projekt sehen.</T>
-      <Button label={id ? 'Speichern' : 'Projekt erstellen'} busy={saving} disabled={picking || !!issue || !next} onPress={() => { void submit() }} />
+      <PlanningActions>
+        <Button label="Abbrechen" variant="plain" disabled={saving || picking}
+          onPress={() => router.canGoBack() ? router.back() : router.replace('/projects')} />
+        <Button label={id ? 'Speichern' : 'Projekt erstellen'} busy={saving} disabled={picking || !!issue || !next} onPress={() => { void submit() }} />
+      </PlanningActions>
     </Page>
   )
 }
 
 const styles = StyleSheet.create({
+  properties: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xl },
+  group: { flexGrow: 1, flexBasis: 262, minWidth: 0, gap: spacing.md },
   review: { gap: spacing.sm, backgroundColor: colors.muted, padding: spacing.md },
   symbol: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   picker: { flex: 1 }

@@ -1,35 +1,36 @@
-import { router, type Href } from 'expo-router'
+import { Link, type Href } from 'expo-router'
 import { useMemo, useState } from 'react'
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 
 import { useOnline } from '@/data/presence'
+import { startCall } from '@/data/start-call'
 import { useMembers, useSelection } from '@/data/workspace'
 import { directSlug } from '@/domain/conversations'
 import { inbox } from '@/domain/discovery'
 import { georgia, geist, morning, useMorning } from '@/theme/morning'
+import { isWeb } from '@/theme/tokens'
 
 import { Avatar } from './avatar'
 import { MorningIcon } from './morning-icon'
 
-export function HomeActions() {
-  const { phone, compact, type, header, target } = useMorning()
-  const { top, bottom } = useSafeAreaInsets()
-  const [expanded, setExpanded] = useState(false)
-  const close = () => setExpanded(false)
-  const alerts = useSelection(({ profile, data }) => inbox(profile, data).length) ?? 0
+import { PanelClose, usePanels } from './morning-panel'
+
+function useOnlineMembers() {
   const account = useSelection(({ profile }) => profile.id)
   const members = useMembers()
   const online = useOnline()
-  const people = useMemo(() => {
+  return useMemo(() => {
     const ids = new Set(online)
     return members.filter(person => person.status === 'aktiv' && ids.has(person.konto))
-      .sort((a, b) => a.name.localeCompare(b.name, 'de'))
-  }, [members, online])
-  const navigate = (path: string) => {
-    close()
-    router.push(path as Href)
-  }
+      .sort((a, b) => Number(b.konto === account) - Number(a.konto === account) || a.name.localeCompare(b.name, 'de'))
+  }, [account, members, online])
+}
+
+export function HomeActions() {
+  const { phone, compact, target } = useMorning()
+  const { active, open } = usePanels()
+  const alerts = useSelection(({ profile, data }) => inbox(profile, data).length) ?? 0
+  const people = useOnlineMembers()
   const size = compact ? 22 : 26
   const button = [styles.button, { minWidth: target, minHeight: target }]
   const label = people.length + ' online'
@@ -37,7 +38,7 @@ export function HomeActions() {
     <View style={styles.actions}>
       {people.length > 0 && (
         <Pressable accessibilityRole="button" accessibilityLabel={label + ' · Mitglieder anzeigen'}
-          aria-expanded={expanded} onPress={() => setExpanded(true)} style={[styles.trigger, { minHeight: target, minWidth: target }]}>
+          aria-expanded={active === 'online'} onPress={() => open('online')} style={[styles.trigger, { minHeight: target, minWidth: target }]}>
           <View style={styles.dot} />
           {phone ? <Text style={styles.count}>{label}</Text> : (
             <View style={styles.stack}>
@@ -52,42 +53,65 @@ export function HomeActions() {
         </Pressable>
       )}
       <Pressable accessibilityRole="button" accessibilityLabel="Posteingang"
-        accessibilityHint={alerts + ' ungelesen'} style={button} onPress={() => router.push('/inbox')}>
+        accessibilityHint={alerts + ' ungelesen'} aria-expanded={active === 'inbox'} style={button} onPress={() => open('inbox')}>
         <View style={[styles.bell, compact && styles.smallBell]}>
           <MorningIcon name="bell" size={compact ? 16 : 18} />
           {alerts > 0 && <Text maxFontSizeMultiplier={1} style={styles.counter}>{alerts > 99 ? '99+' : alerts}</Text>}
         </View>
       </Pressable>
-      {expanded && (
-        <Modal transparent visible onRequestClose={close}>
-          <View style={[styles.surface, phone ? styles.sheet : styles.popover, { paddingTop: top + header, paddingBottom: bottom + 12 }]}>
-            <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={close} />
-            <View role="dialog" aria-label="Gerade online"
-              style={[styles.panel, !phone && styles.floating, compact && styles.compact]}>
-              <View style={styles.line}>
-                <Text accessibilityRole="header" style={[styles.title, { fontSize: phone ? 21 : 18 }]}>Gerade online</Text>
-                <View style={styles.dot} /><Text style={[styles.count, styles.grow]}>{people.length}</Text>
-                <Pressable accessibilityRole="button" accessibilityLabel="Schließen" onPress={close} style={button}>
-                  <MorningIcon name="close" color={morning.muted} size={16} />
+    </View>
+  )
+}
+
+export function OnlineList({ close, dismiss }: { close: () => void; dismiss: () => void }) {
+  const { phone, compact, type, target } = useMorning()
+  const people = useOnlineMembers()
+  const account = useSelection(({ profile }) => profile.id)
+  const canCall = useSelection(({ profile }) => isWeb && (profile.konferenz === 'lokal' || profile.konferenz === 'cloud'))
+  const [calling, setCalling] = useState(false)
+  const [error, setError] = useState<string>()
+  const button = StyleSheet.flatten([styles.button, { width: target, height: target }])
+  async function call(recipient: number) {
+    if (!account || calling) return
+    setCalling(true)
+    setError(undefined)
+    try {
+      setError(await startCall(account, recipient))
+    } finally { setCalling(false) }
+  }
+  return (
+    <View style={[styles.content, { paddingVertical: compact ? 6 : 12 }]}>
+      <View style={styles.line}>
+        <Text accessibilityRole="header" style={[styles.title, { fontSize: phone ? 24 : 20 }]}>Gerade online</Text>
+        <View style={styles.dot} /><Text style={[styles.count, styles.grow]}>{people.length}</Text>
+        <PanelClose onPress={dismiss} />
+      </View>
+      {!!error && <Text role="alert" style={styles.error}>{error}</Text>}
+      <ScrollView style={styles.scroll}>
+        {!people.length && <Text style={styles.empty}>Gerade ist niemand online.</Text>}
+        {people.map(({ konto, name }, index) => (
+          <View key={konto} style={[styles.line, index > 0 && styles.entry]}>
+            <Link href={('/members/' + konto) as Href} asChild>
+              <Pressable style={StyleSheet.flatten([styles.line, styles.grow, { minHeight: compact ? 42 : phone ? 64 : 54 }])}
+                accessibilityRole="link" accessibilityLabel={name + (konto === account ? ' (du)' : '')} onPress={close}>
+                <Avatar morning name={name} size={compact ? 28 : phone ? 36 : 32} />
+                <Text style={[styles.name, { fontSize: type.body }]}>{name}{konto === account && <Text style={styles.count}> (du)</Text>}</Text>
+              </Pressable>
+            </Link>
+            {konto !== account && <>
+              <Link href={('/messages/' + encodeURIComponent(directSlug(name))) as Href} asChild>
+                <Pressable accessibilityRole="link" accessibilityLabel={'Nachricht an ' + name} style={button} onPress={close}>
+                  <MorningIcon name="messages" color={morning.muted} size={compact ? 16 : 18} />
                 </Pressable>
-              </View>
-              <ScrollView style={{ flexShrink: 1 }}>
-                {people.map(person => <View key={person.konto} style={[styles.line, styles.entry]}>
-                  <Pressable style={[styles.line, styles.grow, { minHeight: compact ? 36 : 44, paddingVertical: 5 }]} accessibilityRole="link"
-                    onPress={() => navigate('/members/' + person.konto)}>
-                    <Avatar morning name={person.name} size={compact ? 26 : 32} />
-                    <Text style={[styles.name, { fontSize: type.body }]}>{person.name}{person.konto === account ? ' (du)' : ''}</Text>
-                  </Pressable>
-                  {person.konto !== account && <Pressable accessibilityRole="button" accessibilityLabel={'Nachricht an ' + person.name}
-                    style={button} onPress={() => navigate('/messages/' + encodeURIComponent(directSlug(person.name)))}>
-                    <MorningIcon name="messages" color={morning.muted} size={compact ? 16 : 18} />
-                  </Pressable>}
-                </View>)}
-              </ScrollView>
-            </View>
+              </Link>
+              {canCall && <Pressable accessibilityRole="button" accessibilityLabel={name + ' anrufen'}
+                disabled={calling} style={button} onPress={() => call(konto)}>
+                <MorningIcon name="phone" color={morning.muted} size={compact ? 16 : 18} />
+              </Pressable>}
+            </>}
           </View>
-        </Modal>
-      )}
+        ))}
+      </ScrollView>
     </View>
   )
 }
@@ -107,13 +131,10 @@ const styles = StyleSheet.create({
   smallBell: { width: 29, height: 29 },
   counter: { ...geist(615), fontSize: 10, lineHeight: 14, minWidth: 14, textAlign: 'center', color: morning.white,
     position: 'absolute', top: -4, right: -3, backgroundColor: morning.accent, borderRadius: 10, overflow: 'hidden' },
-  surface: { flex: 1, paddingHorizontal: 12 },
-  sheet: { justifyContent: 'flex-end', backgroundColor: '#29201829' },
-  popover: { alignItems: 'flex-end', paddingRight: 18 },
-  panel: { backgroundColor: morning.card, paddingVertical: 6, paddingLeft: 16, paddingRight: 8,
-    borderRadius: 18, maxHeight: '100%', boxShadow: '0px 4px 18px #32221020' },
-  floating: { width: 316, borderWidth: StyleSheet.hairlineWidth, borderColor: morning.line, borderRadius: 14 },
-  compact: { paddingVertical: 4 },
+  content: { flexShrink: 1, minHeight: 0, paddingLeft: 16, paddingRight: 10 },
+  scroll: { flexGrow: 0, flexShrink: 1, minHeight: 0 },
+  empty: { ...geist(), color: morning.muted, paddingVertical: 16 },
+  error: { ...geist(), color: morning.accent, fontSize: 13, paddingVertical: 8 },
   line: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 32 },
   entry: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: morning.line },
   title: { ...georgia(), color: morning.text, flexShrink: 1 },

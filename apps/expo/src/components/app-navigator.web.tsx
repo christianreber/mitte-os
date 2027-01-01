@@ -1,4 +1,4 @@
-import { router, Slot, usePathname } from 'expo-router'
+import { Slot, usePathname } from 'expo-router'
 import { useEffect } from 'react'
 import { StyleSheet, View, useWindowDimensions } from 'react-native'
 
@@ -10,19 +10,11 @@ export function AppNavigator() {
   const { width } = useWindowDimensions()
   useEffect(() => {
     if (path === '/home') document.title = 'Start · MITTE OS'
-    function keyboard(event: KeyboardEvent) {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k' && !event.shiftKey && !event.altKey) {
-        event.preventDefault()
-        if (path !== '/search') router.push('/search')
-      }
-    }
-    window.addEventListener('keydown', keyboard)
-    return () => window.removeEventListener('keydown', keyboard)
   }, [path])
   return (
     <NavigationLayout>
       <View style={styles.shell}>
-        {width >= splitMessagesAt && (path === '/messages' || path.startsWith('/messages/')) && <ConversationList />}
+        {width >= splitMessagesAt && (path === '/messages' || path.startsWith('/messages/')) && <ConversationList split />}
         <View style={styles.main}><Slot /></View>
       </View>
     </NavigationLayout>

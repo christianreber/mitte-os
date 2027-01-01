@@ -4,11 +4,13 @@ import type { TextInputKeyPressEvent } from 'react-native'
 
 import { noteActivity } from '@/data/polling'
 import { setDraft, useDraft } from '@/data/drafts'
+import { geist, morning, useMorning } from '@/theme/morning'
 import { colors, isWeb, radius, spacing, useDensity } from '@/theme/tokens'
 
 import { IconButton } from './button'
 import { useEditorFiles } from './editor-images'
 import { Icon } from './icon'
+import { MorningIcon } from './morning-icon'
 import { Photo } from './photo'
 import { AttachPoll, type PollAttachment } from './poll-attachment'
 import { T } from './text'
@@ -16,6 +18,7 @@ import { T } from './text'
 type Props = {
   draftKey: string
   placeholder: string
+  shortPlaceholder?: string
   sendLabel: string
   onSend: () => void
   onTyped?: (text: string) => void
@@ -27,8 +30,9 @@ type Props = {
 }
 
 /** On the web Enter sends and Shift+Enter starts a new line. On phones only the button sends. */
-export function Composer({ draftKey, placeholder, sendLabel, onSend, onTyped, busy, disabled, above, extraAction, poll }: Props) {
+export function Composer({ draftKey, placeholder, shortPlaceholder, sendLabel, onSend, onTyped, busy, disabled, above, extraAction, poll }: Props) {
   const { compact, type, iconButton } = useDensity()
+  const { phone } = useMorning()
   const draft = useDraft(draftKey)
   const { picking, attach } = useEditorFiles(draftKey)
   const ready = (!!draft.text.trim() || draft.images.length > 0 || !!(poll?.optionalText && poll.value)) && !busy && !disabled && !picking
@@ -67,12 +71,13 @@ export function Composer({ draftKey, placeholder, sendLabel, onSend, onTyped, bu
         </View>
       )}
       <View style={styles.row}>
-        <IconButton label={isWeb ? 'Datei anhängen' : 'Bild anhängen'} icon="image" disabled={picking || disabled || busy} onPress={() => { void attach() }} />
+        <IconButton label={isWeb ? 'Datei anhängen' : 'Bild anhängen'} icon="add" color={morning.text} disabled={picking || disabled || busy} onPress={() => { void attach() }} />
         {poll && <AttachPoll poll={poll} disabled={disabled || busy || picking} />}
         {extraAction}
         <TextInput
           onChange={noteActivity}
-          multiline value={draft.text} editable={!disabled} placeholder={placeholder} testID="composer" aria-label={placeholder}
+          multiline value={draft.text} editable={!disabled} testID="composer" aria-label={placeholder}
+          placeholder={phone && shortPlaceholder ? shortPlaceholder : placeholder}
           placeholderTextColor={colors.textMuted} selectionColor={colors.accent} style={[type.body, styles.input, compact && styles.compact]} onKeyPress={onKeyPress}
           rows={isWeb ? Math.min(8, draft.text.split('\n').length) : undefined}
           onChangeText={text => { setDraft(draftKey, { text }); onTyped?.(text) }}
@@ -82,7 +87,7 @@ export function Composer({ draftKey, placeholder, sendLabel, onSend, onTyped, bu
           onPress={onSend} hitSlop={6} style={({ pressed }) => [styles.send, iconButton, !ready && styles.inactive, pressed && styles.pressed]}
         >
           {busy ? <ActivityIndicator size="small" color={colors.onAccent} />
-            : <View style={isWeb && styles.up}><Icon name="send" size={18} color={colors.onAccent} /></View>}
+            : <MorningIcon name="arrowUp" size={18} color={morning.white} />}
         </Pressable>
       </View>
     </View>
@@ -90,16 +95,16 @@ export function Composer({ draftKey, placeholder, sendLabel, onSend, onTyped, bu
 }
 
 const styles = StyleSheet.create({
-  frame: { backgroundColor: colors.card, borderRadius: radius.xl, borderWidth: 1, borderColor: colors.line, padding: spacing.xs },
+  frame: { backgroundColor: morning.card, borderRadius: 22, borderWidth: 1, borderColor: morning.line,
+    boxShadow: '0px 2px 9px #32221015', padding: spacing.xs },
   row: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.xs },
   input: {
-    flex: 1, minWidth: 0, lineHeight: undefined, color: colors.text, maxHeight: 180,
+    ...geist(), flex: 1, minWidth: 0, color: morning.text, maxHeight: 180,
     paddingVertical: 10, paddingHorizontal: spacing.xs,
     ...(isWeb && ({ outlineStyle: 'none', resize: 'none' } as object))
   },
   compact: { paddingVertical: 6 },
-  send: { borderRadius: radius.full, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
-  up: { transform: [{ rotate: '-90deg' }] },
+  send: { borderRadius: radius.full, backgroundColor: morning.accent, alignItems: 'center', justifyContent: 'center' },
   inactive: { opacity: 0.35 },
   pressed: { opacity: 0.7 },
   images: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, padding: spacing.sm },

@@ -1,6 +1,6 @@
 import { useLocalSearchParams } from 'expo-router'
 
-import { TaskEditor } from '@/screens/task-editor'
+import { TaskEditor } from '@/screens/on-demand'
 
 export default function EditTask() {
   const { id } = useLocalSearchParams<{ id: string }>()

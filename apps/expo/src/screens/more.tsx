@@ -1,18 +1,17 @@
-import { Alert, StyleSheet, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 
+import { AccountLinks } from '@/components/account-layout'
 import { Avatar } from '@/components/avatar'
 import { Icon } from '@/components/icon'
 import type { IconName } from '@/components/icon-names'
 import { Row, Section } from '@/components/list'
-import { showError } from '@/components/notice'
 import { NotificationSetting } from '@/components/notification-setting'
 import { Page } from '@/components/page'
 import { T } from '@/components/text'
-import { applicationRestriction } from '@/domain/applications'
-import { clearDrafts } from '@/data/drafts'
-import { signOut } from '@/data/session'
 import { useWorkspace } from '@/data/workspace'
 import { colors, isWeb, spacing } from '@/theme/tokens'
+
+import { ProfileScreen } from './account'
 
 export const extraAreas: { label: string; icon: IconName; href: string }[] = [
   { label: 'Abstimmungen', icon: 'poll', href: '/polls' },
@@ -25,21 +24,12 @@ export const extraAreas: { label: string; icon: IconName; href: string }[] = [
 const arrow = <Icon name="next" size={14} color={colors.textMuted} />
 
 export function MoreScreen() {
-  const { profile, offline } = useWorkspace()
-  async function leave() {
-    if (!await signOut()) return showError('Abmelden fehlgeschlagen. Bitte prüfe die Verbindung.')
-    clearDrafts()
-  }
-  function confirmLeave() {
-    if (isWeb) return void leave()
-    Alert.alert('Abmelden?', 'Nicht gesendete Entwürfe gehen dabei verloren.', [
-      { text: 'Abbrechen', style: 'cancel' }, { text: 'Abmelden', style: 'destructive', onPress: () => { void leave() } }
-    ])
-  }
+  const { profile, offline, data } = useWorkspace()
+  if (isWeb && data.konten.some(entry => entry.konto === profile.id)) return <ProfileScreen />
   return (
     <Page title={isWeb ? 'Konto' : 'Mehr'} large>
       <View style={styles.profile}>
-        <Avatar name={profile.name} size={56} />
+        <Avatar morning name={profile.name} size={56} />
         <View style={styles.names}><T variant="heading">{profile.name}</T><T variant="small" muted>{profile.mail}</T></View>
       </View>
       {offline && <T variant="small" color={colors.warning}>Der Dienst ist nicht erreichbar. Du siehst den letzten Stand.</T>}
@@ -52,20 +42,8 @@ export function MoreScreen() {
           {extraAreas.map(area => <Row key={area.href} title={area.label} leading={<Icon name={area.icon} />} trailing={arrow} href={area.href} />)}
         </Section>
       )}
-      <Section title="Konto">
-        <Row title="Mein Profil" leading={<Icon name="account" />} href="/account/profile" trailing={arrow} />
-        <Row title="Sicherheit" leading={<Icon name="settings" />} href="/account/security" trailing={arrow} />
-        <Row title="Benachrichtigungen" leading={<Icon name="bell" />} href="/account/notifications" trailing={arrow} />
-        {!applicationRestriction(profile) && <Row title="Bewerbungen" leading={<Icon name="members" />} href="/applications" trailing={arrow} />}
-        {profile.verwaltung && <Row title="Verwaltung" leading={<Icon name="settings" />} href="/account/admin" trailing={arrow} />}
-        <NotificationSetting />
-      </Section>
-      <Section title="MITTE OS">
-        <Row title="Feedback" href="/support" trailing={arrow} />
-        <Row title="Neuigkeiten" href="/updates" trailing={arrow} />
-        <Row title="Info" href="/about" trailing={arrow} />
-        <Row title="Abmelden" leading={<Icon name="signOut" />} onPress={confirmLeave} />
-      </Section>
+      <AccountLinks inline />
+      <NotificationSetting />
     </Page>
   )
 }

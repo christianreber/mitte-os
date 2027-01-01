@@ -8,8 +8,9 @@ import { Choice } from '@/components/choice'
 import { Field } from '@/components/form'
 import { showError, showNotice } from '@/components/notice'
 import { openLink } from '@/components/open-link'
-import { Page } from '@/components/page'
-import { Photo } from '@/components/photo'
+import { AccountPage as Page } from '@/components/account-layout'
+import { ApplicationAvatar } from '@/components/application-avatar'
+import { PhaseBadge } from '@/components/planning'
 import { LoadingState, Review } from '@/components/private-page'
 import { T } from '@/components/text'
 import { useFormDraft } from '@/data/drafts'
@@ -17,7 +18,7 @@ import { usePrivateResource, usePrivateWrite } from '@/data/private-resource'
 import { useWorkspace } from '@/data/workspace'
 import { applicationCommand, applicationRestriction, applicationStatus, applicationSteps, day, decided } from '@/domain/applications'
 import type { Application, MailKind, MessageDraft, Step } from '@/domain/applications'
-import { colors, isWeb, radius, spacing } from '@/theme/tokens'
+import { colors, isWeb, spacing } from '@/theme/tokens'
 
 import { InvitationPreview } from './invite-member'
 
@@ -116,12 +117,18 @@ function ApplicationBody({ entry, reload }: { entry: Application; reload: () => 
 
   return (
     <>
-      {entry.profil?.foto && <Photo source={'data:image/jpeg;base64,' + entry.profil.foto} style={styles.photo} />}
+      <View style={styles.identity}>
+        <ApplicationAvatar name={entry.name} photo={entry.profil?.foto} />
+        <View style={styles.contact}>
+          <T selectable>{entry.mail}</T>
+          <T muted variant="small">Eingang {day(entry.eingang)}</T>
+        </View>
+        <PhaseBadge label={applicationStatus(entry)} active={entry.zustand === 'zugesagt'} />
+      </View>
       <View style={styles.group}>
-        <T variant="heading">{applicationStatus(entry)}</T>
-        <T muted selectable>{entry.mail} · Eingang {day(entry.eingang)}</T>
         {([entry.profil?.linkedin, entry.profil?.x]).map(link => link && /^https:\/\//i.test(link) &&
           <T key={link} color={colors.accent} role="link" onPress={() => openLink(link)}>{link}</T>)}
+        <T variant="heading" role="heading" aria-level={2}>Wie möchtest du mithelfen?</T>
         <T selectable>{entry.inhalt}</T>
       </View>
       {changed ? (
@@ -216,6 +223,7 @@ function ApplicationBody({ entry, reload }: { entry: Application; reload: () => 
 }
 const styles = StyleSheet.create({
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, alignItems: 'center' },
-  group: { gap: spacing.sm },
-  photo: { width: 96, height: 96, borderRadius: radius.md }
+  group: { gap: spacing.sm, paddingBottom: spacing.md, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
+  identity: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.md },
+  contact: { flexGrow: 1, flexBasis: 160, minWidth: 0 }
 })
