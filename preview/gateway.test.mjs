@@ -156,6 +156,31 @@ test('Dev uses the configured Expo routing on first sign-in and after old compar
   await check('/os/projekt/neu?classic=1&aus=projekte')
 })
 
+test('A development link survives a new Dev login without carrying the old browser grant',async t=>{
+  const session=randomUUID()
+  const path='/os/entwicklung/'+session
+  const login='/anmelden?weiter='+encodeURIComponent(path)
+  const first=await fixture(t,provider())
+  await first.send(login)
+  const old=(await first.finish())['set-cookie'][0].split(';')[0]
+  const {send,finish,calls}=await fixture(t,provider())
+  assert.equal((await send(path,{cookie:old})).location,login)
+  assert.equal((await send('/api/entwicklung/'+session,{cookie:old})).status,401)
+  assert.equal(calls.length,0)
+
+  await send(login)
+  const result=await finish()
+  assert.equal(result.location,path)
+  const cookie=result['set-cookie'][0].split(';')[0]
+  assert.notEqual(cookie,old)
+  const api='/api/entwicklung/'+session+'?after=2'
+  assert.equal((await send(api,{cookie,'x-mitte-profil':'3','x-development-actor':randomUUID(),authorization:'untrusted'})).status,200)
+  assert.equal(calls.at(-1).path,api)
+  assert.equal(calls.at(-1).headers['x-mitte-profil'],'3')
+  assert.equal(calls.at(-1).headers['x-development-actor'],undefined)
+  assert.equal(calls.at(-1).headers.authorization,undefined)
+})
+
 test('An expired upstream login cannot cause a sign-in redirect loop',async t=>{
   const {send,finish}=await fixture(t,provider())
   await send('/anmelden')

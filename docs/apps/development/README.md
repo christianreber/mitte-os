@@ -6,11 +6,11 @@ An engineer starts a change on a phone, approves the plan, closes the browser an
 
 ## Where to start
 
-**Current milestone 1 · Cloud sessions.** Simulations covered login after a Dev restart, desktop routing and overlapping deployments. A live OpenCode run, a phone-to-Dev deployment and signed platform builds are still unverified.
+**Current milestone 1 · Cloud sessions.** The isolated service now checks MITTE test identities, stores private sessions in a separate PostgreSQL database and requires explicit approval before dispatch. The pilot is off by default. No running Dev deployment has changed.
 
-**Next test.** On one isolated worker, disconnect after the agent starts. Reconnect from a second browser, recover the same job and verify its patch. In a separate attempt, stop the worker and confirm that it stays stopped. Repeat across a Dev restart. Keep simulated and live results separate.
+**Verified with test doubles.** The [manager tests](../../../tests/development.staging.mjs) exercise five concurrent owners, duplicate submissions, disconnects, a changed default revision, cancellation including a hung adapter, restart recovery, review and revocation. The [gateway tests](../../../tests/development-gateway.staging.mjs) cover disabled services, consent, account binding and forged headers. These tests use disposable databases. They provide no evidence for live provider access.
 
-Work on the engine in parallel with the Expo rewrite. Keep the existing shared navigation and task screens untouched during this first step. Before integrating the screen, sync with `dev` and check for changes to routes, sign-in and shared components.
+**Next test.** Repeat with a real OpenCode server and a synthetic model in Docker. Close the browser, restart the test site, sign in from a second browser and verify the original base and patch. Stop another job and check that it stays stopped.
 
 ## First demonstration
 

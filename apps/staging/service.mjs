@@ -36,7 +36,8 @@ import { accountDeletion } from './account-deletion.mjs'
 import { ownLink } from './invitation-link.mjs'
 import { signOutPath, passkeyPath, sessionDuration } from '../api/session.mjs'
 import { ui, interfacesVersion, staticFile } from './files.mjs'
-import { allowEmptyStyle, expoWeb, route as webRoute } from './expo-web.mjs'
+import { developmentGateway } from './development.mjs'
+import { allowEmptyStyle, expoWeb, isDesktopApp, route as webRoute } from './expo-web.mjs'
 
 async function read(req,limit) {
   const pieces=[]
@@ -115,6 +116,7 @@ export function service({pool,weiterleitung: redirect,postschluessel: mailKey,te
   const cookie=(name,token,duration)=>`${prefix}${name}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${token?duration:0}${secure?'; Secure':''}`
   const download=appDownloads()
   const expo=expoWeb()
+  const development=preview?developmentGateway(pool):null
   const server=createServer(async(req,res)=>{
     const reply=(status,content,format='text/plain; charset=utf-8')=>{
       res.writeHead(status,{'Content-Type':format})
@@ -314,6 +316,10 @@ export function service({pool,weiterleitung: redirect,postschluessel: mailKey,te
             return reply(412,JSON.stringify({nurKonto:{id:profile.id,mail:profile.mail,verwaltung:profile.verwaltung,testbetrieb: testMode}}),'application/json; charset=utf-8')
           }
           assertThat(false,412)
+        }
+        if (development?.api.test(path)) {
+          assertThat(headers.origin===undefined || headers.origin===origin,403)
+          return await development.forward({profile,req,url,read,reply})
         }
         if (path==='/api/teilnahme') {
           assertThat(headers['x-mitte-profil']===String(profile.id),401)
@@ -613,6 +619,9 @@ export function service({pool,weiterleitung: redirect,postschluessel: mailKey,te
             if (state && preview) {
               state.profil.konferenz=conference?(conference.lokal?'lokal':'cloud'):'fehlt'
               if (localMail) Object.assign(state.profil,{terminversand:true,terminTestpost:true})
+              if (expo && development && !isDesktopApp(headers['user-agent']) && await development.allowed(profile)) {
+                state.profil.development=true
+              }
             }
             if (state && testMode) state.profil.testbetrieb=true
             if (state && trace) state.profil.aufnahmen=true
@@ -660,7 +669,9 @@ export function service({pool,weiterleitung: redirect,postschluessel: mailKey,te
         }
         const {redirect: address,ported}=webRoute(path,url.search,headers['user-agent'],!!expo)
         if (address) return next(address)
-        if (ported) {
+        const pilot=expo && development?.page.test(path) && !isDesktopApp(headers['user-agent'])
+        if (pilot) assertThat(await development.allowed(profile),403)
+        if (ported || pilot) {
           res.setHeader('Content-Security-Policy',allowEmptyStyle(res.getHeader('Content-Security-Policy')))
           return html(expo.document)
         }
