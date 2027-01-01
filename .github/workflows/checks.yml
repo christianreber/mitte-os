@@ -45,8 +45,10 @@ jobs:
         run: node .github/check-scope.mjs
       - name: Check documentation and development scope
         if: steps.selection.outputs.plan == 'development'
+        run: node --test tests/check-scope.test.mjs tests/documentation.test.mjs
+      - name: Verify the local MCP tool inventory when its guide changes
+        if: steps.selection.outputs.plan == 'development' && steps.selection.outputs.tool_guide == 'true'
         run: |
-          node --test tests/check-scope.test.mjs tests/documentation.test.mjs
           npm ci --ignore-scripts --no-audit
           node --test --test-name-pattern='Every local MCP tool' tests/mcp.test.mjs
       - name: Prüfvorschlag ${{ github.event.pull_request.base.sha }} ${{ steps.selection.outputs.proof_level }} ${{ steps.selection.outputs.state }}

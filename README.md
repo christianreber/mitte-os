@@ -54,7 +54,7 @@ Start at [Start](https://mitte.de/os/start). Introduce yourself under **Vorstell
 
 Keep single-choice fields consistent with the project team selector. Use labelled controls, keyboard navigation, Enter to confirm and Escape to cancel. Mark the current value and open menus without moving the page. Give icons accessible names. Check focus and menu bounds at narrow and wide widths.
 
-Use the [shared Expo choice component](apps/expo/src/components/choice.tsx) or the classic client's [selection behavior](apps/web/selection.js) and [styles](apps/web/selection.css). See [workspace typography](CONTRIBUTING.md#workspace-typography).
+Use the [shared Expo choice component](apps/expo/src/components/choice.tsx). In the classic client use a labelled `<select>` with the shared [selection behavior](apps/web/selection.js) and [styles](apps/web/selection.css). Agree on exceptions before implementing them. See [workspace typography](CONTRIBUTING.md#workspace-typography).
 
 <a id="lizenz"></a>
 

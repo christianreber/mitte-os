@@ -64,7 +64,7 @@ try {
 }
 ```
 
-[CI scope](../../docs/staging.md#automatische-prüfung-und-testversion) controls desktop coverage. Compatibility checks use isolated profiles, local PostgreSQL, a virtual passkey and intercepted notification clicks. Standard and full runs include `windows-vX.Y.Z.N` and `windows-vX.Y.Z.N-beta.B` tags. Full runs check both archives and test CPU selection, installation, upgrade and reinstallation on [x64 and ARM64](https://docs.github.com/en/actions/reference/runners/github-hosted-runners).
+[CI scope](../../docs/staging.md#automatische-prüfung-und-testversion) controls desktop coverage. Compatibility checks use isolated profiles, local PostgreSQL, a virtual passkey and intercepted notification clicks. Standard runs test the current app on x64. Full runs also cover earlier `windows-vX.Y.Z.N` and `windows-vX.Y.Z.N-beta.B` tags, check both archives and test CPU selection, installation, upgrade and reinstallation on [x64 and ARM64](https://docs.github.com/en/actions/reference/runners/github-hosted-runners).
 
 ## Code signing
 

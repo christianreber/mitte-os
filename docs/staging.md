@@ -46,7 +46,7 @@ Keep credentials in protected service settings, outside Git, logs and test repor
 
 The [checks workflow](../.github/workflows/checks.yml) uses synthetic accounts and temporary PostgreSQL. [Scope selection](../.github/check-scope.mjs) includes additions, moves and deletions. The highest applicable level wins. New commits supersede earlier PR runs.
 
-**PRs targeting `dev`** use a shorter path for guides and Expo changes. Documentation checks validate local links, headings and the MCP tool list. For changes to Expo source, assets or tests, [Expo checks](../.github/workflows/expo.yml) also run a native export in parallel with types, lint, unit tests, the web export, storage checks and isolated browser tests. The browser suite includes bundle size and list regressions. Pushes to `dev` still verify the merged Expo revision.
+**PRs targeting `dev`** use a shorter path for guides and Expo changes. Documentation checks validate local links and headings. When the MCP guide changes, they also compare its inventory with the available tools. For changes to Expo source, assets or tests, [Expo checks](../.github/workflows/expo.yml) also run a native export in parallel with types, lint, unit tests, the web export, storage checks and isolated browser tests. The browser suite includes bundle size and list regressions. Pushes to `dev` still verify the merged Expo revision.
 
 The shared route map, service, desktop, build configuration, dependencies and unknown files use the regular checks. An Expo change in a mixed PR still runs the Expo suite. These shortcuts never qualify as release evidence. Keep historical check names and proof labels in sync with GitHub rules and the migration workflow.
 
@@ -231,7 +231,7 @@ Redeploy with `MITTE_TESTVERSAND=aktiv` to enable. [Delivery health](https://sta
 
 ### Inbox and immediate mail
 
-On initial schema setup, earlier replies and notices start read. Preserve direct message read states. **Start** shows **Posteingang** for unread notices, grouping the latest 100 by topic. Show three groups and expand for more. Older inbox links open **Start**. Private conversations remain under **Nachrichten**.
+On initial schema setup, earlier replies and notices start read. Preserve direct message read states. **Start** shows **Posteingang** for unread notices, grouping the latest 100 by topic. Expo shows up to five topics with **Alle ansehen** linking to the inbox. The classic client shows ten at a time on **Start**. Private conversations remain under **Nachrichten**.
 
 **Mein Profil → Benachrichtigungen** controls mail only. Activity mail, invitations and recaps link there in HTML and text. Security codes are independent. Treat article comments and feedback responses as replies.
 

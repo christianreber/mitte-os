@@ -135,12 +135,15 @@ async function plan() {
   let run
   const pull = event === 'pull_request'
   let expo = pull
+  let toolGuide = false
   const normal = event === 'pull_request' || (event === 'push' && ['refs/heads/staging', 'refs/heads/main'].includes(ref))
   if (normal && /^[0-9a-f]{40}$/.test(base) && !data.forced && !data.created) {
     try {
       git('merge-base', '--is-ancestor', base, 'HEAD')
       const paths = git('diff', '--name-only', '--no-renames', '-z', base, 'HEAD', '--')
-      const checks = selectChecks(paths.split('\0').filter(Boolean), pull ? data.pull_request?.base.ref : undefined)
+      const files = paths.split('\0').filter(Boolean)
+      toolGuide = files.includes('apps/mcp/README.md')
+      const checks = selectChecks(files, pull ? data.pull_request?.base.ref : undefined)
       level = checks.level
       expo = pull && checks.expo
       const parent = git('show', '-s', '--format=%P', 'HEAD').split(' ')
@@ -156,7 +159,7 @@ async function plan() {
       expo = pull
     }
   }
-  const outputs = { ...workflowOutputs(level, state, run), expo }
+  const outputs = { ...workflowOutputs(level, state, run), expo, tool_guide: toolGuide }
   const notice = run ? 'Reusing identical revision from https://github.com/' + project + '/actions/runs/' + run : 'Check scope ' + outputs.plan + (expo ? ' + Expo' : '')
   console.log(notice)
   appendFileSync(process.env.GITHUB_STEP_SUMMARY, notice + '\n')
