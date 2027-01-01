@@ -10,7 +10,10 @@ import { promisify } from 'node:util'
 const image = 'mitte-development-node:24.22.3'
 const file = 'apps/expo/src/domain/development-commit.ts'
 const original = 'export function commitLabel(commit: string): string {\n  return commit.slice(0, 7)\n}\n'
-const candidate = original.replace('commit.slice(0, 7)', '`Ausgangscommit ${commit.slice(0, 7)}`')
+const candidates = {
+  basis: original.replace('commit.slice(0, 7)', '`Basis ${commit.slice(0, 10)}`'),
+  original: original.replace('commit.slice(0, 7)', '`Ausgangscommit ${commit.slice(0, 7)}`')
+}
 const messages = new Map([
   ['ready', 'OpenCode 2.7.0 ist bereit. Das Testmodell läuft ohne Netzzugang.'],
   ['read', 'OpenCode liest development-commit.ts.'],
@@ -113,7 +116,8 @@ async function isolatedJob(options, input) {
     const { stdout } = await creation
     signal.throwIfAborted()
     const { content, preview } = await attach(stdout.trim(), input, options)
-    if (content !== candidate || preview !== 'Ausgangscommit ' + input.baseCommit.slice(0, 7)) {
+    const expected = input.variant === 'basis' ? 'Basis ' + input.baseCommit.slice(0, 10) : 'Ausgangscommit ' + input.baseCommit.slice(0, 7)
+    if (content !== candidates[input.variant] || preview !== expected) {
       throw new Error('Unexpected worker output')
     }
     return { content, preview }
@@ -153,21 +157,21 @@ async function makeCandidate(baseCommit, content, signal) {
   }
 }
 
-export async function runWorker({ sessionId, baseCommit, prompt, signal, onProgress, authorizeModel }) {
+export async function runWorker({ sessionId, baseCommit, prompt, variant = 'original', signal, onProgress, authorizeModel }) {
   label(sessionId)
   if (typeof authorizeModel !== 'function') throw new Error('Model authorization required')
-  if (!/^[a-f0-9]{40}$/.test(baseCommit) || typeof prompt !== 'string' || !prompt.trim() || prompt.length > 2000) {
+  if (!['original', 'basis'].includes(variant) || !/^[a-f0-9]{40}$/.test(baseCommit) || typeof prompt !== 'string' || !prompt.trim() || prompt.length > 2000) {
     throw new Error('Invalid worker input')
   }
   signal = AbortSignal.any([signal, AbortSignal.timeout(90000)])
   const source = await git(['cat-file', 'blob', baseCommit + ':' + file], signal)
   if (source !== original) throw new Error('Unexpected source revision')
-  const { content, preview } = await isolatedJob({ sessionId, signal, onProgress, authorizeModel }, { baseCommit, source, prompt })
+  const { content, preview } = await isolatedJob({ sessionId, signal, onProgress, authorizeModel }, { baseCommit, source, prompt, variant })
   const result = await makeCandidate(baseCommit, content, signal)
   return {
     ...result, preview,
     tests: [
-      'Ausgangscommit mit genau sieben Zeichen angezeigt.',
+      variant === 'basis' ? 'Basis mit genau zehn Zeichen angezeigt.' : 'Ausgangscommit mit genau sieben Zeichen angezeigt.',
       'Zwei weitere Commit-IDs unabhängig voneinander geprüft.',
       'Nur die vereinbarte Änderung an development-commit.ts übernommen.'
     ]

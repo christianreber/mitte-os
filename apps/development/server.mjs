@@ -45,13 +45,14 @@ export function managerServer(manager,token) {
     if (supplied.length!==expected.length || !timingSafeEqual(expected,supplied)) return reply(401,{})
     const actor=req.headers['x-development-actor']
     if (typeof actor!=='string' || !uuid.test(actor)) return reply(403,{})
-    const match=/^\/api\/entwicklung(?:\/(access|[a-f0-9-]{36}))?(?:\?after=(\d{1,15}))?$/.exec(req.url)
+    const match=/^\/api\/entwicklung(?:\/(access|[a-f0-9-]{36}))?(?:\?(?:after=(\d{1,15})|image=(mobile|desktop)))?$/.exec(req.url)
     if (!match) return reply(404,{})
-    const [,id,cursor]=match
-    if (req.method!=='GET' && (req.method!=='POST' || cursor || id==='access')) return reply(405,{})
+    const [,id,cursor,image]=match
+    if (image && (!id || id==='access')) return reply(404,{})
+    if (req.method!=='GET' && (req.method!=='POST' || cursor || image || id==='access')) return reply(405,{})
     try {
       const body=req.method==='POST'?await parseBody(req):undefined
-      reply(200,await manager.request({actor,id,body,after:Number(cursor||0)}))
+      reply(200,await manager.request({actor,id,body,image,after:Number(cursor||0)}))
     } catch (error) {
       if (error instanceof SessionError) return reply(error.status,{error:error.message})
       reply(503,{error:'Dienst vorübergehend nicht verfügbar.'})

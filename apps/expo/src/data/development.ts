@@ -1,7 +1,7 @@
 import { randomUUID } from 'expo-crypto'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
-import { currentConnection, isActive, operation, type Command, type Detail, type Development } from '@/domain/development'
+import { currentConnection, isUpdating, operation, type Command, type Detail, type Development, type Device } from '@/domain/development'
 
 import { useFormDraft } from './drafts'
 import { connectionError, request, writeError } from './http'
@@ -43,14 +43,14 @@ export function useDevelopment(account: number, id?: string) {
   const reading = useRef<AbortController | null>(null)
   const [last, remember, clear] = useFormDraft<ReturnType<typeof operation> | null>(['development', account, id ?? 'new', 'operation'].join('/'), null)
 
-  function reject(error: unknown) {
+  const reject = useCallback((error: unknown) => {
     if (!(error instanceof Rejected) || ![401, 403, 404, 412].includes(error.status)) return false
     setProject(undefined)
     setSession(undefined)
     setDenied(true)
     if (error.status === 401 || error.status === 412) refreshNow()
     return true
-  }
+  }, [])
 
   useEffect(() => () => mutation.current?.abort(), [])
   const expiresAt = project?.connection?.status === 'connected' ? project.connection.expiresAt : undefined
@@ -81,10 +81,10 @@ export function useDevelopment(account: number, id?: string) {
         if (signal.aborted || mutation.current) return
         if (workspace) {
           setProject(currentProject(workspace))
-          if (detail) nextProjectRead = Date.now() + (detail.status === 'planned' || isActive(detail) ? 5000 : 30_000)
+          if (detail) nextProjectRead = Date.now() + (workspace.channel || detail.status === 'planned' || isUpdating(detail) ? 5000 : 30_000)
         }
         if (detail) setSession(detail)
-        if (detail ? isActive(detail) : workspace?.sessions.some(isActive)) delay = 1000
+        if (detail ? isUpdating(detail) : workspace?.sessions.some(isUpdating)) delay = 1000
         setOffline(false)
       } catch (error) {
         if (signal.aborted || mutation.current || reject(error)) return
@@ -102,7 +102,7 @@ export function useDevelopment(account: number, id?: string) {
       document.removeEventListener('visibilitychange', poll)
       window.removeEventListener('online', poll)
     }
-  }, [account, busy, denied, id, path, revision])
+  }, [account, busy, denied, id, path, reject, revision])
 
   async function submit(command: Command) {
     if (mutation.current || denied) return
@@ -140,5 +140,39 @@ export function useDevelopment(account: number, id?: string) {
     }
   }
 
-  return { project, session, submit, busy, failure, denied, offline, retry: () => refresh(n => n + 1) }
+  return { project, session, submit, busy, failure, denied, offline, reject, retry: () => refresh(n => n + 1) }
+}
+
+/** Mount only in the open preview. Fetch one authorized PNG for the exact build. */
+export function useBuildImage(account: number, id: string, checksum: string, device: Device, reject: (error: unknown) => boolean) {
+  const [image, setImage] = useState<string>()
+  const [failed, setFailed] = useState(false)
+  const [revision, retry] = useState(0)
+  useEffect(() => {
+    let controller: AbortController | undefined
+    async function load() {
+      controller?.abort()
+      setImage(undefined)
+      setFailed(false)
+      if (document.hidden) return
+      controller = new AbortController()
+      const { signal } = controller
+      try {
+        const response = await request(endpoint + '/' + id + '?image=' + device, { account, signal })
+        const result = await read<{ image: string; checksum: string }>(response)
+        if (signal.aborted) return
+        if (result.checksum === checksum && result.image.startsWith('iVBORw0KGgo')) setImage('data:image/png;base64,' + result.image)
+        else setFailed(true)
+      } catch (error) {
+        if (!signal.aborted && !reject(error)) setFailed(true)
+      }
+    }
+    void load()
+    document.addEventListener('visibilitychange', load)
+    return () => {
+      controller?.abort()
+      document.removeEventListener('visibilitychange', load)
+    }
+  }, [account, checksum, device, id, reject, revision])
+  return { image, failed, onError: () => setFailed(true), retry: () => retry(n => n + 1) }
 }

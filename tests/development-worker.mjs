@@ -36,6 +36,7 @@ test('the offline OpenCode catalog offers device login without starting an autho
 test('reject malformed identifiers and abandoned work before contacting Docker', async () => {
   const sessionId = randomUUID()
   const signal = AbortSignal.abort()
+  await assert.rejects(runWorker({ sessionId, baseCommit, variant: 'other', prompt, signal, authorizeModel: allowTestModel }), /Invalid worker input/)
   await assert.rejects(stopWorker(''), /Invalid session ID/)
   await assert.rejects(runWorker({ sessionId, baseCommit: 'HEAD', prompt, signal, authorizeModel: allowTestModel }), /Invalid worker input/)
   await assert.rejects(runWorker({ sessionId, baseCommit, prompt, signal, authorizeModel: allowTestModel }), { name: 'AbortError' })

@@ -27,7 +27,15 @@ export async function openStore({socket,port,user,database='mitte_development',o
       CREATE TABLE IF NOT EXISTS development_connections (
         owner uuid PRIMARY KEY, revision integer NOT NULL CHECK (revision>0),
         expires timestamptz, updated timestamptz NOT NULL DEFAULT now()
-      )`)
+      );
+      CREATE TABLE IF NOT EXISTS development_previews (
+        session_id uuid PRIMARY KEY REFERENCES development_sessions(id) ON DELETE CASCADE,
+        checksum text NOT NULL, mobile text NOT NULL, desktop text NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS development_channel (
+        singleton boolean PRIMARY KEY CHECK (singleton), data jsonb NOT NULL
+      );
+      INSERT INTO development_channel VALUES(true,'{"revision":0,"history":[]}'::jsonb) ON CONFLICT DO NOTHING`)
   } catch (error) {
     await client.end()
     throw error
@@ -65,20 +73,47 @@ export async function openStore({socket,port,user,database='mitte_development',o
       const result=await client.query("SELECT data FROM development_sessions WHERE data->>'status' IN ('queued','running','stopping')")
       return result.rows.map(row=>row.data)
     },
-    async save(session,operation) {
+    async building() {
+      const result=await client.query("SELECT data FROM development_sessions WHERE data#>>'{build,status}'='building'")
+      return result.rows.map(row=>row.data)
+    },
+    async invalidShares(actors) {
+      const result=await client.query(`SELECT data FROM development_sessions
+        WHERE jsonb_array_length(data->'sharedWith')>0 AND
+          (NOT (owner=ANY($1::uuid[])) OR NOT (data->'sharedWith' <@ to_jsonb($1::uuid[])))`,[actors])
+      return result.rows.map(row=>row.data)
+    },
+    async image(id,device) {
+      return (await client.query(`SELECT checksum, CASE WHEN $2='mobile' THEN mobile ELSE desktop END AS image
+        FROM development_previews WHERE session_id=$1`,[id,device])).rows[0]
+    },
+    async channel() {
+      return (await client.query('SELECT data FROM development_channel WHERE singleton')).rows[0].data
+    },
+    async resetChannel(channel) {
+      await client.query('UPDATE development_channel SET data=$1 WHERE singleton',[channel])
+    },
+    async save(session,operation,{channel,images}={}) {
       session.updatedAt=new Date().toISOString()
       const args=[session.id,session.owner,session]
       // Commit the state and retry key together, including on the very first write.
       const upsert=`INSERT INTO development_sessions(id,owner,data) VALUES($1,$2,$3)
         ON CONFLICT(id) DO UPDATE SET data=excluded.data, updated=now()`
+      // Screenshots are never loaded during polling. Publish the pair and
+      // the ready state together, or neither if validation or storage fails.
+      if (images) return client.query(`WITH saved AS (${upsert} RETURNING id)
+        INSERT INTO development_previews(session_id,checksum,mobile,desktop) SELECT id,$4,$5,$6 FROM saved`,
+        [...args,images.checksum,images.mobile,images.desktop])
       if (!operation) return client.query(upsert,args)
-      return client.query(`WITH saved AS (${upsert} RETURNING id)
+      return client.query(`WITH saved AS (${upsert} RETURNING id),
+        release AS (UPDATE development_channel SET data=$7::jsonb WHERE singleton AND $7::jsonb IS NOT NULL)
         INSERT INTO development_operations(actor,operation,fingerprint,session_id) SELECT $4,$5,$6,id FROM saved`,
-        [...args,operation.actor,operation.id,operation.fingerprint])
+        [...args,operation.actor,operation.id,operation.fingerprint,channel??null])
     },
     async expire() {
       await client.query(`DELETE FROM development_sessions WHERE created < now()-interval '24 hours'
-        AND data->>'status' NOT IN ('queued','running','stopping')`)
+        AND data->>'status' NOT IN ('queued','running','stopping')
+        AND data#>>'{build,status}' IS DISTINCT FROM 'building'`)
       await client.query(`DELETE FROM development_operations WHERE session_id IS NULL AND created < now()-interval '24 hours'`)
       await client.query(`DELETE FROM development_connections WHERE updated < now()-interval '24 hours'
         AND NOT EXISTS(SELECT 1 FROM development_sessions WHERE owner=development_connections.owner)`)

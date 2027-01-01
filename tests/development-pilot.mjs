@@ -9,6 +9,7 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import pg from 'pg'
 import {startAccess} from '../apps/development/access.mjs'
+import {onSignIn,revision} from '../apps/staging/participation.mjs'
 
 const {MITTE_TEST_SOCKET:host,MITTE_TEST_PORT,USER:user}=process.env
 if (!host?.startsWith('/') || process.env.RENDER || process.env.PREVIEW_DATA_DIR || process.env.DATABASE_URL) {
@@ -44,8 +45,17 @@ try {
   process.env.DEVELOPMENT_MANAGER_TOKEN=token
   process.env.DEVELOPMENT_MANAGER_URL='http://127.0.0.1:'+listen
   const {preview}=await import('./collaboration-preview.mjs')
+  // Keep the ordinary collaboration fixtures untouched. This pilot alone
+  // exercises five concurrent owners, plus Jonas as a negative control.
+  for (const name of ['Toni','Alex']) {
+    const uid=randomUUID()
+    await preview.pool.query('INSERT INTO mitte.konto(mail,name,uid,teilnahme) VALUES($1,$2,$3,$4)',
+      [name.toLowerCase()+'@example.org',name+' Beispiel',uid,onSignIn({meinungen:revision})])
+    preview.konten.set(uid,'Mitte-Roadmap-2026!')
+    preview.faktoren.add(uid)
+  }
   const {rows}=await preview.pool.query('SELECT uid,name FROM mitte.konto WHERE mail=ANY($1)',[
-    ['kim@example.org','max@example.org','lea@example.org']])
+    ['kim@example.org','max@example.org','lea@example.org','toni@example.org','alex@example.org']])
   await writeFile(path,JSON.stringify(Object.fromEntries(rows.map(row=>[row.uid,row.name]))),{mode:0o600})
   authority=await startAccess(preview.pool,accessToken)
   child=spawn(process.execPath,['apps/development/start.mjs'],{

@@ -4,17 +4,16 @@ import { frames, replyLimit, requestLimit, requireFrame, send } from './transpor
 // Trusted host only. The test provider can request exactly these two tools
 // followed by a final text completion. It has no upstream or billing fallback.
 const path = '/tmp/project/apps/expo/src/domain/development-commit.ts'
-const calls = [
+const toolsFor = variant => [
   ['read', { path }],
   ['edit', {
     path,
     oldString: 'return commit.slice(0, 7)',
-    newString: 'return `Ausgangscommit ${commit.slice(0, 7)}`'
+    newString: variant === 'basis' ? 'return `Basis ${commit.slice(0, 10)}`' : 'return `Ausgangscommit ${commit.slice(0, 7)}`'
   }]
 ]
 
-function completion(request, id) {
-  const call = calls[id - 1]
+function completion(request, id, call) {
   const delta = call ? {
     role: 'assistant',
     tool_calls: [{
@@ -34,7 +33,7 @@ function completion(request, id) {
   return body + 'data: [DONE]\n\n'
 }
 
-function validate(request, id) {
+function validate(request, id, call) {
   requireFrame(request?.model === 'fixture' && request.stream === true)
   const { messages, tools } = request
   requireFrame(Array.isArray(messages) && messages.length <= 32)
@@ -42,13 +41,13 @@ function validate(request, id) {
   const results = messages.filter(m => m?.role === 'tool')
   requireFrame(results.length === id - 1 && results.every((m, i) => m.tool_call_id === 'call_' + (i + 1)))
   requireFrame(id === 1 ? messages.at(-1)?.role === 'user' : messages.at(-1)?.role === 'tool')
-  const call = calls[id - 1]
   if (call) requireFrame(Array.isArray(tools) && tools.some(t => t?.function?.name === call[0]))
 }
 
 // Each job owns both pipes, the channel nonce, message cursor and authorization
 // callback. No global current session or provider identity exists.
 export async function exchange({ stdin, stdout }, input, { signal, authorizeModel, progress }) {
+  const calls = toolsFor(input.variant)
   const channel = randomUUID()
   await send(stdin, { channel, type: 'start', ...input }, replyLimit)
   const sequence = ['ready', 'request', 'request', 'request', 'verify', 'result']
@@ -60,14 +59,15 @@ export async function exchange({ stdin, stdout }, input, { signal, authorizeMode
     if (frame.type === 'request') {
       const id = cursor
       requireFrame(frame.id === id)
-      validate(frame.payload, id)
+      const call = calls[id - 1]
+      validate(frame.payload, id, call)
       await authorizeModel({ signal })
       signal.throwIfAborted()
-      const body = completion(frame.payload, id)
+      const body = completion(frame.payload, id, call)
       await send(stdin, { channel, type: 'reply', id, body }, replyLimit)
       signal.throwIfAborted()
       if (id === 3) stdin.end()
-      if (calls[id - 1]) await progress(calls[id - 1][0])
+      if (call) await progress(call[0])
     } else if (frame.type === 'result') {
       result = { content: frame.content, preview: frame.preview }
     } else {

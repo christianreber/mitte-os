@@ -1,5 +1,6 @@
 // MITTE login, disposable PostgreSQL databases, the Expo export and a separate
-// manager endpoint. Set DEVELOPMENT_DOCKER=1 to run the real OpenCode rehearsal.
+// manager endpoint. Set DEVELOPMENT_DOCKER=1 to run the real OpenCode rehearsal
+// and DEVELOPMENT_REAL_BUILD=1 alongside it for an isolated Expo build.
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
 import {randomUUID} from 'node:crypto'
@@ -21,9 +22,12 @@ const shots=process.env.MITTE_EXPO_SHOTS
 const problems=[]
 const dispose=[]
 const docker=process.env.DEVELOPMENT_DOCKER==='1'
+const realBuild=process.env.DEVELOPMENT_REAL_BUILD==='1'
+assert.ok(!realBuild || docker,'DEVELOPMENT_REAL_BUILD=1 requires DEVELOPMENT_DOCKER=1')
 let server,browser,manager,stopDev,page
 let clockOffset=0
 const activity=[]
+const builds=[]
 const offline=Promise.withResolvers()
 const token=randomUUID()
 
@@ -75,12 +79,56 @@ async function capture(name) {
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),'No horizontal document overflow')
 }
 
-async function plan() {
+async function plan(variant='original') {
   await button('Neue Session').click()
+  const prompt=page.getByRole('textbox',{name:'Auftrag',exact:true})
+  if (!activity.length) {
+    const first=await prompt.inputValue()
+    assert.match(first,/siebenstelligen/)
+    await prompt.fill(first+' Bitte prüfen.')
+    await choose(page,'Änderung','Basis · 10 Zeichen')
+    const second=await prompt.inputValue()
+    assert.match(second,/zehn Zeichen/)
+    await prompt.fill(second+' Meine zweite Notiz.')
+    await choose(page,'Änderung','Ausgangscommit · 7 Zeichen')
+    assert.equal(await prompt.inputValue(),first+' Bitte prüfen.')
+    await choose(page,'Änderung','Basis · 10 Zeichen')
+    assert.equal(await prompt.inputValue(),second+' Meine zweite Notiz.')
+    await choose(page,'Änderung','Ausgangscommit · 7 Zeichen')
+    await capture('mobile-new')
+  }
+  if (variant==='basis') {
+    await choose(page,'Änderung','Basis · 10 Zeichen')
+    await page.getByText('Basis '+baseCommit.slice(0,10),{exact:true}).waitFor()
+    assert.match(await prompt.inputValue(),/zehn Zeichen/)
+  }
   await button('Plan erstellen').click()
   await page.waitForURL(/\/os\/entwicklung\/[a-f0-9-]{36}$/)
   await button('Plan freigeben').waitFor()
   return new URL(page.url()).pathname
+}
+
+// The cancellation deliberately waits for abort. Only a successful build
+// needs the isolated Expo export and screenshot capture.
+async function buildPreview(job) {
+  builds.push(job)
+  if (builds.length===1 && !job.signal.aborted) await once(job.signal,'abort')
+  job.signal.throwIfAborted()
+  if (realBuild) {
+    const adapter=await import('../apps/development/build/index.mjs')
+    return adapter.buildPreview(job)
+  }
+  const png='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='
+  return {mobile:png,desktop:png,checksum:'a'.repeat(64)}
+}
+
+async function inspectImage(client,device) {
+  await client.getByRole('tab',{name:device,exact:true}).click()
+  const screenshot=client.getByRole('img',{name:'Web-Vorschau · '+device,exact:true})
+  await screenshot.scrollIntoViewIfNeeded()
+  await screenshot.evaluate(image=>image.decode())
+  const expected=realBuild?(device==='Mobil'?[390,844]:[1440,940]):[1,1]
+  assert.deepEqual(await screenshot.evaluate(image=>[image.naturalWidth,image.naturalHeight]),expected)
 }
 
 async function fixtureWorker({signal,onProgress,authorizeModel}) {
@@ -97,7 +145,7 @@ async function fixtureWorker({signal,onProgress,authorizeModel}) {
 try {
   const open=await pilotDatabase({after:fn=>dispose.push(fn)})
   const adapter=docker?await import('../apps/development/worker/index.mjs'):{runWorker:fixtureWorker,stopWorker:async()=>{}}
-  manager=await createManager({store:await open(),invites:async()=>invites,baseCommit,stopWorker:adapter.stopWorker,now:()=>Date.now()+clockOffset,
+  manager=await createManager({store:await open(),invites:async()=>invites,baseCommit,buildPreview,stopWorker:adapter.stopWorker,now:()=>Date.now()+clockOffset,
     runWorker:options=>{
       activity.push(options)
       return adapter.runWorker(options)
@@ -135,6 +183,7 @@ try {
   await page.getByText(/3 von 3 Modellanfragen/).waitFor()
   assert.equal(activity.length,1)
   assert.equal(activity[0].baseCommit,baseCommit)
+  assert.equal(activity[0].variant,'original')
   await capture('desktop-result')
   await button('Commit-ID kopieren').press('Enter')
   assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),baseCommit)
@@ -147,12 +196,42 @@ try {
   await page.getByRole('tab',{name:'Diff'}).click()
   await page.getByText(/\+.*Ausgangscommit/).first().waitFor()
   console.log('✔ New login on desktop recovered the diff, progress and original commit.')
+  const images=[]
+  page.on('request',req=>{
+    if (new URL(req.url()).searchParams.has('image')) images.push(new URL(req.url()).searchParams.get('image'))
+  })
+  await button('Web-Build starten').press('Enter')
+  await button('Build abbrechen').click()
+  await button('Web-Build starten').waitFor()
+  assert.ok(builds[0].signal.aborted)
+  await button('Web-Build starten').click()
+  await page.getByText('Web-Build geprüft',{exact:true}).waitFor({timeout:realBuild?250000:15000})
+  assert.deepEqual(images,[])
+  assert.equal(builds[1].baseCommit,baseCommit)
+  assert.equal(builds[0].candidateCommit,builds[1].candidateCommit)
+  assert.equal(await button('Änderung freigeben').count(),0)
+  assert.equal(await button('Im Testkanal bereitstellen').count(),0)
+  await page.getByRole('tab',{name:'Vorschau'}).click()
+  await inspectImage(page,'Desktop')
+  if (realBuild) await capture('desktop-web-build')
+  await inspectImage(page,'Mobil')
+  if (realBuild) await capture('desktop-web-phone')
+  assert.deepEqual(images,['desktop','mobile'])
+  await button('Originalgröße').click()
+  await button('Einpassen').click()
+  console.log('✔ Build cancellation, retry and authorized image retrieval on demand. Build: '+(realBuild?'isolated Expo':'fixture'))
   const outsider=await signIn(origin,'lea')
   assert.equal((await outsider.goto(origin+path)).status(),403)
   await outsider.context().close()
   const reviewer=await signIn(origin,'max',true)
   await reviewer.goto(origin+path)
   await reviewer.getByText('Kein Zugriff',{exact:true}).waitFor()
+  // The trusted picker dismisses on document scroll. Settle the panel before
+  // the click, rather than scrolling a clipped trigger as part of the click.
+  await page.getByRole('combobox',{name:'Zur Prüfung einladen'}).evaluate(trigger=>{
+    trigger.scrollIntoView({block:'center',behavior:'instant'})
+    return new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
+  })
   await choose(page,'Zur Prüfung einladen','Max Beispiel')
   await button('Zur Prüfung teilen').click()
   await button('Zugriff entziehen').waitFor()
@@ -160,12 +239,51 @@ try {
   await reviewer.getByText(/Du kannst diese Änderung prüfen/).waitFor()
   assert.equal(await reviewer.getByText(/Ergänze vor der siebenstelligen/).count(),0)
   assert.equal(await reviewer.getByText(/Modellanfragen/).count(),0)
-  for (const name of ['Plan freigeben','Testmodell verbinden','Verbindung trennen']) assert.equal(await button(name,reviewer).count(),0)
+  for (const name of ['Plan freigeben','Testmodell verbinden','Verbindung trennen','Web-Build starten','Im Testkanal bereitstellen','Zurücksetzen']) {
+    assert.equal(await button(name,reviewer).count(),0)
+  }
+  await reviewer.getByRole('tab',{name:'Vorschau'}).tap()
+  await inspectImage(reviewer,'Mobil')
+  await inspectImage(reviewer,'Desktop')
+  await reviewer.getByRole('tab',{name:'Session',exact:true}).tap()
+  await button('Änderungen anfordern',reviewer).tap()
+  await page.getByText(/Max Beispiel · Änderungen angefordert/).waitFor()
+  assert.equal(await button('Im Testkanal bereitstellen').count(),0)
   await reviewer.getByRole('textbox',{name:'Kommentar schreiben'}).fill('Die Beschriftung stimmt.')
   await button('Kommentieren',reviewer).click()
   await page.getByText('Die Beschriftung stimmt.',{exact:true}).waitFor()
+  await button('Änderung freigeben',reviewer).tap()
+  await page.getByText(/Max Beispiel · Freigegeben/).waitFor()
+  await button('Im Testkanal bereitstellen').click()
+  await page.getByText(/Alle eingeladenen Testprofile sehen die Beschriftung/).waitFor()
+  await button('Abbrechen').click()
+  await button('Im Testkanal bereitstellen').click()
+  await capture('desktop-confirmation')
+  await button('Jetzt bereitstellen').click()
+  await button('Zurücksetzen').waitFor()
+  await page.goto(origin+'/os/entwicklung')
+  await page.getByRole('tab',{name:'Deployments'}).click()
+  await button('Commit-ID im Testkanal kopieren').getByText('Ausgangscommit '+baseCommit.slice(0,7),{exact:true}).waitFor()
+  await button('Commit-ID im Testkanal kopieren').click()
+  assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),baseCommit)
+  await capture('desktop-channel')
+  await page.getByRole('link',{name:/Zurücksetzen/}).click()
+  await button('Zurücksetzen').click()
+  await page.getByText(/siebenstellige ID ohne Beschriftung/).waitFor()
+  await button('Jetzt zurücksetzen').click()
+  await page.getByText('Prüfung offen',{exact:true}).waitFor()
+  assert.equal(await button('Im Testkanal bereitstellen').count(),0)
+  await page.goto(origin+'/os/entwicklung')
+  await page.getByRole('tab',{name:'Deployments'}).click()
+  await button('Commit-ID im Testkanal kopieren').getByText(baseCommit.slice(0,7),{exact:true}).waitFor()
+  await page.getByText(/^Zurückgesetzt · /).waitFor()
+  await page.goto(origin+path)
+  console.log('✔ Mobile review, private delivery with confirmation and rollback to the default label.')
+  await reviewer.getByRole('tab',{name:'Vorschau'}).tap()
+  await inspectImage(reviewer,'Mobil')
   await button('Zugriff entziehen').click()
   await reviewer.getByText('Kein Zugriff',{exact:true}).waitFor()
+  assert.equal(await reviewer.getByRole('img',{name:/Web-Vorschau/}).count(),0)
   await reviewer.goto(origin+'/os/entwicklung')
   await button('Testmodell verbinden',reviewer).waitFor()
   assert.equal(await button('Verbindung trennen',reviewer).count(),0)
@@ -193,7 +311,7 @@ try {
   await page.getByText(/\+.*Ausgangscommit/).first().waitFor()
   await capture('mobile-diff')
   await page.goto(origin+'/os/entwicklung')
-  await plan()
+  await plan('basis')
   assert.ok(await button('Plan freigeben').isEnabled())
   clockOffset+=16*60*1000
   await page.getByText(/^Abgelaufen/).waitFor()
@@ -206,6 +324,7 @@ try {
   await page.reload()
   await page.getByText('Gestoppt',{exact:true}).waitFor({timeout:95000})
   assert.ok(activity[1].signal.aborted)
+  assert.equal(activity[1].variant,'basis')
   await page.goto(origin+'/os/entwicklung')
   await plan()
   await button('Plan freigeben').tap()

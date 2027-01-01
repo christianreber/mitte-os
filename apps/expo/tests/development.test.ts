@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { commitLabel } from '../src/domain/development-commit.ts'
-import { approval, currentConnection, hasCommitPreview, isSessionId, operation, type ModelConnection } from '../src/domain/development.ts'
+import {
+  approval, currentConnection, deployment, hasCommitPreview, isActive, isSessionId, isUpdating, operation, proposedLabel, release,
+  type Channel, type ModelConnection, type Session
+} from '../src/domain/development.ts'
 
 test('A shortened label does not replace the original session base', () => {
   const commit = 'a1279f3' + 'd'.repeat(33)
@@ -16,6 +19,39 @@ test('Only the exact proposed label of this session enables the interactive prev
   assert.ok(!hasCommitPreview({ baseCommit: 'c'.repeat(40), preview }))
   assert.ok(!hasCommitPreview({ baseCommit, preview: preview + ' <b>HTML</b>' }))
   assert.ok(!hasCommitPreview({ baseCommit }))
+  const basis = 'Basis a1279f3ddd'
+  assert.equal(proposedLabel('basis', baseCommit), basis)
+  assert.ok(hasCommitPreview({ baseCommit, preview: basis, variant: 'basis' }))
+  assert.ok(!hasCommitPreview({ baseCommit, preview, variant: 'basis' }))
+  assert.ok(!hasCommitPreview({ baseCommit, preview: basis, variant: 'original' }))
+  assert.ok(!hasCommitPreview({ baseCommit, preview: basis.slice(0, -1), variant: 'basis' }))
+})
+
+test('Review and delivery commands refer to the exact ready build and channel revision', () => {
+  const candidateCommit = 'a'.repeat(40)
+  const checksum = 'b'.repeat(64)
+  const channel: Channel = { revision: 3, history: [] }
+  const at = '2026-03-11T12:15:00Z'
+  const session: Session = {
+    id: 'one', title: 'Review', status: 'completed', owned: true, baseCommit: 'c'.repeat(40), candidateCommit,
+    updatedAt: at, build: { status: 'ready', checksum }, mayDeploy: true
+  }
+  const version = { candidateCommit, checksum, channelRevision: 3 }
+  assert.deepEqual(release(channel, { ...session, owned: false }), version)
+  assert.deepEqual(deployment(channel, session), { action: 'deploy', ...version })
+  assert.equal(deployment(channel, { ...session, owned: false }), null)
+  assert.equal(deployment(channel, { ...session, mayDeploy: false }), null)
+  assert.equal(release(channel, { ...session, build: { status: 'ready' } }), null)
+  assert.equal(release(channel, { ...session, candidateCommit: undefined }), null)
+  const building = { ...session, build: { status: 'building' as const } }
+  assert.equal(release(channel, building), null)
+  assert.ok(isUpdating(building))
+  assert.ok(!isActive(building))
+  const live: Channel = { ...channel, revision: 4, current: { candidateCommit, at, variant: 'basis' } }
+  assert.deepEqual(deployment(live, { ...session, active: true, mayDeploy: false }), { action: 'rollback', ...version, channelRevision: 4 })
+  assert.equal(deployment(live, { ...session, active: false, mayDeploy: false }), null)
+  assert.equal(deployment(live, { ...session, active: true, owned: false }), null)
+  assert.equal(deployment(channel, { ...session, active: true }), null)
 })
 
 test('Only a single session UUID can be appended to the development API path', () => {
@@ -33,6 +69,16 @@ test('Lost acknowledgements reuse the operation ID until the intent or revision 
   assert.notEqual(operation({ ...command, text: 'Neu' }, original, next).id, original.id)
   assert.notEqual(operation({ ...command, candidateCommit: 'b'.repeat(40) }, original, next).id, original.id)
   assert.notEqual(operation(command, null, next).id, original.id)
+  const review = {
+    action: 'approveReview' as const, candidateCommit: command.candidateCommit, checksum: 'a'.repeat(64), channelRevision: 1, reviewGrant: 'first'
+  }
+  const attempt = operation(review, null, next)
+  assert.notEqual(operation({ ...review, channelRevision: 2 }, attempt, next).id, attempt.id)
+  assert.notEqual(operation({ ...review, checksum: 'b'.repeat(64) }, attempt, next).id, attempt.id)
+  assert.notEqual(operation({ ...review, reviewGrant: 'second' }, attempt, next).id, attempt.id)
+  const task = { baseCommit: command.candidateCommit, prompt: 'ID', variant: 'basis' as const }
+  const planned = operation(task, null, next)
+  assert.notEqual(operation({ ...task, variant: 'original' }, planned, next).id, planned.id)
 })
 
 test('A plan can be approved only with the current connection before its deadline', () => {

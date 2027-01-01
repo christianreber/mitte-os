@@ -101,9 +101,22 @@ test('Only the consented preview account can reach the manager under its assigne
   assert.equal((await kim.send(path+'/access')).status,404)
   assert.equal((await kim.send(path+'?actor='+lea.uid)).status,400)
   assert.equal((await kim.send(detail+'?after=1&after=2')).status,400)
+  assert.equal((await kim.send(path+'?image=mobile')).status,400)
+  assert.equal((await kim.send(detail+'?image=unknown')).status,400)
+  assert.equal((await kim.send(detail+'?image=mobile&after=0')).status,400)
+  assert.equal((await kim.send(detail+'?image=desktop',{},'{}')).status,400)
+  assert.equal((await kim.send(detail+'?image=desktop',{'x-mitte-profil':''})).status,401)
   assert.equal((await kim.send(path,{},'x'.repeat(65537))).status,413)
   assert.equal(calls.length,0)
 
+  for (const device of ['mobile','desktop']) {
+    const image=detail+'?image='+device
+    const response=await kim.send(image)
+    assert.equal(response.status,200)
+    assert.match(response.headers.get('cache-control'),/no-store/)
+    assert.equal(calls.at(-1).url,image)
+    assert.equal(calls.at(-1).headers['x-development-actor'],kim.uid)
+  }
   assert.equal((await lea.send(detail,forged)).status,403)
   assert.equal(calls.at(-1).headers['x-development-actor'],lea.uid)
   const body=JSON.stringify({operationId:randomUUID(),prompt:'Ausgangscommit anzeigen'})

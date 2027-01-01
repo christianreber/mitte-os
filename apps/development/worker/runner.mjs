@@ -73,7 +73,7 @@ async function run() {
   const content = await readFile(file, 'utf8')
   const preview = execFileSync(process.execPath, [
     '--permission', '--allow-fs-read=/worker/verify.mjs', '--allow-fs-read=' + file,
-    '/worker/verify.mjs', baseCommit
+    '/worker/verify.mjs', baseCommit, job.variant ?? 'original'
   ], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 5000, maxBuffer: 1024 })
   await send(process.stdout, { channel, type: 'result', content, preview }, requestLimit)
 }

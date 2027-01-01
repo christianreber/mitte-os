@@ -15,12 +15,16 @@ import { WorkspaceHeader } from '@/components/workspace-header'
 import { useDevelopment } from '@/data/development'
 import { useFormDraft } from '@/data/drafts'
 import { useWorkspace } from '@/data/workspace'
-import { approval, currentConnection, hasCommitPreview, isActive, isSessionId, statusLabel, type Detail, type Development, type Session } from '@/domain/development'
+import {
+  approval, currentConnection, hasCommitPreview, isActive, isSessionId, proposedLabel, statusLabel,
+  type Detail, type Development, type Session, type Variant
+} from '@/domain/development'
 import { commitLabel } from '@/domain/development-commit'
 import { clock } from '@/domain/time'
 import { morning, useMorning } from '@/theme/morning'
 import { colors, isWeb, radius, spacing } from '@/theme/tokens'
 
+import { BuildAction, BuildPreview, CandidateReview, Deployments } from './development-delivery'
 import { MissingScreen } from './missing'
 
 type Client = ReturnType<typeof useDevelopment>
@@ -28,7 +32,11 @@ type Actions = Pick<Client, 'submit' | 'busy'>
 type ProjectProps = Actions & { project: Development }
 type DetailProps = ProjectProps & { session: Detail }
 
-const demonstration = 'Ergänze vor der siebenstelligen Commit-ID das Wort „Ausgangscommit“. Die Kopierfunktion soll weiterhin die vollständige ID übernehmen.'
+const prompts = {
+  original: 'Ergänze vor der siebenstelligen Commit-ID das Wort „Ausgangscommit“. Die Kopierfunktion soll weiterhin die vollständige ID übernehmen.',
+  basis: 'Zeige die ersten zehn Zeichen der Commit-ID mit der Beschriftung „Basis“. Die Kopierfunktion soll weiterhin die vollständige ID übernehmen.'
+}
+const variants = [{ value: 'original', label: 'Ausgangscommit · 7 Zeichen' }, { value: 'basis', label: 'Basis · 10 Zeichen' }]
 const sections = [{ value: 'sessions', label: 'Sessions' }, { value: 'deployments', label: 'Deployments' }]
 const reports = [{ value: 'diff', label: 'Diff' }, { value: 'preview', label: 'Vorschau' }, { value: 'tests', label: 'Tests' }]
 const tabs = [{ value: 'session', label: 'Session' }, ...reports]
@@ -42,7 +50,7 @@ export function DevelopmentScreen({ id }: { id?: string }) {
 }
 
 function Workspace({ account, id }: { account: number; id?: string }) {
-  const { project, session, busy, offline, failure, denied, retry, submit } = useDevelopment(account, id)
+  const { project, session, busy, offline, failure, denied, retry, submit, reject } = useDevelopment(account, id)
   useEffect(() => { document.title = 'Entwicklung · MITTE OS' }, [])
   if (denied) return (
     <Page title="Kein Zugriff">
@@ -61,14 +69,14 @@ function Workspace({ account, id }: { account: number; id?: string }) {
         ? <ActivityIndicator style={styles.fill} color={morning.accent} accessibilityLabel="Sessions laden" />
         : session ? <>
             <WorkspaceHeader title="MITTE OS" />
-            <SessionView project={project} session={session} submit={submit} busy={busy} />
+            <SessionView key={session.reviewGrant ?? session.id} project={project} session={session} submit={submit} busy={busy} reject={reject} />
           </>
           : <Overview project={project} submit={submit} busy={busy} />}
     </View>
   )
 }
 
-function Commit({ value, preview }: { value: string; preview?: string }) {
+function Commit({ value, preview, channel }: { value: string; preview?: string; channel?: boolean }) {
   const [feedback, setFeedback] = useState<'copied' | 'manual'>()
   const { target } = useMorning()
   useEffect(() => {
@@ -86,16 +94,14 @@ function Commit({ value, preview }: { value: string; preview?: string }) {
   }
   return (
     <View style={styles.shrink}>
-      <Pressable accessibilityRole="button" accessibilityLabel={preview ? 'Commit-ID in der Vorschau kopieren' : 'Commit-ID kopieren'} onPress={copy}
+      <Pressable accessibilityRole="button" accessibilityLabel={channel ? 'Commit-ID im Testkanal kopieren' : preview ? 'Commit-ID in der Vorschau kopieren' : 'Commit-ID kopieren'} onPress={copy}
         style={({ pressed }) => [styles.row, { minHeight: target }, pressed && styles.pressed]}>
         <T style={styles.code}>{preview ?? commitLabel(value)}</T>
         <MorningIcon name={feedback === 'copied' ? 'check' : 'copy'} color={feedback === 'copied' ? morning.green : morning.muted} size={15} />
         {feedback === 'copied' && <T variant="small" role="status" color={morning.green}>Kopiert</T>}
       </Pressable>
-      {feedback === 'manual' && <>
-        <T role="status" variant="small" muted>Bitte die Commit-ID markieren und kopieren.</T>
-        <T selectable style={styles.code}>{value}</T>
-      </>}
+      {feedback === 'manual' && <T role="status" variant="small" muted>Bitte die Commit-ID markieren und kopieren.</T>}
+      {(channel || feedback === 'manual') && <T selectable style={styles.code}>{value}</T>}
     </View>
   )
 }
@@ -151,12 +157,16 @@ function Connection({ project, submit, busy }: ProjectProps) {
 
 function Overview({ project, submit, busy }: ProjectProps) {
   const [section, setSection] = useState('sessions')
-  const [prompt, setPrompt, clearPrompt] = useFormDraft('development/' + project.viewer.id + '/prompt', demonstration)
+  const key = 'development/' + project.viewer.id + '/'
+  const [variant, setVariant, clearVariant] = useFormDraft<Variant>(key + 'variant', 'original')
+  const [prompt, setPrompt, clearPrompt] = useFormDraft(key + 'prompt/' + variant, prompts[variant])
+  const current = project.channel?.current
   const creating = section === 'new'
   async function create() {
-    const response = await submit({ prompt: prompt.trim(), baseCommit: project.baseCommit })
+    const response = await submit({ prompt: prompt.trim(), baseCommit: project.baseCommit, variant })
     if (response) {
       clearPrompt()
+      clearVariant()
       router.push(`/entwicklung/${response.id}`)
     }
   }
@@ -169,9 +179,15 @@ function Overview({ project, submit, busy }: ProjectProps) {
           <T variant="small" muted>Basis</T><Commit key={project.baseCommit} value={project.baseCommit} />
         </View>
         <Settings project={project} />
+        {project.channel && <View style={styles.group}>
+          <Choice label="Änderung" value={variant} options={variants} onChange={value => {
+            if (!busy && (value === 'original' || value === 'basis')) setVariant(value)
+          }} />
+          <T selectable style={styles.code}>{proposedLabel(variant, project.baseCommit)}</T>
+        </View>}
         <Field label="Auftrag" multiline value={prompt} onChangeText={setPrompt} maxLength={2000} editable={!busy} />
-        <T muted>Das Testmodell kann nur die Beschriftung der Commit-ID ändern. Dein Auftrag bleibt privat. Prüfe den Plan, bevor du den Lauf freigibst.</T>
-        <T muted variant="small">Die Session wird nach 24 Stunden gelöscht.</T>
+        <T muted>Das Testmodell führt nur die gewählte Änderung aus. Prüfe den Plan, bevor du den Lauf freigibst.</T>
+        <T muted variant="small">Dein Auftrag bleibt privat. Die Session wird nach 24 Stunden gelöscht.</T>
         <View style={styles.row}>
           <Button label="Plan erstellen" icon="send" disabled={!prompt.trim()} busy={busy} onPress={create} />
           <Button label="Abbrechen" variant="plain" disabled={busy} onPress={() => setSection('sessions')} />
@@ -190,7 +206,10 @@ function Overview({ project, submit, busy }: ProjectProps) {
               subtitle={[item.owned ? 'Von dir' : 'Mit dir geteilt', new Date(item.updatedAt).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })].join(' · ')}
               trailing={<Status item={item} />} />
           ))}</View> : <Empty icon="code" text="Noch keine Sessions. Starte deinen ersten Testlauf für MITTE OS mit „Neue Session“." />
-        ) : <>
+        ) : project.channel ? <Deployments channel={project.channel} project={project}>
+          <Commit channel key={project.channel.revision} value={project.baseCommit}
+            preview={current && proposedLabel(current.variant, project.baseCommit)} />
+        </Deployments> : <>
           <View style={styles.row}><MorningIcon name="lock" /><T variant="heading">Deployments gesperrt</T></View>
           <T>Im Testbetrieb bleiben alle Änderungen in ihrer Session. Für ein Web-Deployment fehlen die GitHub-Anbindung, ein geprüfter Merge und die Freigabe für Dev.</T>
           <T muted>Builds für iOS, Android, macOS und Windows sind noch nicht verfügbar.</T>
@@ -200,18 +219,20 @@ function Overview({ project, submit, busy }: ProjectProps) {
   )
 }
 
-function SessionView(props: DetailProps) {
-  const { desktop, type } = useMorning()
-  const { session, submit, busy } = props
+function SessionView({ reject, ...props }: DetailProps & Pick<Client, 'reject'>) {
+  const { desktop, compact, inset, type } = useMorning()
+  const { session, project, submit, busy } = props
   const [tab, setTab] = useState('session')
   const report = tab === 'session' ? 'diff' : tab
   const canStop = session.owned && isActive(session) && session.status !== 'stopping'
   return (
-    <View style={styles.detail}>
+    <View style={[styles.detail, compact && { paddingHorizontal: inset }]}>
       <T variant="title" role="heading" aria-level={1} numberOfLines={2} style={[styles.title, { fontSize: type.title, lineHeight: type.titleLine }]}>{session.title}</T>
       <View style={styles.row}>
         <Status item={session} />
         <Commit value={session.baseCommit} />
+        {!!session.candidateCommit && session.baseCommit === project.baseCommit && project.channel && <BuildAction session={session} candidate={session.candidateCommit}
+          submit={submit} busy={busy} />}
         {canStop && <Button variant="secondary" label="Stoppen" onPress={() => submit({ action: 'stop' })} busy={busy} />}
         {session.owned && !canStop && !session.sharedWith?.length && <View style={styles.row}><MorningIcon name="lock" size={13} color={morning.muted} /><T muted variant="small">Privat</T></View>}
       </View>
@@ -225,7 +246,7 @@ function SessionView(props: DetailProps) {
         <View style={[styles.fill, desktop && styles.inspector, !desktop && tab === 'session' && styles.hidden]}>
           {desktop && <View><Chips label="Ergebnis" options={reports} value={report} onChange={setTab} /></View>}
           <ScrollView key={report} contentContainerStyle={styles.content}>
-            <Report session={session} report={report} />
+            <Report session={session} report={report} reject={reject} />
           </ScrollView>
         </View>
       </View>
@@ -276,8 +297,9 @@ function Timeline({ session, project, busy, submit }: DetailProps) {
 
 function Review({ session, project, busy, submit, candidate }: DetailProps & { candidate: string }) {
   const [selected, setSelected] = useState('')
-  const [text, setText, clearText] = useFormDraft(['development', project.viewer.id, session.id, candidate].join('/'), '')
+  const [text, setText, clearText] = useFormDraft(['development', project.viewer.id, session.id, candidate, session.reviewGrant ?? 'owner'].join('/'), '')
   const shared = session.sharedWith ?? []
+  const outdated = session.baseCommit !== project.baseCommit
   const reviewers = project.reviewers.filter(person => person.id !== project.viewer.id)
   const available = reviewers.filter(person => !shared.includes(person.id))
   const reviewer = available.find(person => person.id === selected)
@@ -292,6 +314,8 @@ function Review({ session, project, busy, submit, candidate }: DetailProps & { c
         <T variant="small" muted>Kandidat</T>
         <T selectable style={styles.code}>{candidate}</T>
       </View>
+      {outdated ? <T role="status">Diese Änderung basiert auf einem älteren Stand. Für eine neue Prüfung und Bereitstellung ist eine neue Session erforderlich.</T>
+        : project.channel && <CandidateReview channel={project.channel} session={session} busy={busy} submit={submit} />}
       {session.owned && <>
         {reviewers.filter(person => shared.includes(person.id)).map(person => (
           <View key={person.id} style={styles.row}>
@@ -300,11 +324,11 @@ function Review({ session, project, busy, submit, candidate }: DetailProps & { c
               onPress={() => submit({ action: 'revoke', reviewerId: person.id, candidateCommit: candidate })} />
           </View>
         ))}
-        {available.length > 0 && <View style={styles.group}>
+        {!outdated && available.length > 0 && <View style={styles.group}>
           <Choice label="Zur Prüfung einladen" value={reviewer?.id ?? ''} onChange={setSelected}
             options={[{ label: 'Person auswählen', value: '' }, ...available.map(person => ({ label: person.name, value: person.id }))]} />
           {!!reviewer && <>
-            <T variant="small" muted>{reviewer.name} sieht nur diese Änderung mit Diff, Tests, Vorschau und Kommentaren und kann selbst kommentieren.</T>
+            <T variant="small" muted>{reviewer.name} sieht Diff, Tests, Vorschau und Kommentare und kann die Änderung {project.channel ? 'prüfen, freigeben und kommentieren' : 'kommentieren'}.</T>
             <View style={styles.row}>
               <Button label="Zur Prüfung teilen" variant="secondary" disabled={busy}
                 onPress={() => submit({ action: 'share', reviewerId: reviewer.id, candidateCommit: candidate })} />
@@ -329,7 +353,7 @@ function Review({ session, project, busy, submit, candidate }: DetailProps & { c
   )
 }
 
-function Report({ session, report }: { session: Detail; report: string }) {
+function Report({ session, report, reject }: { session: Detail; report: string } & Pick<Client, 'reject'>) {
   if (!session.candidateCommit) {
     const pending = session.status === 'planned' || isActive(session)
     return <Empty icon="code" text={pending ? 'Hier erscheinen die Ergebnisse nach einem erfolgreichen Lauf.' : 'Für diesen Lauf liegt kein Ergebnis vor.'} />
@@ -339,21 +363,24 @@ function Report({ session, report }: { session: Detail; report: string }) {
       {session.tests.map((test, index) => <T key={index} style={styles.code} selectable>{test}</T>)}
     </View>
   ) : <T muted>Keine Tests dokumentiert.</T>
-  if (report === 'preview' && hasCommitPreview(session)) return (
-    <View style={styles.group}>
-      <T role="heading" variant="label">Komponentenvorschau</T>
-      <View style={styles.prompt}>
-        <Commit value={session.baseCommit} preview={session.preview} />
+  if (report === 'preview') return <>
+    {hasCommitPreview(session) ? (
+      <View style={styles.group}>
+        <T role="heading" variant="label">Komponentenvorschau</T>
+        <View style={styles.prompt}>
+          <Commit value={session.baseCommit} preview={session.preview} />
+        </View>
+        <T muted variant="small">Probiere aus, ob sich die vollständige ID des Ausgangscommits kopieren lässt.</T>
       </View>
-      <T muted variant="small">Probiere aus, ob sich die vollständige ID des Ausgangscommits kopieren lässt.</T>
-    </View>
-  )
-  if (report === 'preview') return (
-    <View style={styles.group}>
-      <T variant="label">Dateivorschau</T>
-      <T selectable style={styles.code}>{session.preview || 'Keine Vorschau verfügbar.'}</T>
-    </View>
-  )
+    ) : (
+      <View style={styles.group}>
+        <T variant="label">Dateivorschau</T>
+        <T selectable style={styles.code}>{session.preview || 'Keine Vorschau verfügbar.'}</T>
+      </View>
+    )}
+    {session.build?.status === 'ready' && !!session.build.checksum &&
+      <BuildPreview id={session.id} checksum={session.build.checksum} reject={reject} />}
+  </>
   if (!session.patch) return <T muted>Keine Änderungen.</T>
   return (
     <View>

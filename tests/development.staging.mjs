@@ -330,3 +330,214 @@ test('An observed withdrawal invalidates a grant even if access returns before t
   assert.equal(connection.revision,2)
   await assert.rejects(request(actor,id,command('approve')),{status:409})
 })
+
+const checksum='e'.repeat(64)
+const mobile='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='
+const images={mobile,desktop:mobile,checksum}
+const release=(action,channelRevision=0,extra={})=>command(action,{candidateCommit,checksum,channelRevision,...extra})
+
+async function delivery(t,options={}) {
+  const pilotState=await pilot(t,{buildPreview:async()=>images,...options})
+  const {request,wait,jobs,ids:[owner,reviewer,other,observer]}=pilotState
+  async function complete(variant='original') {
+    const {id,plan:description}=await request(owner,undefined,{...plan(),variant})
+    if (variant==='basis') assert.match(description,/zehn Zeichen/)
+    await request(owner,id,command('approve'))
+    await wait(owner,id,'running')
+    jobs.at(-1).resolve(result)
+    await wait(owner,id,'completed')
+    await request(owner,id,command('share',{candidateCommit,reviewerId:reviewer}))
+    return id
+  }
+  async function build(id,status='ready') {
+    const start=command('build',{candidateCommit})
+    const first=await request(owner,id,start)
+    assert.equal(first.build.status,'building')
+    for (let count=0;count<200;count++) {
+      const session=await request(owner,id,start)
+      if (session.build.status===status) return session
+      await delay(10)
+    }
+    assert.fail('Timed out waiting for '+status)
+  }
+  return {...pilotState,owner,reviewer,other,observer,complete,build}
+}
+
+async function vote(request,actor,id,action='approveReview',revision=0,extra={}) {
+  const {reviewGrant}=await request(actor,id)
+  assert.ok(reviewGrant)
+  return request(actor,id,release(action,revision,{reviewGrant,...extra}))
+}
+
+test('Builds are private, fetch images on demand and bind a second person to the exact candidate and digest',async t=>{
+  const {manager,request,complete,build,owner,reviewer,other,observer}=await delivery(t)
+  await assert.rejects(request(owner,undefined,{...plan(),variant:'custom'}),{status:400})
+  const id=await complete('basis')
+  const image=actor=>manager.request({actor,id,image:'mobile'})
+  await assert.rejects(image(reviewer),{status:404})
+  await assert.rejects(request(reviewer,id,command('build',{candidateCommit})),{status:403})
+  await assert.rejects(vote(request,reviewer,id),{status:409})
+  await assert.rejects(request(owner,id,command('build',{candidateCommit:baseCommit})),{status:409})
+  await request(owner,undefined,disconnect())
+  await request(reviewer,undefined,disconnect())
+  const finished=await build(id)
+  assert.deepEqual(finished.build,{status:'ready',checksum})
+  assert.equal(finished.variant,'basis')
+  assert.equal(JSON.stringify(finished).includes(mobile),false)
+  assert.equal(JSON.stringify(await request(reviewer)).includes(mobile),false)
+  assert.deepEqual(await image(reviewer),{checksum,image:mobile})
+  await assert.rejects(image(observer),{status:404})
+  await assert.rejects(manager.request({actor:owner,id,image:'raw'}),{status:400})
+  await assert.rejects(request(owner,id,release('approveReview')),{status:403})
+  await assert.rejects(request(owner,id,release('deploy')),{status:409})
+  await assert.rejects(request(reviewer,id,release('deploy')),{status:403})
+  for (const extra of [{candidateCommit:baseCommit},{checksum:'f'.repeat(64)},{channelRevision:7}]) {
+    await assert.rejects(vote(request,reviewer,id,'approveReview',0,extra),{status:409})
+  }
+  const approve=release('approveReview',0,{reviewGrant:(await request(reviewer,id)).reviewGrant})
+  const approved=await request(reviewer,id,approve)
+  assert.equal(approved.review.author,'Test 1')
+  assert.equal(approved.mayDeploy,false)
+  assert.equal((await request(owner,id)).mayDeploy,true)
+  await request(owner,id,command('share',{candidateCommit,reviewerId:other}))
+  const changes=await vote(request,other,id,'requestChanges')
+  assert.equal(changes.decisions.length,2)
+  assert.equal(changes.review.status,'changes')
+  await assert.rejects(request(owner,id,release('deploy')),{status:409})
+  await request(owner,id,command('revoke',{candidateCommit,reviewerId:other}))
+  assert.equal((await request(owner,id)).mayDeploy,false)
+  assert.equal((await request(reviewer,id,approve)).review,undefined)
+  await request(owner,id,command('revoke',{candidateCommit,reviewerId:reviewer}))
+  await assert.rejects(image(reviewer),{status:404})
+  await assert.rejects(request(reviewer,id,approve),{status:404})
+})
+
+test('One channel version wins, even with identical candidate hashes, stale tabs, restarts and retries',async t=>{
+  const {request,complete,build,owner,reviewer,observer,restart}=await delivery(t)
+  const first=await complete(),second=await complete()
+  for (const id of [first,second]) {
+    await build(id)
+    await vote(request,reviewer,id)
+  }
+  const deploy=release('deploy')
+  const [winner,loser]=await Promise.allSettled([request(owner,first,deploy),request(owner,second,release('deploy'))])
+  assert.equal(winner.value.active,true)
+  assert.equal(loser.reason.status,409)
+  assert.equal((await request(owner,second)).active,false)
+  await assert.rejects(request(owner,second,release('rollback',1)),{status:409})
+  await assert.rejects(request(owner,second,release('deploy',1)),{status:409})
+  await restart()
+  assert.equal((await request(owner,first,deploy)).active,true)
+  const {sessions,channel}=await request(observer)
+  assert.deepEqual(sessions,[])
+  assert.deepEqual(channel,{revision:1,current:{at:channel.current.at,variant:'original',candidateCommit},
+    history:[{action:'deploy',at:channel.current.at,candidateCommit}]})
+  await assert.rejects(request(reviewer,first,release('rollback',1)),{status:403})
+  await assert.rejects(request(owner,first,release('rollback',1,{checksum:'other'})),{status:409})
+  await request(owner,first,release('rollback',1))
+  assert.equal((await request(owner,first,deploy)).active,false)
+  assert.equal((await request(owner,first)).mayDeploy,false)
+  await assert.rejects(vote(request,reviewer,first,'approveReview',1),{status:409})
+  await vote(request,reviewer,second,'approveReview',2)
+  await request(owner,second,release('deploy',2))
+  await vote(request,reviewer,second,'requestChanges',3)
+  const reset=(await request(observer)).channel
+  assert.equal(reset.revision,4)
+  assert.equal(reset.current,undefined)
+  assert.deepEqual(reset.history.map(item=>item.action),['rollback','deploy','rollback','deploy'])
+})
+
+test('Withdrawing a share, losing reviewer access or advancing the trusted base retires a release',async t=>{
+  const {people,request,complete,build,owner,reviewer,observer,restart}=await delivery(t)
+  const id=await complete()
+  await build(id)
+  const approve=async revision=>{
+    await vote(request,reviewer,id,'approveReview',revision)
+    await request(owner,id,release('deploy',revision))
+  }
+  await approve(0)
+  await request(owner,id,command('revoke',{candidateCommit,reviewerId:reviewer}))
+  assert.equal((await request(observer)).channel.current,undefined)
+  await request(owner,id,command('share',{candidateCommit,reviewerId:reviewer}))
+  await approve(2)
+  people.delete(reviewer)
+  assert.equal((await request(observer)).channel.current,undefined)
+  people.set(reviewer,'Test 1')
+  await assert.rejects(request(reviewer,id),{status:404})
+  await request(owner,id,command('share',{candidateCommit,reviewerId:reviewer}))
+  await approve(4)
+  await restart(undefined,'f'.repeat(40))
+  assert.equal((await request(observer)).channel.current,undefined)
+  assert.equal((await request(owner,id)).mayDeploy,false)
+  await assert.rejects(vote(request,reviewer,id,'approveReview',6),{status:409})
+})
+
+test('Cancellation, timeouts, lost access and a crashed builder cannot publish or auto-retry a late image',async t=>{
+  const attempts=[]
+  const {people,manager,request,complete,owner,reviewer,build,restart}=await delivery(t,{
+    buildTimeoutMs:300,
+    buildPreview:async({signal})=>{
+      const {resolve,promise}=Promise.withResolvers()
+      signal.addEventListener('abort',()=>resolve(images),{once:true})
+      attempts.push({signal,resolve})
+      return promise
+    }
+  })
+  const id=await complete(),second=await complete()
+  await build(id,'building')
+  await assert.rejects(request(owner,second,command('build',{candidateCommit})),{status:429})
+  await assert.rejects(request(reviewer,id,command('cancelBuild',{candidateCommit})),{status:403})
+  await request(owner,id,command('cancelBuild',{candidateCommit}))
+  assert.ok(attempts[0].signal.aborted)
+  await delay(20)
+  await build(id,'failed')
+  assert.ok(attempts[1].signal.aborted)
+  await build(id,'building')
+  attempts[2].resolve({...images,desktop:'not a PNG'})
+  await delay(20)
+  assert.equal((await request(owner,id)).build.status,'failed')
+  await build(id,'building')
+  people.delete(owner)
+  await manager.reconcile()
+  assert.ok(attempts[3].signal.aborted)
+  people.set(owner,'Test 0')
+  await assert.rejects(manager.request({actor:owner,id,image:'desktop'}),{status:404})
+  await restart(async store=>{
+    const session=await store.read(id)
+    session.build={status:'building'}
+    await store.save(session)
+  })
+  assert.equal((await request(owner,id)).build.status,'failed')
+  assert.equal(attempts.length,4)
+})
+
+test('An objection survives removal of another reviewer, channel resets and approvals by a third person',async t=>{
+  const {people,owner,reviewer,other,observer,request,build,complete}=await delivery(t)
+  const id=await complete()
+  await build(id)
+  const share=actor=>request(owner,id,command('share',{candidateCommit,reviewerId:actor}))
+  await share(other)
+  await share(observer)
+  const {reviewGrant}=await request(other,id)
+  assert.equal((await request(owner,id)).reviewGrant,undefined)
+  await vote(request,reviewer,id,'requestChanges')
+  await assert.rejects(vote(request,reviewer,id,'requestChanges'),{status:409})
+  await vote(request,other,id,'requestChanges')
+  await request(owner,id,command('revoke',{candidateCommit,reviewerId:other}))
+  await vote(request,observer,id)
+  assert.equal((await request(owner,id)).review.status,'changes')
+  await share(other)
+  await assert.rejects(request(other,id,release('approveReview',0,{reviewGrant})),{status:409})
+  await vote(request,other,id,'requestChanges')
+  people.delete(other)
+  await vote(request,observer,id)
+  await assert.rejects(request(owner,id,release('deploy')),{status:409})
+  await vote(request,reviewer,id)
+  await request(owner,id,release('deploy'))
+  const rejected=await vote(request,reviewer,id,'requestChanges',1)
+  assert.equal(rejected.review.status,'changes')
+  await vote(request,observer,id,'approveReview',2)
+  await assert.rejects(request(owner,id,release('deploy',2)),{status:409})
+  await vote(request,reviewer,id,'approveReview',2)
+  assert.equal((await request(owner,id)).mayDeploy,true)
+})

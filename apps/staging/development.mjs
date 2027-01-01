@@ -60,7 +60,8 @@ export function developmentGateway(pool,env=process.env) {
       const {method,headers}=req
       assertThat(headers['x-mitte-profil']===String(profile.id),401)
       assertThat(method==='GET' || method==='POST',405)
-      assertThat(!url.search || (method==='GET' && /^\?after=\d{1,15}$/.test(url.search)))
+      const image=url.pathname!=='/api/entwicklung' && /^\?image=(mobile|desktop)$/.test(url.search)
+      assertThat(!url.search || (method==='GET' && (image || /^\?after=\d{1,15}$/.test(url.search))))
       let body
       if (method==='POST') {
         assertThat(headers['content-type']?.split(';')[0]===json,415)

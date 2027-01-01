@@ -3,6 +3,7 @@ import {createManager} from './sessions.mjs'
 import {openStore} from './store.mjs'
 import {managerServer,readInvites} from './server.mjs'
 import {liveInvites} from './access.mjs'
+import {buildPreview} from './build/index.mjs'
 
 const {DEVELOPMENT_PG_SOCKET:socket,DEVELOPMENT_PG_PORT:port,DEVELOPMENT_INVITES:path,
   DEVELOPMENT_ACCESS_URL:origin,DEVELOPMENT_ACCESS_TOKEN:accessToken,
@@ -21,7 +22,7 @@ async function shutdown() {
   await manager?.close()
 }
 const store=await openStore({socket,port:Number(port),user,database:process.env.DEVELOPMENT_TEST_DATABASE,onDisconnect:()=>{process.exitCode=1; void shutdown()}})
-manager=await createManager({store,runWorker,stopWorker,baseCommit,invites})
+manager=await createManager({store,runWorker,stopWorker,baseCommit,invites,buildPreview})
 server=managerServer(manager,token)
 server.listen(Number(listen),'127.0.0.1',()=>console.log('Development session manager ready'))
 for (const signal of ['SIGINT','SIGTERM']) process.once(signal,shutdown)
