@@ -11,7 +11,7 @@ npm --prefix apps/expo ci --ignore-scripts
 npm --prefix apps/expo run export:web
 ```
 
-[Prepare the worker](worker/README.md#prepare-and-test) once on the same host. The manager needs access to a dedicated local Docker daemon and a clean, trusted application checkout. Its worker image must be prepared before approval. The worker has no network access, repository mount, Docker socket, subscription or GitHub credentials. Its only editable source is the commit-label helper copied from the original base commit.
+[Prepare the worker](worker/README.md) once on the same host. The manager needs access to a dedicated local Docker daemon and a clean, trusted application checkout. Its worker image must be prepared before approval. The worker has no network access, repository mount, Docker socket, subscription or GitHub credentials. Its only editable source is the commit-label helper copied from the original base commit.
 
 ## Exercise the pilot
 
@@ -33,9 +33,10 @@ node --test tests/development.staging.mjs tests/development-gateway.staging.mjs 
 node --test tests/development-worker.mjs
 node tests/development-browser.mjs
 DEVELOPMENT_DOCKER=1 node tests/development-browser.mjs
+node --test tests/development-parallel.mjs
 ```
 
-The first browser check uses a controlled adapter. The Docker variant runs OpenCode Server with a scripted loopback model. Both replace the test site between mobile and desktop login while retaining the manager. Set `MITTE_EXPO_SHOTS` to an output directory for screenshots with fictional data.
+The parallel check explicitly launches five containers. Allow five times the [worker resource limits](worker/README.md) on the host. The first browser check uses a controlled adapter. The Docker variant runs OpenCode Server with a scripted loopback model. Both replace the test site between mobile and desktop login while retaining the manager. Set `MITTE_EXPO_SHOTS` to an output directory for screenshots with fictional data.
 
 ## Service boundary
 

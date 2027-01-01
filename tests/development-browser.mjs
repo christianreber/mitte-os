@@ -1,0 +1,191 @@
+// MITTE login, disposable PostgreSQL databases, the Expo export and a separate
+// manager endpoint. Set DEVELOPMENT_DOCKER=1 to run the real OpenCode rehearsal.
+import assert from 'node:assert/strict'
+import {execFileSync} from 'node:child_process'
+import {randomUUID} from 'node:crypto'
+import {once} from 'node:events'
+import {mkdir} from 'node:fs/promises'
+import {createServer} from 'node:net'
+import {chromium} from 'playwright-core'
+import {createManager} from '../apps/development/sessions.mjs'
+import {managerServer} from '../apps/development/server.mjs'
+import {onSignIn,revision} from '../apps/staging/participation.mjs'
+import {pilotDatabase} from './development-fixture.mjs'
+import {testEnvironment} from './test-environment.mjs'
+import {choose} from './expo-choice.mjs'
+
+const accounts=new Map(['Kim','Max','Lea'].map(name=>[randomUUID(),name+' Beispiel']))
+const invites=new Map([...accounts].slice(0,2))
+const baseCommit=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim()
+const shots=process.env.MITTE_EXPO_SHOTS
+const problems=[]
+const dispose=[]
+const docker=process.env.DEVELOPMENT_DOCKER==='1'
+let server,browser,manager,stopDev,page
+const activity=[]
+const offline=Promise.withResolvers()
+const token=randomUUID()
+
+async function startDev() {
+  const close=[]
+  stopDev=async()=>{while (close.length) await close.pop()()}
+  const probe=createServer().listen(0,'127.0.0.1')
+  await once(probe,'listening')
+  const {port}=probe.address()
+  await new Promise(resolve=>probe.close(resolve))
+  process.env.MITTE_WEB='expo'
+  process.env.DEVELOPMENT_MANAGER_TOKEN=token
+  process.env.DEVELOPMENT_MANAGER_URL='http://127.0.0.1:'+server.address().port
+  const u=await testEnvironment({after:fn=>close.push(fn)},port,false,false,'127.0.0.1',undefined,undefined,true,true)
+  for (const [uid,name] of accounts) {
+    const mail=name.split(' ')[0].toLowerCase()+'@example.org'
+    await u.pool.query('INSERT INTO mitte.konto(mail,name,uid,teilnahme) VALUES($1,$2,$3,$4)',
+      [mail,name,uid,onSignIn({meinungen:revision})])
+    u.konten.set(uid,'Mitte-Roadmap-2026!')
+    u.faktoren.add(uid)
+  }
+  return u.ort
+}
+
+async function signIn(origin,name,mobile=false) {
+  const context=await browser.newContext({locale:'de-DE',permissions:['clipboard-write','clipboard-read'],
+    viewport:mobile?{width:390,height:844}:{width:1440,height:940},hasTouch:mobile,isMobile:mobile})
+  const client=await context.newPage()
+  client.setDefaultTimeout(15000)
+  client.on('pageerror',error=>problems.push(error.message))
+  await client.goto(origin+'/os/start')
+  await client.waitForURL(/\/anmelden/)
+  await client.fill('[name=mail]',name+'@example.org')
+  await client.fill('[name=passwort]','Mitte-Roadmap-2026!')
+  await client.click('button[type=submit]')
+  await client.fill('[name=code]','123456')
+  await client.click('button[type=submit]')
+  await client.waitForURL(/\/os\//)
+  return client
+}
+
+const button=(name,client=page)=>client.getByRole('button',{name,exact:true})
+async function capture(name) {
+  await page.evaluate(()=>document.fonts.ready)
+  if (shots) {
+    await mkdir(shots,{recursive:true})
+    await page.screenshot({path:shots+'/'+name+'.png'})
+  }
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),'No horizontal document overflow')
+}
+
+async function plan() {
+  await button('Neue Session').click()
+  await button('Plan erstellen').click()
+  await page.waitForURL(/\/os\/entwicklung\/[a-f0-9-]{36}$/)
+  await button('Plan freigeben').waitFor()
+  return new URL(page.url()).pathname
+}
+
+async function fixtureWorker({signal,onProgress}) {
+  await onProgress('Commit prüfen')
+  // Release the first result only after the viewer and the site have gone.
+  // Leave the second run pending until the stop actually reaches the worker.
+  if (activity.length===1) await offline.promise
+  else if (!signal.aborted) await once(signal,'abort')
+  signal.throwIfAborted()
+  return {candidateCommit:'b'.repeat(40),patch:'-previous\n+Ausgangscommit',tests:['Prüfung bestanden'],preview:'Ausgangscommit '+baseCommit.slice(0,7)}
+}
+
+try {
+  const open=await pilotDatabase({after:fn=>dispose.push(fn)})
+  const adapter=docker?await import('../apps/development/worker/index.mjs'):{runWorker:fixtureWorker,stopWorker:async()=>{}}
+  manager=await createManager({store:await open(),invites:async()=>invites,baseCommit,stopWorker:adapter.stopWorker,
+    runWorker:options=>{
+      activity.push(options)
+      return adapter.runWorker(options)
+    }})
+  server=managerServer(manager,token).listen(0,'127.0.0.1')
+  await once(server,'listening')
+  let origin=await startDev()
+  browser=await chromium.launch({executablePath:process.env.CHROME_PATH,channel:process.env.CHROME_PATH?undefined:'chrome'})
+  page=await signIn(origin,'kim',true)
+  await page.goto(origin+'/os/entwicklung')
+  const path=await plan()
+  assert.equal(activity.length,0)
+  await capture('mobile-plan')
+  await button('Commit-ID kopieren').tap()
+  await page.getByText('Kopiert',{exact:true}).waitFor()
+  assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),baseCommit)
+  await button('Plan freigeben').tap()
+  await button('Stoppen').waitFor()
+  await page.context().close()
+  await stopDev()
+  offline.resolve()
+  console.log('✔ Phone approved the plan. Browser and Dev service closed.')
+  origin=await startDev()
+  page=await signIn(origin,'kim')
+  await page.goto(origin+path)
+  await page.getByText('Abgeschlossen',{exact:true}).waitFor({timeout:95000})
+  assert.equal(activity.length,1)
+  assert.equal(activity[0].baseCommit,baseCommit)
+  await capture('desktop-result')
+  await button('Commit-ID kopieren').press('Enter')
+  assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),baseCommit)
+  await page.getByRole('tab',{name:'Vorschau'}).click()
+  await page.getByText('Komponentenvorschau',{exact:true}).waitFor()
+  await button('Commit-ID in der Vorschau kopieren').click()
+  assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),baseCommit)
+  await capture('desktop-preview')
+  await page.getByRole('tab',{name:'Tests'}).click()
+  await page.getByRole('tab',{name:'Diff'}).click()
+  await page.getByText(/\+.*Ausgangscommit/).first().waitFor()
+  console.log('✔ New login on desktop recovered the diff, progress and original commit.')
+  const outsider=await signIn(origin,'lea')
+  assert.equal((await outsider.goto(origin+path)).status(),403)
+  await outsider.context().close()
+  const reviewer=await signIn(origin,'max',true)
+  await reviewer.goto(origin+path)
+  await reviewer.getByText('Kein Zugriff',{exact:true}).waitFor()
+  await choose(page,'Zur Prüfung einladen','Max Beispiel')
+  await button('Zur Prüfung teilen').click()
+  await button('Zugriff entziehen').waitFor()
+  await reviewer.reload()
+  await reviewer.getByText(/Du kannst diese Änderung prüfen/).waitFor()
+  assert.equal(await reviewer.getByText(/Ergänze vor der siebenstelligen/).count(),0)
+  await reviewer.getByRole('textbox',{name:'Kommentar schreiben'}).fill('Die Beschriftung stimmt.')
+  await button('Kommentieren',reviewer).click()
+  await page.getByText('Die Beschriftung stimmt.',{exact:true}).waitFor()
+  await button('Zugriff entziehen').click()
+  await reviewer.getByText('Kein Zugriff',{exact:true}).waitFor()
+  await reviewer.context().close()
+  console.log('✔ Direct-link denial, revision sharing, private instructions, comment and revocation.')
+  await page.context().close()
+  page=await signIn(origin,'kim',true)
+  await page.goto(origin+path)
+  await page.getByText('Abgeschlossen',{exact:true}).waitFor()
+  await capture('mobile-result')
+  await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{value:undefined}))
+  await button('Commit-ID kopieren').tap()
+  await page.getByText(baseCommit,{exact:true}).waitFor()
+  await page.getByRole('tab',{name:'Diff',exact:true}).tap()
+  await page.getByText(/\+.*Ausgangscommit/).first().waitFor()
+  await capture('mobile-diff')
+  await page.goto(origin+'/os/entwicklung')
+  await plan()
+  await button('Plan freigeben').tap()
+  await button('Stoppen').tap()
+  await page.getByText('Gestoppt',{exact:true}).waitFor({timeout:95000})
+  await page.reload()
+  await page.getByText('Gestoppt',{exact:true}).waitFor({timeout:95000})
+  assert.ok(activity[1].signal.aborted)
+  assert.deepEqual(problems,[])
+  console.log('✔ Copy fallback and mobile stop survived refresh. Worker mode: '+(docker?'Docker with OpenCode and a synthetic model':'fixture'))
+} catch (error) {
+  if (page && !page.isClosed()) {
+    console.error(new URL(page.url()).pathname,(await page.locator('body').innerText()).slice(-1000),problems)
+    if (shots) await capture('failure')
+  }
+  throw error
+} finally {
+  await browser?.close()
+  await stopDev?.()
+  server?.close()
+  await manager?.close()
+  for (const close of dispose) await close()
+}

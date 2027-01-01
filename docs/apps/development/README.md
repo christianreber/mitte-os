@@ -6,19 +6,21 @@ An engineer starts a change on a phone, approves the plan, closes the browser an
 
 ## Where to start
 
-**Current milestone 1 · Cloud sessions.** The isolated service now checks MITTE test identities, stores private sessions in a separate PostgreSQL database and requires explicit approval before dispatch. The pilot is off by default. No running Dev deployment has changed.
+**Current milestone 1 · Cloud sessions.** [Run the isolated pilot](../../../apps/development/README.md). Expo Web supports private sessions, explicit plan approval, stop, reconnect and review with named test accounts. The pilot is off by default. Hosted Dev, staging, production and public releases are unchanged.
 
-**Verified with test doubles.** The [manager tests](../../../tests/development.staging.mjs) exercise five concurrent owners, duplicate submissions, disconnects, a changed default revision, cancellation including a hung adapter, restart recovery, review and revocation. The [gateway tests](../../../tests/development-gateway.staging.mjs) cover disabled services, consent, account binding and forged headers. These tests use disposable databases. They provide no evidence for live provider access.
+**Rehearsed from base `d96312e`.** The [browser test](../../../tests/development-browser.mjs) used Chromium at phone and desktop sizes and the actual OpenCode 2.7.0 server in Docker. A scripted model made one bounded edit. After approval, the mobile browser closed and the test site restarted. A new login recovered the same base and candidate. The reviewer could comment without seeing the private prompt and lost access on revocation. A second run stopped and remained stopped after reload. The [worker tests](../../../tests/development-worker.mjs) also cover cancellation after server readiness and loss of event storage.
 
-**Next test.** Repeat with a real OpenCode server and a synthetic model in Docker. Close the browser, restart the test site, sign in from a second browser and verify the original base and patch. Stop another job and check that it stays stopped.
+The [five-owner test](../../../tests/development-parallel.mjs) completed five isolated OpenCode runs in 29 seconds on one test host. Each synthetic owner saw only their session. This is one measurement with a scripted provider. The [manager tests](../../../tests/development.staging.mjs) separately exercise duplicate submissions, a changed default revision, a hung adapter, slot limits and restart recovery. [Gateway checks](../../../tests/development-gateway.staging.mjs) cover disabled services, consent, account binding and forged headers.
+
+**Next decision.** Verify hosted isolation, region, cleanup and spend controls. Prove a personal provider connection with the account owner, including expiry and revocation without exposing credentials to the worker. Complete the independent account-revocation path before enabling real jobs. The GitHub App, isolated full-site previews and a reviewed Dev deployment are still outstanding.
 
 ## First demonstration
 
-Once the session screen exists, ask the agent to improve Entwicklung itself. This keeps the demonstration independent of the Expo rewrite.
+The first demonstration changes Entwicklung itself. The base already shows the short hash and copies the original ID. The test provider labels the output of the actual commit helper. The component preview accepts only the verified label for that session.
 
-> Zeige in der Session den Ausgangscommit mit sieben Zeichen an. Mit „Commit-ID kopieren“ möchte ich die vollständige ID kopieren können.
+> Ergänze vor der siebenstelligen Commit-ID das Wort „Ausgangscommit“. Die Kopierfunktion soll weiterhin die vollständige ID übernehmen.
 
-Advance the simulated `dev` branch while the phone is offline. After reconnect, the label and clipboard must still identify the original base commit. Show the candidate commit separately for review. Test keyboard and touch, feedback on success and a selectable ID if clipboard access fails.
+Copy the full base ID by keyboard or touch and verify the selectable fallback without clipboard access. Compare it with the candidate shown separately for review. Arbitrary prompts are private, but the scripted provider can perform only the demonstrated edit.
 
 ## Delivery plan
 

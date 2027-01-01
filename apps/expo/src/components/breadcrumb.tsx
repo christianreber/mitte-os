@@ -19,6 +19,7 @@ function useParent(): [string, Href] | undefined {
       if (question?.umfrage?.zentral) return ['Abstimmungen', '/polls']
       return ['Diskussionen', ((question && isClosed(question) ? '/closed' : '/questions')
         + (part && part !== 'edit' ? '/' + part : '')) as Href]
+    case 'entwicklung': return id ? ['Sessions', '/entwicklung'] : undefined
     case 'resolution': return ['Diskussionen', '/questions']
     case 'decision': return ['Entscheidungen', '/decisions']
     case 'task': return ['Aufgaben', '/tasks']

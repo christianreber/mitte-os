@@ -11,6 +11,7 @@ import { MorningIcon } from '@/components/morning-icon'
 import { Page } from '@/components/page'
 import { PhaseBadge } from '@/components/planning'
 import { T } from '@/components/text'
+import { WorkspaceHeader } from '@/components/workspace-header'
 import { useDevelopment } from '@/data/development'
 import { useFormDraft } from '@/data/drafts'
 import { useWorkspace } from '@/data/workspace'
@@ -57,7 +58,10 @@ function Workspace({ account, id }: { account: number; id?: string }) {
       {!!failure && <T role="alert" style={styles.banner}>{failure}</T>}
       {!project || (id && !session)
         ? <ActivityIndicator style={styles.fill} color={morning.accent} accessibilityLabel="Sessions laden" />
-        : session ? <SessionView project={project} session={session} submit={submit} busy={busy} />
+        : session ? <>
+            <WorkspaceHeader title="MITTE OS" />
+            <SessionView project={project} session={session} submit={submit} busy={busy} />
+          </>
           : <Overview project={project} submit={submit} busy={busy} />}
     </View>
   )
@@ -164,18 +168,12 @@ function SessionView(props: DetailProps) {
   const canStop = session.owned && isActive(session) && session.status !== 'stopping'
   return (
     <View style={styles.detail}>
-      <View style={[styles.row, styles.top]}>
-        <Link href="/entwicklung"><T color={morning.accent} variant="label">Sessions</T></Link>
-        <MorningIcon name="next" size={13} color={morning.muted} />
-        <T muted variant="small">MITTE OS</T>
-        <View style={styles.fill} />
-        {canStop && <Button variant="secondary" label="Stoppen" onPress={() => submit({ action: 'stop' })} busy={busy} />}
-      </View>
       <T variant="title" role="heading" aria-level={1} numberOfLines={2} style={[styles.title, { fontSize: type.title, lineHeight: type.titleLine }]}>{session.title}</T>
       <View style={styles.row}>
         <Status item={session} />
         <Commit value={session.baseCommit} />
-        {session.owned && !session.sharedWith?.length && <View style={styles.row}><MorningIcon name="lock" size={13} color={morning.muted} /><T muted variant="small">Privat</T></View>}
+        {canStop && <Button variant="secondary" label="Stoppen" onPress={() => submit({ action: 'stop' })} busy={busy} />}
+        {session.owned && !canStop && !session.sharedWith?.length && <View style={styles.row}><MorningIcon name="lock" size={13} color={morning.muted} /><T muted variant="small">Privat</T></View>}
       </View>
       {!desktop && <View><Chips label="Session-Bereiche" options={tabs} value={tab} onChange={setTab} /></View>}
       <View style={styles.split}>
@@ -327,7 +325,6 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.7 },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', alignContent: 'center', gap: spacing.sm },
   detail: { flex: 1, minHeight: 0, width: '100%', maxWidth: 1350, alignSelf: 'center', paddingHorizontal: spacing.lg, gap: spacing.xs },
-  top: { minHeight: 44 },
   title: { letterSpacing: -0.75 },
   split: { flex: 1, minHeight: 0, flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth, borderColor: morning.line },
   gutter: { paddingRight: spacing.xl },
