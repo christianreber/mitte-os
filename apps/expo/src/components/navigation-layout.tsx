@@ -40,7 +40,11 @@ export function NavigationLayout({ children }: { children: ReactNode }) {
   function dismiss() {
     close()
     const previous = trigger.current
-    if (previous) requestAnimationFrame(() => previous.focus({ preventScroll: true }))
+    // The modal may already have restored focus, or a new interaction may
+    // have moved it elsewhere. Only recover focus if the page lost it.
+    if (previous) requestAnimationFrame(() => {
+      if (previous.isConnected && document.activeElement === document.body) previous.focus({ preventScroll: true })
+    })
   }
   const open = useCallback((name: Panel) => {
     if (isWeb && !active) trigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
