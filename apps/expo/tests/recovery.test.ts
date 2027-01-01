@@ -66,6 +66,28 @@ test('A web redirect preserves only scoped composer text and polls for one login
   assert.equal(sessionStorage.values.size, 0)
 })
 
+test('A consent prompt cannot extend or transfer a suspended draft to another member', context => {
+  context.mock.timers.enable({ apis: ['Date'], now: 1000 })
+  const sessionStorage = storage()
+  Object.defineProperty(globalThis, 'window', { configurable: true, value: { sessionStorage, localStorage: storage() } })
+  const entries = new Map([[key, { text: 'Nur für mich', images: [] }]])
+  const recovery = createDraftRecovery()
+  recovery.suspend(1, entries, new Map())
+  recovery.retainFor(2)
+  assert.equal(sessionStorage.values.size, 0)
+  const drafts = new Map()
+  recovery.restore(1, drafts, new Map())
+  assert.equal(drafts.size, 0)
+
+  recovery.suspend(1, entries, new Map())
+  context.mock.timers.tick(29 * 60 * 1000)
+  createDraftRecovery().retainFor(1)
+  assert.equal(sessionStorage.values.size, 1)
+  context.mock.timers.tick(2 * 60 * 1000)
+  createDraftRecovery().restore(1, drafts, new Map())
+  assert.equal(drafts.size, 0)
+})
+
 test('Tab handoffs expire, respect other windows signing out, and tolerate invalid or unavailable storage', context => {
   context.mock.timers.enable({ apis: ['Date'], now: 1000 })
   const sessionStorage = storage()

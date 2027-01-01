@@ -59,17 +59,29 @@ export async function runDraftRecovery({kim,origin,step}) {
       assert.equal(await row.getByRole('button',{name:'Erneut senden'}).count(),0)
       assert.equal(writes,before+1)
     })
-    await step('Only a fresh sign-in to the same account recovers expired composer text once',async()=>{
+    await step('A fresh sign-in and renewed consent recover expired composer text once',async()=>{
       const text='Vor der Anmeldung geschrieben'
       await field.fill(text)
       await context.clearCookies()
       await page.waitForURL(/\/anmelden/,{timeout:40000})
+      const account=await page.evaluate(()=>JSON.parse(sessionStorage.getItem('mitte.expo.drafts.v1')).account)
+      await page.route(endpoint+'?*',route=>route.fulfill({
+        status:412,json:{nurKonto:{id:account,mail:'kim@example.org'}}
+      }),{times:1})
+      await page.route(origin+'/api/teilnahme',route=>route.fulfill({
+        json:{fassung:'test',wortlaut:'Testbedingungen akzeptieren',stand:null}
+      }))
       await page.fill('[name=mail]','kim@example.org')
       await page.fill('[name=passwort]','Mitte-Roadmap-2026!')
       await page.click('button[type=submit]')
       await page.fill('[name=code]','123456')
       await page.click('button[type=submit]')
       await page.waitForURL(/\/os\//)
+      await page.getByRole('checkbox',{name:'Testbedingungen akzeptieren'}).waitFor()
+      assert.equal(await field.count(),0)
+      assert.equal(await page.getByText(text).count(),0)
+      await page.getByRole('checkbox',{name:'Testbedingungen akzeptieren'}).click()
+      await page.getByRole('button',{name:'Einwilligen und fortfahren'}).click()
       // Some authentication flows return to the start screen instead of the original conversation.
       if (page.url()!==chat) {
         await page.getByRole('link',{name:'Nachrichten',exact:true}).click()

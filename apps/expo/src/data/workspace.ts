@@ -5,7 +5,7 @@ import { sameMessage } from '@/domain/submissions'
 import type { Overlay } from '@/domain/snapshot'
 import type { DeltaSnapshot, Entries, Entry, Message, Profile, Section, Snapshot, WorkspaceData } from '@/domain/types'
 
-import { clearDrafts, restoreDrafts, suspendDrafts } from './drafts'
+import { clearDrafts, keepDraftsForConsent, restoreDrafts, suspendDrafts } from './drafts'
 import { connectionError, request, writeError } from './http'
 import { createReadReceipts } from './read-receipts'
 import { invalidateMeetings } from './meeting-list'
@@ -55,7 +55,9 @@ function reset(next: WorkspaceState, expired = false) {
   receipts?.cancel()
   receipts = undefined
   invalidateMeetings()
-  if (expired && snapshot) {
+  if (next.phase === 'consent' && !snapshot) {
+    keepDraftsForConsent(next.account.id)
+  } else if (snapshot && (expired || (next.phase === 'consent' && next.account.id === snapshot.profil.id))) {
     const unsent = [...pending.values()].filter(item => item.section === 'nachrichten').map(item => item.value as Message)
     suspendDrafts(snapshot.profil.id, unsent)
   } else if (!expired) clearDrafts()

@@ -52,8 +52,23 @@ export function createDraftRecovery() {
     }
   }
 
+  function read(account: number): Recovery | undefined {
+    try {
+      if (!suspended && typeof window === 'undefined') return
+      const value: Recovery = suspended ?? JSON.parse(window.sessionStorage.getItem(key) ?? 'null')
+      const now = Date.now()
+      if (!value || value.account !== account || value.marker !== logoutMarker() || !Number.isSafeInteger(value.until) ||
+        value.until <= now || value.until > now + lifetime || !Array.isArray(value.entries)) return
+      return value
+    } catch { return undefined }
+  }
+
   return {
     discard,
+    retainFor(account: number) {
+      // Consent can interrupt reauthentication. Do not consume or extend the handoff yet.
+      if (!read(account)) discard()
+    },
     suspend(account: number, drafts: Map<string, Draft>, forms: Map<string, unknown>, unsent: Message[] = []) {
       discard()
       if (marker !== logoutMarker()) return
@@ -74,11 +89,8 @@ export function createDraftRecovery() {
     restore(account: number, drafts: Map<string, Draft>, forms: Map<string, unknown>, delivered: Message[] = []) {
       marker = logoutMarker()
       try {
-        if (!suspended && typeof window === 'undefined') return
-        const value: Recovery = suspended ?? JSON.parse(window.sessionStorage.getItem(key) ?? 'null')
-        const now = Date.now()
-        if (!value || value.account !== account || value.marker !== marker || !Number.isSafeInteger(value.until) ||
-          value.until <= now || value.until > now + lifetime || !Array.isArray(value.entries)) return
+        const value = read(account)
+        if (!value) return
         const entries = suspended ? suspended.entries : value.entries.flatMap(entry => composer(account, entry))
         for (const [name, draft] of entries) drafts.set(name, { ...draft })
         if (suspended) for (const [name, form] of suspended.forms) forms.set(name, form)

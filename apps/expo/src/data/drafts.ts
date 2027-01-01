@@ -11,7 +11,7 @@ import type { SaveResult } from './workspace'
 export type Draft = { offset?: number; text: string; images: PickedImage[]; replyTo?: string; poll?: PollDraft; project?: ProjectDraft }
 const empty: Draft = { text: '', images: [] }
 
-/** Keystrokes stay in memory. Only an expired session triggers a short-lived handoff. */
+/** Keystrokes stay in memory. Only reauthentication or renewed consent triggers a short-lived handoff. */
 const recovery = createDraftRecovery()
 const drafts = new Map<string, Draft>()
 const sending = new Map<string, Draft>()
@@ -47,6 +47,8 @@ export function suspendDrafts(account: number, unsent?: Message[]) {
   recovery.suspend(account, drafts, forms, unsent)
   resetDrafts()
 }
+
+export const keepDraftsForConsent = recovery.retainFor
 
 export function restoreDrafts(account: number, delivered?: Message[]) {
   recovery.restore(account, drafts, forms, delivered)
