@@ -1,6 +1,8 @@
+import { memo } from 'react'
 import { StyleSheet, View } from 'react-native'
 
-import { useWorkspace } from '@/data/workspace'
+import { useSelection } from '@/data/workspace'
+import { projectById } from '@/domain/project-index'
 import { priorityNames, statusNames, taskLabel } from '@/domain/tasks'
 import type { Task, TaskStatus } from '@/domain/types'
 import { colors } from '@/theme/tokens'
@@ -21,9 +23,8 @@ export function StatusMark({ status }: { status: TaskStatus }) {
   )
 }
 
-export function TaskRow({ task, showHelp }: { task: Task; showHelp?: boolean }) {
-  const { data } = useWorkspace()
-  const project = data.projekte.find(entry => entry.id === task.projekt)
+export const TaskRow = memo(function TaskRow({ task, showHelp }: { task: Task; showHelp?: boolean }) {
+  const project = useSelection(state => projectById(state.data.projekte, task.projekt))
   const release = project?.releases?.find(entry => entry.id === task.release)
   const details = [taskLabel(task), statusNames[task.status], task.prioritaet === 'hoch' && `Priorität ${priorityNames.hoch}`, project?.titel, release?.version]
   return (
@@ -38,7 +39,7 @@ export function TaskRow({ task, showHelp }: { task: Task; showHelp?: boolean }) 
       )}
     </>
   )
-}
+})
 const styles = StyleSheet.create({
   help: { paddingLeft: 44, paddingBottom: 8 },
   mark: { width: 20, height: 20, borderRadius: 10, borderWidth: 1.5, borderColor: colors.textMuted, alignItems: 'center', justifyContent: 'center' },

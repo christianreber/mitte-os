@@ -53,6 +53,8 @@ try {
   await ready
   const [kim,max]=await Promise.all([signedIn('kim'),signedIn('max')])
 
+  await (await import('./expo-performance.mjs')).runPerformance({kim,origin,step})
+
   await step('The start page shows the workspace after signing in',async()=>{
     await kim.getByRole('heading',{name:'Hallo, Kim'}).waitFor()
     await kim.getByRole('heading',{name:'Meine Aufgaben'}).waitFor()
