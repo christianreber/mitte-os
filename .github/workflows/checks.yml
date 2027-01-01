@@ -1,6 +1,8 @@
 name: Check MITTE OS
 on:
   pull_request:
+    # Temporary during the Expo rewrite. The dev push still runs expo.yml.
+    branches-ignore: [dev]
   push:
     branches: [staging, main, windows-testversion]
     tags: ['v*', 'mac-v*', 'windows-v*']

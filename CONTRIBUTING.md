@@ -25,7 +25,7 @@ Keep existing API routes, payload fields, database names, storage keys, deep lin
 The only long-lived branches are `dev`, `staging` and `main`. Changes move through them in that order.
 
 1. Create a short-lived topic branch from the latest `dev`, for example `discussion-read-state`. Keep each pull request focused on one change.
-2. Open the pull request against `dev`. Include the [review checklist](#review-checklist), reproducible test steps and results. The team reviews the change and the automated checks before merging.
+2. Open the pull request against `dev`. Include the [review checklist](#review-checklist), reproducible test steps and results. During the [temporary Expo rewrite pause](docs/staging.md#ci-and-deployment), review the diff and local test results before merging. Check the Expo run on the merged commit before deploying to dev.
 3. Delete a topic branch only after its work has been fully merged, no open pull request depends on it and no work remains on the branch.
 4. Promote a tested release candidate from `dev` to `staging`. Follow the [release process](#release-process) before promoting it to `main`.
 
