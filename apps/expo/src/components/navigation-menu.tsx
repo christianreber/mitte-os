@@ -11,6 +11,7 @@ import { geist, morning, useMorning } from '@/theme/morning'
 
 import { Avatar } from './avatar'
 import { MorningIcon, Wordmark } from './morning-icon'
+import { usePanels } from './morning-panel'
 import { ProjectSymbol } from './project-symbol'
 
 const destinations = [
@@ -45,15 +46,22 @@ function Count({ value }: { value: number }) {
   return <View style={styles.badge}><Text style={styles.number}>{value > 99 ? '99+' : value}</Text></View>
 }
 
-function SearchLink({ close }: { close: () => void }) {
+function SearchLink() {
   const { desktop, duo, target, type } = useMorning()
+  const { open } = usePanels()
   return (
-    <MenuLink href="/search" label="Suche" onPress={close}
-      style={[styles.search, { minHeight: target }, desktop ? styles.desktopSearch : duo ? styles.duoSearch : styles.phoneSearch]}>
-      <MorningIcon name="search" color={morning.muted} size={16} />
-      <Text style={[styles.searchLabel, { fontSize: type.nav }]} numberOfLines={1}>Suchen</Text>
-      {desktop && <Text aria-hidden style={styles.shortcut}>⌘ K</Text>}
-    </MenuLink>
+    <Link href="/search" asChild onPress={event => {
+      if ('button' in event && (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)) return
+      event.preventDefault()
+      open('search')
+    }}>
+      <Pressable accessibilityRole="link" accessibilityLabel="Suche"
+        style={StyleSheet.flatten([styles.row, styles.search, { minHeight: target }, desktop ? styles.desktopSearch : duo ? styles.duoSearch : styles.phoneSearch])}>
+        <MorningIcon name="search" color={morning.muted} size={16} />
+        <Text style={[styles.searchLabel, { fontSize: type.nav }]} numberOfLines={1}>Suchen</Text>
+        {desktop && <Text aria-hidden style={styles.shortcut}>⌘ K</Text>}
+      </Pressable>
+    </Link>
   )
 }
 
@@ -130,7 +138,7 @@ export function NavigationMenu({ close, hide, groups, toggle }: MenuProps) {
             </View>
           </Pressable>
         </View>
-        {!duo && <SearchLink close={close} />}
+        {!duo && <SearchLink />}
         {destinations.map(({ href, label, icon, matches }) => {
           const selected = matches.test(path)
           return (
@@ -156,7 +164,7 @@ export function NavigationMenu({ close, hide, groups, toggle }: MenuProps) {
           <Avatar morning name={name} size={desktop ? 24 : 30} />
           {!duo && <Text style={labelStyle} numberOfLines={1}>{name}</Text>}
         </MenuLink>
-        {duo && <SearchLink close={close} />}
+        {duo && <SearchLink />}
         <MenuLink href="/account" label="Einstellungen" onPress={close} style={button}>
           <View style={duo && styles.circle}>
             <MorningIcon name="settings" color={duo ? morning.text : morning.muted} size={iconSize} />

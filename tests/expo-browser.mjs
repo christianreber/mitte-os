@@ -10,6 +10,7 @@ import { runParticipation } from './expo-participation.mjs'
 import { runCommunity } from './expo-community.mjs'
 import { runWorkspace } from './expo-workspace.mjs'
 import { greeting, runHome } from './expo-home.mjs'
+import { runDiscovery } from './expo-discovery.mjs'
 import { chromium } from 'playwright-core'
 
 // Any free port, so the test never collides with other programs on this computer.
@@ -70,6 +71,7 @@ try {
   })
 
   await runHome({kim,step,shot})
+  await runDiscovery({kim,step,shot})
 
   await step('First navigation has no empty frame and switching rooms preserves the conversation list',async()=>{
     // Sample painted frames instead of asserting wall-clock thresholds on shared runners.

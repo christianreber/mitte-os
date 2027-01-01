@@ -22,6 +22,10 @@ Compare 402 × 874, 900 × 632, 1440 × 900 and a short 1424 × 716 browser wind
 
 The header uses the existing presence endpoint. Real activity updates presence, idle windows only read it. The message preview is local to the signed-in home screen. Dismissing it never confirms a read receipt.
 
+Search, the inbox and online members share one [responsive panel](src/components/morning-panel.tsx). Search uses the whole phone screen. The other two panels rise from the bottom on phones and sit below the header on larger screens. Check that opening and closing a panel preserves the route, draft and scroll position. Use Ctrl or Cmd + K, arrow keys, Enter and Escape on the web. Direct links to search and the inbox reuse the same content.
+
+Search runs locally over permitted workspace data and the existing meeting list. Open the inbox title to reach individual read controls and notification settings. The online list links to profiles and messages. Outgoing calls use the existing room in a separate tab when web conferencing is configured. Browser tests intercept calls and room navigation in an isolated context.
+
 The wordmark and icon outlines come from the supplied design study. The web client uses the existing variable Geist font. The native instances at weights 430, 525 and 615 are derived from that file under the [SIL Open Font License](assets/geist-license.txt). The greeting uses Georgia where available and a system serif fallback elsewhere.
 
 <a id="entwickeln"></a>

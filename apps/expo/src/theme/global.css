@@ -14,6 +14,14 @@ body { margin: 0; overflow: hidden; background: var(--mitte-background, #faf7ef)
 :focus-visible { outline: 2px solid var(--mitte-accent); outline-offset: 2px; }
 .icon { display: block; flex-shrink: 0; }
 
+#morning-panel :focus-visible { outline-color: #bc4828; outline-offset: -2px; }
+#workspace-search-field input:focus { outline: none; caret-color: #bc4828; }
+#workspace-search-field:has(input:focus-visible) { box-shadow: inset 0 -1px #bc482880; }
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes reveal-panel { from { opacity: 0; transform: translateY(4px); } }
+  #morning-panel { animation: reveal-panel 130ms ease-out; }
+}
+
 .message-scroller { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; outline-offset: -2px; }
 .message-column { margin: 0 auto; padding: 8px 16px 12px; }
 .message { position: relative; display: flex; align-items: center; gap: 4px; }

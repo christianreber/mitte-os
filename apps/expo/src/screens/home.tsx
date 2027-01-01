@@ -5,22 +5,20 @@ import { Pressable, ScrollView, StyleSheet, Text, View, type ViewStyle } from 'r
 
 import { Avatar } from '@/components/avatar'
 import { MorningIcon } from '@/components/morning-icon'
-import { showError } from '@/components/notice'
 import { openLink } from '@/components/open-link'
 import { openServicePage } from '@/components/private-page'
+import { InboxRows, useInbox, useIntroductions } from '@/components/workspace-inbox'
 import { usePrivateResource } from '@/data/private-resource'
 import { useMeetings } from '@/data/use-meetings'
 import { useNow } from '@/data/use-now'
-import { savePersonal, useWorkspace } from '@/data/workspace'
-import { inbox } from '@/domain/discovery'
+import { useWorkspace } from '@/data/workspace'
 import { restricted } from '@/domain/discussion-workflow'
-import { existingReplies, filterDiscussions, isClosed } from '@/domain/discussions'
+import { existingReplies, filterDiscussions } from '@/domain/discussions'
 import { eventList, joinTarget, relevantEvent, type Meeting } from '@/domain/events'
-import { noticeSubject } from '@/domain/notifications'
 import { ballots } from '@/domain/polls'
 import { projectById } from '@/domain/project-index'
 import { filterTasks, groupByStatus, statusNames, taskLabel } from '@/domain/tasks'
-import { clock, dateTime, dayKey, dayLabel } from '@/domain/time'
+import { clock, dateTime, dayKey } from '@/domain/time'
 import type { Discussion } from '@/domain/types'
 import { geist, georgia, morning, useMorning } from '@/theme/morning'
 import { isWeb } from '@/theme/tokens'
@@ -131,46 +129,14 @@ function CurrentPoll({ poll, now }: { poll: Discussion; now: number }) {
 }
 
 function InboxSummary({ now }: { now: number }) {
-  const { profile, data } = useWorkspace()
-  const { size, type } = useMorning()
-  const m = layouts[size]
-  const groups = inbox(profile, data)
-  const [busy, setBusy] = useState(false)
+  const { size } = useMorning()
+  const state = useInbox()
+  const { groups, busy, mark } = state
   if (!groups.length) return null
-  async function mark(items: typeof groups) {
-    if (busy) return
-    setBusy(true)
-    try {
-      const ids = items.flatMap(group => group.notices.map(item => item.id))
-      if (!await savePersonal({ art: 'post', nummern: ids })) showError('Der Lesestatus konnte nicht gespeichert werden.')
-    } finally { setBusy(false) }
-  }
   return (
     <View>
       <SectionTitle title="Posteingang" action="Alles als gelesen markieren" busy={busy} onPress={() => mark(groups)} />
-      {groups.slice(0, 3).map(group => {
-        const first = group.notices.find(item => item.art === 'erwaehnung') ?? group.notices[0]!
-        const { author, zeit: time } = first
-        const title = author && first.art === 'erwaehnung' ? firstName(author) + ' hat dich erwähnt'
-          : author && first.art === 'antwort' ? firstName(author) + ' hat dir geantwortet' : noticeSubject(first)
-        const stamp = time && (dayKey(time) === dayKey(now) ? clock(time) : dayLabel(time, now) === 'Gestern' ? 'Gestern'
-          : new Date(time).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' }))
-        return (
-          <Pressable key={first.id} role="button" onPress={() => { void openLink('/os/' + first.ziel); void mark([group]) }}
-            style={({ pressed }) => [styles.row, { minHeight: m.topicHeight }, pressed && styles.pressed]}>
-            <View>
-              {author ? <Avatar morning name={author} size={m.avatar - 2} />
-                : <View style={[styles.poll, { width: m.avatar - 2, height: m.avatar - 2 }]}><MorningIcon name="bell" color={morning.accent} size={16} /></View>}
-              <View style={styles.dot} />
-            </View>
-            <View style={styles.detail}>
-              <Text style={[styles.topic, { fontSize: type.body }]} numberOfLines={2}>{title}</Text>
-              {group.title !== title && <Text style={[styles.meta, { fontSize: type.meta }]} numberOfLines={1}>{group.title}</Text>}
-            </View>
-            {!!stamp && <Text style={[styles.meta, styles.time, { fontSize: type.meta }]} numberOfLines={1}>{stamp}</Text>}
-          </Pressable>
-        )
-      })}
+      <InboxRows state={state} now={now} summary={layouts[size]} />
     </View>
   )
 }
@@ -190,8 +156,7 @@ export function HomeScreen() {
   const topics = useMemo(() => filterDiscussions(data.fragen, 'open', profile.name).filter(item => !item.umfrage?.zentral && !restricted(item.id, profile)),
     [data.fragen, profile])
   const poll = useMemo(() => ballots(data.fragen, false, now).find(item => !restricted(item.id, profile)), [data.fragen, now, profile])
-  const intros = useMemo(() => data.fragen.filter(item => item.vorstellung && item.person !== profile.name && !isClosed(item) && !restricted(item.id, profile))
-    .sort((a, b) => b.zeit - a.zeit).slice(0, 2).map(item => item.person), [data.fragen, profile])
+  const intros = useIntroductions()
   const more = duo && tasks.length > 2
   const taskHeight = Math.max(target, m.taskHeight)
   return (
@@ -290,8 +255,6 @@ const styles = StyleSheet.create({
   topic: { ...geist('list'), color: morning.text, letterSpacing: -0.1, lineHeight: 21 },
   meta: { ...geist(), color: morning.muted, lineHeight: 17 },
   poll: { borderRadius: 30, alignItems: 'center', justifyContent: 'center', backgroundColor: morning.selected },
-  dot: { position: 'absolute', top: -1, right: -1, width: 10, height: 10, borderRadius: 5, borderWidth: 1.5, borderColor: morning.background, backgroundColor: morning.accent },
-  time: { maxWidth: '25%', marginBottom: 18 },
   intros: { flexDirection: 'row', alignItems: 'center' },
   overlap: { marginLeft: -9, borderWidth: 2, borderColor: morning.background, borderRadius: 40 }
 })
