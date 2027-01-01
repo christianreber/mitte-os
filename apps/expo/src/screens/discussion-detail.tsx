@@ -12,8 +12,10 @@ import { Markdown } from '@/components/markdown'
 import { showError } from '@/components/notice'
 import { Page } from '@/components/page'
 import { PollCard } from '@/components/poll'
+import { Mentions, ProjectContext } from '@/components/project-context'
 import { T } from '@/components/text'
 import { Votes } from '@/components/votes'
+import { DecisionAction } from '@/components/workshop-entry'
 import { reply, setClosed } from '@/data/actions'
 import { toUploads, withAttachments } from '@/data/attachments'
 import { getDraft, setDraft, useDraft } from '@/data/drafts'
@@ -56,6 +58,7 @@ export function DiscussionDetailScreen({ id }: { id: string }) {
   }, [focused, id, count, read])
 
   if (!discussion) return <MissingScreen text="Diese Diskussion gibt es nicht mehr oder du kannst sie nicht sehen." />
+  const chat = profile.projektprobe?.plans[discussion.projekt]?.origins[id]
   const closed = isClosed(discussion)
   const decision = decisionOf(discussion)
   const topic = discussion.vorstellung ? 'Vorstellungen' : data.projekte.find(entry => entry.id === discussion.projekt)?.titel ?? 'Allgemein'
@@ -76,6 +79,7 @@ export function DiscussionDetailScreen({ id }: { id: string }) {
   }
   const footer = closed ? undefined : (
     <ComposerDock>
+      {profile.projektprobe && discussion.projekt ? <Mentions draftKey={draftKey} /> : null}
       <Composer
         draftKey={draftKey} placeholder="Antwort schreiben" sendLabel="Antwort senden" busy={busy} onSend={() => { void send() }}
         above={target && (
@@ -88,19 +92,20 @@ export function DiscussionDetailScreen({ id }: { id: string }) {
     </ComposerDock>
   )
   return (
-    <Page title={isWeb ? discussion.titel : 'Diskussion'} footer={footer}>
+    <Page title={isWeb ? discussion.titel : chat ? 'Unterchat' : 'Diskussion'} footer={footer}>
       <View style={styles.opening}>
         {!isWeb && <T variant="title" selectable role="heading">{discussion.titel}</T>}
-        <View style={styles.author}>
+        {profile.projektprobe && <ProjectContext question={discussion} />}
+        {!chat && <View style={styles.author}>
           <Avatar name={discussion.person} size={28} />
           <T variant="small" muted style={styles.flex}>
             {discussion.person} · {topic}{discussion.bearbeitet ? ' · bearbeitet' : ''}
           </T>
-        </View>
+        </View>}
         {!!discussion.grund && <Markdown content={discussion.grund} />}
         {discussion.umfrage && <PollCard poll={discussion.umfrage} path={id} closed={closed} />}
         <View style={styles.actions}>
-          <Votes discussion={id} number={0} item={discussion} closed={closed} />
+          {!chat && <Votes discussion={id} number={0} item={discussion} closed={closed} />}
           <View style={styles.flex} />
           {mayClose && <Button variant="secondary" label={closed ? 'Wieder öffnen' : 'Abschließen'} icon={closed ? 'clock' : 'check'} onPress={() => { void toggleClosed() }} />}
         </View>
@@ -115,15 +120,18 @@ export function DiscussionDetailScreen({ id }: { id: string }) {
           </View>
         </View>
       )}
+      {profile.projektprobe?.workshop && !discussion.projekt && !discussion.vorstellung &&
+        <DecisionAction question={discussion} hasTask={data.aufgaben.some(t => t.frage === id)} />}
       <View>
-        <T variant="heading" role="heading" aria-level={2} style={styles.replies}>
+        {!chat && <T variant="heading" role="heading" aria-level={2} style={styles.replies}>
           {count ? `Antworten (${existingReplies(discussion).length})` : 'Noch keine Antwort'}
-        </T>
+        </T>}
+        {chat && !count && <T muted>Noch keine Nachrichten.</T>}
         {discussion.beitraege.map((entry, index) => (
           <Comment key={index} comment={entry} quote={entry.antwortAuf ? <Quote original={discussion.beitraege[entry.antwortAuf - 1]} /> : undefined}>
             {entry.umfrage && <PollCard poll={entry.umfrage} path={`fragen/${id}/${index + 1}`} closed={closed} />}
             <View style={styles.actions}>
-              <Votes discussion={id} number={index + 1} item={entry} closed={closed} />
+              {!chat && <Votes discussion={id} number={index + 1} item={entry} closed={closed} />}
               {!closed && (
                 <Pressable
                   accessibilityRole="button" accessibilityLabel={`${entry.person} antworten`} hitSlop={8}

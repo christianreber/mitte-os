@@ -79,7 +79,7 @@ export async function reportGuardReady(retrieval=fetch) {
 }
 
 export function service({pool,weiterleitung: redirect,postschluessel: mailKey,terminschluessel: eventKey,anbieter: provider,speicher: storage,versand: delivery,anschrift: postalAddress,ursprung: origin,links=origin,testbetrieb: testMode=false,testversand: testDelivery=false,video,lokaleVorschau: localPreview=false,liveTermine: liveEvents=false,aufnahme: recording,
-  ios,passkeys={ursprung: origin,domain:new URL(origin).hostname}}) {
+  projectPreview,ios,passkeys={ursprung: origin,domain:new URL(origin).hostname}}) {
   // Only the main service sends shared notices. Events have their own outbox.
   const preview=localPreview && !testMode && /^http:\/\/127\.0\.0\.1:\d+$/.test(origin)
   const localMail=preview && testDelivery && typeof delivery?.testpost==='function'
@@ -115,6 +115,7 @@ export function service({pool,weiterleitung: redirect,postschluessel: mailKey,te
   const cookie=(name,token,duration)=>`${prefix}${name}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${token?duration:0}${secure?'; Secure':''}`
   const download=appDownloads()
   const expo=expoWeb()
+  const projects=preview && projectPreview
   const server=createServer(async(req,res)=>{
     const reply=(status,content,format='text/plain; charset=utf-8')=>{
       res.writeHead(status,{'Content-Type':format})
@@ -312,6 +313,18 @@ export function service({pool,weiterleitung: redirect,postschluessel: mailKey,te
             return reply(412,JSON.stringify({nurKonto:{id:profile.id,mail:profile.mail,verwaltung:profile.verwaltung,testbetrieb: testMode}}),'application/json; charset=utf-8')
           }
           assertThat(false,412)
+        }
+        if (projects && path==='/api/projektprobe') {
+          assertThat(method==='PUT' && headers['content-type']?.split(';')[0]==='application/json',405)
+          let input
+          try { input=JSON.parse(await read(req,20000)) } catch {assertThat(false)}
+          await projects.change(input,{
+            read:()=>load(pool,profile,null,delivery),
+            save:aenderungen=>save(pool,profile,{bilder:[],aenderungen},storage,delivery),
+            schedule:command=>events.schreiben(null,command,profile,false),
+            notify:()=>pool.query('UPDATE mitte.stand SET version=version+1')
+          })
+          return json({ok:true})
         }
         if (path==='/api/teilnahme') {
           assertThat(headers['x-mitte-profil']===String(profile.id),401)
@@ -606,6 +619,7 @@ export function service({pool,weiterleitung: redirect,postschluessel: mailKey,te
             const onlyMail=url.searchParams.get('posteingang')==='1'
             const state=await load(pool,profile,changed?null:since,delivery,onlyMail,live)
             if (onlyMail) return state?json(state):reply(204)
+            if (state && projects) state.profil.projektprobe=projects.view(state)
             if (state && url.searchParams.get('abgleich')==='1') sync(state,since)
             if (state?.profil && storage?.pruefen) state.profil.virenpruefung=preview?'lokal':'aktiv'
             if (state && preview) {
@@ -658,7 +672,7 @@ export function service({pool,weiterleitung: redirect,postschluessel: mailKey,te
         }
         const {redirect: address,ported}=webRoute(path,url.search,headers['user-agent'],!!expo)
         if (address) return next(address)
-        if (ported) {
+        if (ported || (projects && expo && /^\/os\/(projects|project|team-rooms|team-room)(\/[a-z0-9-]+)?$/.test(path))) {
           res.setHeader('Content-Security-Policy',allowEmptyStyle(res.getHeader('Content-Security-Policy')))
           return html(expo.document)
         }

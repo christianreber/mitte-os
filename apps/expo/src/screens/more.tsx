@@ -47,7 +47,11 @@ export function MoreScreen() {
       {!isWeb && (
         <Section title="Arbeitsbereich">
           <Row title="Mitglieder" leading={<Icon name="members" />} trailing={arrow} href="/members" />
-          {webAreas.map(area => <Row key={area.path} title={area.label} leading={<Icon name={area.icon} />} trailing={<Icon name="link" size={16} color={colors.textMuted} />} onPress={() => { void openLink(area.path) }} />)}
+          {profile.projektprobe && <>
+            <Row title="Projekte" leading={<Icon name="projects" />} trailing={arrow} href="/projects" />
+            <Row title="Teams" leading={<Icon name="teams" />} trailing={arrow} href="/team-rooms" />
+          </>}
+          {webAreas.filter(area => !profile.projektprobe || !['projects','teams'].includes(area.icon)).map(area => <Row key={area.path} title={area.label} leading={<Icon name={area.icon} />} trailing={<Icon name="link" size={16} color={colors.textMuted} />} onPress={() => { void openLink(area.path) }} />)}
         </Section>
       )}
       <Section title="Konto">

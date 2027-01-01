@@ -4,6 +4,8 @@ type SystemSymbols = Extract<SymbolViewProps['name'], object>
 
 /** `web` is the id in the icon sprite of the web app, `path` replaces a missing one. The others are system symbols. */
 export const icons = {
+  agent: { web: '', path: 'M8 6 2 12l6 6M16 6l6 6-6 6M14 3l-4 18', ios: 'chevron.left.forwardslash.chevron.right', android: 'code' },
+  expand: { web: '', path: 'm6 9 6 6 6-6', ios: 'chevron.down', android: 'expand_more' },
   home: { web: 'start', ios: 'house', android: 'home' },
   tasks: { web: 'aufgaben', ios: 'checkmark.circle', android: 'task_alt' },
   discussions: { web: 'diskussion', ios: 'bubble.left.and.bubble.right', android: 'forum' },

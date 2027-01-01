@@ -86,6 +86,7 @@ export type Message = {
 
 export type Release = { id: string; version: string; titel: string; ziel: string; status: string; datum: string }
 export type Project = {
+  frage?: string
   id: string
   titel: string
   ziel: string
@@ -122,6 +123,8 @@ export type Entry = Entries[Section]
 export type WorkspaceData = { [S in Section]: Entries[S][] } & { konten: Member[] }
 
 export type Profile = {
+  projektprobe?: import('./projects.ts').ProjectPreview
+  eigeneProjekte?: string[]
   id: number
   name: string
   mail: string

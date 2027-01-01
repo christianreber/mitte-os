@@ -65,7 +65,7 @@ export async function createDiscussion(fields: { titel: string; grund: string; p
   return { id, result: await save('fragen', id, () => discussion) }
 }
 
-export async function createTask(fields: { titel: string; inhalt: string; projekt: string; person: string }) {
+export async function createTask(fields: { frage?: string; titel: string; inhalt: string; projekt: string; person: string }) {
   const { profile, data } = ready()
   const id = randomUUID()
   const nummer = Math.max(0, ...data.aufgaben.map(task => task.nummer)) + 1

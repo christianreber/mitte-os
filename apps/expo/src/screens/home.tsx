@@ -72,7 +72,7 @@ export function HomeScreen() {
         {!tasks.length && <Empty icon="tasks" text="Gerade ist dir keine offene Aufgabe zugewiesen." />}
       </Section>
       <Section title="Aktuelle Diskussionen" action={{ label: 'Alle ansehen', href: '/questions' }}>
-        {discussions.filter(entry => !polls.includes(entry)).slice(0, 5).map(entry => <DiscussionRow key={entry.id} discussion={entry} />)}
+        {discussions.filter(entry => !polls.includes(entry) && (!profile.projektprobe || !entry.projekt)).slice(0, 5).map(entry => <DiscussionRow key={entry.id} discussion={entry} />)}
         {!discussions.length && <Row title="Die erste Frage stellen" leading={<Icon name="add" />} onPress={() => router.push('/question/new')} />}
       </Section>
       <View style={styles.end} />

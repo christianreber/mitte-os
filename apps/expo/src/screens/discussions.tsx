@@ -27,7 +27,7 @@ export function DiscussionsScreen({ initialFilter = 'open' }: { initialFilter?: 
   }
   return (
     <ListPage
-      title="Diskussionen" large data={filterDiscussions(data.fragen, filter, profile.name)} keyOf={entry => entry.id}
+      title="Diskussionen" large data={filterDiscussions(profile.projektprobe ? data.fragen.filter(q => !q.projekt) : data.fragen, filter, profile.name)} keyOf={entry => entry.id}
       actions={[{ label: 'Neue Frage', icon: 'add', onPress: () => router.push('/question/new') }]}
       top={<Chips label="Diskussionen filtern" options={filters} value={filter} onChange={change} />}
       empty={<Empty icon="discussions" text={filter === 'closed' ? 'Noch keine abgeschlossenen Fragen' : 'Keine offenen Fragen'} />}

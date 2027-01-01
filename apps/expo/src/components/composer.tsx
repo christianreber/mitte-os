@@ -21,10 +21,13 @@ type Props = {
   busy?: boolean
   disabled?: boolean
   above?: ReactNode
+  tools?: ReactNode
+  toolbar?: ReactNode
+  autoFocus?: boolean
 }
 
 /** On the web Enter sends and Shift+Enter starts a new line. On phones only the button sends. */
-export function Composer({ draftKey, placeholder, sendLabel, onSend, onTyped, busy, disabled, above }: Props) {
+export function Composer({ draftKey, placeholder, sendLabel, onSend, onTyped, busy, disabled, above, tools, toolbar, autoFocus }: Props) {
   const draft = useDraft(draftKey)
   const [picking, setPicking] = useState(false)
   const ready = (!!draft.text.trim() || draft.images.length > 0) && !busy && !disabled
@@ -65,14 +68,16 @@ export function Composer({ draftKey, placeholder, sendLabel, onSend, onTyped, bu
           ))}
         </View>
       )}
-      <View style={styles.row}>
-        <IconButton label="Bild anhängen" icon="image" disabled={picking || disabled} onPress={() => { void attach() }} />
+      <View style={[styles.row, !!toolbar && styles.stacked]}>
+        {!toolbar && <IconButton label="Bild anhängen" icon="image" disabled={picking || disabled} onPress={() => { void attach() }} />}
         <TextInput
-          multiline value={draft.text} editable={!disabled} placeholder={placeholder} testID="composer" aria-label={placeholder}
-          placeholderTextColor={colors.textMuted} selectionColor={colors.accent} style={styles.input} onKeyPress={onKeyPress}
+          multiline autoFocus={autoFocus} value={draft.text} editable={!disabled} placeholder={placeholder} testID="composer" aria-label={placeholder}
+          placeholderTextColor={colors.textMuted} selectionColor={colors.accent} style={[styles.input, !!toolbar && styles.prompt]} onKeyPress={onKeyPress}
           rows={isWeb ? Math.min(8, draft.text.split('\n').length) : undefined}
           onChangeText={text => { setDraft(draftKey, { text }); onTyped?.(text) }}
         />
+        {tools}
+        {toolbar && <View style={styles.tools}>{toolbar}</View>}
         <Pressable
           accessibilityRole="button" testID="send" accessibilityLabel={sendLabel} accessibilityState={{ disabled: !ready }} disabled={!ready}
           onPress={onSend} hitSlop={6} style={({ pressed }) => [styles.send, !ready && styles.inactive, pressed && styles.pressed]}
@@ -88,6 +93,9 @@ export function Composer({ draftKey, placeholder, sendLabel, onSend, onTyped, bu
 const styles = StyleSheet.create({
   frame: { backgroundColor: colors.card, borderRadius: radius.xl, borderWidth: 1, borderColor: colors.line, padding: spacing.xs },
   row: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.xs },
+  stacked: { flexWrap: 'wrap', padding: spacing.xs, alignItems: 'center' },
+  prompt: { flexBasis: '100%' as const, flexGrow: 0, flexShrink: 0, paddingHorizontal: spacing.sm, minHeight: 40 },
+  tools: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   input: {
     flex: 1, minWidth: 0, ...type.body, lineHeight: undefined, color: colors.text, maxHeight: 180,
     paddingTop: isWeb ? 6 : 10, paddingBottom: isWeb ? 6 : 10, paddingHorizontal: spacing.xs,

@@ -16,7 +16,9 @@ const port=await new Promise((resolve,reject)=>{
 const origin='http://127.0.0.1:'+port
 const shots=process.env.MITTE_EXPO_SHOTS
 const discussion='04abcde0-1234-41bc-beef-001122334456'
-const service=spawn(process.execPath,['tests/collaboration-preview.mjs',String(port)],{
+const workshop=process.argv.includes('--workshop')
+const projects=process.argv.includes('--projects')
+const service=spawn(process.execPath,['tests/collaboration-preview.mjs',String(port),...(workshop?['--workshop']:projects?['--projects']:[])],{
   env:{...process.env,MITTE_WEB:'expo'},stdio:['ignore','pipe','inherit']})
 const ready=new Promise((resolve,reject)=>{
   let output=''
@@ -48,6 +50,29 @@ try {
   await ready
   const [kim,max]=await Promise.all([signedIn('kim'),signedIn('max')])
 
+  if (workshop) {
+    const {checkWorkshop}=await import('./expo-workshop.mjs')
+    await checkWorkshop({kim,max,origin,shot,step})
+  } else if (projects) {
+    const {checkProjects}=await import('./expo-projects.mjs')
+    await checkProjects({kim,max,origin,shot,step})
+  } else await checkWorkspace(kim,max)
+  assert.deepEqual(problems.filter(text=>!/status of (?:401|412)/.test(text)),[])
+} catch (error) {
+  console.error('Console output of the page:',problems)
+  if (shots) for (const [index,page] of browser.contexts().flatMap(context=>context.pages()).entries()) await shot(page,'error-'+index)
+  throw error
+} finally {
+  await browser.close()
+  service.removeAllListeners('exit')
+  service.kill('SIGTERM')
+  // An open long poll must not keep the service alive after the test.
+  const forced=setTimeout(()=>service.kill('SIGKILL'),3000)
+  if (service.exitCode===null) await new Promise(resolve=>service.once('exit',resolve))
+  clearTimeout(forced)
+}
+
+async function checkWorkspace(kim,max) {
   await step('The start page shows the workspace after signing in',async()=>{
     await kim.getByRole('heading',{name:'Hallo, Kim'}).waitFor()
     await kim.getByRole('heading',{name:'Meine Aufgaben'}).waitFor()
@@ -193,17 +218,4 @@ try {
     await second.waitForURL(origin+'/')
     await kim.waitForURL(/\/anmelden/,{timeout:40000})
   })
-  assert.deepEqual(problems.filter(text=>!/status of (?:401|412)/.test(text)),[])
-} catch (error) {
-  console.error('Console output of the page:',problems)
-  if (shots) for (const [index,page] of browser.contexts().flatMap(context=>context.pages()).entries()) await shot(page,'error-'+index)
-  throw error
-} finally {
-  await browser.close()
-  service.removeAllListeners('exit')
-  service.kill('SIGTERM')
-  // An open long poll must not keep the service alive after the test.
-  const forced=setTimeout(()=>service.kill('SIGKILL'),3000)
-  if (service.exitCode===null) await new Promise(resolve=>service.once('exit',resolve))
-  clearTimeout(forced)
 }
