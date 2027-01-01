@@ -31,7 +31,7 @@ export function NoticeHost() {
   }, [text])
   return (
     <View role="status" aria-live="polite" pointerEvents="none" style={styles.host}>
-      {!!text && <View style={styles.notice}><T variant="small" color="#ffffff">{text}</T></View>}
+      {!!text && <View style={styles.notice}><T variant="small" color={colors.onAccent}>{text}</T></View>}
     </View>
   )
 }

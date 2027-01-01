@@ -272,6 +272,8 @@ try {
     await page.close()
   })
 
+  await (await import('./expo-density.mjs')).runDensity(context)
+
   await step('The narrow layout has a menu and never scrolls sideways',async()=>{
     await max.setViewportSize({width:390,height:844})
     for (const path of ['start','projekte','aufgaben','frage/'+discussion,'nachrichten','nachrichten/mitglied-Kim%20Beispiel','mitglieder','konto']) {

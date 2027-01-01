@@ -3,7 +3,7 @@ import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from 'react
 import type { TextInputKeyPressEvent } from 'react-native'
 
 import { setDraft, useDraft } from '@/data/drafts'
-import { colors, isWeb, radius, spacing, type } from '@/theme/tokens'
+import { colors, isWeb, radius, spacing, useDensity } from '@/theme/tokens'
 
 import { IconButton } from './button'
 import { useEditorFiles } from './editor-images'
@@ -27,6 +27,7 @@ type Props = {
 
 /** On the web Enter sends and Shift+Enter starts a new line. On phones only the button sends. */
 export function Composer({ draftKey, placeholder, sendLabel, onSend, onTyped, busy, disabled, above, extraAction, poll }: Props) {
+  const { compact, type, iconButton } = useDensity()
   const draft = useDraft(draftKey)
   const { picking, attach } = useEditorFiles(draftKey)
   const ready = (!!draft.text.trim() || draft.images.length > 0 || !!(poll?.optionalText && poll.value)) && !busy && !disabled && !picking
@@ -59,7 +60,7 @@ export function Composer({ draftKey, placeholder, sendLabel, onSend, onTyped, bu
                   <Icon name={image.format.startsWith('video/') ? 'video' : 'document'} />
                   <T variant="small" numberOfLines={1}>{image.name}</T>
                 </View>}
-              <View style={styles.remove}><Icon name="close" size={12} color="#ffffff" /></View>
+              <View style={styles.remove}><Icon name="close" size={12} color={colors.onAccent} /></View>
             </Pressable>
           ))}
         </View>
@@ -70,16 +71,16 @@ export function Composer({ draftKey, placeholder, sendLabel, onSend, onTyped, bu
         {extraAction}
         <TextInput
           multiline value={draft.text} editable={!disabled} placeholder={placeholder} testID="composer" aria-label={placeholder}
-          placeholderTextColor={colors.textMuted} selectionColor={colors.accent} style={styles.input} onKeyPress={onKeyPress}
+          placeholderTextColor={colors.textMuted} selectionColor={colors.accent} style={[type.body, styles.input, compact && styles.compact]} onKeyPress={onKeyPress}
           rows={isWeb ? Math.min(8, draft.text.split('\n').length) : undefined}
           onChangeText={text => { setDraft(draftKey, { text }); onTyped?.(text) }}
         />
         <Pressable
           accessibilityRole="button" testID="send" accessibilityLabel={sendLabel} accessibilityState={{ disabled: !ready }} disabled={!ready}
-          onPress={onSend} hitSlop={6} style={({ pressed }) => [styles.send, !ready && styles.inactive, pressed && styles.pressed]}
+          onPress={onSend} hitSlop={6} style={({ pressed }) => [styles.send, iconButton, !ready && styles.inactive, pressed && styles.pressed]}
         >
-          {busy ? <ActivityIndicator size="small" color="#ffffff" />
-            : <View style={isWeb && styles.up}><Icon name="send" size={18} color="#ffffff" /></View>}
+          {busy ? <ActivityIndicator size="small" color={colors.onAccent} />
+            : <View style={isWeb && styles.up}><Icon name="send" size={18} color={colors.onAccent} /></View>}
         </Pressable>
       </View>
     </View>
@@ -90,11 +91,12 @@ const styles = StyleSheet.create({
   frame: { backgroundColor: colors.card, borderRadius: radius.xl, borderWidth: 1, borderColor: colors.line, padding: spacing.xs },
   row: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.xs },
   input: {
-    flex: 1, minWidth: 0, ...type.body, lineHeight: undefined, color: colors.text, maxHeight: 180,
-    paddingTop: isWeb ? 6 : 10, paddingBottom: isWeb ? 6 : 10, paddingHorizontal: spacing.xs,
+    flex: 1, minWidth: 0, lineHeight: undefined, color: colors.text, maxHeight: 180,
+    paddingVertical: 10, paddingHorizontal: spacing.xs,
     ...(isWeb && ({ outlineStyle: 'none', resize: 'none' } as object))
   },
-  send: { width: 32, height: 32, margin: isWeb ? 0 : 4, borderRadius: 16, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
+  compact: { paddingVertical: 6 },
+  send: { borderRadius: radius.full, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
   up: { transform: [{ rotate: '-90deg' }] },
   inactive: { opacity: 0.35 },
   pressed: { opacity: 0.7 },

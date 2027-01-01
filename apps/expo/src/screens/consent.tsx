@@ -41,7 +41,7 @@ export function ConsentScreen({ account }: { account: ConsentAccount }) {
         {failed ? <T color={colors.badge}>Die Einwilligung konnte nicht geladen werden. Bitte prüfe die Verbindung.</T>
           : !consent ? <ActivityIndicator color={colors.accent} /> : (
             <Pressable role="checkbox" aria-checked={checked} aria-label={consent.wortlaut} onPress={() => setChecked(!checked)} style={styles.choice}>
-              <View style={[styles.box, checked && styles.checked]}>{checked && <Icon name="check" size={14} color="#ffffff" />}</View>
+              <View style={[styles.box, checked && styles.checked]}>{checked && <Icon name="check" size={14} color={colors.onAccent} />}</View>
               <T style={styles.flex}>{consent.wortlaut} Du kannst sie jederzeit unter „Sicherheit“ oder per E-Mail widerrufen.</T>
             </Pressable>
           )}

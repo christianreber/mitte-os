@@ -10,7 +10,7 @@ import { useMembers } from '@/data/workspace'
 import { deliveryNames, isLong, reactionNames, shorten } from '@/domain/chat'
 import { plainText } from '@/domain/markdown'
 import { clock, dayLabel } from '@/domain/time'
-import { colors, isWeb, radius, spacing } from '@/theme/tokens'
+import { colors, radius, spacing, useDensity } from '@/theme/tokens'
 
 import type { ChatHandlers, ChatMessage } from './types'
 
@@ -30,6 +30,7 @@ type Props = Pick<ChatHandlers, 'onReact' | 'onRetry' | 'onDiscard'> & { row: Ch
 /** One message with its quote, reactions and delivery state. */
 export function Bubble({ row, group, account, onReact, onRetry, onDiscard }: Props) {
   const { message, own, first, last, delivery, reactions, quoted } = row
+  const { compact, touchTarget } = useDensity()
   const members = useMembers()
   const [expanded, setExpanded] = useState(false)
   const poll = delivery === 'sending' || delivery === 'failed' ? undefined : message.umfrage
@@ -49,7 +50,7 @@ export function Bubble({ row, group, account, onReact, onRetry, onDiscard }: Pro
       <View style={[styles.column, own && styles.columnOwn]}>
         {group && !own && first && <T variant="small" muted style={styles.sender}>{message.von}</T>}
         <View style={[
-          styles.bubble, own ? styles.own : styles.other,
+          styles.bubble, compact && styles.compact, own ? styles.own : styles.other,
           !first && (own ? styles.joinTopOwn : styles.joinTop), !last && (own ? styles.joinBottomOwn : styles.joinBottom)
         ]}>
           {quoted && (
@@ -60,7 +61,7 @@ export function Bubble({ row, group, account, onReact, onRetry, onDiscard }: Pro
           )}
           {message.inhalt !== poll?.titel && <Markdown content={long && !expanded ? shorten(message.inhalt) : message.inhalt} />}
           {long && (
-            <Pressable accessibilityRole="button" aria-expanded={expanded} onPress={() => setExpanded(!expanded)} hitSlop={8}>
+            <Pressable accessibilityRole="button" style={[styles.textAction, { minHeight: touchTarget }]} aria-expanded={expanded} onPress={() => setExpanded(!expanded)} hitSlop={8}>
               <T variant="small" color={colors.accent}>{expanded ? 'Weniger anzeigen' : 'Mehr anzeigen'}</T>
             </Pressable>
           )}
@@ -74,7 +75,7 @@ export function Bubble({ row, group, account, onReact, onRetry, onDiscard }: Pro
               return (
                 <Pressable
                   key={emoji} role="button" aria-pressed={active} hitSlop={4} aria-label={`${reactionNames[emoji] ?? emoji}: ${names}`}
-                  onPress={() => onReact(message, emoji, !active)} style={[styles.reaction, active && styles.reactionActive]}
+                  onPress={() => onReact(message, emoji, !active)} style={[styles.reaction, { minHeight: touchTarget, minWidth: touchTarget }, active && styles.reactionActive]}
                 >
                   <T variant="small">{emoji}{accounts.length > 1 ? ` ${accounts.length}` : ''}</T>
                 </Pressable>
@@ -86,8 +87,8 @@ export function Bubble({ row, group, account, onReact, onRetry, onDiscard }: Pro
           <View style={styles.failed}>
             <T variant="small" color={colors.badge}>{row.error ?? deliveryNames.failed}</T>
             <View style={styles.failedActions}>
-              <Pressable accessibilityRole="button" hitSlop={8} onPress={() => onRetry(message)}><T variant="small" color={colors.accent}>Erneut senden</T></Pressable>
-              <Pressable accessibilityRole="button" hitSlop={8} onPress={() => onDiscard(message)}><T variant="small" muted>Verwerfen</T></Pressable>
+              <Pressable accessibilityRole="button" style={[styles.textAction, { minHeight: touchTarget }]} onPress={() => onRetry(message)}><T variant="small" color={colors.accent}>Erneut senden</T></Pressable>
+              <Pressable accessibilityRole="button" style={[styles.textAction, { minHeight: touchTarget }]} onPress={() => onDiscard(message)}><T variant="small" muted>Verwerfen</T></Pressable>
             </View>
           </View>
         ) : last && (
@@ -106,14 +107,16 @@ const styles = StyleSheet.create({
   unread: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.sm },
   unreadRule: { flex: 1, height: 1, backgroundColor: colors.warning, opacity: 0.35 },
   call: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.md },
-  line: { flexDirection: 'row', gap: spacing.sm, marginTop: 2, maxWidth: '86%', alignSelf: 'flex-start' },
+  line: { flexDirection: 'row', flexShrink: 1, minWidth: 0, gap: spacing.sm, marginTop: 2, maxWidth: '86%', alignSelf: 'flex-start' },
   lineOwn: { alignSelf: 'flex-end' },
   lineFirst: { marginTop: spacing.md },
   avatar: { width: 28, justifyContent: 'flex-end', paddingBottom: 20 },
   column: { flexShrink: 1, alignItems: 'flex-start' },
   columnOwn: { alignItems: 'flex-end' },
   sender: { marginLeft: spacing.md, marginBottom: 2 },
-  bubble: { borderRadius: radius.xl, paddingHorizontal: isWeb ? 12 : 14, paddingVertical: isWeb ? 7 : 9, gap: spacing.sm, maxWidth: '100%' },
+  bubble: { borderRadius: radius.xl, paddingHorizontal: 14, paddingVertical: 9, gap: spacing.sm, maxWidth: '100%' },
+  compact: { paddingHorizontal: spacing.md, paddingVertical: 7 },
+  textAction: { justifyContent: 'center' },
   own: { backgroundColor: colors.accentSoft },
   other: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line },
   joinTop: { borderTopLeftRadius: tight },
@@ -124,9 +127,9 @@ const styles = StyleSheet.create({
   quoteName: { fontWeight: '600' },
   reactions: { flexDirection: 'row', gap: 4, marginTop: -6, marginLeft: spacing.sm },
   reactionsOwn: { marginLeft: 0, marginRight: spacing.sm },
-  reaction: { paddingHorizontal: 7, paddingVertical: 1, borderRadius: radius.full, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line },
+  reaction: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: 7, paddingVertical: 1, borderRadius: radius.full, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line },
   reactionActive: { borderColor: colors.accent, backgroundColor: colors.accentSoft },
   meta: { marginTop: 2, marginHorizontal: spacing.xs, fontSize: 12, lineHeight: 16 },
   failed: { marginTop: 4, gap: 2, alignItems: 'flex-end' },
-  failedActions: { flexDirection: 'row', gap: spacing.lg }
+  failedActions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.lg }
 })
