@@ -6,7 +6,6 @@ import { AppState, StyleSheet, View } from 'react-native'
 import { IconButton } from '@/components/button'
 import { ChatFrame } from '@/components/chat/chat-frame'
 import { MessageList } from '@/components/chat/message-list'
-import { MessagesLayout } from '@/components/chat/messages-layout'
 import type { ChatHandlers, ChatMessage } from '@/components/chat/types'
 import { Composer } from '@/components/composer'
 import { tapFeedback } from '@/components/haptics'
@@ -19,7 +18,7 @@ import { getDraft, setDraft, useDraft, useFormDraft } from '@/data/drafts'
 import { useConversations } from '@/data/use-conversations'
 import { discard, retry, useWorkspace } from '@/data/workspace'
 import { deliveryOf, groupMessages, typingText } from '@/domain/chat'
-import { findConversation, groupName } from '@/domain/conversations'
+import { resolveConversation } from '@/domain/conversations'
 import type { Conversation } from '@/domain/conversations'
 import { plainText } from '@/domain/markdown'
 import { buildPoll, pollProblem, type PollDraft } from '@/domain/polls'
@@ -29,24 +28,12 @@ import { colors, spacing } from '@/theme/tokens'
 import { EventSourcePanel } from './events'
 import { MissingScreen } from './missing'
 
-/** A new group has no address yet. Its slug lists the accounts, for example `circle-2-3`. */
-function draftGroup(slug: string, names: (account: number) => string | undefined): Conversation | undefined {
-  if (!/^circle-\d+(-\d+)+$/.test(slug)) return
-  const members = slug.split('-').slice(1).map(account => names(Number(account)))
-  if (members.some(name => !name)) return
-  const sorted = (members as string[]).sort()
-  return { slug, name: groupName(sorted), members: sorted, received: 0, messages: [], unread: [] }
-}
-
 export function ConversationScreen({ slug }: { slug: string }) {
   const { data } = useWorkspace()
   const rooms = useConversations()
-  const planned = draftGroup(slug, account => data.konten.find(member => member.konto === account && member.status === 'aktiv')?.name)
-  const room = planned
-    ? rooms.find(entry => entry.members.length > 1 && entry.members.join('\n') === planned.members.join('\n')) ?? planned
-    : findConversation(rooms, slug)
+  const room = resolveConversation(rooms, slug, data.konten)
   if (!room) return <MissingScreen text="Dieses Gespräch gibt es nicht mehr oder du gehörst nicht dazu." />
-  return <MessagesLayout slug={room.slug}><OpenConversation key={room.members.join('\n')} room={room} /></MessagesLayout>
+  return <OpenConversation key={room.members.join('\n')} room={room} />
 }
 
 function OpenConversation({ room }: { room: Conversation }) {

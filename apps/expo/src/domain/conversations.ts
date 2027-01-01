@@ -1,4 +1,4 @@
-import type { Message, Profile } from './types.ts'
+import type { Message, Profile, WorkspaceData } from './types.ts'
 
 export type Conversation = {
   /** URL segment, for example `member-Kim%20Beispiel` or `group-<id>`. */
@@ -77,4 +77,21 @@ export function listConversations(rooms: Conversation[]): { active: Conversation
     active: rooms.filter(room => room.messages.length).sort((a, b) => latest(b) - latest(a)),
     idle: rooms.filter(room => !room.messages.length).sort((a, b) => a.name.localeCompare(b.name, 'de'))
   }
+}
+
+/** A new group has no address yet. Its slug lists the accounts, for example `circle-2-3`. */
+function draftGroup(slug: string, names: (account: number) => string | undefined): Conversation | undefined {
+  if (!/^circle-\d+(-\d+)+$/.test(slug)) return
+  const members = slug.split('-').slice(1).map(account => names(Number(account)))
+  if (members.some(name => !name)) return
+  const sorted = (members as string[]).sort()
+  return { slug, name: groupName(sorted), members: sorted, received: 0, messages: [], unread: [] }
+}
+
+export function resolveConversation(rooms: Conversation[], slug: string, accounts: WorkspaceData['konten']) {
+  if (!slug.startsWith('circle-')) return findConversation(rooms, slug)
+  const planned = draftGroup(slug, account => accounts.find(member => member.konto === account && member.status === 'aktiv')?.name)
+  if (!planned) return undefined
+  const key = planned.members.join('\n')
+  return rooms.find(entry => entry.members.length > 1 && entry.members.join('\n') === key) ?? planned
 }
