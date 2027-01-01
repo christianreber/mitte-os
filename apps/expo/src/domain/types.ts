@@ -93,6 +93,7 @@ export type Project = {
   symbol?: string
   team: string
   phase: number
+  frage?: string
   releases?: Release[]
 }
 export type Team = { id: string; name: string; mitglieder: string[] }
@@ -126,6 +127,7 @@ export type Profile = {
   name: string
   mail: string
   verwaltung: boolean
+  eigeneProjekte?: string[]
   /** Set by servers that support replies, reactions and typing in the chat. */
   chat?: boolean
   staging?: boolean

@@ -1,4 +1,4 @@
-import { useIsFocused } from 'expo-router'
+import { Link, useIsFocused } from 'expo-router'
 import { useEffect, useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 
@@ -58,7 +58,7 @@ export function DiscussionDetailScreen({ id }: { id: string }) {
   if (!discussion) return <MissingScreen text="Diese Diskussion gibt es nicht mehr oder du kannst sie nicht sehen." />
   const closed = isClosed(discussion)
   const decision = decisionOf(discussion)
-  const topic = discussion.vorstellung ? 'Vorstellungen' : data.projekte.find(entry => entry.id === discussion.projekt)?.titel ?? 'Allgemein'
+  const project = !discussion.vorstellung && data.projekte.find(entry => entry.id === discussion.projekt)
   const mayClose = !discussion.vorstellung && !decision && (profile.verwaltung || discussion.person === profile.name)
   const target = draft.replyTo ? discussion.beitraege[Number(draft.replyTo) - 1] : undefined
 
@@ -94,7 +94,9 @@ export function DiscussionDetailScreen({ id }: { id: string }) {
         <View style={styles.author}>
           <Avatar name={discussion.person} size={28} />
           <T variant="small" muted style={styles.flex}>
-            {discussion.person} · {topic}{discussion.bearbeitet ? ' · bearbeitet' : ''}
+            {discussion.person} · {project
+              ? <Link href={`/project/${project.id}`}><T variant="small" color={colors.accent}>{project.titel}</T></Link>
+              : discussion.vorstellung ? 'Vorstellungen' : 'Allgemein'}{discussion.bearbeitet ? ' · bearbeitet' : ''}
           </T>
         </View>
         {!!discussion.grund && <Markdown content={discussion.grund} />}

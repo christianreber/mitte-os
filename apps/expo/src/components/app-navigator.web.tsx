@@ -15,11 +15,12 @@ import { Badge, Row } from './list'
 import { openLink } from './open-link'
 import { T } from './text'
 
-const areas: { label: string; icon: IconName; href: '/home' | '/tasks' | '/questions' | '/messages' | '/members'; match: RegExp }[] = [
+const areas: { label: string; icon: IconName; href: '/home' | '/tasks' | '/questions' | '/messages' | '/members' | '/projects'; match: RegExp }[] = [
   { label: 'Start', icon: 'home', href: '/home', match: /^\/home/ },
   { label: 'Aufgaben', icon: 'tasks', href: '/tasks', match: /^\/task/ },
   { label: 'Diskussionen', icon: 'discussions', href: '/questions', match: /^\/(question|closed)/ },
   { label: 'Nachrichten', icon: 'messages', href: '/messages', match: /^\/messages/ },
+  { label: 'Projekte', icon: 'projects', href: '/projects', match: /^\/project/ },
   { label: 'Mitglieder', icon: 'members', href: '/members', match: /^\/members/ }
 ]
 

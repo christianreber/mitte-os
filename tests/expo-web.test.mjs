@@ -35,6 +35,9 @@ test('Only exported files are delivered',async t=>{
 
 const id='04abcde0-1234-41bc-beef-001122334456'
 const addresses={
+  'projekt/neu':'project/new','projekt/neu?aus=projekte':'project/new?aus=projekte',
+  ['projekt/'+id+'/bearbeiten']:'project/'+id+'/edit',
+  projekte:'projects',['projekt/'+id]:'project/'+id,['projekt/'+id+'?aus=projekte']:'project/'+id+'?aus=projekte',
   start:'home',konto:'account',abgeschlossen:'closed',aufgaben:'tasks','aufgaben/meine':'tasks/mine','aufgaben/mithelfen':'tasks/help',
   'aufgaben/offen':'tasks/open','aufgaben/alle':'tasks/all','aufgabe/neu':'task/new',['aufgabe/'+id]:'task/'+id,
   fragen:'questions','fragen/vorstellungen':'questions/introductions','frage/neu':'question/new',['frage/'+id]:'question/'+id,
@@ -64,7 +67,9 @@ test('Pages that are not ported keep the previous interface and address',()=>{
   assert.deepEqual(decide(''),{ported:true})
   assert.deepEqual(decide('',chrome,false),{})
   for (const path of ['termine','termine/'+id,'konferenz/'+id,'aufgaben/roadmap','aufgaben/erstellt/1','fragen/'+id,'konto/sicherheit','konto/profil',
-    'mitglieder/bewerbungen','mitglieder/bewerbungen/1','wissen','projekt/'+id,'teams','abstimmungen','entscheidungen','frage/neu?abstimmung=1',
+    'mitglieder/bewerbungen','mitglieder/bewerbungen/1','wissen','projekt','projekt/neu/'+id,'projekt/neu?classic=1&aus=projekte',
+    'projekt/'+id+'/bearbeiten?classic=1','projekt/'+id+'/arbeit','projekt/'+id+'/fragen','projekt/'+id+'/entscheidungen',
+    'projekt/agenten/entwuerfe','projekt/werkstatt/ansicht','projekte/import','teams','abstimmungen','entscheidungen','frage/neu?abstimmung=1',
     'aufgabe','frage/new','question/neu','constructor','start/constructor','mitglieder/x']) {
     assert.deepEqual(decide(path),{},path)
     assert.deepEqual(decide(path,chrome,false),{},path)
