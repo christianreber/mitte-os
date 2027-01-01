@@ -20,6 +20,22 @@ export async function runParticipation({kim, max, origin, step, shot, discussion
   const noOverflow=async()=>assert.ok(await compact.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1))
   let introduction, ballot
   try {
+    await step('Compact discussion filters keep their default labels on a 320 pixel display',async()=>{
+      await compact.setViewportSize({width:320,height:676})
+      await navigate(compact,'questions')
+      const filter=compact.getByRole('combobox',{name:'Thema',exact:true})
+      await filter.waitFor()
+      await compact.evaluate(()=>document.fonts.ready)
+      for (const label of ['Thema','Diskussionen filtern']) {
+        const text=compact.getByRole('combobox',{name:label,exact:true}).locator('span')
+        assert.ok(await text.evaluate(node=>node.scrollWidth<=node.clientWidth),label)
+      }
+      await filter.click()
+      await compact.getByRole('option',{name:'Alle Themen',selected:true}).waitFor()
+      await compact.keyboard.press('Escape')
+      await noOverflow()
+      await compact.setViewportSize({width:390,height:844})
+    })
     await step('Save, subscribe and revisit a discussion without changing another account',async()=>{
       await navigate(compact,'frage/'+discussion+'?kommentar=2')
       await heading(compact,'Was brauchen wir für unser nächstes Treffen?').waitFor()

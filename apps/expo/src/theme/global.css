@@ -61,6 +61,9 @@ textarea[data-testid="composer"]::placeholder { white-space: nowrap; text-overfl
 .choice .choice-trigger { min-height: var(--mitte-fieldHeight); padding-inline: 12px 8px; font-size: var(--mitte-bodySize); font-weight: 430; }
 .choice-trigger > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .choice-trigger .icon { color: var(--mitte-textMuted); }
+@media (max-width: 360px) {
+  .choice-trigger > .icon:first-child { display: none; }
+}
 .choice-trigger:disabled { opacity: .65; cursor: default; }
 .choice-trigger:enabled:hover, .choice-trigger[aria-expanded=true] { border-color: #342a163b; background: var(--mitte-card); }
 .choice-trigger[aria-expanded=true] .icon:last-child { transform: rotate(180deg); }
