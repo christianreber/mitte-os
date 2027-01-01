@@ -16,10 +16,12 @@ const areas: Record<string, Area> = {
   fragen: { path: 'questions', pages: { vorstellungen: 'introductions' } },
   frage: { path: 'question', pages: { neu: 'new' }, ids: id },
   nachrichten: { path: 'messages', pages: { neu: 'new' }, prefixes: { 'mitglied-': 'member-', 'gruppe-': 'group-', 'runde-': 'circle-' } },
+  projekte: { path: 'projects' },
+  projekt: { path: 'project', pages: { neu: 'new' }, ids: /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i },
   mitglieder: { path: 'members', ids: /^\d+$/ }
 }
 /** These areas have no page of their own without a second segment. */
-const detailOnly = new Set(['aufgabe', 'frage'])
+const detailOnly = new Set(['aufgabe', 'frage', 'projekt'])
 const queries: Table = { kommentar: 'comment', nachricht: 'message' }
 
 const swap = (table: Table): Table => Object.fromEntries(Object.entries(table).map(([from, to]) => [to, from]))
@@ -33,10 +35,16 @@ function translate(inside: string, toEnglish: boolean): string | null {
   const [, path = '', search = '', hash = ''] = /^([^?#]*)(\?[^#]*)?(#.*)?$/.exec(inside) ?? []
   const [first = '', second, ...rest] = path.replace(/\/$/, '').split('/')
   const german = toEnglish ? first : Object.keys(areas).find(key => areas[key]!.path === first)
-  if (!german || !Object.hasOwn(areas, german) || rest.length) return null
+  if (!german || !Object.hasOwn(areas, german)) return null
   const area = areas[german]!
   const query = translateQuery(search, toEnglish ? queries : swap(queries)) + hash
   const start = toEnglish ? area.path : german
+  if (german === 'projekt' && toEnglish && /[?&]classic=1(?:&|$)/.test(search)) return null
+  if (rest.length) {
+    // Keep creation from a decision and all other project tabs in the previous app.
+    if (german !== 'projekt' || !area.ids?.test(second ?? '') || rest.length !== 1 || rest[0] !== (toEnglish ? 'bearbeiten' : 'edit')) return null
+    return `${start}/${second}/${toEnglish ? 'edit' : 'bearbeiten'}${query}`
+  }
   if (second === undefined) return detailOnly.has(german) ? null : start + query
   // Polls are still created with the form of the previous interface.
   if (german === 'frage' && /[?&]abstimmung=/.test(search)) return null

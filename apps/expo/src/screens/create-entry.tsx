@@ -1,4 +1,4 @@
-import { router } from 'expo-router'
+import { router, useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
 import { View } from 'react-native'
 
@@ -21,9 +21,12 @@ const texts = {
 /** One form for both kinds. The draft survives closing the screen and failed requests. */
 export function CreateEntryScreen({ kind }: { kind: 'task' | 'discussion' }) {
   const { data, profile } = useWorkspace()
-  const title = useDraft(`${kind}/title`).text
-  const body = useDraft(`${kind}/body`).text
-  const [project, setProject] = useState('')
+  const { project: requested } = useLocalSearchParams<{ project?: string }>()
+  const initialProject = data.projekte.find(entry => entry.id === requested)?.id ?? ''
+  const draft = initialProject ? `${kind}/project/${initialProject}` : kind
+  const title = useDraft(`${draft}/title`).text
+  const body = useDraft(`${draft}/body`).text
+  const [project, setProject] = useState(initialProject)
   const [assignee, setAssignee] = useState<'me' | 'open'>('open')
   const [busy, setBusy] = useState(false)
   const text = texts[kind]
@@ -37,14 +40,14 @@ export function CreateEntryScreen({ kind }: { kind: 'task' | 'discussion' }) {
     setBusy(false)
     if (!result.ok) return showError(result.message)
     successFeedback()
-    setDraft(`${kind}/title`, { text: '' })
-    setDraft(`${kind}/body`, { text: '' })
+    setDraft(`${draft}/title`, { text: '' })
+    setDraft(`${draft}/body`, { text: '' })
     router.replace(kind === 'task' ? `/task/${id}` : `/question/${id}`)
   }
   return (
     <Page title={text.page}>
-      <Field label={text.title} value={title} maxLength={160} autoFocus onChangeText={value => setDraft(`${kind}/title`, { text: value })} />
-      <Field label={text.body} value={body} multiline onChangeText={value => setDraft(`${kind}/body`, { text: value })} />
+      <Field label={text.title} value={title} maxLength={160} autoFocus onChangeText={value => setDraft(`${draft}/title`, { text: value })} />
+      <Field label={text.body} value={body} multiline onChangeText={value => setDraft(`${draft}/body`, { text: value })} />
       <View>
         <T variant="label">Projekt</T>
         <Chips

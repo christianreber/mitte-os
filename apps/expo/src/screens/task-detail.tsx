@@ -1,3 +1,4 @@
+import { Link } from 'expo-router'
 import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 
@@ -47,7 +48,6 @@ export function TaskDetailScreen({ id }: { id: string }) {
     else showError(result.message)
   }
   const facts: [string, string][] = [
-    ['Projekt', project?.titel ?? 'Kein Projekt'],
     ...(release ? [['Release', `${release.version} · ${release.titel}`] as [string, string]] : []),
     ['Priorität', priorityNames[task.prioritaet]], ['Erstellt von', task.erstelltVon]
   ]
@@ -62,6 +62,10 @@ export function TaskDetailScreen({ id }: { id: string }) {
         <View style={styles.fact}>
           <T variant="small" muted style={styles.name}>Verantwortlich</T>
           {task.person ? <><Avatar name={task.person} size={22} /><T style={styles.value}>{task.person}</T></> : <T muted>Noch niemand</T>}
+        </View>
+        <View style={styles.fact}>
+          <T variant="small" muted style={styles.name}>Projekt</T>
+          {project ? <Link href={`/project/${project.id}`} style={styles.value}><T color={colors.accent}>{project.titel}</T></Link> : <T>Kein Projekt</T>}
         </View>
         {facts.map(([name, value]) => (
           <View key={name} style={styles.fact}><T variant="small" muted style={styles.name}>{name}</T><T style={styles.value}>{value}</T></View>

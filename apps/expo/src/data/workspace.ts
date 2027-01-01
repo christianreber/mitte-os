@@ -219,7 +219,8 @@ async function transfer<S extends Section>(
       await synchronize(true)
       if (started !== generation) return { ok: false, message: connectionError }
       // A lost answer to a new entry looks like a conflict although it was saved.
-      if (!base.value && baseOf(section, id).value) {
+      // Project drafts can change between attempts. Compare the actual fields on the next pass.
+      if (section !== 'projekte' && !base.value && baseOf(section, id).value) {
         pending.delete(key)
         uploads.delete(key)
         publish()

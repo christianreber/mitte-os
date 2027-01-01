@@ -6,6 +6,10 @@ The web, iOS and Android apps share a codebase built with Expo SDK 58, Expo Rout
 
 The app includes the home screen and inbox, tasks, discussions with replies, ratings and polls, direct and group messages, the member directory, two-factor sign-in and the consent step before opening the workspace. Chat replies, reactions and typing indicators appear when the service enables them through `profil.chat`. Other sections open in the existing web interface.
 
+The project directory at `/os/projects` lists the projects visible in the signed-in workspace. Search by title, lead or team. Open a project to see its tasks, questions and decisions. Starting a task or question here preselects the project. Create and edit a project with a title, description, team, lead and phase. A draft stays in memory across navigation and failed saves. Simultaneous changes to different fields are combined. Review conflicting edits before submitting again. For symbols and attachments, open the advanced editor before making changes. It opens separately and cannot see the local draft. Reporting and creation from a decision still use the existing web interface. On a phone, the browser may ask you to sign in separately. The German links `/os/projekte` and `/os/projekt/<UUID>` still work. Desktop clients and deployments with Expo disabled retain the existing project pages.
+
+See the [proposed rollout and remaining classic workflows](../../docs/expo-rollout.md).
+
 <a id="entwickeln"></a>
 
 ## Local development
