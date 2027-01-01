@@ -7,6 +7,7 @@ import { Avatar } from '@/components/avatar'
 import { Button, IconButton } from '@/components/button'
 import { Composer } from '@/components/composer'
 import { ComposerDock } from '@/components/composer-dock'
+import { DiscussionOptions } from '@/components/discussion-options'
 import { DiscussionReply, Quote } from '@/components/discussion-reply'
 import { Markdown } from '@/components/markdown'
 import { showError } from '@/components/notice'
@@ -105,12 +106,12 @@ export function DiscussionDetailScreen({ id }: { id: string }) {
             {' · '}{relativeTime(discussion.zeit)}
           </T>
           <Votes discussion={id} number={0} item={discussion} closed={closed || suppressed} />
+          <DiscussionOptions busy={privateChange} items={[
+            { label: saved ? 'Aus „Gespeichert“ entfernen' : 'Speichern', icon: 'document', toggle: () => { void toggle('gemerkt', !saved) } },
+            { label: following ? 'Abonnement beenden' : 'Abonnieren', icon: 'bell', toggle: () => { void toggle('abos', !following) } }
+          ]} />
         </View>
         <View style={styles.actions}>
-          <Button variant="secondary" label={saved ? 'Gespeichert' : 'Speichern'} icon={saved ? 'check' : undefined}
-            aria-pressed={saved} disabled={privateChange} onPress={() => { void toggle('gemerkt', !saved) }} />
-          <Button variant="secondary" icon="bell" label={following ? 'Abonniert' : 'Abonnieren'} aria-pressed={following}
-            disabled={privateChange} onPress={() => { void toggle('abos', !following) }} />
           {canEdit(discussion, profile) && <Button variant="plain" label="Startbeitrag bearbeiten" onPress={() => router.push(`/question/${id}/edit`)} />}
           <ReportButton section="fragen" id={id} author={discussion.person} />
           {mayClose && <Button variant="secondary" label={closed ? 'Wieder öffnen' : 'Abschließen'} icon={closed ? 'clock' : 'check'} onPress={() => { void toggleClosed() }} />}

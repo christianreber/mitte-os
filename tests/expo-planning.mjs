@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { choose } from './expo-choice.mjs'
 
 // Use the same synthetic workspace as the rest of the Expo browser checks.
 export async function runPlanning({kim,max,origin,step,shot}) {
@@ -21,11 +22,11 @@ export async function runPlanning({kim,max,origin,step,shot}) {
     await max.getByText('Dieses Team gibt es nicht mehr oder du kannst es nicht bearbeiten.').waitFor()
     await kim.getByRole('link',{name:'Neues Projekt',exact:true}).click()
     await heading('Neues Projekt')
-    assert.equal(await choice('Team').inputValue(),team.split('/').at(-1))
+    assert.equal(await choice('Team').innerText(),'Testlabor')
     await field('Projektname').fill('Laborplanung')
-    await choice('Verantwortlich').selectOption({label:'Kim Beispiel'})
-    await choice('Status').selectOption({label:'In Arbeit'})
-    await choice('Projektsymbol').selectOption({label:'Forschung'})
+    await choose(kim,'Verantwortlich','Kim Beispiel')
+    await choose(kim,'Status','In Arbeit')
+    await choose(kim,'Projektsymbol','Forschung')
     await button('Projekt erstellen').click()
     await kim.waitForURL(/\/os\/project\/[a-f0-9-]{36}$/)
     project=kim.url()
@@ -44,16 +45,16 @@ export async function runPlanning({kim,max,origin,step,shot}) {
     await button('Release erstellen').click()
     await button('Aufgabe für v1.2 erstellen').click()
     await field('Titel').fill('Versuchsplan prüfen')
-    assert.equal(await choice('Release').locator('option:checked').innerText(),'v1.2 · Erster Labortest')
-    await choice('Status').selectOption({label:'In Arbeit'})
+    assert.equal(await choice('Release').innerText(),'v1.2 · Erster Labortest')
+    await choose(kim,'Status','In Arbeit')
     assert.equal(await button('Aufgabe anlegen').isDisabled(),true)
-    await choice('Verantwortlich').selectOption({label:'Max Beispiel'})
+    await choose(kim,'Verantwortlich','Max Beispiel')
     await button('Aufgabe anlegen').click()
     await kim.waitForURL(/\/os\/task\/[a-f0-9-]{36}$/)
     await kim.getByRole('link',{name:'v1.2 · Erster Labortest'}).waitFor()
     await button('Aufgabe bearbeiten').click()
     await field('Titel').fill('Versuchsplan gemeinsam prüfen')
-    await choice('Status').selectOption({label:'Erledigt'})
+    await choose(kim,'Status','Erledigt')
     await button('Speichern').click()
     await kim.getByRole('heading',{name:'Versuchsplan gemeinsam prüfen'}).waitFor()
     await kim.getByRole('link',{name:'v1.2 · Erster Labortest'}).click()

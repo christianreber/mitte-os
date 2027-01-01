@@ -41,7 +41,7 @@ const missing = <MissingScreen text="Dieser Eintrag ist nicht mehr verfügbar." 
 export function LibraryScreen() {
   const [query, setQuery] = useState('')
   const entries = useDocuments(query)
-  return <ListPage title="Bibliothek" data={entries} keyOf={item => item.article}
+  return <ListPage title="Dokumentation" data={entries} keyOf={item => item.article}
     actions={[{ label: 'Neuer Artikel', icon: 'add', onPress: () => router.push('/library/new') }]}
     top={<Field label="Artikel suchen" value={query} onChangeText={setQuery} />}
     empty={<Empty icon="knowledge" text={query ? 'Keine passenden Artikel.' : 'Noch keine Artikel.'} />}
@@ -186,7 +186,7 @@ function ArticleContent({ id, view, comment }: { id: string; view?: string; comm
   const number = version ? Number(version) : revisions.length
   const edition = revisions[number - 1]
   if (!edition) return missing
-  if (profile.sperren?.includes(['dokumente', id, -number].join('/'))) return <Page title="Bibliothek"><T>Artikel in Prüfung.</T></Page>
+  if (profile.sperren?.includes(['dokumente', id, -number].join('/'))) return <Page title="Dokumentation"><T>Artikel in Prüfung.</T></Page>
   const base = '/library/' + id
   const latest = number === revisions.length
   return <Page title={edition.titel}>

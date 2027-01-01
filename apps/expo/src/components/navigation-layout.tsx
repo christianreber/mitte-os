@@ -1,5 +1,5 @@
 import { usePathname } from 'expo-router'
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
@@ -8,41 +8,13 @@ import { geist, morning, useMorning } from '@/theme/morning'
 import { colors, isWeb } from '@/theme/tokens'
 
 import { DiscussionRail } from './discussion-rail'
-import { HomeActions, OnlineList } from './home-actions'
-import { MorningIcon, Wordmark } from './morning-icon'
-import { MorningPanel, Panels, panelLabels, type Panel } from './morning-panel'
+import { OnlineList } from './home-actions'
+import { OpenMenu } from './workspace-header'
+import { MorningPanel, Panels, panelLabels, useOnlineHover, type Panel } from './morning-panel'
 import { NoticeHost } from './notice'
 import { WorkspaceInbox } from './workspace-inbox'
 import { WorkspaceSearch } from './workspace-search'
 import { NavigationMenu } from './navigation-menu'
-
-const OpenMenu = createContext<(() => void) | null>(null)
-
-export function MenuButton() {
-  const { phone, target } = useMorning()
-  const open = useContext(OpenMenu)
-  if (!open) return null
-  return (
-    <Pressable onPress={open} accessibilityRole="button" accessibilityLabel={phone ? 'Menü öffnen' : 'Seitenleiste einblenden'}
-      style={[styles.button, { width: target, height: target }]}>
-      <View style={phone && styles.circle}><MorningIcon name={phone ? 'menu' : 'sidebar'} size={phone ? 18 : 16} /></View>
-    </Pressable>
-  )
-}
-
-/** Inside the home route so pushing a detail never resizes the native stack. */
-export function WorkspaceHeader() {
-  const { phone, header } = useMorning()
-  const { top } = useSafeAreaInsets()
-  return (
-    <View style={[styles.bar, { paddingTop: top, minHeight: top + header }]}>
-      <MenuButton />
-      {phone && <Wordmark width={70} />}
-      <View style={styles.fill} />
-      <HomeActions />
-    </View>
-  )
-}
 
 export function NavigationLayout({ children }: { children: ReactNode }) {
   const { left, right, top, bottom } = useSafeAreaInsets()
@@ -61,6 +33,7 @@ export function NavigationLayout({ children }: { children: ReactNode }) {
   const [groups, setGroups] = useState({ projects: false, teams: false })
   const trigger = useRef<HTMLElement | null>(null)
   const active = surface?.name
+  const hover = useOnlineHover(isWeb && !phone && !active, path)
   // Only the navigation drawer disappears on unfold. Keep search text and scroll positions.
   if (surface && (path !== surface.path || (active === 'menu' && !drawer))) setSurface(null)
   const close = () => setSurface(null)
@@ -92,7 +65,7 @@ export function NavigationLayout({ children }: { children: ReactNode }) {
   )
 
   return (
-    <Panels.Provider value={{ open, active }}>
+    <Panels.Provider value={{ open, active, hover }}>
       <OpenMenu.Provider value={drawer || collapsed ? showMenu : null}>
         <View style={[styles.layout, { paddingLeft: left, paddingRight: right }]}>
           {!drawer && !collapsed && menu}
@@ -100,13 +73,17 @@ export function NavigationLayout({ children }: { children: ReactNode }) {
             <DiscussionRail id={question} topic={topic} />
           </View>}
           <View role="main" style={styles.fill}>
-            {isWeb && !messages && path !== '/home' && <WorkspaceHeader />}
             {offline && <View role="status" style={styles.offline}>
               <Text style={styles.warning}>Der Dienst ist nicht erreichbar. Du siehst den letzten Stand.</Text>
             </View>}
             {children}
           </View>
         </View>
+        {hover.visible && (
+          <MorningPanel name="online" hover={hover} close={hover.close}>
+            <OnlineList close={hover.close} dismiss={hover.close} />
+          </MorningPanel>
+        )}
         {active && (
           <Modal visible transparent supportedOrientations={['portrait', 'landscape']}
             {...(isWeb && { 'aria-label': panelLabels[active] })} onRequestClose={dismiss}>
@@ -135,9 +112,6 @@ const styles = StyleSheet.create({
   fill: { flex: 1, minWidth: 0, minHeight: 0 },
   drawer: { flex: 1, flexDirection: 'row', backgroundColor: morning.scrim },
   layout: { flex: 1, flexDirection: 'row', backgroundColor: morning.background },
-  bar: { flexDirection: 'row', alignItems: 'center', backgroundColor: morning.background, gap: 8, paddingHorizontal: 14, zIndex: 1 },
-  button: { alignItems: 'center', justifyContent: 'center' },
-  circle: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center', borderRadius: 17, backgroundColor: morning.card, borderColor: morning.line, borderWidth: 0.8 },
   offline: { padding: 8, alignItems: 'center', backgroundColor: colors.warningSoft },
   warning: { ...geist(), color: morning.text, fontSize: 14 }
 })

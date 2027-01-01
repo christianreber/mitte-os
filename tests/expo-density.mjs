@@ -50,7 +50,7 @@ export async function runDensity({max,origin,step}) {
       assert.deepEqual(colors,['rgb(20, 40, 60)','rgb(20, 40, 60)'])
       const nav=tablet.getByRole('navigation',{name:'Hauptnavigation'})
       await nav.getByRole('link',{name:'Start',exact:true}).tap()
-      const allTasks=tablet.getByRole('main').getByRole('link',{name:/^Alle (Aufgaben|\d+ ansehen)$/})
+      const allTasks=tablet.getByRole('main').getByRole('link',{name:'Meine Aufgaben',exact:true})
       await allTasks.waitFor()
       for (const width of [1180,900]) {
         await tablet.setViewportSize({width,height:632})

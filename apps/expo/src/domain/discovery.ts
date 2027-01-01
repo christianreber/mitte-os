@@ -1,6 +1,6 @@
 import type { Conversation } from './conversations.ts'
 import { eventTime, type Meeting } from './events.ts'
-import { openNotices, noticeSubject, type Notice } from './notifications.ts'
+import { activityNotices, type Notice } from './notifications.ts'
 import type { Profile, WorkspaceData } from './types.ts'
 
 export function noticeTitle(path: string, data: WorkspaceData) {
@@ -12,13 +12,14 @@ export function noticeTitle(path: string, data: WorkspaceData) {
   if (area === 'wissen') return data.dokumente.find(entry => entry.id === id)?.fassungen.at(-1)?.titel
 }
 
-export function inbox(profile: Profile, data: WorkspaceData) {
-  const groups = new Map<string, { title: string; notices: (Notice & { author?: string })[] }>()
+export function inbox(profile: Profile, data: WorkspaceData, view: 'unread' | 'feed' = 'unread') {
+  const groups = new Map<string, { key: string; title: string; notices: (Notice & { read: boolean; author?: string })[] }>()
   const hidden = new Set(profile.sperren)
   const sections: Record<string, string> = {
     frage: 'fragen', entscheidung: 'fragen', aufgabe: 'aufgaben', feedback: 'feedback', wissen: 'dokumente', projekt: 'projekte'
   }
-  for (const notice of openNotices(profile)) {
+  for (const notice of activityNotices(profile)) {
+    if (view === 'unread' && notice.read) continue
     const [path, query] = notice.ziel.split('?')
     const [area, id] = path!.split('/')
     if (!area || !id) continue
@@ -38,14 +39,25 @@ export function inbox(profile: Profile, data: WorkspaceData) {
         : (area === 'wissen' ? data.dokumente : area === 'feedback' ? data.feedback : data.aufgaben)
           .find(entry => entry.id === id)?.kommentare
       const entry = comments?.[comment - 1]
-      if (entry?.geloescht) continue
-      author = entry?.person
+      if (!entry || entry.geloescht) continue
+      author = entry.person
     }
-    const group = groups.get(key) ?? { title: noticeTitle(path!, data) || noticeSubject(notice), notices: [] }
+    let group = groups.get(key)
+    if (!group) {
+      // Old pointers can outlive a removed item or a member's access to it.
+      const title = noticeTitle(path!, data)
+      if (!title) continue
+      group = { key, title, notices: [] }
+      groups.set(key, group)
+    }
     group.notices.push({ ...notice, author })
-    groups.set(key, group)
   }
-  return [...groups.values()]
+  // Keep the server's order and one row per target. An old mention must never
+  // take precedence over a fresh unread reply or be confirmed a second time.
+  return [...groups.values()].map(group => {
+    const unread = group.notices.filter(notice => !notice.read)
+    return { ...group, read: !unread.length, notices: unread.length ? unread : group.notices }
+  })
 }
 
 type SearchKind = 'project' | 'question' | 'decision' | 'task' | 'event' | 'document' | 'team' | 'member' | 'feedback' | 'conversation'

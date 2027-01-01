@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { choose } from './expo-choice.mjs'
 
 // Both accounts are isolated PostgreSQL fixtures. Kim is an administrator, Max is a member.
 export async function runParticipation({kim, max, origin, step, shot, discussion}) {
@@ -19,19 +20,46 @@ export async function runParticipation({kim, max, origin, step, shot, discussion
   const noOverflow=async()=>assert.ok(await compact.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1))
   let introduction, ballot
   try {
+    await step('Compact discussion filters keep their default labels on a 320 pixel display',async()=>{
+      await compact.setViewportSize({width:320,height:676})
+      await navigate(compact,'questions')
+      const filter=compact.getByRole('combobox',{name:'Thema',exact:true})
+      await filter.waitFor()
+      await compact.evaluate(()=>document.fonts.ready)
+      for (const label of ['Thema','Diskussionen filtern']) {
+        const text=compact.getByRole('combobox',{name:label,exact:true}).locator('span')
+        assert.ok(await text.evaluate(node=>node.scrollWidth<=node.clientWidth),label)
+      }
+      await filter.click()
+      await compact.getByRole('option',{name:'Alle Themen',selected:true}).waitFor()
+      await compact.keyboard.press('Escape')
+      await noOverflow()
+      await compact.setViewportSize({width:390,height:844})
+    })
     await step('Save, subscribe and revisit a discussion without changing another account',async()=>{
       await navigate(compact,'frage/'+discussion+'?kommentar=2')
       await heading(compact,'Was brauchen wir für unser nächstes Treffen?').waitFor()
-      await write(compact,button(compact,'Speichern'),'/api/persoenlich')
-      await button(compact,'Gespeichert').waitFor()
-      await write(compact,button(compact,'Abonniert'),'/api/persoenlich')
-      await button(compact,'Abonnieren').waitFor()
+      const options=button(compact,'Diskussionsoptionen')
+      const option=name=>compact.getByRole('menuitem',{name,exact:true})
+      const toggle=async name=>{
+        await options.click()
+        await write(compact,option(name),'/api/persoenlich')
+        await compact.getByRole('menu').waitFor({state:'hidden'})
+      }
+      assert.equal(await compact.getByRole('button',{name:/^(Speichern|Abonniert|Abonnieren)$/}).count(),0)
+      await options.press('Enter')
+      await option('Speichern').waitFor()
+      await compact.keyboard.press('Escape')
+      await options.and(compact.locator(':focus')).waitFor()
+      await toggle('Speichern')
+      await toggle('Abonnement beenden')
       await navigate(compact,'gespeichert')
       await compact.getByRole('link',{name:/Was brauchen wir für unser nächstes Treffen/}).click()
-      await button(compact,'Abonnieren').waitFor()
-      await write(compact,button(compact,'Abonnieren'),'/api/persoenlich')
-      await write(compact,button(compact,'Gespeichert'),'/api/persoenlich')
-      await button(compact,'Speichern').waitFor()
+      await toggle('Abonnieren')
+      await toggle('Aus „Gespeichert“ entfernen')
+      await options.click()
+      await option('Speichern').waitFor()
+      await compact.keyboard.press('Escape')
       await noOverflow()
     })
 
@@ -67,7 +95,7 @@ export async function runParticipation({kim, max, origin, step, shot, discussion
       await compact.getByText('Die Antworten müssen unterschiedlich sein.').waitFor()
       assert.ok(await button(compact,'Abstimmung starten').isDisabled())
       await field(compact,'Antwort 2').fill('Mittwoch')
-      await compact.getByRole('combobox',{name:'Ergebnis'}).selectOption('hidden')
+      await choose(compact,'Ergebnis','Namen ausgeblendet')
       await noOverflow()
       await write(compact,button(compact,'Abstimmung starten'))
       await heading(compact,'Wann treffen wir uns im Test?').waitFor()

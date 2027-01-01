@@ -3,7 +3,7 @@ import { Stack } from 'expo-router'
 import { colors } from '@/theme/tokens'
 
 import { headerOptions } from './header-options'
-import { MenuButton } from './navigation-layout'
+import { MenuButton } from './workspace-header'
 
 export default function TabStack() {
   return (

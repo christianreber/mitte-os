@@ -9,7 +9,7 @@ export async function runWorkspace({kim,max,origin,step,shot}) {
   const link=(page,name)=>page.getByRole('link',{name,exact:true})
   await step('Editors retain a draft and never overwrite a newer article',async()=>{
     await kim.goto(origin+'/os/wissen')
-    await title(kim,'Bibliothek')
+    await title(kim,'Dokumentation')
     await button(kim,'Neuer Artikel').click()
     await field(kim,'Titel').fill('Gemeinsamer Leitfaden')
     await field(kim,'Artikeltext').fill('Die erste Fassung.')
@@ -20,6 +20,31 @@ export async function runWorkspace({kim,max,origin,step,shot}) {
     await button(kim,'Speichern').click()
     await title(kim,'Gemeinsamer Leitfaden')
     const article=kim.url()
+    const viewport=kim.viewportSize()
+    const trail=kim.getByRole('navigation',{name:'Seitenpfad'})
+    const documents=kim.getByRole('navigation',{name:'Artikel',exact:true})
+    for (const width of [1440,900,402,320]) {
+      await kim.setViewportSize({width,height:800})
+      await documents.waitFor({state:width>=900?'visible':'hidden'})
+      const parent=trail.getByRole('link',{name:'Dokumentation'})
+      assert.equal(await parent.evaluate(node=>new URL(node.href).pathname),'/os/library')
+      if (width>=900) {
+        await trail.locator('[aria-current=page]').waitFor()
+        assert.equal(await trail.locator('[aria-current=page]').innerText(),'Gemeinsamer Leitfaden')
+        const rail=await documents.boundingBox()
+        assert.equal(rail.y,0)
+        assert.ok((await trail.boundingBox()).x>=rail.x+rail.width)
+      } else {
+        await trail.locator('[aria-current=page]').waitFor({state:'hidden'})
+        assert.ok((await parent.boundingBox()).height>=44)
+      }
+    }
+    await kim.setViewportSize(viewport)
+    await documents.getByRole('button',{name:'Artikel suchen'}).click()
+    await field(kim,'Artikel suchen').fill('Kein Treffer für diesen Filter')
+    await documents.getByText('Keine passenden Artikel.').waitFor()
+    await documents.getByRole('button',{name:'Artikel suchen'}).click()
+    await documents.getByRole('link',{name:'Gemeinsamer Leitfaden'}).waitFor()
     await max.goto(article+'/edit')
     await field(max,'Artikeltext').fill('Entwurf aus dem zweiten Fenster.')
     await link(kim,'Bearbeiten').click()

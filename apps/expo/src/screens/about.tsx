@@ -59,7 +59,7 @@ export function AboutScreen() {
     <Section title="MITTE OS">
       <Row title="Quellcode auf GitHub" onPress={() => openLink('https://github.com/christianreber/mitte-os')} />
       <Row title="Neuigkeiten" href="/updates" />
-      <Row title="Bibliothek" href="/library" />
+      <Row title="Dokumentation" href="/library" />
       <Row title="Feedback" href="/support" />
     </Section>
     <Section title="Rechtliches">
