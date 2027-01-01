@@ -1,70 +1,83 @@
 import { useLocalSearchParams } from 'expo-router'
-import { Menu } from '@base-ui/react/menu'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
-import { ReportButton } from '@/components/report-button'
-import { useWorkspace } from '@/data/workspace'
 import { Icon } from '@/components/icon'
-import { reactionEmojis, reactionNames } from '@/domain/chat'
+import { showError } from '@/components/notice'
+import { ReportButton } from '@/components/report-button'
+import { historySize, historyStart, historyStep } from '@/domain/history'
 import { contentWidth } from '@/theme/tokens'
 
 import { Bubble, DaySeparator, UnreadLine } from './bubble'
-import type { ChatFeatures, ChatHandlers, ChatMessage, MessageListProps } from './types'
+import type { ChatMessage, MessageListProps } from './types'
 
-type ActionProps = Pick<ChatHandlers, 'onReply' | 'onReact' | 'onCopy'> & { row: ChatMessage; features: ChatFeatures; account: number; onReport: () => void }
+type Popup = { id: string; anchor: HTMLButtonElement; Menu: typeof import('./message-menu.web').MessageMenu }
 
-/** Appears on hover and focus. The menu itself comes from Base UI, which also handles the keyboard. */
-function MessageActions({ onReport, row, features, account, onReply, onReact, onCopy }: ActionProps) {
-  const { profile } = useWorkspace()
-  const { message } = row
-  const stored = row.delivery !== 'sending' && row.delivery !== 'failed'
-  return (
-    <div className="message-actions">
-      {stored && features.replies && (
-        <button type="button" className="action" aria-label={`Auf Nachricht von ${message.von} antworten`} title="Antworten" onClick={() => onReply(message)}>
-          <Icon name="reply" size={16} />
-        </button>
-      )}
-      <Menu.Root modal={false}>
-        <Menu.Trigger className="action" aria-label="Weitere Aktionen" title="Weitere Aktionen"><Icon name={features.reactions ? 'react' : 'more'} size={16} /></Menu.Trigger>
-        <Menu.Portal>
-          <Menu.Positioner sideOffset={6} align={row.own ? 'end' : 'start'} className="menu-layer">
-            <Menu.Popup className="menu">
-              {stored && features.reactions && (
-                <div className="menu-reactions">
-                  {reactionEmojis.map(emoji => {
-                    const active = !!row.reactions.find(([sign]) => sign === emoji)?.[1].includes(account)
-                    return (
-                      <Menu.CheckboxItem
-                        key={emoji} checked={active} closeOnClick aria-label={reactionNames[emoji]} className="menu-reaction"
-                        onCheckedChange={next => onReact(message, emoji, next)}
-                      >{emoji}</Menu.CheckboxItem>
-                    )
-                  })}
-                </div>
-              )}
-              {profile.sperren && !row.own && stored && <Menu.Item className="menu-item" onClick={onReport}>Nachricht melden</Menu.Item>}
-              <Menu.Item className="menu-item" onClick={() => onCopy(message)}><Icon name="copy" size={16} />Text kopieren</Menu.Item>
-            </Menu.Popup>
-          </Menu.Positioner>
-        </Menu.Portal>
-      </Menu.Root>
-    </div>
-  )
+export function MessageList(props: MessageListProps) {
+  const { message } = useLocalSearchParams<{ message?: string }>()
+  return <History key={message} {...props} linked={message} />
 }
 
-export function MessageList({ rows, group, features, typing, account, ...handlers }: MessageListProps) {
-  const { message } = useLocalSearchParams<{ message?: string }>()
+function History({ rows, group, features, typing, account, linked, ...handlers }: MessageListProps & { linked?: string }) {
+  const [popup, setPopup] = useState<Popup>()
   const [report, setReport] = useState<string>()
-  const target = useRef<HTMLDivElement>(null)
   const scroller = useRef<HTMLDivElement>(null)
   const content = useRef<HTMLDivElement>(null)
-  const atEnd = useRef(true)
+  const anchor = useRef<{ node: HTMLElement; top: number } | null>(null)
   const last = rows.at(-1)
   const lastId = last?.message.id
   const lastOwn = !!last?.own
+  const latest = Math.max(0, rows.length - historySize)
+  const [target] = useState(() => {
+    const index = linked ? rows.findIndex(row => row.message.id === linked) : rows.findIndex(row => row.firstUnread)
+    return index >= 0 && (linked || index < latest) ? index : undefined
+  })
+  // An undefined offset follows new arrivals. Scrolling up freezes the visible slice.
+  const [offset, setOffset] = useState(() => target === undefined ? undefined : historyStart(rows.length, target))
+  const start = Math.min(offset ?? latest, latest)
+  const visible = rows.slice(start, start + historySize)
+  const selected = popup && visible.find(row => row.message.id === popup.id)
+  const atEnd = useRef(target === undefined)
+  const previous = useRef(lastId)
 
-  // Images and polls load later, so follow the end for as long as the reader stays there.
+  async function openMenu(row: ChatMessage, button: HTMLButtonElement) {
+    button.focus({ preventScroll: true })
+    try {
+      const { MessageMenu } = await import('./message-menu.web')
+      // The member may already have left this message while loading the menu.
+      if (document.activeElement === button) setPopup({ id: row.message.id, anchor: button, Menu: MessageMenu })
+    } catch { showError('Das Menü konnte nicht geladen werden. Bitte versuche es erneut.') }
+  }
+
+  function turnPage(older: boolean) {
+    const edge = older ? content.current?.querySelector<HTMLElement>('[data-row]') : content.current?.querySelector<HTMLElement>('[data-row]:last-of-type')
+    if (!edge || anchor.current) return
+    anchor.current = { node: edge, top: edge.getBoundingClientRect().top }
+    atEnd.current = false
+    setPopup(undefined)
+    setOffset(older ? Math.max(0, start - historyStep) : Math.min(latest, start + historyStep))
+  }
+
+  useLayoutEffect(() => {
+    const view = scroller.current
+    if (!view) return
+    const saved = anchor.current
+    if (saved) {
+      view.scrollTop += saved.node.getBoundingClientRect().top - saved.top
+      anchor.current = null
+    }
+    if (lastOwn && previous.current !== lastId) {
+      atEnd.current = true
+      setOffset(undefined)
+    }
+    previous.current = lastId
+    if (atEnd.current) view.scrollTop = view.scrollHeight
+  }, [start, lastId, lastOwn])
+
+  useLayoutEffect(() => {
+    if (target !== undefined) content.current?.querySelector<HTMLElement>('[data-target]')?.scrollIntoView({ block: 'center' })
+  }, [target])
+
+  // Images and polls can change the height after rendering.
   useEffect(() => {
     const view = scroller.current
     if (!view || !content.current) return
@@ -73,37 +86,55 @@ export function MessageList({ rows, group, features, typing, account, ...handler
     observer.observe(view)
     return () => observer.disconnect()
   }, [])
-  useLayoutEffect(() => {
-    const view = scroller.current
-    if (!view) return
-    if (lastOwn) atEnd.current = true
-    if (atEnd.current) view.scrollTop = view.scrollHeight
-  }, [lastId, lastOwn])
-  useLayoutEffect(() => {
-    if (!target.current || !message) return
-    atEnd.current = false
-    target.current.scrollIntoView({ block: 'center' })
-  }, [message])
+
+  function scroll(view: HTMLDivElement) {
+    const below = view.scrollHeight - view.clientHeight - view.scrollTop
+    atEnd.current = start === latest && below < 48
+    if (anchor.current || report || selected) return
+    if (view.scrollTop < 48 && start > 0) turnPage(true)
+    else if (below < 48 && start < latest) turnPage(false)
+    else setOffset(atEnd.current ? undefined : start)
+  }
 
   return (
     <div
       ref={scroller} className="message-scroller" role="log" aria-label="Nachrichtenverlauf" tabIndex={0}
-      onScroll={({ currentTarget: view }) => { atEnd.current = view.scrollHeight - view.clientHeight - view.scrollTop < 48 }}
+      onScroll={event => scroll(event.currentTarget)}
     >
       <div ref={content} className="message-column" style={{ maxWidth: contentWidth }}>
-        {rows.map(row => (
-          <div key={row.message.id} ref={message === row.message.id ? target : undefined} className={message === row.message.id ? 'linked-message' : undefined}>
-            {row.newDay && <DaySeparator time={row.message.zeit} />}
-            {row.firstUnread && <UnreadLine />}
-            <div className={`message${row.own ? ' own' : ''}`}>
-              <Bubble row={row} group={group} account={account} {...handlers} />
-              {!row.message.anruf && <MessageActions onReport={() => setReport(row.message.id)} row={row} features={features} account={account} {...handlers} />}
+        {start > 0 && <button className="history-page" disabled={!!report} onClick={() => turnPage(true)}>Ältere Nachrichten</button>}
+        <div>
+          {visible.map((row, i) => (
+            <div key={row.message.id} data-row="" data-target={start + i === target ? '' : undefined}
+              className={linked === row.message.id ? 'linked-message' : undefined}>
+              {row.newDay && <DaySeparator time={row.message.zeit} />}
+              {row.firstUnread && <UnreadLine />}
+              <div className={row.own ? 'message own' : 'message'}>
+                <Bubble row={row} group={group} account={account} {...handlers} />
+                {!row.message.anruf && (
+                  <div className="message-actions">
+                    {features.replies && row.delivery !== 'sending' && row.delivery !== 'failed' && (
+                      <button type="button" className="action" aria-label={`Auf Nachricht von ${row.message.von} antworten`} title="Antworten" onClick={() => handlers.onReply(row.message)}>
+                        <Icon name="reply" size={16} />
+                      </button>
+                    )}
+                    <button type="button" className="action" aria-label="Weitere Aktionen" title="Weitere Aktionen"
+                      aria-haspopup="menu" aria-expanded={row === selected} data-popup-open={row === selected ? '' : undefined}
+                      onClick={event => void openMenu(row, event.currentTarget)}>
+                      <Icon name={features.reactions ? 'react' : 'more'} size={16} />
+                    </button>
+                  </div>
+                )}
+              </div>
+              {report === row.message.id && <ReportButton section="nachrichten" id={report} author={row.message.von} onClose={() => setReport(undefined)} />}
             </div>
-            {report === row.message.id && <ReportButton section="nachrichten" id={report} author={row.message.von} onClose={() => setReport(undefined)} />}
-          </div>
-        ))}
+          ))}
+        </div>
+        {start < latest && <button className="history-page" disabled={!!report} onClick={() => turnPage(false)}>Neuere Nachrichten</button>}
         <div className="typing" aria-live="polite">{typing}</div>
       </div>
+      {popup && selected && <popup.Menu key={popup.id} row={selected} anchor={popup.anchor} features={features} account={account}
+        onReport={() => setReport(popup.id)} onClose={() => setPopup(undefined)} {...handlers} />}
     </div>
   )
 }

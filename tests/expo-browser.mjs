@@ -4,6 +4,7 @@ import { spawn } from 'node:child_process'
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { createServer } from 'node:net'
+import { runChatHistory } from './expo-chat-history.mjs'
 import { runPlanning } from './expo-planning.mjs'
 import { runParticipation } from './expo-participation.mjs'
 import { runCommunity } from './expo-community.mjs'
@@ -220,6 +221,7 @@ try {
     await history.getByRole('button',{name:'Daumen hoch: Kim Beispiel'}).waitFor({state:'detached'})
   })
 
+  await runChatHistory({max,origin,step})
   const context={kim,max,origin,step,shot,discussion}
   await runPlanning(context)
   await runParticipation(context)
