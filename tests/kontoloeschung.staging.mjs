@@ -61,6 +61,7 @@ test('Nach dem Löschen bleiben Beiträge ohne Namen. Persönliche Angaben und Z
   await pool.query("UPDATE mitte.konto SET beitragskonto='kim-git',persoenlich='{\"gemerkt\":[]}' WHERE id=$1",[kim.id])
   assert.equal((await kim.b(pfad,{aktion:'codes',passwort,code},kim.id)).status,200)
 
+  await pool.query("INSERT INTO mitte.agentenauftrag VALUES ($1,$2,false,$3,false,$4,$5)",[randomUUID(),kim.id,randomUUID(),Date.now(),{antwort:'Privat'}])
   // Ohne ausdrückliche Zustimmung oder mit falschem Nachweis passiert nichts.
   for (const falsch of [{geprueft:false},{code:'000000'},{passwort:'falsches-passwort'}]) {
     assert.equal((await kim.b(pfad,{...bestaetigt,...falsch},kim.id)).status,403)
@@ -79,7 +80,7 @@ test('Nach dem Löschen bleiben Beiträge ohne Namen. Persönliche Angaben und Z
   assert.deepEqual([k.name,k.mail,k.aktiv,k.ort,k.persoenlich,k.beitragskonto,k.beigetreten],[neu,'geloescht:'+kim.id,false,'',{},null,null])
   assert.notEqual(k.uid,kim.uid)
   assert.ok(!u.konten.has(kim.uid) && !u.dateien.has('foto'))
-  for (const tabelle of ['sitzung','passkey','rueckweg','einmal','mcp_verbindung','einladungslink','bewerbung']) {
+  for (const tabelle of ['sitzung','passkey','rueckweg','einmal','mcp_verbindung','einladungslink','bewerbung','agentenauftrag']) {
     assert.equal((await pool.query('SELECT 1 FROM mitte.'+tabelle+' WHERE konto=$1',[kim.id])).rowCount,0,tabelle)
   }
   assert.deepEqual((await zeile("SELECT inhalt FROM mitte.eintrag WHERE bereich='profil' AND autor=$1",kim.id)).inhalt,{})

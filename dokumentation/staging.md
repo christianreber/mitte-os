@@ -170,6 +170,10 @@ Bei einer Neuanmeldung sind Ort und Profilbild Pflicht. Ein kurzer Text zur Mita
 
 Nach der Registrierung geht es direkt zur Einrichtung der Authenticator-App. Nach einem Passwortwechsel ist eine erneute Anmeldung erforderlich. Ein falscher App-Code lässt sich direkt korrigieren. Nach fünf Fehlversuchen oder fünf Minuten ist eine neue Anmeldung nötig.
 
+## Agentenaufträge in Aufgaben
+
+Die [Einrichtung für @mitte](agenten.md#dienst-einrichten) benötigt die Migration `013_agentenauftraege.sql` und eine eigene Boat-Freigabe. Die Rücksprungadresse verwendet die öffentliche Domain des jeweiligen Dienstes. Prüfe beide Weiterleitungen lokal mit `node --test tests/agenten-weiterleitung.mjs` und einer isolierten Testdatenbank.
+
 ## KI-Apps über MCP verbinden
 
 Die [Anleitung für Mitglieder](../apps/mcp/README.md) beschreibt beide Wege. Die Webanbindung teilt die bestehende Anwendung, Anmeldung und Datenbank. Die KI-App erhält nach der Freigabe im Browser einen eigenen befristeten Zugang über OAuth. Beide Domains verlangen getrennte Freigaben.

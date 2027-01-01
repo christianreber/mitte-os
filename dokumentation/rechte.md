@@ -53,6 +53,7 @@ Einladungen und Sperren prüft der [Zugang](../apps/staging/zugang.mjs). Für Be
 | --- | --- |
 | **Verbinden** ohne Zusatz | Gemeinsame Inhalte und Mitgliederprofile lesen, einschließlich freiwilliger Kontaktangaben. |
 | **In meinem Namen schreiben** | Zum Beispiel Aufgaben ändern, Artikel bearbeiten, antworten und Beiträge bewerten. Änderungen sind sofort sichtbar und können E-Mails auslösen. |
+| **Aufträge an @mitte ausführen** und Schreiben | [Persönliche Agentenaufträge](agenten.md) auf deine Kosten starten und deren Antworten und Dateiänderungen lesen. Der Aufgabenstatus bleibt beim Lauf unverändert. |
 | **Private Nachrichten einbeziehen** | Deine Direkt- und Gruppengespräche lesen. |
 | Schreiben und private Nachrichten | Zusätzlich Nachrichten senden und Gespräche als gelesen markieren. |
 | **Bewerbungen einbeziehen** (v0.4) | Nur für die Verwaltung. Bewerbungstexte, Kontakt und Verlauf mit internen Notizen lesen. Mit Schreibrecht E-Mails zur persönlichen Bestätigung in MITTE OS vorbereiten. |

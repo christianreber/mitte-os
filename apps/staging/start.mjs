@@ -47,6 +47,11 @@ try {
     if (erforderlich('MITTE_WEITERLEITUNG').length<32) throw new Error('Zugang für die iPhone-Weiterleitung ist zu kurz.')
     await pool.query('SELECT g.zugriff,f.nachweis,v.wert,i.fassung FROM mitte.mobil_geraet g,mitte.mobil_freigabe f,mitte.mobil_verbraucht v,mitte.mobil_vorgang i LIMIT 0')
   }
+  if (env.MITTE_BOAT_CLIENT_ID || env.MITTE_BOAT_CLIENT_SECRET) {
+    erforderlich('MITTE_BOAT_CLIENT_ID')
+    erforderlich('MITTE_BOAT_CLIENT_SECRET')
+    await pool.query('SELECT kennung,konto,testbetrieb,aufgabe,zeit,aktiv,daten FROM mitte.agentenauftrag LIMIT 0')
+  }
   const startseite=await dateiLesen('/',stagingseite)
   if (!integrieren(startseite.inhalt.toString(),null,true).includes('href="/registrieren"')) {
     throw new Error('Das Kontomenü der Website fehlt.')

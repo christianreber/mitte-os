@@ -1,3 +1,5 @@
+import { agentendienst, Auftragsfehler } from '../api/agenten.mjs'
+import { auftragsablage } from './agenten.mjs'
 import { readFile } from 'node:fs/promises'
 import { fassung, wortlaut, teilnahmeAendern } from './teilnahme.mjs'
 import { meldungBearbeiten, meldungenLesen, pruefdatei } from './meldungen.mjs'
@@ -25,7 +27,7 @@ import { createServer } from 'node:http'
 import { ZodError } from 'zod'
 import { dateiLesen, integrieren, stagingseite } from '../api/website.mjs'
 import { umfrageOrt } from '../api/umfragen.mjs'
-import { umfrageErgebnis, abgleichErstellen, anrufVermerken, bildLesen, laden, persoenlichSpeichern, profilSpeichern, speichern, vorschauSpeichern } from './daten.mjs'
+import { sitzungPruefen, umfrageErgebnis, abgleichErstellen, anrufVermerken, bildLesen, laden, persoenlichSpeichern, profilSpeichern, speichern, vorschauSpeichern } from './daten.mjs'
 import { bewerbungspost } from './bewerbungspost.mjs'
 import { bewerbungsseite } from './bewerbungsseite.mjs'
 import { bewerbungen } from './bewerbungen.mjs'
@@ -78,7 +80,7 @@ export async function meldeschutzBereit(abruf=fetch) {
 }
 
 export function dienst({pool,weiterleitung,postschluessel,terminschluessel,anbieter,speicher,versand,anschrift,ursprung,links=ursprung,testbetrieb=false,testversand=false,video,lokaleVorschau=false,liveTermine=false,aufnahme,
-  ios,passkeys={ursprung,domain:new URL(ursprung).hostname}}) {
+  ios,boat,passkeys={ursprung,domain:new URL(ursprung).hostname}}) {
   // Gemeinsame Hinweise verschickt nur der Hauptdienst. Termine haben einen eigenen Ausgang.
   const vorschau=lokaleVorschau && !testbetrieb && /^http:\/\/127\.0\.0\.1:\d+$/.test(ursprung)
   const lokalpost=vorschau && testversand && typeof versand?.testpost==='function'
@@ -98,6 +100,7 @@ export function dienst({pool,weiterleitung,postschluessel,terminschluessel,anbie
   const direkt=anrufe(konferenz,async nr=>(await pool.query(
     'SELECT name FROM mitte.konto WHERE id=$1 AND aktiv AND uid IS NOT NULL',[nr])).rows[0],undefined,(von,an,zeit)=>anrufVermerken(pool,von,an,zeit))
   const konto=zugang(pool,anbieter,versand,links,speicher,testbetrieb,passkeys)
+  const agenten=agentendienst(auftragsablage(pool,testbetrieb),boat)
   const mcpRoute=mcpZugang({pool,konto,testbetrieb,ursprung:passkeys.ursprung})
   const {loeschen}=kontoloeschung(pool,anbieter,speicher)
   const online=anwesenheit()
@@ -194,7 +197,7 @@ export function dienst({pool,weiterleitung,postschluessel,terminschluessel,anbie
         pruefe(anbieter,403)
         const profil=maschine?null:await konto.sitzung(keks)
         return await mcpRoute({req,res,url,profil,lesen,weiter,html,mcp:(profil,ursprung,inhalt)=>
-          mcpAnfrage(req,res,inhalt,{profil,ursprung,pool,versand,senden,speicher,bewerbung:!testbetrieb && bewerbung})})
+          mcpAnfrage(req,res,inhalt,{profil,ursprung,pool,agenten,versand,senden,speicher,bewerbung:!testbetrieb && bewerbung})})
       }
       if (lesenAnfrage && pfad==='/robots.txt') return antwort(200,'User-agent: *\nDisallow: /\n')
       if (lesenAnfrage && pfad==='/os/livekit.js') {
@@ -303,6 +306,11 @@ export function dienst({pool,weiterleitung,postschluessel,terminschluessel,anbie
           }
           pruefe(false,412)
         }
+        if (pfad==='/api/agenten' || pfad.startsWith('/api/agenten/')) {
+          if (method==='POST') konto.begrenzen('agenten:'+profil.id,20)
+          const extern=new URL(pfad+url.search,passkeys.ursprung)
+          return await agenten.anfrage({profil,req,url:extern,pruefen:()=>sitzungPruefen(pool,profil,true),json,html,senden:antwort})
+        }
         if (pfad==='/api/teilnahme') {
           pruefe(headers['x-mitte-profil']===String(profil.id),401)
           if (method==='GET') {
@@ -314,7 +322,10 @@ export function dienst({pool,weiterleitung,postschluessel,terminschluessel,anbie
           let f
           try { f=JSON.parse(await lesen(req,1024)) } catch { pruefe(false) }
           const entscheidung=await teilnahmeAendern(pool,profil,f)
-          if (entscheidung.aktiv===false) online.entfernen(profil.id)
+          if (entscheidung.aktiv===false) {
+            online.entfernen(profil.id)
+            void agenten.trennen(profil)
+          }
           return json(entscheidung)
         }
         const anhang=/^\/api\/meldungen\/([a-f0-9-]{36})\/(aufnahme|[a-f0-9]{16})$/.exec(pfad)
@@ -365,6 +376,7 @@ export function dienst({pool,weiterleitung,postschluessel,terminschluessel,anbie
             konto.begrenzen('sicherheit'+profil.id,12)
             await konto.passkeys.bestaetigen(profil,f,false)
             const geaendert=await loeschen(profil,f.aufnahmenLoeschen)
+            void agenten.trennen(profil)
             online.entfernen(profil.id)
             if (empfang) await Promise.all(geaendert.filter(([t])=>!!t.live===live)
               .map(([alt,neu])=>empfang.abgleichen(alt,neu).catch(()=>console.warn('Videoraum nach Kontolöschung noch nicht abgeglichen.'))))
@@ -615,7 +627,7 @@ export function dienst({pool,weiterleitung,postschluessel,terminschluessel,anbie
             konto.begrenzen('dateipruefung:'+profil.id,60)
           }
           alteAuswahlEntfernen(paket)
-          const stand=await speichern(pool,profil,paket,speicher,versand)
+          const stand=await speichern(pool,profil,paket,speicher,versand,undefined,agenten)
           void senden?.()
           return json(stand)
         }
@@ -689,6 +701,7 @@ export function dienst({pool,weiterleitung,postschluessel,terminschluessel,anbie
         if (e.grund==='format') return antwort(422,'Eine Datei kann nicht vollständig geprüft werden.')
         return antwort(503,'Die Virenprüfung ist derzeit nicht verfügbar.')
       }
+      if (e instanceof Auftragsfehler) return antwort(422,e.message)
       const status=e instanceof ZodError || (app && e instanceof SyntaxError)?400:e.code==='ENOENT'?404:e.code==='23505'?409:meldungen[e.status]?e.status:503
       const referenz=status===503?protokoll(req,e,testbetrieb):null
       if (referenz) res.setHeader('X-Mitte-Referenz',referenz)
@@ -715,7 +728,7 @@ export function dienst({pool,weiterleitung,postschluessel,terminschluessel,anbie
   const schliessen=server.close.bind(server)
   server.close=fertig=>{
     direkt?.stoppen()
-    return schliessen(fertig)
+    return schliessen(async fehler=>{ await agenten.schliessen(); fertig?.(fehler) })
   }
   server.on('listening',()=>{
     if (!anbieter || !ausgaenge.length) return

@@ -28,9 +28,12 @@ const vorlagen=[
   ['fahrplan','Woran arbeiten wir als Nächstes?','Rufe roadmap ab und zeige Fortschritt, offene Aufgaben und Zieltermine mit Links. Unterscheide laufende, geplante und noch nicht zugewiesene Arbeit.']
 ]
 
-export function mcpDienst({ursprung,ablage,nurLesen=true,quellen=bibliothek(),v=verbindung(ursprung,ablage),erlaubt,privat=true,bewerbungen,umfragen=false,releases=false,privateUmfragen=false}) {
+export function mcpDienst({ursprung,ablage,nurLesen=true,quellen=bibliothek(),v=verbindung(ursprung,ablage),erlaubt,privat=true,bewerbungen,umfragen=false,releases=false,auftraege=false,privateUmfragen=false}) {
+  auftraege=auftraege && !nurLesen
   return ()=>{
-    const server=new McpServer({name:'mitte-os',title:'MITTE OS',version:'0.1.0'},{instructions:nurLesen?anleitung+'\n- Diese Verbindung erlaubt nur Lesen.':anleitung})
+    const instructions=anleitung+(nurLesen?'\n- Diese Verbindung erlaubt nur Lesen.':'')+
+      (auftraege?'\n- Nur nach ausdrücklichem Wunsch der Person einen @mitte-Auftrag anlegen. Zeige den an Boat und den Modellanbieter übermittelten Aufgabentext und die Kostenfolge vorher. Nutze kommentieren in der Aufgabe oder aufgabe_erstellen. Eine Antwort ist ein Entwurf. Die Person schließt die Aufgabe selbst ab.':'')
+    const server=new McpServer({name:'mitte-os',title:'MITTE OS',version:'0.1.0'},{instructions})
     const einstiege=umfragen?[...vorlagen,['umfragen','Welche Umfragen enden bald?','Rufe umfragen_auflisten für gemeinsame Inhalte ab. Zeige die nächsten Fristen und verlinke die Umfragen zur persönlichen Teilnahme.']]:vorlagen
     for (const [name,title,auftrag] of einstiege) {
       server.registerPrompt(name,{title,description:auftrag},async()=>({
@@ -59,11 +62,11 @@ export function mcpDienst({ursprung,ablage,nurLesen=true,quellen=bibliothek(),v=
       })
     }
     const chatUmfragen=umfragen && privat && privateUmfragen
-    lesewerkzeuge(werkzeug,{v,quellen,umfragen,chatUmfragen,nurLesen:nurLesen || !!erlaubt})
+    lesewerkzeuge(werkzeug,{v,quellen,auftraege,umfragen,chatUmfragen,nurLesen:nurLesen || !!erlaubt})
     fahrplan(werkzeug,{v,planen:releases && !nurLesen})
     if (bewerbungen) bewerbungswerkzeuge(werkzeug,{v,bewerbungen,nurLesen,app:()=>server.server.getClientVersion()?.name})
     if (umfragen) umfrageWerkzeuge(werkzeug,{v,privat:chatUmfragen})
-    if (!nurLesen) schreibwerkzeuge(werkzeug,{v,umfragen,chatUmfragen})
+    if (!nurLesen) schreibwerkzeuge(werkzeug,{v,umfragen,chatUmfragen,auftraege})
     return server
   }
 }

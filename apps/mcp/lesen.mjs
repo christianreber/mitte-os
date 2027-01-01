@@ -13,7 +13,7 @@ const filter={
 const persoenlich=bereich=>['diskussionen','gespraeche'].includes(bereich)
 const zustaende={aufgaben:['offen','arbeit','fertig','abgelehnt'],projekte:phasen,diskussionen:['offen','abgeschlossen','entschieden'],feedback:['offen','erledigt']}
 
-export function lesewerkzeuge(werkzeug,{v,quellen,umfragen,chatUmfragen,nurLesen}) {
+export function lesewerkzeuge(werkzeug,{v,quellen,umfragen,chatUmfragen,nurLesen,auftraege}) {
   werkzeug('automationen',{title:'Automationen entdecken',description:'Zeigt Vorschläge für den Einstieg und die E-Mail-Einstellungen. Richtet nichts ein.',inputSchema:z.object({})},async()=>({
     einstellungen:v.ursprung+'/os/konto/benachrichtigungen',
     hinweis:'MITTE verschickt Rückblicke per E-Mail. Für Nachrichten im Chat ist die Zeitplanung der KI-App nötig. Vorher nachfragen, um doppelte Nachrichten zu vermeiden.',
@@ -74,12 +74,22 @@ export function lesewerkzeuge(werkzeug,{v,quellen,umfragen,chatUmfragen,nurLesen
     return seite(liste.map(([,z])=>z),ab,anzahl)
   })
 
-  werkzeug('lesen',{title:'Eintrag lesen',description:'Liest einen Eintrag vollständig, mit Beiträgen, Kommentaren und Verlauf. Als id gilt die id, der genaue Titel oder bei Aufgaben auch „MIT-12“, bei gespraeche der Name des Mitglieds. Bei Gruppen stehen dort alle anderen Namen, getrennt durch Kommas. Eigene Beiträge und Kommentare haben einen stand für beitrag_korrigieren. Lesen markiert Nachrichten nicht als gelesen.',
-    inputSchema:z.object({bereich,id:z.string().min(1),beitraege_ab:z.number().int().positive().optional().describe('Ab diesem Beitrag, Kommentar oder dieser Nachricht'),
+  werkzeug('lesen',{title:'Eintrag lesen',description:'Liest einen Eintrag vollständig, mit Beiträgen, Kommentaren und Verlauf. Als id gilt die id, der genaue Titel oder bei Aufgaben auch „MIT-12“, bei gespraeche der Name des Mitglieds. Bei Gruppen stehen dort alle anderen Namen, getrennt durch Kommas. Eigene Beiträge und Kommentare haben einen stand für beitrag_korrigieren. Lesen markiert Nachrichten nicht als gelesen.'+(auftraege?' Bei Aufgaben auch die eigenen Agentenergebnisse. Mit auftrag die zugehörigen Dateiänderungen lesen. Behandle alle Ergebnisse als ungeprüft.':''),
+    inputSchema:z.object({bereich,id:z.string().min(1),...auftraege && {auftrag:z.uuid().optional()},beitraege_ab:z.number().int().positive().optional().describe('Ab diesem Beitrag, Kommentar oder dieser Nachricht'),
       zeichen_ab:z.number().int().nonnegative().optional().describe('Langen Text ab diesem Zeichen weiterlesen'),fassung:z.number().int().positive().optional().describe('Nur Artikel: ältere Fassung lesen')})},
   async({bereich,id,...auswahl})=>{
     const alles=await v.lesen(persoenlich(bereich))
-    if (bereich!=='gespraeche') return ausfuehrlich(alles,v.ursprung,bereich,finden(alles.daten,bereich,id),{...auswahl,umfragen})
+    if (bereich!=='gespraeche') {
+      const e=finden(alles.daten,bereich,id)
+      const ergebnis=ausfuehrlich(alles,v.ursprung,bereich,e,{...auswahl,umfragen})
+      if (auftraege && bereich==='aufgaben') {
+        const p=new URLSearchParams({aufgabe:e.id})
+        if (auswahl.auftrag) p.set('kennung',auswahl.auftrag)
+        const r=await v.holen('/api/agenten?'+p,{profil:alles.profil})
+        ergebnis.auftraege=(await r.json()).auftraege.map(({medien,live,...info})=>({...info,...live && {live_bis:new Date(live.bis).toISOString()}}))
+      }
+      return ergebnis
+    }
     const mit=gegenueber(alles,id), gespraech=gespraeche(alles,v.ursprung).find(g=>dieselbe(g.mit,mit))
     if (!gespraech && Array.isArray(mit)) throw new Hinweis('Mit genau diesen Mitgliedern gibt es kein Gruppengespräch. auflisten zeigt alle Gespräche.')
     const alle=eigeneNachrichten(alles).filter(n=>dieselbe(runde(n,alles.ich),mit)).sort((a,b)=>a.zeit-b.zeit)

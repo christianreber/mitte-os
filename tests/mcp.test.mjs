@@ -12,6 +12,7 @@ import { bibliothek } from '../apps/mcp/bibliothek.mjs'
 import { gespraeche } from '../apps/mcp/darstellung.mjs'
 import { ablage, adresse, laufzeit } from '../apps/mcp/sitzung.mjs'
 import { verbindung } from '../apps/mcp/verbindung.mjs'
+import { boatProbe, fertig } from './boat-probe.mjs'
 import { arbeitsbereich } from './arbeitsbereich.mjs'
 import { bildpfad as pfad, mcp, ordner } from './mcpverbindung.mjs'
 import { registrierung } from './profil.mjs'
@@ -34,8 +35,8 @@ async function privateDatei(datei) {
   `)
 }
 
-async function starten(t,befuellen=true) {
-  const dienst=lokalerDienst(':memory:',process.env.MITTE_WEBSITE)
+async function starten(t,befuellen=true,boat) {
+  const dienst=lokalerDienst(':memory:',process.env.MITTE_WEBSITE,boat)
   dienst.listen(0,'127.0.0.1')
   await once(dienst,'listening')
   t.after(()=>new Promise(resolve=>dienst.close(resolve)))
@@ -151,6 +152,32 @@ test('Jedes lokale MCP-Werkzeug hat einen Eintrag in der öffentlichen Anleitung
   const tabelle=text.split('## Was der lokale Agent kann')[1].split('Du musst dir')[0]
   const namen=[...tabelle.matchAll(/`([a-z_]+)`/g)].map(t=>t[1])
   assert.deepEqual(namen.sort(),(await client.listTools()).tools.map(w=>w.name).sort())
+})
+
+test('Lokales MCP nutzt normale Aufgaben und Kommentare für @mitte, mit gesonderter Freigabe',async t=>{
+  const probe=boatProbe(),u=await starten(t,true,probe.optionen)
+  await u.anmelden()
+  const alt=await mcp(t,u.ort,u.konfiguration,{MITTE_SCHREIBEN:'1'})
+  const befehl={bereich:'aufgaben',id:'MIT-1',inhalt:'@ mitte codex Prüfe die Tastatur.'}
+  await alt.scheitert('kommentieren',befehl,/Freigabe/)
+  const {rufen,client}=await mcp(t,u.ort,u.konfiguration,{MITTE_SCHREIBEN:'1',MITTE_AGENTEN:'1'})
+  assert.deepEqual((await client.listTools()).tools.map(w=>w.name),(await alt.client.listTools()).tools.map(w=>w.name))
+  const {auftrag}=await rufen('kommentieren',befehl)
+  const ziel={bereich:'aufgaben',id:'MIT-1'}
+  assert.equal(auftrag.agent,'codex')
+  const ergebnis=await fertig(async()=>(await rufen('lesen',{...ziel,auftrag:auftrag.kennung})).auftraege[0])
+  assert.equal(ergebnis.patch,probe.patch)
+  assert.equal(ergebnis.antwort,probe.antwort)
+  assert.equal((await alt.rufen('lesen',ziel)).auftraege,undefined)
+  const a=await rufen('aufgabe_erstellen',{titel:'Notizen',inhalt:'@mitte claude Fasse diese Aufgabe zusammen.'})
+  assert.equal(a.auftrag.agent,'claude')
+  await fertig(async()=>(await rufen('lesen',{...ziel,id:a.id})).auftraege[0])
+  await rufen('aufgabe_bearbeiten',{id:a.id,status:'fertig'})
+  await rufen('kommentieren',{...ziel,id:a.id,inhalt:'Verstanden.'})
+  assert.equal(probe.starts().length,2)
+  assert.deepEqual(probe.aufgaben().map(a=>a.provider),['codex','claude'])
+  assert.ok(!JSON.stringify(await u.stand()).includes(probe.antwort))
+  assert.deepEqual(probe.fehlerliste,[])
 })
 
 test('Alle Bereiche lassen sich finden, filtern und lesen',async t=>{

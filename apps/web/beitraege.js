@@ -52,8 +52,18 @@ const beitraege = (() => {
   })
   markdown.renderer.rules.link_open = (teile, i, optionen, umgebung, renderer) =>
     renderer.renderToken(teile, i, optionen)+(teile[i].meta ? icon(teile[i].meta, 16) : '')
+  // In Aufgaben erscheint die Anrede am Anfang wie im Vorschlag beim Schreiben.
+  markdown.core.ruler.push('auftragsmarke', ({src,env,tokens,Token}) => {
+    if (!env?.auftrag || !auftragswunsch.marke(src)) return
+    const teile = tokens.find(t => t.type==='inline')?.children
+    const anrede = teile?.[0]?.type==='text' && /^@[\t ]*mitte/i.exec(teile[0].content)?.[0]
+    if (!anrede) return
+    teile[0].content = teile[0].content.slice(anrede.length)
+    teile.unshift(new Token('auftragsmarke','',0))
+  })
+  markdown.renderer.rules.auftragsmarke = () => '<span class="auftragsmarke">@mitte</span>'
   function lesen(inhalt='') {
-    return `<div class="lesefassung">${markdown.render(inhalt)}</div>`
+    return `<div class="lesefassung">${markdown.render(inhalt,{auftrag:seite==='aufgabe'})}</div>`
   }
   // Projektziele und Begründungen wurden früher als Klartext gespeichert.
   // Eine alleinstehende Linkdefinition würde in Markdown vollständig verschwinden.
@@ -65,6 +75,12 @@ const beitraege = (() => {
   function dateiLesen(inhalt) {
     const lesbar=inhalt.replace(/^\uFEFF/,'').replace(/^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?=\r?\n|$)/,(_t,angaben)=>'~~~~yaml\n'+angaben+'\n~~~~')
     return `<div class="lesefassung">${markdown.render(lesbar,{ausDatei:true})}</div>`
+  }
+  // Agenten nennen oft Dateien wie README.md. Ohne Protokoll wird daraus kein Link auf eine fremde Domain.
+  function agentenLesen(inhalt) {
+    links.set({fuzzyLink:false})
+    try { return `<div class="lesefassung">${markdown.render(inhalt,{ausDatei:true})}</div>` }
+    finally { links.set({fuzzyLink:true}) }
   }
   // In reinen Textfeldern nur die Webadressen verlinken und den übrigen Text unverändert anzeigen.
   function mitLinks(inhalt='') {
@@ -546,5 +562,5 @@ const beitraege = (() => {
     bilderAnzeigen()
   }
   const hatEntwurf=()=>umfrageanhaenge.hatEntwurf() || korrekturen.size>0 || vorlaeufig.size>0
-  return {hatEntwurf,lesen,beschreibung,dateiLesen,mitLinks,kurz,editor,nachher,bildpaket,verwendet,bestaetigen,entwurfLaden,korrektur,bearbeiten,beenden,speichern,loeschen}
+  return {hatEntwurf,lesen,beschreibung,dateiLesen,agentenLesen,mitLinks,kurz,editor,nachher,bildpaket,verwendet,bestaetigen,entwurfLaden,korrektur,bearbeiten,beenden,speichern,loeschen}
 })()

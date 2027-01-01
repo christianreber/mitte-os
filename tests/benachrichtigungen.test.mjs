@@ -39,6 +39,14 @@ test('Diskussionen erreichen das Projekt, Antworten die Beteiligten und Entschei
   const entschieden=arten({fragen:[{...f,verlauf:[{ergebnis:'Ja'}]}]},alt)
   assert.deepEqual(entschieden.sort(([a],[b])=>a-b),[[2,'entscheidung'],[3,'entscheidung'],[4,'entscheidung']])
 })
+test('Die Agentenanrede benachrichtigt kein gleichnamiges Mitglied. Direkte Verweise bleiben erhalten.',()=>{
+  const mitglieder=[...alle,{name:'Mitte',konto:5}]
+  const a={id:'a',titel:'@mitte Erstelle einen Plan',person:'',inhalt:'@mitte',kommentare:[{person:'Ada',inhalt:'@mitte hilf @Lisa'}]}
+  const hinweise=()=>benachrichtigungen(vorher,{...vorher,aufgaben:[a]},ich,mitglieder).map(h=>h.konto)
+  assert.deepEqual(hinweise(),[4])
+  a.kommentare[0].inhalt='[@Mitte](/os/mitglieder/5), lies bitte mit.'
+  assert.deepEqual(hinweise(),[5])
+})
 test('Verweise zählen nach Kontonummer, Seitenverweise lösen nichts aus',()=>{
   const erwaehnt=inhalt=>arten({aufgaben:[{id:'a',person:'',kommentare:[],inhalt}]})
   // Der Linktext kann einen früheren Namen enthalten. Er darf auch keine zweite Person treffen.

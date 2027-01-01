@@ -132,12 +132,16 @@ const verweise = (() => {
     if (feld.dataset.eingabe) eingabeflaeche(feld).blur()
     feld.setSelectionRange(anfang,position)
     const abstand = /^[\s.,;:!?)]/.test(feld.value.slice(position)) ? '' : ' '
-    einfuegen(alsMarkdown(eintraege[index])+abstand)
+    einfuegen((eintraege[index].auftrag?'@mitte':alsMarkdown(eintraege[index]))+abstand)
   }
   function oeffnen(feld,einfuegen,ziel) {
     const fund = eingabe(feld)
     if (fund?.anfang!==Number(feld.dataset.verworfen)) delete feld.dataset.verworfen
     const eintraege = fund && !feld.dataset.verworfen ? treffer(fund.suche) : []
+    if (fund && !feld.dataset.verworfen && seite==='aufgabe' && ['kommentar','aufgaben-editor'].includes(feld.form?.id) &&
+        !feld.value.slice(0,fund.anfang).trim() && 'mitte'.startsWith(fund.suche.toLowerCase())) {
+      eintraege.unshift({gruppe:'Agent',auftrag:true,ziel:'@mitte',titel:'@mitte',motiv:'<img src="/os/medien/zeichen.webp" width="18" alt="">',art:'Claude Code in deinem Boat-Konto beauftragen'})
+    }
     if (!eintraege.length) return schliessen()
     if (suche?.feld!==feld) {
       schliessen()

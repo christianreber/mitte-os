@@ -199,6 +199,7 @@ const {profil, teamnamen, mitgliedskonto, kontaktliste, kontoSeite, profilVerbin
       </div>
       ${passkeybereich()}
       ${profil().staging && !profil().testbetrieb?'<section class="geraete" id="rueckweg"></section>':''}
+      <section class="geraete" id="boatkonto" hidden></section>
       <section class="geraete" aria-labelledby="geraetetitel">
         <div class="verteilt"><h2 id="geraetetitel">Angemeldete Geräte</h2>
           <button type="button" class="weiter" id="geraete-laden">Aktualisieren</button>
@@ -504,6 +505,7 @@ const {profil, teamnamen, mitgliedskonto, kontaktliste, kontoSeite, profilVerbin
     if ($('.kontosicherheit')) {
       passkeysVerbinden()
       void sicherheitVerbinden()
+      void agenten.kontozeile($('#boatkonto'))
       geraeteVerbinden()
       return
     }

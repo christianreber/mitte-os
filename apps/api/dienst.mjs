@@ -1,3 +1,4 @@
+import { agentendienst, lokaleAuftraege, Auftragsfehler } from './agenten.mjs'
 import { randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { lokaleTermine, kalender, terminVorschau } from './termine.mjs'
@@ -63,7 +64,7 @@ async function lesen(anfrage,grenze) {
   return Buffer.concat(teile).toString()
 }
 
-export function lokalerDienst(datei,website=nachbarseite) {
+export function lokalerDienst(datei,website=nachbarseite,boat) {
   const db=new DatabaseSync(datei)
   db.exec(`
     CREATE TABLE IF NOT EXISTS arbeitsbereich (
@@ -79,6 +80,7 @@ export function lokalerDienst(datei,website=nachbarseite) {
   const privatLesen=db.prepare('SELECT wert FROM persoenlich WHERE konto=?')
   const privat=id=>JSON.parse(privatLesen.get(id)?.wert||'{}')
   const konten=kontodienst(db)
+  const agenten=agentendienst(lokaleAuftraege(db),boat)
   const stand=db.prepare('SELECT version, inhalt FROM arbeitsbereich WHERE id=1')
   const version=db.prepare('SELECT version FROM arbeitsbereich WHERE id=1')
   const speichern=db.prepare('UPDATE arbeitsbereich SET inhalt=?, version=version+1 WHERE id=1 AND version=?')
@@ -137,7 +139,7 @@ export function lokalerDienst(datei,website=nachbarseite) {
 
   // Ein Schreibvorgang umfasst den neuen Stand und alle neu verwendeten Bilder.
   // Nur eine Änderung auf Grundlage der gelesenen Version kann gewinnen.
-  function schreiben(paket,profil) {
+  function schreiben(paket,profil,pruefen,ergebnis) {
     if (!Number.isSafeInteger(paket?.version) || !gueltig(paket.daten) || !Array.isArray(paket.bilder)) return 400
     // Die Kontozuordnung stammt aus der Datenbank, nicht aus dem Formular.
     const aktuell=konten.mitglieder()
@@ -200,7 +202,16 @@ export function lokalerDienst(datei,website=nachbarseite) {
         db.prepare(`DELETE FROM vorschau WHERE rowid IN (SELECT rowid FROM vorschau WHERE konto=? AND art<>'direkt' ORDER BY rowid DESC LIMIT -1 OFFSET 100)`).run(konto)
         db.prepare(`DELETE FROM vorschau WHERE rowid IN (SELECT rowid FROM vorschau WHERE konto=? AND art='direkt' ORDER BY rowid DESC LIMIT -1 OFFSET 5)`).run(konto)
       }
+      for (const a of paket.daten.aufgaben) {
+        const alt=aufgaben.get(a.id)
+        a.kommentare.forEach((k,i)=>{
+          if (k?.geloescht && !alt?.kommentare[i]?.geloescht)
+            db.prepare("DELETE FROM agentenauftrag WHERE aufgabe=? AND json_extract(daten,'$.nr')=?").run(a.id,i+1)
+        })
+      }
+      const lauf=paket.auftrag!==undefined && agenten.vorbereiten(db,profil,paket.auftrag,alt,paket.daten,pruefen)
       db.exec('COMMIT')
+      if (lauf) ergebnis.auftrag=agenten.starten(lauf)
       return 200
     } catch (fehler) {
       db.exec('ROLLBACK')
@@ -238,6 +249,9 @@ export function lokalerDienst(datei,website=nachbarseite) {
     sicherheitskopf(antwort,anfrage.url.split('?')[0])
     const host='127.0.0.1:'+dienst.address().port
     const {origin}=anfrage.headers
+    // Nur Seitenaufrufe über localhost umleiten. Fremde Hostnamen und Schreibzugriffe bleiben gesperrt.
+    if (!origin && ['GET','HEAD'].includes(anfrage.method) && anfrage.headers.host===host.replace('127.0.0.1','localhost')
+        && !anfrage.url.startsWith('/api/')) return weiter('http://'+host+anfrage.url)
     if (anfrage.headers.host!==host || (origin && origin!=='http://'+host)) return senden(403)
     try {
       const url=new URL(anfrage.url,'http://'+host)
@@ -273,6 +287,10 @@ export function lokalerDienst(datei,website=nachbarseite) {
       }
       if (pfad==='/api/sitzung' && anfrage.method==='GET') return json({id:profil?.id || 0})
       if (pfad.startsWith('/api/') && !profil) return senden(401)
+      const pruefen=()=>{ if (!sitzung.gueltig()) throw Object.assign(new Error(),{status:401}) }
+      if (pfad==='/api/agenten' || pfad.startsWith('/api/agenten/')) {
+        return await agenten.anfrage({profil,req:anfrage,url,pruefen,json,html,senden})
+      }
       if (pfad==='/api/anwesenheit') {
         if (anfrage.headers['x-mitte-profil']!==String(profil.id)) return senden(401)
         if (anfrage.method==='PUT') online.melden(profil.id)
@@ -419,8 +437,10 @@ export function lokalerDienst(datei,website=nachbarseite) {
           if (bytes.length>10*1024*1024) return senden(413)
           if (!await formatPasst(datei.format,bytes)) return senden(400)
         }
-        const status=schreiben(paket,profil)
-        return status===200?json({version:paket.version+1}):senden(status)
+        pruefen()
+        const ergebnis={version:paket.version+1}
+        const status=schreiben(paket,profil,pruefen,ergebnis)
+        return status===200?json(ergebnis):senden(status)
       }
       if (anfrage.method!=='GET' && !(anfrage.method==='HEAD' && /^\/api\/bilder\/[a-f0-9]{16}$/.test(pfad))) return senden(405)
       if (['/werkstatt','/werkstatt/','/werkstatt/index.html'].includes(pfad)) return weiter('/os/'+url.search)
@@ -488,7 +508,8 @@ export function lokalerDienst(datei,website=nachbarseite) {
       return senden(200,datei.inhalt,datei.format)
     } catch (fehler) {
       if (fehler.code==='ENOENT') return senden(404)
-      if ([403,404,409,429].includes(fehler.status)) return senden(fehler.status)
+      if (fehler instanceof Auftragsfehler) return senden(422,fehler.message)
+      if ([401,403,404,409,429].includes(fehler.status)) return senden(fehler.status)
       if (fehler instanceof SyntaxError || fehler.status===400) return senden(400)
       if (fehler instanceof RangeError) return senden(413)
       senden(500)
@@ -497,8 +518,11 @@ export function lokalerDienst(datei,website=nachbarseite) {
   const schliessen=dienst.close.bind(dienst)
   dienst.close=fertig=>{
     direkt?.stoppen()
-    return schliessen(fertig)
+    return schliessen(async fehler=>{
+      await agenten.schliessen()
+      db.close()
+      fertig?.(fehler)
+    })
   }
-  dienst.on('close',()=>db.close())
   return dienst
 }

@@ -68,14 +68,21 @@ export function verbindung(ursprung,ablage) {
   async function versuchen(aendern,bilder) {
     const alles=await lesen()
     const {daten,profil,version,fassungen}=alles
-    const {eintraege,ergebnis}=aendern(alles)
+    const {eintraege,ergebnis,auftrag}=aendern(alles)
     for (const [bereich,wert] of eintraege) if (!daten[bereich].includes(wert)) daten[bereich].push(wert)
     const paket=profil.staging?{bilder,aenderungen:eintraege.map(([bereich,wert])=>({bereich,fassung:fassungen[bereich+'/'+wert.id]||0,wert}))}:
       {version,daten,bilder}
+    if (auftrag) paket.auftrag=auftrag
     try {
       const antwort=eintraege.length?await (await holen('/api/stand',{method:'PUT',profil,body:JSON.stringify(paket),
         headers:{'Content-Type':'application/json'}})).json():{}
-      return {...alles,ergebnis,nummern:antwort.nummern||{}}
+      if (auftrag && antwort.auftrag?.kennung!==auftrag.kennung)
+        throw new Hinweis('Der Server hat den Agentenauftrag nicht bestätigt. Bitte lies den Eintrag vor einem weiteren Versuch.')
+      return {...alles,ergebnis,nummern:antwort.nummern||{},auftrag:antwort.auftrag}
+    } catch (fehler) {
+      // Bei anderem Aufgabentext die Freigabe zur Weitergabe erneut einholen.
+      if (auftrag && fehler.status===409) throw new Hinweis('Die Aufgabe hat sich geändert. Lies sie neu und bestätige den Auftrag erneut.')
+      throw fehler
     } finally { stand=null }
   }
   function schreiben(aendern,bilder=[]) {

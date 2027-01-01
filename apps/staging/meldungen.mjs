@@ -1,5 +1,6 @@
 import {createHash,randomUUID} from 'node:crypto'
 import {z} from 'zod'
+import {auftraegeLoeschen} from './agenten.mjs'
 import {sitzungPruefen,transaktion} from './daten.mjs'
 import {bereiche,pruefe} from './regeln.mjs'
 
@@ -164,6 +165,7 @@ async function entscheiden(db,profil,f,live) {
   } else if (f.aktion==='entfernt') pruefe(teil.abdruck===m.abdruck,409)
   if (f.aktion==='entfernt') {
     teil.sperren(entfernt)
+    if (m.bereich==='aufgaben') await auftraegeLoeschen(db,m.eintrag,m.nr)
     if (m.nr>0) await db.query('UPDATE mitte.eintrag SET geloescht=array_append(geloescht,$3::int) WHERE bereich=$1 AND id=$2',[m.bereich,m.eintrag,m.nr])
     if (m.bereich==='aufnahmen') await db.query("UPDATE mitte.aufnahme SET status='geloescht' WHERE id=$1",[m.eintrag])
   }

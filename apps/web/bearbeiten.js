@@ -32,7 +32,7 @@ function editorStart() {
   function werte() {
     const daten=Object.fromEntries(new FormData(form))
     // Deaktivierte Felder fehlen sonst in den Formulardaten und im Entwurf.
-    for (const feld of form.querySelectorAll('select:disabled')) daten[feld.name]=feld.value
+    for (const feld of form.querySelectorAll('select[name]:disabled')) daten[feld.name]=feld.value
     if (seite==='frage') umfragen.entwurf(form,daten)
     if (form.elements.hilfe) daten.hilfe=form.elements.hilfe.checked
     if (form.elements.bezug) daten.bezug=form.elements.bezug.checked
@@ -51,7 +51,7 @@ function editorStart() {
     objektEntwuerfe.set(key,entwurf)
   }
   if (seite==='frage') frageVerbinden(form,entwurf)
-  else if (seite==='projekt' || seite==='beschluss') editorStatus(form,entwurf)
+  else if (seite==='projekt' || seite==='beschluss' || seite==='aufgabe') editorStatus(form,entwurf)
   form.onkeydown=e=>{
     if (e.isComposing) return
     if (e.key==='Enter' && e.target.name==='titel' && !(e.metaKey||e.ctrlKey)) {
@@ -86,6 +86,15 @@ function editorStart() {
     if (seite==='projekt' || seite==='beschluss') {
       form.oninput()
       const aenderung=seite==='projekt'?projektVorbereiten(inhalt,entwurf):beschlussVorbereiten(inhalt)
+      if (aenderung) return entwurfSpeichern(aenderung,form,key,entwurf)
+      return
+    }
+    if (seite==='aufgabe' && auftragswunsch.aufgabe(inhalt,aufgabe)) {
+      form.oninput()
+      entwurf.aufgabeId??=aufgabe?.id||neuId()
+      const auftrag=agenten.vorbereiten(form,entwurf.aufgabeId,entwurf)
+      if (!auftrag) return
+      const aenderung=speichereAufgabe(inhalt,auftrag)
       if (aenderung) return entwurfSpeichern(aenderung,form,key,entwurf)
       return
     }
@@ -337,22 +346,24 @@ function aufgabenEditor() {
     ${editorAktionen(alt?'Speichern':'Aufgabe erstellen')}
   </form>`
 }
-function speichereAufgabe({titel,inhalt,umfrage,projekt,release='',prioritaet,status,person,hilfe,faehigkeiten='',aufwand='',kontakt='',einstieg}) {
-  let a=aufgaben.find(a=>a.id===id)
+function speichereAufgabe({titel,inhalt,umfrage,projekt,release='',prioritaet,status,person,hilfe,faehigkeiten='',aufwand='',kontakt='',einstieg},auftrag) {
+  const alt=aufgaben.find(a=>a.id===id)
+  let a=auftrag && alt?{...alt}:alt
   if (status==='arbeit' && !mitgliedskonto(person) && !(person && a?.status==='arbeit' && a.person===person)) {
     return hinweis('Wähle für „In Arbeit“ eine verantwortliche Person aus.')
   }
   if (!a) {
     const ursprung=reiter?.startsWith('aus-') && findeFrage(reiter.slice(4))
-    a={id:neuId(),nummer:Math.max(0,...aufgaben.map(a=>a.nummer))+1,erstelltVon:profil().name,kommentare:[],frage:ursprung?.id}
-    aufgaben.unshift(a)
+    a={id:auftrag?.aufgabe||neuId(),nummer:Math.max(0,...aufgaben.map(a=>a.nummer))+1,erstelltVon:profil().name,kommentare:[],frage:ursprung?.id}
+    if (!auftrag) aufgaben.unshift(a)
   }
   if (umfrage) a.umfrage=umfrage
   Object.assign(a,{titel,inhalt,projekt,release,prioritaet,status,person,fertig:status==='fertig'})
   if (hilfe && typeof hilfe==='boolean') {
     a.hilfe={faehigkeiten,aufwand,kontakt,einstieg:!!einstieg,zeit:a.hilfe?.zeit||Date.now()}
   } else if (!hilfe) delete a.hilfe
-  return mitEinstieg('aufgabe/'+a.id)
+  const ziel=mitEinstieg('aufgabe/'+a.id)
+  return auftrag?{bereich:'aufgaben',wert:a,alt,ziel,auftrag}:ziel
 }
 
 function neueFrage() {
@@ -511,11 +522,11 @@ async function speichereFrage(eingabe,form,key,entwurf) {
   const ziel=mitEinstieg('frage/'+f.id+(!alt && zumThema(quelle.thema)(f)?themenpfad(quelle.thema):''))
   return entwurfSpeichern({bereich:'fragen',wert:f,alt,ziel},form,key,entwurf)
 }
-async function entwurfSpeichern({bereich,wert,alt,ziel},form,key,entwurf) {
+async function entwurfSpeichern({bereich,wert,alt,ziel,auftrag},form,key,entwurf) {
   entwurf.sendet=true
   entwurf.fehler=''
   editorStatus(form,entwurf)
-  entwurf.fehler=await eintragUebertragen(bereich,wert,alt)
+  entwurf.fehler=await eintragUebertragen(bereich,wert,alt,auftrag)
   entwurf.sendet=false
   if (!entwurf.fehler) {
     beitraege.bestaetigen(entwurf.bilder)

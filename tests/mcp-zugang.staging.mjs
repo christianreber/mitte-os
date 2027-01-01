@@ -5,7 +5,8 @@ import { createServer } from 'node:net'
 import { readFile, readdir } from 'node:fs/promises'
 import { createHash, randomUUID } from 'node:crypto'
 import { Client, StreamableHTTPClientTransport, UnauthorizedError } from '@modelcontextprotocol/client'
-import { pruefumgebung } from './pruefumgebung.mjs'
+import { boatProbe, fertig } from './boat-probe.mjs'
+import { pruefdienst } from './pruefumgebung.mjs'
 import { sitzungPruefen } from '../apps/staging/daten.mjs'
 import { mcpZugang } from '../apps/staging/mcp-zugang.mjs'
 import { beiAnmeldung, fassung } from '../apps/staging/teilnahme.mjs'
@@ -13,12 +14,12 @@ import { beiAnmeldung, fassung } from '../apps/staging/teilnahme.mjs'
 const ziel='https://ki.example.org/mitte'
 const nachweis='a'.repeat(43)
 const pruefwert=createHash('sha256').update(nachweis).digest('base64url')
-async function starten(t,testbetrieb=false) {
+async function starten(t,testbetrieb=false,boat) {
   const netz=createServer().listen(0,'127.0.0.1')
   await once(netz,'listening')
   const {port}=netz.address()
   await new Promise(ok=>netz.close(ok))
-  const u=await pruefumgebung(t,port,false,testbetrieb)
+  const u=await pruefdienst(t,{port,testbetrieb,boat})
   const {ort,pool}=u
   for (const name of ['Kim','Kai']) {
     const uid=randomUUID()
@@ -329,6 +330,95 @@ test('Staging verändert weder die E-Mail-Auswahl noch Freigaben eines anderen D
   assert.equal((await u.erneuern(a.refresh_token)).status,401)
   assert.doesNotMatch(await (await u.b('/os/verbindungen')).text(),/ki\.example\.org/)
   assert.equal(u.briefe.length,0)
+})
+
+test('Web-MCP startet eine VM nur mit expliziter Agentenfreigabe und lässt den Aufgabenstatus unverändert',async t=>{
+  const probe=boatProbe(),u=await starten(t,false,probe.optionen)
+  const alt=await u.verbinden({schreiben:'ja'})
+  const lesen=await u.verbinden({agenten:'ja'})
+  const neu=await u.verbinden({schreiben:'ja',agenten:'ja'})
+  assert.ok(neu.scope.includes('mitte.agenten'))
+  for (const app of [alt,lesen]) assert.ok(!app.scope.includes('mitte.agenten'))
+  const aufruf=async(app,name,werte)=>{
+    const a=await app.rufen(name,werte)
+    assert.ok(!a.isError,a.content[0].text)
+    return JSON.parse(a.content[0].text)
+  }
+  const {id}=await aufruf(alt,'aufgabe_erstellen',{titel:'Tastatur',inhalt:'Suche öffnen'})
+  const ziel={bereich:'aufgaben',id},befehl={...ziel,inhalt:'@mitte Erledige die Aufgabe.'}
+  assert.ok((await alt.rufen('kommentieren',befehl)).isError)
+  assert.equal(probe.starts().length,0)
+  const {auftrag}=await aufruf(neu,'kommentieren',befehl)
+  const ergebnis=await fertig(async()=>(await aufruf(neu,'lesen',{...ziel,auftrag:auftrag.kennung})).auftraege[0])
+  assert.equal(ergebnis.antwort,probe.antwort)
+  assert.equal(ergebnis.patch,probe.patch)
+  assert.equal(ergebnis.agent,'claude')
+  assert.equal(probe.aufgaben()[0].provider,'claude')
+  assert.equal(ergebnis.nr,1)
+  assert.equal(probe.starts().length,1)
+  assert.equal((await aufruf(alt,'lesen',ziel)).auftraege,undefined)
+  assert.equal((await aufruf(neu,'lesen',ziel)).auftraege[0].patch,undefined)
+  const stand=await (await u.b('/api/stand')).json(),aufgabe=stand.daten.aufgaben[0]
+  assert.equal(aufgabe.status,'offen')
+  assert.equal(aufgabe.kommentare.length,1)
+  assert.ok(!JSON.stringify(stand).includes(probe.antwort))
+  const {rows:[lauf]}=await u.pool.query('SELECT * FROM mitte.agentenauftrag')
+  assert.equal(lauf.aktiv,false)
+  assert.equal(lauf.testbetrieb,false)
+  assert.equal(lauf.konto,1)
+  assert.equal(lauf.daten.antwort,probe.antwort)
+  assert.ok(!JSON.stringify(lauf).includes('Bearer'))
+  assert.deepEqual(probe.fehlerliste,[])
+  // Ein weiterer Kommentar baut auch über PostgreSQL auf dem letzten Ergebnis auf.
+  const folge=await aufruf(neu,'kommentieren',{...ziel,inhalt:'@mitte Ergänze einen Test.'})
+  const zweites=await fertig(async()=>(await aufruf(neu,'lesen',{...ziel,auftrag:folge.auftrag.kennung})).auftraege[0])
+  assert.equal(zweites.vorgaenger,auftrag.kennung)
+  assert.match(probe.aufgaben()[1].prompt,/"Erledige die Aufgabe\."/)
+  const frisch=await aufruf(neu,'kommentieren',{...ziel,inhalt:'@mitte Beginne neu.',neu_beginnen:true})
+  assert.equal((await fertig(async()=>(await aufruf(neu,'lesen',{...ziel,auftrag:frisch.auftrag.kennung})).auftraege[0])).vorgaenger,undefined)
+  assert.ok((await alt.rufen('kommentieren',{...ziel,inhalt:'Text',neu_beginnen:true})).isError)
+  const a=await aufruf(neu,'aufgabe_erstellen',{titel:'@mitte codex Ergänze einen Test',inhalt:'Die Suche braucht einen Test.'})
+  const arbeit=await fertig(async()=>(await aufruf(neu,'lesen',{...ziel,id:a.id})).auftraege[0])
+  assert.equal(arbeit.agent,'codex')
+  assert.equal(arbeit.nr,0)
+  assert.equal(probe.starts().length,4)
+  const {rows:[v]}=await u.pool.query("SELECT id FROM mitte.mcp_verbindung WHERE 'mitte.agenten'=ANY(rechte)")
+  await u.b('/oauth/trennen',{id:v.id})
+  assert.ok(!await u.gueltig(neu.access_token))
+})
+
+test('Wird der MCP-Zugang während der Einrichtung getrennt, verlässt kein Auftrag MITTE und die VM wird gelöscht',async t=>{
+  const bereit=Promise.withResolvers(),weiter=Promise.withResolvers()
+  const probe=boatProbe({blockieren:async({pfad})=>{
+    if (pfad==='/network') {
+      bereit.resolve()
+      await weiter.promise
+    }
+  }})
+  const u=await starten(t,false,probe.optionen)
+  const app=await u.verbinden({schreiben:'ja',agenten:'ja'})
+  const ergebnis=await app.rufen('aufgabe_erstellen',{titel:'@mitte codex Finde einen Fehler'})
+  assert.ok(!ergebnis.isError,ergebnis.content[0].text)
+  try {
+    await bereit.promise
+    const {rows:[v]}=await u.pool.query('SELECT id FROM mitte.mcp_verbindung WHERE konto=1')
+    assert.equal((await u.b('/oauth/trennen',{id:v.id})).status,303)
+  } finally { weiter.resolve() }
+  const stand=await fertig(async()=>(await u.pool.query('SELECT daten FROM mitte.agentenauftrag')).rows[0].daten)
+  assert.equal(stand.stand,'abgebrochen')
+  assert.equal(stand.loeschung,'geloescht')
+  assert.equal(probe.aufgaben().length,0)
+  assert.equal(probe.aufrufe.at(-1).method,'DELETE')
+})
+
+test('Fehlende Boat-Verbindung hinterlässt weder einen halben Auftrag noch eine Aufgabe',async t=>{
+  const u=await starten(t)
+  const app=await u.verbinden({schreiben:'ja',agenten:'ja'})
+  const r=await app.rufen('aufgabe_erstellen',{titel:'@mitte Schreibe eine Checkliste'})
+  assert.ok(r.isError)
+  assert.match(r.content[0].text,/Boat-Konto/)
+  assert.equal((await u.pool.query('SELECT * FROM mitte.agentenauftrag')).rowCount,0)
+  assert.equal((await (await u.b('/api/stand')).json()).daten.aufgaben.length,0)
 })
 
 test('Nur mit neuer Freigabe und Projektleitung darf eine KI Releases planen',async t=>{

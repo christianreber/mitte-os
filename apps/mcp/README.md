@@ -17,6 +17,18 @@ Die Adresse findest du unter **[MCP-Verbindungen](https://mitte.de/os/verbindung
 
 Über den Webzugang bleiben Einladungen, Kontoverwaltung, eigene Profileinstellungen, das Festhalten und Aufheben von Entscheidungen sowie der Zugriff auf lokale Dateien gesperrt. Die unten beschriebene lokale Verbindung verwendet die Rechte deiner Sitzung und hat einen größeren Funktionsumfang.
 
+## Aufgaben an @mitte übergeben
+
+Verbinde zuerst [dein Boat-Konto](../../dokumentation/agenten.md) in MITTE OS. Aktiviere für die KI-App **In meinem Namen schreiben** und **Aufträge an @mitte ausführen**. Die zusätzliche Freigabe heißt `mitte.agenten`. Eine ältere Freigabe bleibt unverändert. Im lokalen MCP-Server brauchst du `MITTE_SCHREIBEN=1` und `MITTE_AGENTEN=1`. Reiner Lesezugriff hat Vorrang.
+
+Lass dir Titel, Beschreibung und Anweisung vor dem Senden zeigen. Boat und der Modellanbieter erhalten diese Texte. Die Nutzung kann Kosten verursachen. Ist die Inklusivzeit in Boat aufgebraucht, zahlt dein Boat-Guthaben die VM, höchstens 5 Cent pro Auftrag. Die Modellnutzung kommt hinzu. Die Mitglieder sehen die Aufgabe und den Kommentar. Die App mit Agentenfreigabe kann deine privaten Ergebnisse zu den Aufgaben lesen.
+
+Nutze `kommentieren` mit `bereich: "aufgaben"` und zum Beispiel `@mitte codex Ergänze einen Tastaturtest.` als Inhalt. Bei `aufgabe_erstellen` und `aufgabe_bearbeiten` gilt die Anrede am Anfang von Titel oder Beschreibung, wenn sie neu hinzukommt. Mit `@mitte` allein übernimmt Claude Code den Auftrag aus der Aufgabe. Auch `@mitte claude` und `@mitte pi` sind möglich.
+
+Ein weiterer Kommentar mit `@mitte` baut auf deinem letzten Ergebnis zu dieser Aufgabe auf. Dabei gehen auch die letzte Antwort, die bisherigen Dateiänderungen und deine früheren Anweisungen an Boat und den Modellanbieter. Mit `neu_beginnen: true` startet der Auftrag ohne diese Inhalte. `lesen` nennt das Ausgangsergebnis unter `vorgaenger`.
+
+Die Bestätigung enthält `auftrag.kennung`. Mit `lesen` erhält die App bei Aufgaben unter `auftraege` die eigenen Ergebnisse. Gib zusätzlich `auftrag` mit dieser Kennung an, um den Patch zu lesen. Bilder, Videos und die Live-Vorschau öffnest du in der Aufgabenansicht. Die App erfährt über `live_bis` nur, wie lange die Vorschau offen ist. Den Link erhält sie nicht. Veröffentliche ein Ergebnis nur nach Prüfung. Den Abschluss übernimmst du selbst.
+
 ## Automationen entdecken
 
 Beim Verbinden kannst du freiwillig den **Morgenüberblick** per E-Mail wählen. Er aktiviert und erweitert deine bisherige Tagesmail. Du erhältst nur bei Neuigkeiten ab 8 Uhr Berliner Zeit einen Rückblick auf gestern. Links führen zu neuen Mitgliedern, Vorstellungen, veröffentlichten Funktionen, Diskussionen, Antworten, Entscheidungen, erledigten Aufgaben und Projekten. Private Nachrichten bleiben außen vor. Unter **Benachrichtigungen** kannst du den Zusatz oder den ganzen Tagesrückblick wieder ausschalten. Diese persönliche Einstellung bleibt unabhängig von der App erhalten.

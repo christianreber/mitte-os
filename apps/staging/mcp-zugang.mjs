@@ -11,7 +11,7 @@ const hash=wert=>createHash('sha256').update(wert).digest('base64url')
 // Aus demselben Schlüssel entsteht derselbe Nachfolger. Dafür braucht es zusätzlich das
 // Geheimnis der Verbindung, ein abgefangener alter Schlüssel allein genügt nicht.
 const ableiten=(v,art,alt)=>createHmac('sha256',v.geheimnis).update(art+':'+alt).digest('base64url')
-const rechte=['mitte.lesen','mitte.schreiben','mitte.nachrichten','mitte.umfragen','mitte.releases','mitte.bewerbungen','offline_access']
+const rechte=['mitte.lesen','mitte.schreiben','mitte.nachrichten','mitte.umfragen','mitte.releases','mitte.agenten','mitte.bewerbungen','offline_access']
 const verfahren=['none','client_secret_post','client_secret_basic']
 const uniq=(p)=>{
   pruefe(new Set(p.keys()).size===p.size)
@@ -112,7 +112,7 @@ export function mcpZugang({pool,ursprung,konto,testbetrieb}) {
     else {
       const wahl=a.umfang.filter(r=>r==='mitte.lesen' || r==='offline_access' || f[r.slice(6)]==='ja')
         .filter(r=>r!=='mitte.bewerbungen' || (!testbetrieb && profil.verwaltung))
-        .filter(r=>r!=='mitte.releases' || (a.umfang.includes('mitte.schreiben') && f.schreiben==='ja'))
+        .filter(r=>!['mitte.releases','mitte.agenten'].includes(r) || (a.umfang.includes('mitte.schreiben') && f.schreiben==='ja'))
       const code=neu()
       await transaktion(pool,async db=>{
         const {rows:[k]}=await db.query('SELECT persoenlich FROM mitte.konto WHERE id=$1 FOR UPDATE',[profil.id])

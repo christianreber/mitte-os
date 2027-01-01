@@ -352,22 +352,44 @@ async function stimmenAbgleichen(paket,versuche) {
   return true
 }
 
-// Diskussionen, Entscheidungen und Projekte bleiben bis zur Bestätigung im Editor.
-// Eine abgelehnte Datei lässt sich so entfernen, ohne andere Änderungen zu blockieren.
-async function eintragUebertragen(bereich,wert,alt) {
+// Auch nach einem verlorenen HTTP-Ergebnis gilt nur ein belegter Schreibvorgang.
+// Eine geänderte Fassung darf den eigenen Entwurf nicht still ersetzen.
+async function auftragWiederfinden(auftrag,wert) {
+  const headers={'X-Mitte-Profil':String(profil().id)}
+  const r=await fetch('/api/agenten?aufgabe='+wert.id,{headers,signal:AbortSignal.timeout(6000)})
+  if (!r.ok) return false
+  const lauf=(await r.json()).auftraege.find(a=>a.kennung===auftrag.kennung && a.agent===auftrag.agent)
+  if (!lauf) return false
+  const stand=await laden()
+  const a=stand?.daten?.aufgaben.find(a=>a.id===wert.id)
+  if (!a || offen || konflikt || a.titel!==wert.titel || a.inhalt!==wert.inhalt) return false
+  if (lauf.nr && a.kommentare[lauf.nr-1]?.inhalt!==wert.kommentare.at(-1)?.inhalt) return false
+  version=stand.version
+  abgleich++
+  merken(stand)
+  uebernehmen(stand.daten,stand.profil)
+  return true
+}
+
+// Die Entwürfe bleiben bis zur Bestätigung im Editor.
+async function eintragUebertragen(bereich,wert,alt,auftrag) {
   if (offen || schreibt || konflikt) return 'Bitte warte, bis deine anderen Änderungen gespeichert sind.'
   schreibt=true
+  let bilder
   try {
     const key=bereich+'/'+wert.id
     const liste=daten[bereich]
-    const text=bereich==='projekte'?wert.ziel:alt && wert.verlauf.length>alt.verlauf.length?wert.verlauf.at(-1).grund:wert.grund
-    const bilder=await Promise.all(beitraege.bildpaket(text||''))
+    const text=bereich==='aufgaben'?(alt && wert.kommentare.length>alt.kommentare.length?wert.kommentare.at(-1).inhalt:wert.inhalt):
+      bereich==='projekte'?wert.ziel:alt && wert.verlauf.length>alt.verlauf.length?wert.verlauf.at(-1).grund:wert.grund
+    bilder=await Promise.all(beitraege.bildpaket(text||''))
     const paket=profil().staging
       ? {aenderungen:[{bereich,wert,fassung:alt?fassungen[key]:0}],bilder}
       : {version,daten:{...daten,[bereich]:alt?liste.map(e=>e.id===wert.id?wert:e):[wert,...liste]},bilder}
+    if (auftrag) paket.auftrag=auftrag
     const antwort=await schreiben(paket)
     const hinweisDatei=dateifehler(antwort)
     if (hinweisDatei) return hinweisDatei
+    if (auftrag && antwort.status===422) return (await antwort.text()).slice(0,350)
     if (antwort.status===412) return 'Nicht gesendet. Dein Entwurf bleibt hier. Bitte prüfe deine Einstellungen unter „Sicherheit“.'
     if (antwort.status===429) return 'Zu viele Versuche. Bitte warte zehn Minuten und versuche es erneut.'
     if (antwort.status===413) return 'Die Anhänge sind nach der Verarbeitung zu groß. Entferne oder verkleinere ein Bild und versuche es erneut.'
@@ -377,7 +399,9 @@ async function eintragUebertragen(bereich,wert,alt) {
     if ([400,415,422].includes(antwort.status)) return 'Bitte prüfe deine Eingaben und die Dateien.'
     if (!antwort.ok) throw new Error()
     const ergebnis=await antwort.json()
+    if (auftrag && ergebnis.auftrag?.kennung!==auftrag.kennung) return 'Der Server hat den Agentenauftrag nicht bestätigt. Prüfe den gespeicherten Stand.'
     if (profil().staging) {
+      if (ergebnis.nummern?.[wert.id]) wert.nummer=ergebnis.nummern[wert.id]
       if (!ergebnis.fassungen?.[key]) throw new Error()
       for (const [feld,i,,zeit] of ergebnis.zeiten?.[key]||[]) {
         const eintrag=feld?wert[feld][i]:wert
@@ -394,6 +418,10 @@ async function eintragUebertragen(bereich,wert,alt) {
     }
     beitraege.bestaetigen(bilder)
   } catch {
+    if (auftrag && bilder && await auftragWiederfinden(auftrag,wert).catch(()=>false)) {
+      beitraege.bestaetigen(bilder)
+      return
+    }
     return 'Keine Bestätigung erhalten. Prüfe deine Verbindung und versuche es erneut.'
   } finally {
     schreibt=false

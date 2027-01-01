@@ -24,6 +24,7 @@ try {
     // stdout gehört dem Protokoll. Meldungen gehen nach stderr.
     const dienst=serveStdio(mcpDienst({ursprung,ablage,
       bewerbungen:process.env.MITTE_BEWERBUNGEN==='1',
+      auftraege:process.env.MITTE_AGENTEN==='1',
       privateUmfragen:process.env.MITTE_PRIVATE_UMFRAGEN==='1',
       umfragen:process.env.MITTE_UMFRAGEN==='1',releases:process.env.MITTE_RELEASES==='1',
       nurLesen:process.env.MITTE_SCHREIBEN!=='1' || process.env.MITTE_NUR_LESEN==='1'}))

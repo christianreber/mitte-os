@@ -1,3 +1,4 @@
+import auftragswunsch from '../web/auftragswunsch.js'
 import { empfaenger } from './nachrichten.mjs'
 import { aenderungen, aufgabendetails, auszug, erwaehnungsquellen, projektbezug } from './mailinhalt.mjs'
 
@@ -79,13 +80,18 @@ export function benachrichtigungen(vorher,jetzt,profil,mitglieder) {
     }
   }
 
+  // Die @mitte-Anrede benennt den Agenten. Echte Profilverweise bleiben erhalten.
+  const ohneAnrede=wert=>auftragswunsch.anrede(wert)?.anweisung??wert
+  const aufgabentext=a=>[ohneAnrede(a.titel),ohneAnrede(a.inhalt)].join('\n')
+
   // Bei einer Korrektur benachrichtigen wir ausschließlich neu erwähnte Personen.
   function kommentare(ziel,bisher=[],jetzt=[],gruppen,details) {
     for (const [i,k] of jetzt.entries()) {
       if (k?.person!==profil.name) continue
       const alt=bisher[i]
       if (alt && k.inhalt===alt.inhalt) continue
-      ereignis(ziel+'?kommentar='+(i+1),alt?[]:gruppen,{...details,beschreibung:k.inhalt},k.inhalt,alt?.inhalt)
+      const wortlaut=ziel.startsWith('aufgabe/')?ohneAnrede:wert=>wert
+      ereignis(ziel+'?kommentar='+(i+1),alt?[]:gruppen,{...details,beschreibung:k.inhalt},wortlaut(k.inhalt),wortlaut(alt?.inhalt))
     }
   }
 
@@ -117,7 +123,7 @@ export function benachrichtigungen(vorher,jetzt,profil,mitglieder) {
       ereignis(ziel,[['projekt',gruppe],['aufgabe',[...beteiligt,a.person]],['zuweisung',zuweisung]],{
         ...details,typ:alt?'aufgabe':'aufgabeNeu',wechsel:aenderungen(alt,a,projekte,teams),
         beschreibung:!alt||alt.inhalt!==a.inhalt||zuweisung.length?a.inhalt:''
-      },a.titel+'\n'+a.inhalt,alt?alt.titel+'\n'+alt.inhalt:'')
+      },aufgabentext(a),alt?aufgabentext(alt):'')
     }
     kommentare(ziel,alt?.kommentare,a.kommentare,[['projekt',gruppe],['aufgabe',[a.person]],['antwort',beteiligt]],
       {...details,typ:'kommentar'})

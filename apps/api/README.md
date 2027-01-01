@@ -8,6 +8,12 @@
 
 Dieser Dienst ist ausschließlich für lokale Tests mit fiktiven Daten vorgesehen. Er prüft die Sitzung vor dem Zugriff auf den Arbeitsbereich. Bei Stimmen in Diskussionen lässt er nur Änderungen an der eigenen zu. Die übrigen Berechtigungen für einzelne Inhalte werden noch nicht auf dem Server durchgesetzt. Er darf nicht im Netzwerk freigegeben werden. Einzelheiten stehen in der [Testanleitung](../../dokumentation/lokaler-test.md).
 
+## Persönliche Boat-Verbindung
+
+Für [Aufträge an @mitte](../../dokumentation/agenten.md) kann der lokale Dienst einen eingeschränkten Boat-Zugang genau einem lokalen Konto zuordnen. Setze dazu im Prozess des Dienstes `MITTE_BOAT_KONTO` auf die numerische Kontokennung und `MITTE_BOAT_ZUGANG` auf einen dafür eingerichteten Boat-Zugang. Beschränke ihn auf die persönliche Umgebung `mitte` und die benötigten Aktionen. Übertrage ihn weder in eine Aufgabe noch ins Repository. Ohne Einrichtung starten keine VMs. Ist Port 4322 belegt, wähle mit `MITTE_PORT` einen anderen.
+
+Ein Auftrag wird ausschließlich mit dem zugehörigen Schreibvorgang unter `PUT /api/stand` angelegt. `GET /api/agenten?aufgabe=<id>` liest eigene Ergebnisse mit der passenden Profilkennung. Der zusätzliche Parameter `kennung` liefert die zugehörigen Dateiänderungen und Medien. `POST /api/agenten/abbrechen?kennung=<id>` stoppt nur einen eigenen Lauf.
+
 ## Lokale Konten
 
 Der [Kontodienst](konten.mjs) führt Anmeldedaten und Sitzungen getrennt vom Arbeitsbereich. Die Formulare unter `/registrieren` und `/anmelden` erstellen eine Sitzung. `POST /abmelden` beendet sie. `GET /api/sitzung` liefert die Kontonummer oder 0 für Gäste. Nur die eigene Anmeldung liefert die zugehörige E-Mail-Adresse.

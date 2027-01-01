@@ -360,6 +360,7 @@ function diskussionsverlauf(eintraege,diskussion=false,geschlossen=false) {
         ${zurueck && von.antwortAuf===i+1?`<button class="zum-antworttext" data-aktion="antwort-zurueck">${icon('unten',14)} Zurück zur Antwort von ${text(von.person)}</button>`:''}
         ${diskussion && a.antwortAuf>0 && a.antwortAuf<=i?zitat(a.antwortAuf,i+1):''}
         ${inhalt}
+        ${seite==='aufgabe' && !a.geloescht && !gesperrt?'<div data-auftraege="'+(i+1)+'" aria-live="polite"></div>':''}
         ${meldestelle.stelle(bereich,id,i+1)}
         ${a.umfrage?umfragen.rahmen(a,(diskussion?'fragen/':'aufgaben/')+id+'/'+(i+1)):''}
         ${erwaehnungWeiter(i+1)}
@@ -368,11 +369,12 @@ function diskussionsverlauf(eintraege,diskussion=false,geschlossen=false) {
     </article>`
   }).join('')
   const art=diskussion?'Beitrag':ticket?'Antwort':'Kommentar'
-  const feld={bezeichnung:diskussion?'Dein Beitrag':art,platzhalter:art+' schreiben …',wert,pflicht:true}
+  const feld={bezeichnung:diskussion?'Dein Beitrag':art,platzhalter:seite==='aufgabe'?'Kommentar schreiben oder @mitte beauftragen …':art+' schreiben …',wert,pflicht:true}
   const anzahl=loeschungen.vorhandene(eintraege).length
   const senden=`<button type="submit" class="primaer" aria-label="${diskussion?'Beitrag senden':ticket?'Antwort senden':'Kommentar senden'}" title="Senden (⌘ oder Strg + Eingabe)" ${wert.trim()?'':'disabled'}>${icon('hoch',17)}</button>`
   return `${erwaehnungWeiter(0)}<section class="austausch">
     <h2>${diskussion?'Diskussion':ticket?'Antworten':'Kommentare'}${anzahl?`<span>${anzahl}</span>`:''}</h2>
+    ${seite==='aufgabe'?'<div data-auftraege="0" aria-live="polite"></div>':''}
     ${zeilen}
     ${ticket?'':termine.verlauf(seite,id)}
     ${geschlossen?'':`<form id="${typ}">${diskussion?`<div class="antwortziel" aria-live="polite">${antwortVorschau(antwortAuf)}</div>`:''}${beitraege.editor({...feld,senden})}</form>`}
@@ -512,6 +514,7 @@ function zeichnen(abgleich=false) {
   termine.anzeigen()
   aufnahmen.anzeigen()
   beitraege.nachher(bleibt)
+  agenten.anzeigen()
   if (stelle) weiterlesen(stelle)
   lesenBeobachten()
   seitensuche.aktualisieren()
@@ -658,8 +661,13 @@ hauptteil.addEventListener('submit',e=>{
     const liste={aufgabe:aufgaben,feedback:daten.feedback,wissen:daten.dokumente}[seite]
     const eintrag=liste?.find(a=>a.id===id)
     if (!eintrag) return hinweis('Der Eintrag ist nicht mehr verfügbar.')
+    const kommentar={zeit,person,inhalt,...umfrage && {umfrage}}
+    if (seite==='aufgabe' && auftragswunsch.anrede(inhalt)) {
+      if (!form.elements.inhalt.value.trim()) return hinweis('Schreibe den Auftrag direkt in den Kommentar.')
+      return auftragSenden(form,eintrag,kommentar)
+    }
     eintrag.kommentare??=[]
-    eintrag.kommentare.push({zeit,person,inhalt,...umfrage && {umfrage}})
+    eintrag.kommentare.push(kommentar)
   } else {
     if (!frage || istAbgeschlossen(frage)) return
     frage.zeit=zeit
@@ -675,6 +683,30 @@ hauptteil.addEventListener('submit',e=>{
   hauptteil.scrollTop=hauptteil.scrollHeight
   $('.austausch > form textarea')?.focus({preventScroll:true})
 })
+async function auftragSenden(form,alt,kommentar) {
+  const key=notizSchluessel(),entwurf=notizen.get(key)||{wert:kommentar.inhalt}
+  if (entwurf.sendet) return
+  notizen.set(key,entwurf)
+  const auftrag=agenten.vorbereiten(form,alt.id,entwurf)
+  if (!auftrag) return
+  entwurf.sendet=form.inert=true
+  form.ariaBusy='true'
+  const wert={...alt,kommentare:[...alt.kommentare,kommentar]}
+  const fehler=await eintragUebertragen('aufgaben',wert,alt,auftrag)
+  entwurf.sendet=form.inert=false
+  form.ariaBusy='false'
+  if (fehler) {
+    entwurf.agentenfehler=fehler
+    return hinweis(fehler)
+  }
+  if ($('#meldung').textContent===entwurf.agentenfehler) hinweis('')
+  umfrageanhaenge.entfernen(form)
+  if (notizen.get(key)===entwurf) notizen.delete(key)
+  if (key!==notizSchluessel()) return
+  zeichnen()
+  hauptteil.scrollTop=hauptteil.scrollHeight
+  schreibansicht.fokussieren($('#kommentar textarea'))
+}
 function menue() {
   document.body.classList.toggle(matchMedia('(max-width:760px)').matches?'offen':'schmal')
 }

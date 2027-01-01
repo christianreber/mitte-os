@@ -1,0 +1,53 @@
+.agentenwahl,.agentenlauf {
+  margin:8px 0 12px;
+  padding:12px 14px;
+  border:1px solid var(--linie);
+  border-radius:14px;
+  background:var(--eingabe);
+  font-size:13px;
+  line-height:1.55;
+  overflow-wrap:anywhere;
+  min-width:0;
+}
+.agentenwahl {background:color-mix(in srgb,var(--eingabe) 65%,var(--links))}
+.agentenkopf,.agentenfuss {display:flex;align-items:center;gap:6px 9px;flex-wrap:wrap}
+.agentenkopf {margin-bottom:7px}
+.agentenkopf strong {font-weight:550}
+.agentenkopf img {height:17px;object-fit:contain}
+.agentenkopf>span,.agentenfuss {color:var(--leise);font-size:12px}
+.agentenkopf>span:last-child,.agentenfuss button {margin-left:auto}
+.agentenkopf .bereit,.agentenkopf .laeuft,.agentenlauf summary,
+.agentenlauf button,.agentenlauf a,.agentenwahl a {color:var(--blau);font-weight:500;cursor:pointer}
+.agentenstand {display:inline-flex;align-items:center;gap:6px}
+.agentenstand::before {content:'';border-radius:50%;width:7px;height:7px;background:currentColor}
+.agentenstand.laeuft::before {background:var(--orange)}
+.agentenlauf button {padding:2px 0;border:0;background:transparent;font-size:inherit}
+.agentenfuss {column-gap:16px}
+.agentenfuss button+button {margin-left:0}
+/* Auch bei mehreren Aufträgen hintereinander behält das Ergebnis die volle Breite. */
+.fortsetzung [data-auftraege] {grid-column:1/-1}
+.agentenlauf button:hover {text-decoration:underline}
+.agentenlauf details,.agentenfuss {margin-top:8px}
+.agentenlauf summary {width:fit-content}
+.agententext {max-height:40vh;overflow:auto;font-size:14px}
+[data-agentenvideo] {margin-top:10px}
+.agentenfehler {color:var(--orange)}
+.agentenlauf pre {background:var(--rechts);font:12px/1.6 ui-monospace,monospace;max-height:50vh;overflow:auto;border-radius:8px;padding:10px}
+.agentenlauf pre span {display:block;width:fit-content;min-width:100%}
+.agentenlauf .hinzu {background:#dff1e3;color:#0c4e34}
+.agentenlauf .weg {background:#fee4df;color:#8b2d26}
+.agentenlauf pre span::selection {background:#f4d893}
+@media (max-width:560px) {
+  .agentenwahl,.agentenlauf {padding:10px 12px}
+  .austausch > form:has(.agentenwahl:not([hidden])) {position:static}
+}
+.agentenbilder {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:10px}
+.agentenbilder figure {margin:8px 0}
+.agentenbilder figcaption {color:var(--leise);margin-bottom:5px}
+.agentenlauf .agentenbild {display:block;width:100%;padding:0;margin:0;cursor:zoom-in}
+.agentenhinweis,.agentenlive span {color:var(--leise)}
+.agentenhinweis {margin-top:8px}
+.agentenlive {display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;margin-top:10px}
+.agentenlive a {padding:7px 14px;border-radius:999px;background:var(--blau);color:var(--eingabe);text-decoration:none}
+.agentenlive a:hover {text-decoration:underline}
+.agentenlauf :is(.agentenbild img,video) {display:block;width:100%;height:auto;border-radius:6px;border:1px solid var(--linie)}

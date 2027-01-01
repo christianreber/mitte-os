@@ -139,6 +139,9 @@ export function kontoloeschung(pool,anbieter,speicher) {
       if ((await db.query("SELECT to_regclass('mitte.mobil_vorgang') AS t")).rows[0].t) {
         await db.query('DELETE FROM mitte.mobil_vorgang WHERE konto=$1',[id])
       }
+      if ((await db.query("SELECT to_regclass('mitte.agentenauftrag') AS t")).rows[0].t) {
+        await db.query('DELETE FROM mitte.agentenauftrag WHERE konto=$1',[id])
+      }
       await db.query('DELETE FROM mitte.rueckweg WHERE konto=$1',[id])
       await db.query('DELETE FROM mitte.linkcode WHERE mail=$1',[k.mail])
       // Verlauf und Antwortwege der eigenen Bewerbung entfernt die Datenbank mit.

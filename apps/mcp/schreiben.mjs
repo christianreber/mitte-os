@@ -1,3 +1,4 @@
+import auftragswunsch from '../web/auftragswunsch.js'
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import { kontaktfelder } from '../api/kontakt.mjs'
@@ -22,15 +23,23 @@ const aendernd={readOnlyHint:false,destructiveHint:true,idempotentHint:false}
 const sehen=' Erscheint sofort für alle Mitglieder unter dem Namen der angemeldeten Person.'
 const sichtbar=' Ist sofort für alle Mitglieder sichtbar.'
 
-export function schreibwerkzeuge(werkzeug,{v,umfragen,chatUmfragen}) {
+export function schreibwerkzeuge(werkzeug,{v,umfragen,chatUmfragen,auftraege}) {
+  const agentenhilfe=auftraege?' Nur auf ausdrücklichen Wunsch. Bei Aufgaben startet @mitte am Anfang von Titel, Beschreibung oder neuem Kommentar eine kostenpflichtige Boat-VM (nach der Inklusivzeit bis zu 5 Cent Boat-Guthaben pro Auftrag, dazu die Modellnutzung). @mitte codex, @mitte claude oder @mitte pi wählt den Agenten, sonst Claude Code. Ein weiterer Kommentar baut auf dem letzten eigenen Ergebnis auf, neu_beginnen verhindert das. Dann gehen auch letzte Antwort, Dateiänderungen und frühere Anweisungen mit. Vorher Titel, Beschreibung und Anweisung zur Weitergabe an Boat und Modellanbieter zeigen. Ergebnis mit lesen prüfen. Die Person schließt selbst ab.':''
   const mitUmfrage=umfrageFeld(umfragen)
   // Zeigt den gespeicherten Eintrag so kurz wie möglich.
-  const speichern=async(bereich,aendern,bilder)=>{
-    const {ergebnis:e,nummern}=await v.schreiben(alles=>{
+  const speichern=async(bereich,aendern,bilder,art,altId,neu)=>{
+    const kennung=randomUUID()
+    const {ergebnis:e,nummern,auftrag}=await v.schreiben(alles=>{
+      const alt=altId && {...finden(alles.daten,bereich,altId)}
       const e=aendern(alles)
-      return {eintraege:[[sammlung[bereich],e]],ergebnis:e}
+      let wunsch
+      if (bereich==='aufgaben' && art==='kommentar') wunsch=auftragswunsch.anrede(e.kommentare.at(-1).inhalt)
+      if (art==='aufgabe') wunsch=auftragswunsch.aufgabe(e,alt)
+      if (wunsch && !auftraege) throw new Hinweis('Für @mitte fehlt die gesonderte Freigabe für Agentenaufträge. Es wurde nichts gespeichert.')
+      const auftrag=wunsch?{kennung,aufgabe:e.id,agent:wunsch.agent||auftragswunsch.standard,...neu && {vorgaenger:null}}:undefined
+      return {eintraege:[[sammlung[bereich],e]],ergebnis:e,auftrag}
     },bilder)
-    return {gespeichert:true,...bereich==='aufgaben' && {code:code({nummer:nummern[e.id]??e.nummer})},id:e.id,link:link(v.ursprung,bereich,e)}
+    return {gespeichert:true,...auftrag && {auftrag},...bereich==='aufgaben' && {code:code({nummer:nummern[e.id]??e.nummer})},id:e.id,link:link(v.ursprung,bereich,e)}
   }
   const bezug=(alles,bereich,wert)=>wert?finden(alles.daten,bereich,wert).id:''
   const wer=(alles,wert)=>wert?person(alles,wert):''
@@ -61,7 +70,7 @@ export function schreibwerkzeuge(werkzeug,{v,umfragen,chatUmfragen}) {
     if (!aufgabenstatusGueltig(a,alt,alles.daten)) throw new Hinweis('„In Arbeit“ braucht eine verantwortliche Person. Gib person an oder ändere den Status auf „offen“ oder „fertig“.')
     return a
   }
-  werkzeug('aufgabe_erstellen',{title:'Aufgabe erstellen',description:'Legt eine Aufgabe an.'+sehen,annotations:neu,inputSchema:z.object({
+  werkzeug('aufgabe_erstellen',{title:'Aufgabe erstellen',description:'Legt eine Aufgabe an.'+sehen+agentenhilfe,annotations:neu,inputSchema:z.object({
     titel,inhalt:text.default(''),projekt:z.string().optional().describe('Titel oder id'),person:zustaendig.optional(),prioritaet:z.enum(['hoch','normal','niedrig']).default('normal'),
     release,status:aufgabenstatus.default('offen'),aus_entscheidung:z.string().optional().describe('Entschiedene Diskussion, aus der die Aufgabe folgt'),dateien,...mitUmfrage}).strict()},async w=>{
     const {text:inhalt,bilder}=await anhaengen(w.inhalt,w.dateien), eigene=randomUUID()
@@ -69,9 +78,9 @@ export function schreibwerkzeuge(werkzeug,{v,umfragen,chatUmfragen}) {
       const projekt=bezug(alles,'projekte',w.projekt)
       return aufgabePruefen(alles,{id:eigene,nummer:Math.max(0,...alles.daten.aufgaben.map(a=>a.nummer))+1,titel:w.titel,inhalt,person:wer(alles,w.person),erstelltVon:alles.ich,...anhang(w),
         projekt,release:releaseId(alles,projekt,w.release),prioritaet:w.prioritaet,status:w.status,fertig:w.status==='fertig',...w.aus_entscheidung && {frage:entscheidung(alles,w.aus_entscheidung)},kommentare:[]})
-    },bilder)
+    },bilder,'aufgabe')
   })
-  werkzeug('aufgabe_bearbeiten',{title:'Aufgabe bearbeiten',description:'Ändert nur die angegebenen Felder einer Aufgabe. Für neuen Titel, Inhalt oder eine neue Umfrage vorher lesen und stand mitgeben.'+sichtbar,annotations:aendernd,inputSchema:z.object({
+  werkzeug('aufgabe_bearbeiten',{title:'Aufgabe bearbeiten',description:'Ändert nur die angegebenen Felder einer Aufgabe. Für neuen Titel, Inhalt oder eine neue Umfrage vorher lesen und stand mitgeben.'+sichtbar+agentenhilfe,annotations:aendernd,inputSchema:z.object({
     id:z.string().min(1).describe('„MIT-12“, id oder genauer Titel'),titel:titel.optional(),inhalt:text.optional(),projekt:z.string().optional().describe('Titel oder id, leer für kein Projekt'),person:zustaendig.optional(),
     release,prioritaet:z.enum(['hoch','normal','niedrig']).optional(),status:aufgabenstatus.optional(),stand:pruefstand,dateien,...mitUmfrage}).strict()},async w=>{
     felder(w,['titel','inhalt','projekt','release','person','prioritaet','status','umfrage'])
@@ -88,7 +97,7 @@ export function schreibwerkzeuge(werkzeug,{v,umfragen,chatUmfragen}) {
       }
       aufgabePruefen(alles,{...a,...neu},a)
       return Object.assign(a,neu)
-    },bilder)
+    },bilder,'aufgabe',w.id)
   })
 
   const projekt={ziel:text,symbol,phase:z.enum(phasen).describe('Alles außer „Geplant“ braucht ein Team und eine aktive verantwortliche Person'),
@@ -219,8 +228,9 @@ export function schreibwerkzeuge(werkzeug,{v,umfragen,chatUmfragen}) {
     },bilder)
   })
 
-  werkzeug('kommentieren',{title:'Kommentieren',description:'Kommentiert eine Aufgabe, einen Artikel oder Feedback. Für Diskussionen beitrag_schreiben nutzen. Videos sind nur bei Feedback möglich. Löschen lässt sich ein Kommentar nicht, korrigieren mit beitrag_korrigieren.'+sehen,annotations:neu,
-    inputSchema:z.object({bereich:z.enum(['aufgaben','artikel','feedback']),id,inhalt:text.default(''),dateien,...mitUmfrage}).strict()},async w=>{
+  werkzeug('kommentieren',{title:'Kommentieren',description:'Kommentiert eine Aufgabe, einen Artikel oder Feedback. Für Diskussionen beitrag_schreiben nutzen. Videos sind nur bei Feedback möglich. Löschen lässt sich ein Kommentar nicht, korrigieren mit beitrag_korrigieren.'+sehen+agentenhilfe,annotations:neu,
+    inputSchema:z.object({bereich:z.enum(['aufgaben','artikel','feedback']),id,inhalt:text.default(''),dateien,...mitUmfrage,
+      ...auftraege && {neu_beginnen:z.boolean().optional().describe('Nur mit @mitte: das letzte Ergebnis nicht fortsetzen')}}).strict()},async w=>{
     if (w.umfrage && w.bereich!=='aufgaben') throw new Hinweis('Nur Aufgabenkommentare können eine Umfrage enthalten.')
     const {text:inhalt,bilder}=await anhaengen(w.inhalt || w.umfrage?.titel || '',w.dateien,w.bereich==='feedback'), zeit=Date.now()
     gefuellt(inhalt)
@@ -228,7 +238,7 @@ export function schreibwerkzeuge(werkzeug,{v,umfragen,chatUmfragen}) {
       const e=finden(alles.daten,w.bereich,w.id)
       ;(e.kommentare??=[]).push({person:alles.ich,inhalt,zeit,...anhang(w)})
       return e
-    },bilder)
+    },bilder,w.inhalt.trim()?'kommentar':undefined,undefined,w.neu_beginnen)
   })
 
   werkzeug('beitrag_korrigieren',{title:'Beitrag oder Kommentar korrigieren',description:'Ersetzt den ganzen Text eines eigenen Beitrags oder Kommentars. Vorher lesen und den stand des Beitrags mitgeben. Der Beitrag zeigt danach, dass er bearbeitet wurde. In Diskussionen geht das nur, solange sie offen sind. Ihr Ausgangsbeitrag bleibt unverändert.'+sehen,annotations:aendernd,

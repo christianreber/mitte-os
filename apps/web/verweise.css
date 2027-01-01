@@ -19,6 +19,8 @@
 .verweistitel {min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 :is(#verweissuche,#empfangsliste) small {flex-shrink:0;margin:0 0 0 auto;color:var(--leise);white-space:nowrap}
 .lesefassung .seitenverweis svg {display:inline;width:1em;height:1em;margin-right:.25em;vertical-align:-.13em}
+/* Flagge und Name wie im Vorschlag. Im Textfeld bleibt die Anrede normaler Text. */
+.auftragsmarke {padding-left:1.7em;background:url(/os/medien/zeichen.webp) left center/1.4em auto no-repeat;font-weight:550;white-space:nowrap}
 @media (max-width:600px), (pointer:coarse) {
   :is(#verweissuche,#empfangsliste) [role=option] {min-height:42px}
 }

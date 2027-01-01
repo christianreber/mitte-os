@@ -1,3 +1,4 @@
+import { auftragsfeld } from '../api/agenten.mjs'
 import { umfrage, umfragePruefen } from '../api/umfragen.mjs'
 import { nachricht, neueNachrichtGueltig } from '../api/nachrichten.mjs'
 import { geplant, projektstatusGueltig } from '../api/projektstatus.mjs'
@@ -44,6 +45,7 @@ const formate={
 }
 export const bereiche=Object.keys(formate)
 export const paket=z.strictObject({
+  auftrag:auftragsfeld.optional(),
   aenderungen:z.array(z.strictObject({bereich:z.enum(bereiche),fassung:z.number().int().nonnegative(),wert:z.object({id}).passthrough()})).max(100),
   ort:z.string().trim().min(1).max(60).optional(),
   bilder:z.array(z.strictObject({id:z.string().regex(/^[a-f0-9]{16}$/),format:z.string(),inhalt:z.string()})).max(20)

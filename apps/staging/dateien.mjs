@@ -12,7 +12,7 @@ async function aufnehmen(pfad) {
     ? {inhalt:Buffer.from('const personen = [], beispiele = []'),format:'text/javascript; charset=utf-8'}
     : await dateiLesen(pfad)
   let inhalt=datei.inhalt
-  if (['/os/gestaltung.css','/os/navigation.js','/os/bildzeichen.js'].includes(pfad)) {
+  if (['/os/gestaltung.css','/os/navigation.js','/os/agenten.js','/os/verweise.js','/os/bildzeichen.js'].includes(pfad)) {
     let quelle=inhalt.toString().replace('url("medien/geist.woff2")','url("/os/medien/geist.woff2")')
     for (const medium of medien) quelle=quelle.replaceAll(medium,medium+dateien.get(medium).version)
     inhalt=Buffer.from(quelle)

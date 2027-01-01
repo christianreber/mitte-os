@@ -2,7 +2,8 @@ import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/
 import { mcpDienst } from '../mcp/dienst.mjs'
 import { Hinweis } from '../mcp/sitzung.mjs'
 import { umfrageOrt } from '../api/umfragen.mjs'
-import { umfrageErgebnis, laden, speichern, persoenlichSpeichern, bildLesen } from './daten.mjs'
+import { Auftragsfehler } from '../api/agenten.mjs'
+import { sitzungPruefen, umfrageErgebnis, laden, speichern, persoenlichSpeichern, bildLesen } from './daten.mjs'
 import { morgenueberblick } from './rueckblick.mjs'
 import { pruefe } from './regeln.mjs'
 
@@ -15,8 +16,9 @@ const schreibenErlaubt=['aufgabe_erstellen','aufgabe_bearbeiten','projekt_erstel
   'artikel_erstellen','artikel_bearbeiten','kommentieren','beitrag_korrigieren','team_erstellen','team_bearbeiten',
   'feedback_erstellen','feedback_abschliessen']
 
-function arbeitsbereich({pool,profil,bewerbung,versand,speicher,senden,ursprung}) {
+function arbeitsbereich({pool,profil,bewerbung,versand,speicher,senden,ursprung,agenten}) {
   const schreiben=profil.rechte.includes('mitte.schreiben')
+  const auftraege=schreiben && profil.rechte.includes('mitte.agenten')
   const privat=profil.rechte.includes('mitte.nachrichten')
   const umfragen=profil.rechte.includes('mitte.umfragen')
   const releases=profil.rechte.includes('mitte.releases')
@@ -48,6 +50,11 @@ function arbeitsbereich({pool,profil,bewerbung,versand,speicher,senden,ursprung}
   const v={
     ursprung,lesen:stand,vergessen(){},
     async holen(pfad,{method='GET',body}={}) {
+      if (auftraege && method==='GET' && pfad.startsWith('/api/agenten?')) {
+        const p=new URL(pfad,ursprung).searchParams
+        await sitzungPruefen(pool,profil,true)
+        return Response.json({auftraege:await agenten.lesen(profil,p.get('aufgabe'),p.get('kennung'))})
+      }
       const ort=umfragen && method==='GET' && umfrageOrt(pfad)
       if (ort) return Response.json(await umfrageErgebnis(pool,profil,ort.id,undefined,ort.bereich,ort.nr))
       if (pfad==='/api/morgen' && method==='GET') return Response.json(await morgenueberblick(pool))
@@ -65,18 +72,24 @@ function arbeitsbereich({pool,profil,bewerbung,versand,speicher,senden,ursprung}
     async schreiben(aendern,bilder=[]) {
       pruefe(schreiben && !bilder.length,403)
       const alles=await stand()
-      const {eintraege,ergebnis}=aendern(alles)
+      const {eintraege,ergebnis,auftrag}=aendern(alles)
+      pruefe(!auftrag || auftraege,403)
       const aenderungen=eintraege.map(([bereich,wert])=>{
         pruefe(privat || bereich!=='nachrichten',403)
         if (!alles.daten[bereich].includes(wert)) alles.daten[bereich].push(wert)
         return {bereich,wert,fassung:alles.fassungen[bereich+'/'+wert.id]||0}
       })
-      const {nummern}=aenderungen.length?await speichern(pool,profil,{aenderungen,bilder:[]},speicher,versand):{}
-      if (aenderungen.length) void senden?.()
-      return {...alles,ergebnis,nummern:nummern||{}}
+      try {
+        const r=aenderungen.length?await speichern(pool,profil,{aenderungen,bilder:[],auftrag},speicher,versand,undefined,agenten):{}
+        if (aenderungen.length) void senden?.()
+        return {...alles,ergebnis,nummern:r.nummern||{},auftrag:r.auftrag}
+      } catch (fehler) {
+        if (fehler instanceof Auftragsfehler) throw new Hinweis(fehler.message)
+        throw fehler
+      }
     }
   }
-  return {v,bewerbungen,nurLesen:!schreiben,erlaubt,privat,umfragen,releases,privateUmfragen:privat}
+  return {v,bewerbungen,auftraege,nurLesen:!schreiben,erlaubt,privat,umfragen,releases,privateUmfragen:privat}
 }
 
 export async function mcpAnfrage(req,res,body,kontext) {

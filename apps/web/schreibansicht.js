@@ -13,6 +13,12 @@ const schreibansicht = (() => {
       von=bis
     }
     const muster=new RegExp(anhang.source+/|(?<![\\!])\[((?:\\.|[^\]\\\n])+)\]\(((?:\\.|[^\s()\\]|\([^\s()]*\))+)\)|(?<!\\)(?<zeichen>\*\*|__|\*|_)(?!\s)([^*_\n]+?)(?<!\s)\k<zeichen>|`+[^`\n]*`+|https?:\/\/[^\s<>]+/.source,'g')
+    // Nur in Aufgaben startet die Anrede einen Auftrag. Das Zeichen kommt aus der Gestaltung, der Text bleibt gleich.
+    const auftrag=seite==='aufgabe' && auftragswunsch.marke(quelle)
+    if (auftrag) {
+      teil(auftrag.von)
+      teil(auftrag.bis,'auftragsmarke')
+    }
     let offset=0
     for (const zeile of quelle.split('\n')) {
       const anfang=offset

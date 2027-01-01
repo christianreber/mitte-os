@@ -1,4 +1,5 @@
 import { isDeepStrictEqual as gleich } from 'node:util'
+import { auftraegeLoeschen } from './agenten.mjs'
 import { zugangPruefen } from './einwilligung.mjs'
 import { auswerten } from '../api/umfragen.mjs'
 import { diskussionPlanen, hinweisPlanen } from './versandplan.mjs'
@@ -321,6 +322,7 @@ async function eintragen(db,profil,aenderung,jetzt,stand,antwort) {
     const vorher=alt?.[feld]?.[i]
     if (!k.geloescht || !vorher || vorher.geloescht) continue
     const nr=String(i+1)
+    if (bereich==='aufgaben') await auftraegeLoeschen(db,e.id,i+1)
     await db.query('UPDATE mitte.eintrag SET geloescht=array_append(geloescht,$3::int) WHERE bereich=$1 AND id=$2',[bereich,e.id,nr])
     if (vorher.umfrage) await db.query(`UPDATE mitte.eintrag SET umfrage=CASE
       WHEN umfrage ? 'vorgabe' OR (umfrage->'antworten')-$3<>'{}'::jsonb
@@ -495,8 +497,10 @@ export function anrufVermerken(pool,von,an,zeit) {
   })
 }
 
-export async function speichern(pool,profil,anfrage,speicher,versand,vorAenderung) {
-  const {aenderungen,ort,bilder}=paket.parse(anfrage)
+export async function speichern(pool,profil,anfrage,speicher,versand,vorAenderung,agenten) {
+  const {aenderungen,ort,bilder,auftrag}=paket.parse(anfrage)
+  if (auftrag) pruefe(agenten && aenderungen.length===1 && aenderungen[0].bereich==='aufgaben' && aenderungen[0].wert.id===auftrag.aufgabe)
+  let lauf
   const hochgeladen=[]
   const eingang=bilder.reduce((summe,b)=>summe+Buffer.byteLength(b.inhalt,'base64'),0)
   pruefe(eingang<=25*1024*1024,413)
@@ -516,7 +520,7 @@ export async function speichern(pool,profil,anfrage,speicher,versand,vorAenderun
       await speicher.schreiben(b)
       hochgeladen.push(b)
     }
-    return await transaktion(pool,async db=>{
+    const ergebnis=await transaktion(pool,async db=>{
       await schreibzugriff(db,profil)
       await vorAenderung?.(db)
       const {daten,fassungen,eigeneProjekte}=await datenLesen(db,profil)
@@ -557,9 +561,15 @@ export async function speichern(pool,profil,anfrage,speicher,versand,vorAenderun
         }
         for (const gruppe of diskussionen.values()) await diskussionPlanen(db,gruppe,mitplan)
       }
+      if (auftrag) {
+        lauf=agenten.vorbereiten(db,profil,auftrag,daten,jetzt,()=>sitzungPruefen(pool,profil,true))
+        await lauf.gespeichert
+      }
       if (aenderungen.length || ort!==undefined) await db.query('UPDATE mitte.stand SET version=version+1')
       return antwort
     })
+    if (lauf) ergebnis.auftrag=agenten.starten(lauf)
+    return ergebnis
   } catch (fehler) {
     await Promise.allSettled(hochgeladen.map(b=>speicher.entfernen(b.pfad)))
     throw fehler

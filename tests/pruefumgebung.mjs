@@ -7,7 +7,12 @@ import { readFile } from 'node:fs/promises'
 import { once } from 'node:events'
 import { dienst } from '../apps/staging/dienst.mjs'
 
-export async function pruefumgebung(t,port=0,geschlossen=false,testbetrieb=false,rechner='127.0.0.1',postschluessel,video,testversand=false,lokaleVorschau=false,liveTermine=false,aufnahme,ios,weiterleitung) {
+export function pruefumgebung(t,port,geschlossen,testbetrieb,rechner,postschluessel,video,testversand,lokaleVorschau,liveTermine,aufnahme,ios,weiterleitung) {
+  return pruefdienst(t,{port,geschlossen,testbetrieb,rechner,postschluessel,video,testversand,lokaleVorschau,liveTermine,aufnahme,ios,weiterleitung})
+}
+
+export async function pruefdienst(t,{port=0,geschlossen=false,testbetrieb=false,rechner='127.0.0.1',postschluessel,video,
+    testversand=false,lokaleVorschau=false,liveTermine=false,aufnahme,ios,weiterleitung,boat}) {
   const host=process.env.MITTE_TEST_SOCKET
   const windows=process.platform==='win32'
   const portTest=Number(process.env.MITTE_TEST_PORT||5432)
@@ -74,7 +79,7 @@ export async function pruefumgebung(t,port=0,geschlossen=false,testbetrieb=false
     const {terminpostfach}=await import('./terminpostfach.mjs')
     versand.testpost=terminpostfach(post,terminschluessel,()=>ort)
   }
-  server=dienst({ios,weiterleitung,aufnahme,liveTermine,lokaleVorschau,terminschluessel,postschluessel,video,testversand,pool,anbieter:geschlossen?null:anbieter,speicher,versand,ursprung,testbetrieb,passkeys})
+  server=dienst({ios,boat,weiterleitung,aufnahme,liveTermine,lokaleVorschau,terminschluessel,postschluessel,video,testversand,pool,anbieter:geschlossen?null:anbieter,speicher,versand,ursprung,testbetrieb,passkeys})
   server.listen(port,'127.0.0.1')
   await once(server,'listening')
   t.after(()=>new Promise(resolve=>server.close(resolve)))
