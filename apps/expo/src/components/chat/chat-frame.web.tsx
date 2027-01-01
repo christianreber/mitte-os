@@ -74,7 +74,8 @@ export function ChatFrame({ title, members, subtitle, onBack, list, composer }: 
         {members.length === 1 && <CallButton name={members[0]!} />}
       </ChatHeader>
       {list}
-      <View style={[styles.composer, { maxWidth: contentWidth, paddingHorizontal: phone ? 10 : 24 }]}>{composer}</View>
+      <View nativeID={compact ? 'chat-composer' : undefined}
+        style={[styles.composer, { maxWidth: contentWidth }, !compact && { paddingHorizontal: phone ? 10 : 24 }]}>{composer}</View>
     </View>
   )
 }

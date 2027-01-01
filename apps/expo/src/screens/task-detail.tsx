@@ -55,7 +55,7 @@ function TaskComment({ id, entry, index }: { id: string; entry: Entry; index: nu
   if (profile.sperren?.includes(`aufgaben/${id}/${index}`)) return <T muted>Kommentar in Prüfung.</T>
   const own = profile.name === entry.person
   return (
-    <Comment comment={entry}>
+    <Comment comment={entry} report={deleting ? undefined : { section: 'aufgaben', id, index }}>
       {entry.umfrage && <PollCard poll={entry.umfrage} path={`aufgaben/${id}/${index}`} closed={false} />}
       {draft && own ? (
         <>
@@ -74,11 +74,10 @@ function TaskComment({ id, entry, index }: { id: string; entry: Entry; index: nu
             <Button label="Endgültig löschen" busy={busy} onPress={() => { void submit(deleting, null) }} />
           </View>
         </>
-      ) : (
+      ) : (own || profile.verwaltung) && (
         <View style={styles.actions}>
           {own && <Button variant="plain" label="Bearbeiten" onPress={() => setForm({ base: entry, text: entry.inhalt })} />}
-          {(own || profile.verwaltung) && <Button variant="plain" label="Löschen" onPress={() => setDeleting(entry)} />}
-          <ReportButton section="aufgaben" id={id} index={index} author={entry.person} />
+          <Button variant="plain" label="Löschen" onPress={() => setDeleting(entry)} />
         </View>
       )}
     </Comment>

@@ -22,6 +22,9 @@ export async function runDensity({max,origin,step}) {
       await max.setViewportSize({width,height:820})
       await max.waitForFunction(size=>getComputedStyle(document.body).fontSize===size+'px',size)
       assert.equal(await composer.evaluate(node=>getComputedStyle(node).fontSize),size+'px')
+      const insets=await max.evaluate(()=>['.message-column','#chat-composer'].map(selector=>
+        getComputedStyle(document.querySelector(selector)).paddingInlineStart))
+      assert.equal(insets[0],insets[1],'Messages and input align at '+width)
       assert.equal(await composer.evaluate(node=>node===document.activeElement),true)
       assert.equal(await composer.inputValue(),'Lokaler Entwurf')
       assert.deepEqual(await composer.evaluate(node=>[node.selectionStart,node.selectionEnd]),[3,6])
@@ -74,6 +77,9 @@ export async function runDensity({max,origin,step}) {
         return [getComputedStyle(node).color,getComputedStyle(document.body).color]
       })
       assert.deepEqual(colors,['rgb(20, 40, 60)','rgb(20, 40, 60)'])
+      const trail=tablet.getByRole('navigation',{name:'Seitenpfad'})
+      const start=await trail.getByRole('link',{name:'Start',exact:true}).boundingBox()
+      assert.ok(start.width>=44 && start.height>=44,'The breadcrumb remains a touch target')
       const nav=tablet.getByRole('navigation',{name:'Hauptnavigation'})
       await nav.getByRole('link',{name:'Start',exact:true}).tap()
       const allTasks=tablet.getByRole('main').getByRole('link',{name:'Meine Aufgaben',exact:true})

@@ -11,6 +11,19 @@ import { Bubble, DaySeparator, UnreadLine } from './bubble'
 import type { ChatMessage, MessageListProps } from './types'
 
 type Popup = { id: string; anchor: HTMLButtonElement; Menu: typeof import('../menus.web').MessageMenu }
+type Anchor = { node: HTMLElement; top: number }
+
+// Keep the first visible message start (or a message spanning the whole viewport).
+function readingPosition(view: HTMLDivElement): Anchor | null {
+  const bounds = view.getBoundingClientRect()
+  const rows = view.querySelectorAll<HTMLElement>('[data-row]')
+  for (let i = 0; i < rows.length; i++) {
+    const node = rows[i]!
+    const box = node.getBoundingClientRect()
+    if (box.top >= bounds.top || box.bottom >= bounds.bottom) return { node, top: box.top - bounds.top }
+  }
+  return null
+}
 
 export function MessageList(props: MessageListProps) {
   const { message } = useLocalSearchParams<{ message?: string }>()
@@ -23,7 +36,9 @@ function History({ rows, group, features, typing, account, linked, ...handlers }
   const [report, setReport] = useState<string>()
   const scroller = useRef<HTMLDivElement>(null)
   const content = useRef<HTMLDivElement>(null)
-  const anchor = useRef<{ node: HTMLElement; top: number } | null>(null)
+  const anchor = useRef<Anchor | null>(null)
+  const reading = useRef<Anchor | null>(null)
+  const width = useRef(0)
   const last = rows.at(-1)
   const lastId = last?.message.id
   const lastOwn = !!last?.own
@@ -53,6 +68,7 @@ function History({ rows, group, features, typing, account, linked, ...handlers }
     const edge = older ? content.current?.querySelector<HTMLElement>('[data-row]') : content.current?.querySelector<HTMLElement>('[data-row]:last-of-type')
     if (!edge || anchor.current) return
     anchor.current = { node: edge, top: edge.getBoundingClientRect().top }
+    reading.current = null
     atEnd.current = false
     setPopup(undefined)
     setOffset(older ? Math.max(0, start - historyStep) : Math.min(latest, start + historyStep))
@@ -84,12 +100,23 @@ function History({ rows, group, features, typing, account, linked, ...handlers }
     view.scrollTop += box.top - view.getBoundingClientRect().top - Math.max(0, (view.clientHeight - box.height) / 2)
   }, [target])
 
-  // Images and polls can change the height after rendering.
+  // Follow the latest messages through image loads and reflow. Further up, compensate
+  // only for width changes, leaving pagination and intentional expansion in control.
   useLayoutEffect(() => {
     const view = scroller.current
     if (!view || !content.current) return
     const observer = new ResizeObserver(() => {
-      if (atEnd.current && view.scrollHeight - view.clientHeight - view.scrollTop > 1) view.scrollTop = view.scrollHeight
+      const resized = width.current !== view.clientWidth
+      width.current = view.clientWidth
+      if (atEnd.current) {
+        if (view.scrollHeight - view.clientHeight - view.scrollTop > 1) view.scrollTop = view.scrollHeight
+      } else if (!anchor.current) {
+        const saved = reading.current
+        if (resized && saved?.node.isConnected) {
+          view.scrollTop += saved.node.getBoundingClientRect().top - view.getBoundingClientRect().top - saved.top
+        }
+        reading.current = readingPosition(view)
+      }
     })
     observer.observe(content.current)
     observer.observe(view)
@@ -97,8 +124,11 @@ function History({ rows, group, features, typing, account, linked, ...handlers }
   }, [])
 
   function scroll(view: HTMLDivElement) {
+    // The browser may clamp scrollTop to a shorter history before ResizeObserver runs.
+    if (width.current && width.current !== view.clientWidth) return
     const below = view.scrollHeight - view.clientHeight - view.scrollTop
     atEnd.current = start === latest && below < 48
+    reading.current = atEnd.current ? null : readingPosition(view)
     if (anchor.current || report || selected) return
     if (view.scrollTop < 48 && start > 0) turnPage(true)
     else if (below < 48 && start < latest) turnPage(false)

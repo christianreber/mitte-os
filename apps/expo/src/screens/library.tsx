@@ -18,7 +18,7 @@ import { Markdown } from '@/components/markdown'
 import { MorningIcon } from '@/components/morning-icon'
 import { showError, showNotice } from '@/components/notice'
 import { ListPage, Page } from '@/components/page'
-import { ReportButton } from '@/components/report-button'
+import { ReportableHeader, ReportButton } from '@/components/report-button'
 import { T } from '@/components/text'
 import { toUploads, withAttachments } from '@/data/attachments'
 import { setDraft, useDraft, useFormDraft } from '@/data/drafts'
@@ -160,9 +160,8 @@ function Thread({ section, entry }: { section: Area; entry: Feedback | Document 
     <T variant="heading">Kommentare</T>
     {(entry.kommentare ?? []).map((item, index) => (
       <Anchor key={index} active={Number(comment) === index + 1}>
-        {profile.sperren?.includes([section, entry.id, index + 1].join('/')) ? <T muted>Kommentar in Prüfung.</T> : <Comment comment={item}>
-          <ReportButton section={section} id={entry.id} author={item.person} index={index + 1} />
-        </Comment>}
+        {profile.sperren?.includes([section, entry.id, index + 1].join('/')) ? <T muted>Kommentar in Prüfung.</T> :
+          <Comment comment={item} report={{ section, id: entry.id, index: index + 1 }} />}
       </Anchor>
     ))}
     <Composer draftKey={key} placeholder="Kommentar schreiben" sendLabel="Kommentieren" busy={busy} onSend={send} />
@@ -190,11 +189,13 @@ function ArticleContent({ id, view, comment }: { id: string; view?: string; comm
   const base = '/library/' + id
   const latest = number === revisions.length
   return <Page title={edition.titel}>
-    <View style={styles.line}>
-      <Avatar morning name={edition.person} size={28} />
-      <T variant="small">{edition.person}</T>
-      <T muted variant="small">{fullDate(edition.zeit)} · Version {number}</T>
-    </View>
+    <ReportableHeader label="Artikeloptionen" report={{ section: 'dokumente', id, author: edition.person, index: -number }}>
+      <View style={styles.line}>
+        <Avatar morning name={edition.person} size={28} />
+        <T variant="small">{edition.person}</T>
+        <T muted variant="small">{fullDate(edition.zeit)} · Version {number}</T>
+      </View>
+    </ReportableHeader>
     {view && <Row title="Aktuelle Version" leading={<MorningIcon name="document" color={morning.accent} />} href={base} />}
     {view === 'history' || version ? (
       <Section title="Versionsverlauf">
@@ -207,7 +208,6 @@ function ArticleContent({ id, view, comment }: { id: string; view?: string; comm
       </Section>
     ) : <Row title="Versionsverlauf" leading={<MorningIcon name="history" size={16} color={morning.muted} />} href={base + '/history'} />}
     <Markdown content={edition.inhalt} />
-    <ReportButton section="dokumente" id={id} author={edition.person} index={-number} />
     {latest && <Row title="Bearbeiten" leading={<MorningIcon name="document" size={16} color={morning.muted} />} href={base + '/edit'} />}
     {latest && <EventSourcePanel source={{ art: 'wissen', id }} />}
     {view === 'comments' || comment ? <Thread section="dokumente" entry={article} />

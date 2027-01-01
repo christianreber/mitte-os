@@ -1,1 +1,1 @@
-export { NewConversationScreen as default } from '@/screens/new-conversation'
+export { NewConversationScreen as default } from '@/screens/on-demand'

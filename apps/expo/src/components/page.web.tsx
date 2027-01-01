@@ -73,5 +73,5 @@ const styles = StyleSheet.create({
   title: { flexGrow: 1, flexShrink: 1, minWidth: 132, letterSpacing: -0.75 },
   content: { ...column, gap: spacing.lg, paddingBottom: spacing.xxl },
   list: { ...column, paddingBottom: spacing.xxl },
-  footer: { ...column, paddingBottom: spacing.md }
+  footer: { ...column, paddingTop: spacing.sm, paddingBottom: spacing.md }
 })

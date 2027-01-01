@@ -105,8 +105,30 @@ try {
     await list.dispose()
     assert.ok(frames>1)
     assert.equal(empty,0,'The workspace went blank during navigation')
-    await kim.getByRole('link',{name:'Start',exact:true}).click()
+    const trail=kim.getByRole('navigation',{name:'Seitenpfad'})
+    assert.equal(await trail.locator('[aria-current=page]').innerText(),'Projekte')
+    await trail.getByRole('link',{name:'Start',exact:true}).click()
     await greeting(kim,'Kim').waitFor()
+    await trail.waitFor({state:'hidden'})
+  })
+
+  await step('Sidebar sections keep a home link and the current section in the header',async()=>{
+    const sidebar=kim.getByRole('navigation',{name:'Hauptnavigation'})
+    const trail=kim.getByRole('navigation',{name:'Seitenpfad'})
+    const home=trail.getByRole('link',{name:'Start',exact:true})
+    for (const section of ['Termine','Abstimmungen','Diskussionen','Aufgaben','Mitglieder','Dokumentation']) {
+      await sidebar.getByRole('link',{name:section,exact:true}).click()
+      await kim.getByRole('heading',{name:section,level:1,exact:true}).waitFor()
+      assert.equal(await trail.locator('[aria-current=page]').innerText(),section)
+      assert.equal(await home.evaluate(node=>new URL(node.href).pathname),'/os/home')
+    }
+    const viewport=kim.viewportSize()
+    await kim.setViewportSize({width:390,height:844})
+    await kim.getByRole('button',{name:'Menü öffnen'}).waitFor()
+    assert.equal(await trail.locator('[aria-current=page]').innerText(),'Dokumentation')
+    await home.click()
+    await greeting(kim,'Kim').waitFor()
+    await kim.setViewportSize(viewport)
   })
 
   await step('Projects and the advanced editor use the same Expo workspace',async()=>{

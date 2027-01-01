@@ -29,6 +29,7 @@ export const ApplicationsScreen = deferred(async () => (await import('./applicat
 export const NewApplicationScreen = deferred(async () => (await import('./applications')).NewApplicationScreen)
 export const ApplicationDetailScreen = deferred(async () => (await import('./application-detail')).ApplicationDetailScreen)
 export const InviteMemberScreen = deferred(async () => (await import('./invite-member')).InviteMemberScreen)
+export const NewConversationScreen = deferred(async () => (await import('./new-conversation')).NewConversationScreen)
 export const LibraryScreen = deferred(async () => (await import('./library')).LibraryScreen)
 export const FeedbackScreen = deferred(async () => (await import('./library')).FeedbackScreen)
 export const ArticleScreen = deferred(async () => (await import('./library')).ArticleScreen)

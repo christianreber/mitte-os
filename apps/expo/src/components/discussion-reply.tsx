@@ -14,7 +14,6 @@ import { Comment } from './comment'
 import { Field } from './form'
 import { showError } from './notice'
 import { PollCard } from './poll'
-import { ReportButton } from './report-button'
 import { T } from './text'
 import { Votes } from './votes'
 
@@ -55,11 +54,11 @@ export function DiscussionReply({ id, number, entry, quoted, draftKey, closed }:
         onPress={() => setDraft(draftKey, { replyTo: String(number) })} />}
       {own && <Button variant="plain" label="Bearbeiten" onPress={() => { set(draft); setDialog('edit') }} />}
       {(own || profile.verwaltung) && <Button variant="plain" label="Löschen" onPress={() => { set(draft); setDialog('delete') }} />}
-      <ReportButton section="fragen" id={id} index={number} author={entry.person} />
     </View>
   )
   return (
-    <Comment comment={entry} quote={quoted && <Quote original={quoted} />}>
+    <Comment comment={entry} quote={quoted && <Quote original={quoted} />}
+      report={dialog ? undefined : { section: 'fragen', id, index: number }}>
       {entry.umfrage && <PollCard poll={entry.umfrage} path={`fragen/${id}/${number}`} closed={closed} />}
       {dialog ? <>
         {dialog === 'edit' ? <Field label="Antwort bearbeiten" value={draft.text} editable={!busy} multiline maxLength={100000}
