@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { greeting } from './expo-home.mjs'
 
 // Fault injection stays in a disposable browser page. No broken record reaches the service.
 export async function runRecovery({kim,origin,step}) {
@@ -34,7 +35,7 @@ export async function runRecovery({kim,origin,step}) {
       await page.getByRole('heading',{name:'Feedback',exact:true}).waitFor()
       await fail()
       await button('Zur Startseite').click()
-      await page.getByRole('heading',{name:'Hallo, Kim'}).waitFor()
+      await greeting(page,'Kim').waitFor()
     })
     await step('Error reporting is explicit, editable and contains no member data or exception',async()=>{
       await fail()

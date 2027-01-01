@@ -1,5 +1,11 @@
 /* Only what React Native styles cannot express. Loaded as a file, because the
    content security policy of the service forbids inline styles. */
+@font-face {
+  font-family: Geist;
+  src: url("/os/media/geist.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
 html, body, #root { height: 100%; }
 /* Keep the initial paint warm while the browser is still loading JavaScript. */
 body { margin: 0; overflow: hidden; background: var(--mitte-background, #faf7ef); color: var(--mitte-text); font: var(--mitte-bodySize)/var(--mitte-bodyLine) -apple-system, BlinkMacSystemFont, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }

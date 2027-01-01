@@ -12,20 +12,22 @@ export function noticeTitle(path: string, data: WorkspaceData) {
 }
 
 export function inbox(profile: Profile, data: WorkspaceData) {
-  const groups = new Map<string, { title: string; notices: Notice[] }>()
+  const groups = new Map<string, { title: string; notices: (Notice & { author?: string })[] }>()
   for (const notice of openNotices(profile)) {
     const [path, query] = notice.ziel.split('?')
     const [area, id] = path!.split('/')
     const index = Number(new URLSearchParams(query).get('kommentar')) - 1
+    let author: string | undefined
     if (index >= 0) {
       const comments = area === 'frage' ? data.fragen.find(entry => entry.id === id)?.beitraege
         : (area === 'wissen' ? data.dokumente : area === 'feedback' ? data.feedback : data.aufgaben)
           .find(entry => entry.id === id)?.kommentare
       if (comments?.[index]?.geloescht) continue
+      author = comments?.[index]?.person
     }
     const key = area + '/' + id
     const group = groups.get(key) ?? { title: noticeTitle(path!, data) || noticeSubject(notice), notices: [] }
-    group.notices.push(notice)
+    group.notices.push({ ...notice, author })
     groups.set(key, group)
   }
   return [...groups.values()]

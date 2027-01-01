@@ -12,10 +12,12 @@ import { Providers } from '@/components/providers'
 import { ScreenRecovery } from '@/components/recovery'
 import { T } from '@/components/text'
 import { noteActivity, refreshNow, usePolling } from '@/data/polling'
+import { Presence } from '@/data/presence'
 import { useWorkspaceState } from '@/data/workspace'
 import { ConsentScreen } from '@/screens/consent'
 import { SignInScreen } from '@/screens/sign-in'
 import { colors, spacing } from '@/theme/tokens'
+import { useMorningFonts } from '@/theme/use-fonts'
 
 void SplashScreen.preventAutoHideAsync()
 
@@ -25,8 +27,10 @@ export { AppRecovery as ErrorBoundary } from '@/components/recovery'
 
 export default function RootLayout() {
   const workspace = useWorkspaceState()
+  const fontsReady = useMorningFonts()
   usePolling(workspace.phase)
-  useEffect(() => { if (workspace.phase !== 'loading') void SplashScreen.hideAsync() }, [workspace.phase])
+  useEffect(() => { if (fontsReady && workspace.phase !== 'loading') void SplashScreen.hideAsync() }, [fontsReady, workspace.phase])
+  if (!fontsReady) return null
   return (
     <Providers>
       <StatusBar style="dark" />
@@ -41,7 +45,12 @@ export default function RootLayout() {
         )}
         {workspace.phase === 'signedOut' && <SignInScreen />}
         {workspace.phase === 'consent' && <ConsentScreen account={workspace.account} />}
-        {workspace.phase === 'ready' && <><AppNavigator /><NoticeHost /></>}
+        {workspace.phase === 'ready' && (
+          <Presence key={workspace.profile.id} account={workspace.profile.id}>
+            <AppNavigator />
+            <NoticeHost />
+          </Presence>
+        )}
       </View>
     </Providers>
   )

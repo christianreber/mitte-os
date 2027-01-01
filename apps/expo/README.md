@@ -12,6 +12,14 @@ Drafts survive navigation and failed saves within the session. Signing out or re
 
 See the [rollout and test boundaries](../../docs/expo-rollout.md).
 
+## Home and navigation
+
+The Morgenlicht 06 home and menu share one set of components. Check the narrow menu at 402 × 874, the two-pane layout at 900 × 632 and the desktop layout at 1440 × 900. Resizing keeps the route and the current editor mounted. The menu exposes project and team lists through their list buttons. Saved discussions live under discussions. The account keeps its permission checks for applications and administration.
+
+The header uses the existing presence endpoint. Real activity updates presence, idle windows only read it. The message preview is local to the signed-in home screen. Dismissing it never confirms a read receipt.
+
+The wordmark and icon outlines come from the supplied design study. The web client uses the existing variable Geist font. The native instances at weights 430, 525 and 615 are derived from that file under the [SIL Open Font License](assets/geist-license.txt). The greeting uses Georgia where available and a system serif fallback elsewhere.
+
 <a id="entwickeln"></a>
 
 ## Local development

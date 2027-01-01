@@ -1,7 +1,7 @@
 import type { Profile } from './types.ts'
 
 /** A private pointer to something new. It never contains text of the post itself. */
-export type Notice = { id: string; art: string; ziel: string }
+export type Notice = { id: string; art: string; ziel: string; zeit?: number }
 
 const subjects: Record<string, string> = {
   feedback: 'Neues Feedback zu MITTE OS',
@@ -23,7 +23,7 @@ export function openNotices(profile: NoticeProfile): Notice[] {
   const known = new Set(personal?.post)
   const readBefore = personal?.frueherGelesen ?? personal?.gelesen
   return (profile.hinweise ?? [])
-    .map(notice => ({ id: String(notice.id), art: notice.art, ziel: notice.ziel }))
+    .map(notice => ({ id: String(notice.id), art: notice.art, ziel: notice.ziel, zeit: notice.zeit }))
     .filter(notice => {
       if (!(notice.art in subjects) || known.has(notice.id)) return false
       if (notice.art !== 'antwort' && notice.art !== 'diskussion') return true

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { greeting } from './expo-home.mjs'
 
 // Use the local collaboration preview's two synthetic member sessions.
 export async function runReceipts({kim,max,origin,step}) {
@@ -46,8 +47,17 @@ export async function runReceipts({kim,max,origin,step}) {
     await saved
   }
   try {
-    await step('Twenty unread direct messages are confirmed with one write',async()=>{
+    await step('Closing a home preview leaves incoming messages unread',async()=>{
+      await page.goto(origin+'/os/home')
+      await page.bringToFront()
+      await greeting(page,'Kim').waitFor()
       await send(20)
+      const close=page.getByRole('button',{name:'Vorschau schließen'})
+      await close.click()
+      await close.waitFor({state:'hidden'})
+      assert.equal(writes.length,0)
+    })
+    await step('Twenty unread direct messages are confirmed with one write',async()=>{
       await openConversation()
       assert.equal(writes.length,1)
       const changes=writes[0].changes.filter(entry=>entry.wert.inhalt.startsWith('Lesetest 20'))

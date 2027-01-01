@@ -141,7 +141,7 @@ export type Profile = {
   /** Set by servers that support replies, reactions and typing in the chat. */
   chat?: boolean
   staging?: boolean
-  hinweise?: { id: string | number; art: string; ziel: string }[]
+  hinweise?: { id: string | number; art: string; ziel: string; zeit?: number }[]
   persoenlich?: {
     mail?: Record<string, boolean>
     gemerkt?: string[]

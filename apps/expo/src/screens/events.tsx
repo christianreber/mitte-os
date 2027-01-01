@@ -12,7 +12,7 @@ import { T } from '@/components/text'
 import { useMeetings } from '@/data/use-meetings'
 import { useNow } from '@/data/use-now'
 import { useWorkspace } from '@/data/workspace'
-import { eventList, eventStatus, eventTime, relevantEvent } from '@/domain/events'
+import { eventList, eventStatus, eventTime } from '@/domain/events'
 import type { EventSource, Meeting } from '@/domain/events'
 import { spacing } from '@/theme/tokens'
 
@@ -23,19 +23,6 @@ function EventRow({ entry, now }: { entry: Meeting; now: number }) {
   const when = entry.zeit ? eventTime(entry.zeit) : entry.zeiten.length + ' Vorschläge'
   return <Row href={`/events/${entry.id}`} title={entry.titel} leading={<Icon name="calendar" />}
     subtitle={when + ' · ' + entry.dauer + ' Min. · ' + eventStatus(entry, profile.id, now)} />
-}
-
-export function EventListPreview() {
-  const { profile } = useWorkspace()
-  const { value } = useMeetings(!!profile.konferenz)
-  const now = useNow()
-  const entries = eventList(value ?? [], now, false).filter(entry => relevantEvent(entry, profile.id, now)).slice(0, 3)
-  if (!entries.length) return null
-  return (
-    <Section title="Deine Termine" action={{ label: 'Alle ansehen', href: '/events' }}>
-      {entries.map(entry => <EventRow key={entry.id} now={now} entry={entry} />)}
-    </Section>
-  )
 }
 
 /** Private invitations must never be embedded in the text, shared comments or chat history. */
