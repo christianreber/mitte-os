@@ -16,13 +16,14 @@ delete process.env.DEVELOPMENT_MANAGER_TOKEN
 delete process.env.DEVELOPMENT_ACCESS_TOKEN
 const {runWorker,stopWorker}=await import('./worker/index.mjs')
 const baseCommit=execFileSync('git',['rev-parse','--verify','HEAD^{commit}'],{encoding:'utf8'}).trim()
+const branch=execFileSync('git',['branch','--show-current'],{encoding:'utf8'}).trim()
 let server,manager
 async function shutdown() {
   server?.close()
   await manager?.close()
 }
 const store=await openStore({socket,port:Number(port),user,database:process.env.DEVELOPMENT_TEST_DATABASE,onDisconnect:()=>{process.exitCode=1; void shutdown()}})
-manager=await createManager({store,runWorker,stopWorker,baseCommit,invites,buildPreview})
+manager=await createManager({store,runWorker,stopWorker,baseCommit,invites,buildPreview,branch})
 server=managerServer(manager,token)
 server.listen(Number(listen),'127.0.0.1',()=>console.log('Development session manager ready'))
 for (const signal of ['SIGINT','SIGTERM']) process.once(signal,shutdown)

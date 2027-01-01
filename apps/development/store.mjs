@@ -1,5 +1,9 @@
 import pg from 'pg'
 
+const changeConnection=`INSERT INTO development_connections(owner,revision,expires) VALUES($1,1,$2)
+  ON CONFLICT(owner) DO UPDATE SET revision=development_connections.revision+1,expires=$2,updated=now()
+  RETURNING owner`
+
 // A single scheduler owns this private pilot database. Never fall back to the
 // application pool, DATABASE_URL, a network connection or an implicit database.
 export async function openStore({socket,port,user,database='mitte_development',onDisconnect}) {
@@ -53,11 +57,8 @@ export async function openStore({socket,port,user,database='mitte_development',o
     // The test provider has no secrets. A revision identifies a particular
     // permission, never a credential. A retry cannot reopen a revoked grant.
     async setConnection({actor,id,fingerprint},expires) {
-      await client.query(`WITH changed AS (
-        INSERT INTO development_connections(owner,revision,expires) VALUES($1,1,$2)
-        ON CONFLICT(owner) DO UPDATE SET revision=development_connections.revision+1,expires=$2,updated=now()
-        RETURNING owner
-      ) INSERT INTO development_operations(actor,operation,fingerprint) SELECT owner,$3,$4 FROM changed`,
+      await client.query(`WITH changed AS (${changeConnection})
+        INSERT INTO development_operations(actor,operation,fingerprint) SELECT owner,$3,$4 FROM changed`,
         [actor,expires,id,fingerprint])
     },
     async revokeAbsent(actors) {
@@ -93,8 +94,14 @@ export async function openStore({socket,port,user,database='mitte_development',o
     async resetChannel(channel) {
       await client.query('UPDATE development_channel SET data=$1 WHERE singleton',[channel])
     },
-    async save(session,operation,{channel,images}={}) {
+    async save(session,operation,{channel,images,connectUntil}={}) {
       session.updatedAt=new Date().toISOString()
+      // A first send may explicitly grant the scripted model. Roll it back
+      // with the queued session if either the insert or the retry key fails.
+      if (connectUntil) return client.query(`WITH changed AS (${changeConnection}),
+        saved AS (INSERT INTO development_sessions(id,owner,data) SELECT $5,owner,$6 FROM changed RETURNING id,owner)
+        INSERT INTO development_operations(actor,operation,fingerprint,session_id) SELECT owner,$3,$4,id FROM saved`,
+        [operation.actor,connectUntil,operation.id,operation.fingerprint,session.id,session])
       const args=[session.id,session.owner,session]
       // Commit the state and retry key together, including on the very first write.
       const upsert=`INSERT INTO development_sessions(id,owner,data) VALUES($1,$2,$3)

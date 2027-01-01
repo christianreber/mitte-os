@@ -20,6 +20,7 @@ export type ModelConnection = {
 
 export type Session = {
   id: string
+  parentId?: string
   title: string
   status: 'planned' | 'queued' | 'running' | 'stopping' | 'stopped' | 'interrupted' | 'failed' | 'completed'
   owned: boolean
@@ -38,6 +39,8 @@ export type Development = {
   viewer: Engineer
   reviewers: Engineer[]
   baseCommit: string
+  branch?: string
+  quickStart?: boolean
   provider: string
   timeoutSeconds: number
   connection?: ModelConnection
@@ -45,6 +48,7 @@ export type Development = {
 }
 
 export type Detail = Session & {
+  previous?: { id: string; prompt: string; status: Session['status']; preview?: string }[]
   prompt?: string
   plan?: string
   events: { id: number; message: string }[]
@@ -59,8 +63,10 @@ export type Detail = Session & {
 }
 
 type Release = { candidateCommit: string; checksum: string; channelRevision: number }
+type Task = { prompt: string; baseCommit: string; variant: Variant; parentId?: string }
 export type Command =
-  | { prompt: string; baseCommit: string; variant: Variant }
+  | Task
+  | (Task & { action: 'start'; connectionRevision: number; connectTestModel: boolean })
   | { action: 'connect' | 'disconnect'; connectionRevision: number }
   | { action: 'approve'; connectionRevision?: number }
   | { action: 'stop' }
@@ -124,4 +130,18 @@ export const statusLabel = {
 export function operation(command: Command, previous: { key: string; id: string } | null, create: () => string) {
   const key = JSON.stringify(command)
   return previous?.key === key ? previous : { key, id: create() }
+}
+
+// Keep the plan-only path for older managers. Never turn an expired grant
+// into an implicit reconnect after the user has seen the connected state.
+export function taskCommand(project: Development, task: Task, plan: boolean): Command {
+  const grant = project.connection
+  if (plan || !project.quickStart || !grant) return task
+  return { ...task, action: 'start', connectionRevision: grant.revision, connectTestModel: grant.status !== 'connected' }
+}
+
+export function suggestedVariant(prompt: string, fallback: Variant): Variant {
+  const basis = /\b(basis|zehn|10)\b/i.test(prompt)
+  const original = /\b(ausgangscommit|sieben|7)\b/i.test(prompt)
+  return basis === original ? fallback : basis ? 'basis' : 'original'
 }

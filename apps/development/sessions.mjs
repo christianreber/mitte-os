@@ -35,12 +35,15 @@ function record(session,message,status=session.status) {
 function summary(session,actor,context) {
   const {id,baseCommit,status,updatedAt,candidateCommit}=session
   const owned=session.owner===actor
-  const topic=session.prompt.replace(/\s+/g,' ')
-  const label=session.variant==='basis'?'Basis mit zehn Zeichen':topic.includes('Ausgangscommit')?'Ausgangscommit anzeigen':
-    topic.length>60?topic.slice(0,59)+'…':topic
-  const title=owned?label:'MITTE OS · Geteilte Änderung'
+  let title='MITTE OS · Geteilte Änderung'
+  if (owned) {
+    const topic=Array.from(session.prompt.replace(/\s+/g,' '))
+    title=topic.length>60?topic.slice(0,59).join('')+'…':topic.join('')
+  }
   const {build,review,mayDeploy,active}=deliveryView(session,actor,context)
-  return {id,title,baseCommit,status,updatedAt,candidateCommit,owned,variant:session.variant??'original',build,review,mayDeploy,active}
+  const result={id,title,baseCommit,status,updatedAt,candidateCommit,owned,variant:session.variant??'original',build,review,mayDeploy,active}
+  if (owned && session.parentId) result.parentId=session.parentId
+  return result
 }
 
 // Return an explicit projection. In particular, a review never includes the
@@ -71,7 +74,7 @@ function validResult(result) {
 
 // The advisory lock in openStore makes this the only writer. Serialize short
 // decisions, never the worker itself. A stop and a result cannot both win.
-export async function createManager({store,invites,baseCommit,runWorker,stopWorker,timeoutMs=90000,now=Date.now,
+export async function createManager({store,invites,baseCommit,branch,runWorker,stopWorker,timeoutMs=90000,now=Date.now,
   buildPreview,buildTimeoutMs=240000}) {
   check(revision.test(baseCommit) && timeoutMs>0 && timeoutMs<=90000)
   check(buildTimeoutMs>0 && buildTimeoutMs<=240000)
@@ -126,6 +129,20 @@ export async function createManager({store,invites,baseCommit,runWorker,stopWork
     if (!expires) return {status:'disconnected',revision,maxRequests}
     const remainingMs=Math.max(0,Math.min(connectionDuration,expires.getTime()-now()))
     return {status:remainingMs?'connected':'expired',revision,maxRequests,expiresAt:expires.toISOString(),remainingMs}
+  }
+
+  async function queue(session,connectionRevision,connectTestModel=false) {
+    const grant=await connection(session.owner)
+    check(connectionRevision===grant.revision && connectTestModel===(grant.status!=='connected'),409,
+      'Bitte prüfe deine Modellverbindung und gib den Plan erneut frei.')
+    const active=await store.active()
+    check(!active.some(s=>s.owner===session.owner),409,'Du hast bereits einen aktiven Auftrag.')
+    check(active.length<5,429,'Alle fünf Worker sind belegt. Versuche es später erneut.')
+    if (connectTestModel) record(session,'Testmodell für 15 Minuten verbunden.')
+    session.connectionRevision=grant.revision+(connectTestModel?1:0)
+    session.modelRequests=0
+    record(session,'Plan freigegeben.','queued')
+    if (connectTestModel) return new Date(now()+connectionDuration)
   }
 
   // Persist every observed loss of access, even if a new grant arrives
@@ -299,8 +316,28 @@ export async function createManager({store,invites,baseCommit,runWorker,stopWork
     const {people,channel}=context
     const sessions=(await store.list(actor)).filter(session=>visible(session,actor,people)).map(session=>summary(session,actor,context))
     const reviewers=Array.from(people,([id,name])=>({id,name})).filter(person=>person.id!==actor)
-    return {sessions,viewer:{id:actor,name:people.get(actor)},reviewers,baseCommit,provider,
+    const project={sessions,viewer:{id:actor,name:people.get(actor)},reviewers,baseCommit,provider,quickStart:true,
       connection:await connection(actor),timeoutSeconds:timeoutMs/1000,channel:channel && channelView(channel)}
+    if (branch==='app/entwicklung') project.branch=branch
+    return project
+  }
+
+  // Keep the conversation visible to its owner. An independent follow-up
+  // never grants a reviewer access to the preceding instructions or work.
+  async function sessionView(session,actor,context,after=0) {
+    const view=detail(session,actor,context,after)
+    if (!view.owned || !view.parentId) return view
+    view.previous=[]
+    let parent=view.parentId
+    while (parent && view.previous.length<5) {
+      const prior=await store.read(parent)
+      if (prior?.owner!==actor || prior.baseCommit!==session.baseCommit) break
+      const {id,status,prompt,preview}=prior
+      view.previous.unshift({id,status,prompt,preview})
+      parent=prior.parentId
+    }
+    if (!view.previous.length) delete view.parentId
+    return view
   }
 
   async function handle({actor,id,body,after=0,image}) {
@@ -323,7 +360,7 @@ export async function createManager({store,invites,baseCommit,runWorker,stopWork
       check(picture?.checksum===session.build.checksum,404,denied)
       return picture
     }
-    if (body===undefined) return detail(session,actor,context,after)
+    if (body===undefined) return sessionView(session,actor,context,after)
     check(typeof body?.operationId==='string' && uuid.test(body.operationId))
     const {operationId,action}=body
     const fingerprint=createHash('sha256').update(JSON.stringify([id,body])).digest('hex')
@@ -333,7 +370,7 @@ export async function createManager({store,invites,baseCommit,runWorker,stopWork
       if (previous.session_id===null) return overview(actor,context)
       const saved=await store.read(previous.session_id)
       check(visible(saved,actor,people),404,denied)
-      return detail(saved,actor,context)
+      return sessionView(saved,actor,context)
     }
 
     if (!session && (action==='connect' || action==='disconnect')) {
@@ -347,16 +384,28 @@ export async function createManager({store,invites,baseCommit,runWorker,stopWork
       }
       return overview(actor,context)
     }
-    let channel
+    let channel,connectUntil
     if (!session) {
-      check(!action && body.baseCommit===baseCommit,409,conflict)
+      check((action===undefined || action==='start') && body.baseCommit===baseCommit,409,conflict)
       check((await store.list(actor)).filter(s=>s.owner===actor).length<50,429,'Das Tageslimit ist erreicht.')
-      const variant=body.variant===undefined?'original':body.variant
+      const variant=action===undefined && body.variant===undefined?'original':body.variant
       check(typeof variant==='string' && Object.hasOwn(plans,variant))
       session={id:randomUUID(),baseCommit,owner:actor,prompt:input(body.prompt,2000),variant,plan:plans[variant],
         status:'planned',events:[],sharedWith:[],comments:[]}
-      record(session,'Plan bereit. Die Ausführung wartet auf deine Freigabe.')
+      if (body.parentId!==undefined) {
+        check(typeof body.parentId==='string' && uuid.test(body.parentId))
+        const parent=await store.read(body.parentId)
+        check(parent?.owner===actor,404,denied)
+        check(parent.baseCommit===baseCommit && ['completed','failed','stopped','interrupted'].includes(parent.status),409,conflict)
+        session.parentId=parent.id
+      }
+      if (action==='start') {
+        check(typeof body.connectTestModel==='boolean' && Object.keys(body).every(key=>
+          ['operationId','action','baseCommit','prompt','variant','connectionRevision','connectTestModel','parentId'].includes(key)))
+        connectUntil=await queue(session,body.connectionRevision,body.connectTestModel)
+      } else record(session,'Plan bereit. Die Ausführung wartet auf deine Freigabe.')
     } else {
+      check(action!=='start')
       const decision=action==='approveReview' || action==='requestChanges'
       check(decision?session.owner!==actor:session.owner===actor || action==='comment',403,denied)
       check(['revoke','stop','rollback','cancelBuild','requestChanges'].includes(action) || (session.changes||0)<200,
@@ -364,15 +413,7 @@ export async function createManager({store,invites,baseCommit,runWorker,stopWork
       session.changes=(session.changes||0)+1
       if (action==='approve') {
         check(session.status==='planned',409,conflict)
-        const grant=await connection(actor)
-        check(grant.status==='connected' && body.connectionRevision===grant.revision,409,
-          'Bitte prüfe deine Modellverbindung und gib den Plan erneut frei.')
-        const active=await store.active()
-        check(!active.some(s=>s.owner===actor),409,'Du hast bereits einen aktiven Auftrag.')
-        check(active.length<5,429,'Alle fünf Worker sind belegt. Versuche es später erneut.')
-        session.connectionRevision=grant.revision
-        session.modelRequests=0
-        record(session,'Plan freigegeben.','queued')
+        await queue(session,body.connectionRevision)
       } else if (action==='stop') {
         check(['planned','queued','running'].includes(session.status),409,conflict)
         if (session.status==='planned') record(session,'Plan verworfen.','stopped')
@@ -429,13 +470,13 @@ export async function createManager({store,invites,baseCommit,runWorker,stopWork
         }
       }
     }
-    await store.save(session,{actor,id:operationId,fingerprint},{channel})
+    await store.save(session,{actor,id:operationId,fingerprint},{channel,connectUntil})
     if (channel) context.channel=channel
-    if (action==='approve') dispatch(id)
+    if (action==='approve' || action==='start') dispatch(session.id)
     if (action==='stop') jobs.get(id)?.controller.abort()
     if (action==='build') startBuild(session)
     if (action==='cancelBuild') builder.controller.abort()
-    return detail(session,actor,context)
+    return sessionView(session,actor,context)
   }
 
   return {

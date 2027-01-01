@@ -15,6 +15,11 @@ body { margin: 0; overflow: hidden; background: var(--mitte-background, #F9F7F0)
 .icon { display: block; flex-shrink: 0; }
 
 #morning-panel :focus-visible { outline-color: #bc4828; outline-offset: -2px; }
+#development-composer textarea { field-sizing: content; resize: none; }
+#development-composer textarea:focus { outline: none; }
+@media (forced-colors: active) {
+  #development-composer:focus-within { outline: 2px solid Highlight; }
+}
 #workspace-search-field input:focus { outline: none; caret-color: #bc4828; }
 #workspace-search-field:has(input:focus-visible) { box-shadow: inset 0 -1px #bc482880; }
 @media (prefers-reduced-motion: no-preference) {

@@ -1,8 +1,9 @@
-import { Link, usePathname, type Href } from 'expo-router'
+import { Link, router, usePathname, type Href } from 'expo-router'
 import { useId, useState, type ReactNode } from 'react'
 import { Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
+import { isDevelopmentPath, useRecentSessions } from '@/data/development-history'
 import { useConversations } from '@/data/use-conversations'
 import { useSelection } from '@/data/workspace'
 import { isClosed } from '@/domain/discussions'
@@ -119,6 +120,46 @@ function Directory({ group, groups, toggle, close, rail }: Pick<MenuProps, 'grou
   )
 }
 
+function SessionHistory({ rail, close, resize }: Pick<MenuProps, 'rail' | 'close' | 'resize'>) {
+  const { target, type } = useMorning()
+  const path = usePathname()
+  const entries = useRecentSessions()
+  const button = [styles.button, { width: target, height: target }]
+  return (
+    <View style={styles.section}>
+      <View style={rail ? styles.railActions : [styles.group, styles.historyHeader]}>
+        {rail ? <Pressable accessibilityRole="button" accessibilityLabel="Letzte Sessions" onPress={resize} style={button}>
+          <MorningIcon name="history" size={16} color={morning.muted} />
+        </Pressable> : <Text role="heading" style={[styles.groupTitle, styles.fill, { fontSize: type.meta }]}>Letzte Sessions</Text>}
+        <Link href="/entwicklung?compose=1" asChild onPress={event => {
+          if ('button' in event && (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)) return
+          if (path === '/entwicklung') {
+            event.preventDefault()
+            router.setParams({ compose: '1' })
+          }
+          close()
+        }}>
+          <Pressable accessibilityRole="link" accessibilityLabel="Auftrag schreiben" style={StyleSheet.flatten(button)}>
+            <MorningIcon name="add" size={18} />
+          </Pressable>
+        </Link>
+      </View>
+      {!rail && entries?.map(item => {
+        const selected = path === '/entwicklung/' + item.id
+        return (
+          <MenuLink key={item.id} href={`/entwicklung/${item.id}`} label={item.title} onPress={close} selected={selected}
+            hint={item.updating ? 'In Arbeit' : undefined} style={[styles.link, { minHeight: target }]}>
+            {item.shared && <MorningIcon name="members" size={14} color={morning.muted} />}
+            <Text numberOfLines={1} style={[styles.label, { fontSize: type.nav }, selected && styles.active]}>{item.title}</Text>
+            {item.updating && <View style={styles.running} />}
+          </MenuLink>
+        )
+      })}
+      {!rail && entries?.length === 0 && <Text style={[styles.empty, { fontSize: type.meta }]}>Noch keine Sessions</Text>}
+    </View>
+  )
+}
+
 /** The full-screen menu and both sidebar sizes share destinations and live counters. */
 export function NavigationMenu({ drawer, rail, close, resize, groups, toggle }: MenuProps) {
   const path = usePathname()
@@ -126,6 +167,7 @@ export function NavigationMenu({ drawer, rail, close, resize, groups, toggle }: 
   const { top, bottom, left, right } = useSafeAreaInsets()
   const name = useSelection(({ profile }) => profile.name) ?? ''
   const development = useSelection(({ profile }) => isWeb && profile.development === true)
+  const inDevelopment = development && isDevelopmentPath(path)
   const questions = useSelection(({ data }) => data.fragen.filter(item => !item.vorstellung && !isClosed(item)).length)
   const tasks = useSelection(({ data, profile }) => data.aufgaben.filter(item => item.person === profile.name && !isDone(item)).length)
   const unread = useConversations().reduce((sum, room) => sum + room.unread.length, 0)
@@ -152,7 +194,7 @@ export function NavigationMenu({ drawer, rail, close, resize, groups, toggle }: 
             </View>
           </Pressable>
         </View>
-        {destinations.map(({ href, label, icon, matches }) => {
+        {!inDevelopment && destinations.map(({ href, label, icon, matches }) => {
           const selected = matches.test(path)
           const count = (icon === 'discussions' ? questions : icon === 'tasks' ? tasks : 0) ?? 0
           return (
@@ -165,16 +207,20 @@ export function NavigationMenu({ drawer, rail, close, resize, groups, toggle }: 
           )
         })}
         {development && (
-          <MenuLink href="/entwicklung" label="Entwicklung" selected={path.startsWith('/entwicklung')} onPress={close} style={row}>
-            <Icon name="code" color={path.startsWith('/entwicklung') ? morning.accent : rail ? morning.muted : morning.text} size={iconSize} />
-            {!rail && <Text style={[labelStyle, path.startsWith('/entwicklung') && styles.active]} numberOfLines={1}>Entwicklung</Text>}
+          <MenuLink href="/entwicklung" label="Entwicklung" selected={path === '/entwicklung'} onPress={close} style={row}>
+            <Icon name="code" color={inDevelopment ? morning.accent : rail ? morning.muted : morning.text} size={iconSize} />
+            {!rail && <Text style={[labelStyle, inDevelopment && styles.active]} numberOfLines={1}>Entwicklung</Text>}
           </MenuLink>
         )}
-        <View style={{ marginTop: 14 }}>
+        {inDevelopment ? <SessionHistory rail={rail} close={close} resize={resize} /> : <View style={styles.section}>
           <Directory group="projects" rail={rail} groups={groups} toggle={toggle} close={close} />
           <Directory group="teams" rail={rail} groups={groups} toggle={toggle} close={close} />
-        </View>
+        </View>}
       </ScrollView>
+      {inDevelopment && <MenuLink href="/home" label="Zurück zu MITTE OS" onPress={close} style={row}>
+        <MorningIcon name="previous" size={iconSize} color={morning.muted} />
+        {!rail && <Text style={labelStyle} numberOfLines={1}>Zurück zu MITTE OS</Text>}
+      </MenuLink>}
       <MenuLink href="/messages" label="Nachrichten" hint={unread ? unread + ' ungelesen' : undefined}
         onPress={close} selected={path.startsWith('/messages')} style={row}>
         <MorningIcon name="messages" size={iconSize} color={rail && !path.startsWith('/messages') ? morning.muted : morning.text} />
@@ -217,6 +263,11 @@ const styles = StyleSheet.create({
   active: { ...geist(525) },
   badge: { backgroundColor: morning.badge, borderRadius: 9, paddingHorizontal: 5, minWidth: 18, minHeight: 18, alignItems: 'center', justifyContent: 'center' },
   number: { ...geist(525), fontSize: 11.5, lineHeight: 15, color: morning.text },
+  section: { marginTop: 14 },
+  historyHeader: { alignItems: 'center', paddingLeft: 9 },
+  railActions: { alignItems: 'center' },
+  running: { width: 6, height: 6, borderRadius: 3, backgroundColor: morning.accent },
+  empty: { ...geist(), color: morning.muted, marginHorizontal: 17, marginTop: 6 },
   group: { flexDirection: 'row', alignItems: 'stretch', marginHorizontal: 8 },
   disclosure: { flex: 1, flexDirection: 'row', alignItems: 'center', paddingLeft: 9, gap: 6 },
   groupTitle: { ...geist(525), color: morning.muted, lineHeight: 20, flexShrink: 1 },

@@ -125,10 +125,11 @@ export function useDevelopment(account: number, id?: string) {
         setOffline(false)
         return
       }
-      const result = await read<Detail>(await request(path, options))
+      const create = 'prompt' in command
+      const result = await read<Detail>(await request(create ? endpoint : path, options))
       if (controller.signal.aborted) return
       clear()
-      if (id) setSession(result)
+      if (id && !create) setSession(result)
       setOffline(false)
       return result
     } catch (error) {

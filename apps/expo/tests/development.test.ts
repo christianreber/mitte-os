@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { commitLabel } from '../src/domain/development-commit.ts'
 import {
-  approval, currentConnection, deployment, hasCommitPreview, isActive, isSessionId, isUpdating, operation, proposedLabel, release,
-  type Channel, type ModelConnection, type Session
+  approval, currentConnection, deployment, hasCommitPreview, isActive, isSessionId, isUpdating, operation, proposedLabel, release, suggestedVariant, taskCommand,
+  type Channel, type Development, type ModelConnection, type Session
 } from '../src/domain/development.ts'
 
 test('A shortened label does not replace the original session base', () => {
@@ -114,4 +114,21 @@ test('A faster phone clock uses the relative duration once and caps the displaye
   assert.equal(currentConnection(local, phone + 42_000)?.status, 'expired')
   assert.equal(currentConnection({ ...grant, remainingMs: 0 }, phone)?.status, 'expired')
   assert.equal(currentConnection({ ...grant, remainingMs: 16 * 60_000 }, phone)?.expiresAt, '2026-03-11T12:30:00.000Z')
+})
+
+test('One send includes the exact free grant and base, while planning and legacy profiles never start work', () => {
+  const task = { baseCommit: 'a'.repeat(40), prompt: 'Basis mit 10 Zeichen', variant: 'basis' as const }
+  const project: Development = {
+    viewer: { id: 'me', name: 'Kim' }, reviewers: [], sessions: [], baseCommit: task.baseCommit, provider: 'Testmodell',
+    timeoutSeconds: 90, connection: { status: 'disconnected', revision: 3, maxRequests: 3 }, quickStart: true
+  }
+  assert.deepEqual(taskCommand(project, task, true), task)
+  assert.deepEqual(taskCommand({ ...project, quickStart: false }, task, false), task)
+  assert.deepEqual(taskCommand(project, task, false), { ...task, action: 'start', connectionRevision: 3, connectTestModel: true })
+  const follow = { ...task, parentId: 'parent' }
+  project.connection = { status: 'connected', revision: 4, maxRequests: 3 }
+  assert.deepEqual(taskCommand(project, follow, false), { ...follow, action: 'start', connectionRevision: 4, connectTestModel: false })
+  assert.equal(suggestedVariant('Basis mit zehn Zeichen', 'original'), 'basis')
+  assert.equal(suggestedVariant('7 Zeichen', 'basis'), 'original')
+  assert.equal(suggestedVariant('10 statt 7', 'basis'), 'basis')
 })
