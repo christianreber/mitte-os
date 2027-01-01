@@ -17,7 +17,9 @@ export async function runPerformance({kim,origin,step}) {
   })
   for(const [path,section] of [['questions','fragen'],['tasks/all','aufgaben']]) {
     await step('Updating one of 1,000 entries leaves unchanged rows alone in '+path,async()=>{
-      const page=await kim.context().newPage()
+      // Playwright's clock affects the whole context. Keep it away from the two live sessions.
+      const page=await kim.context().browser().newPage({storageState:await kim.context().storageState()})
+      const now=Date.now()
       // Count reads on an already mounted row, not milliseconds on a shared runner.
       // Only this disposable page sees the synthetic data.
       await page.addInitScript(section=>{
@@ -34,7 +36,7 @@ export async function runPerformance({kim,origin,step}) {
       },section)
       const entries=Array.from({length:1000},(_,i)=>({
         id:'row-'+i,titel:'Testzeile '+i,person:'Kim Beispiel',projekt:'',
-        ...(section==='fragen'?{zeit:1700000000000-i,beitraege:[],verlauf:[],grund:'',entwurf:''}:
+        ...(section==='fragen'?{zeit:i?1700000000000-i:now,beitraege:[],verlauf:[],grund:'',entwurf:''}:
           {nummer:1000-i,inhalt:'',erstelltVon:'Kim Beispiel',status:'offen',prioritaet:'normal',fertig:false,kommentare:[]})
       }))
       const revisions=Object.fromEntries(entries.map(entry=>[section+'/'+entry.id,1]))
@@ -56,6 +58,7 @@ export async function runPerformance({kim,origin,step}) {
         }})
       })
       try {
+        if(section==='fragen')await page.clock.install({time:now})
         await page.goto(origin+'/os/'+path)
         const stable=page.getByText('Testzeile 1',{exact:true})
         await stable.waitFor()
@@ -64,6 +67,11 @@ export async function runPerformance({kim,origin,step}) {
         assert.ok(reads>0)
         change=true
         await page.getByText('Aktualisiert',{exact:true}).waitFor()
+        if(section==='fragen') {
+          await page.getByText('Gerade eben').waitFor()
+          await page.clock.fastForward(61_000)
+          await page.getByText('Vor 1 Min.').waitFor({timeout:5000})
+        }
         assert.ok(await row.evaluate(node=>node.isConnected))
         assert.equal(await page.evaluate(()=>window.titleReads),reads,'The unchanged title was recomputed')
       } finally { await page.close() }
