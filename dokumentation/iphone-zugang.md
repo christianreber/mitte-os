@@ -1,6 +1,6 @@
 # iPhone-Zugang für MITTE OS
 
-Die [Release-App](../apps/ios/README.md) meldet Mitglieder ausschließlich auf `https://mitte.de` an. Sie enthält keine lokalen Testdaten. Die Anmeldung setzt den Mobilzugang unter `/api/v1/` voraus. Ohne Anmeldedienst und gültige `MITTE_IOS`-Regel bleiben die Routen geschlossen. Der gemeinsame Staging-Dienst ignoriert die Einstellung, weil er echte Konten und Inhalte nutzt.
+Die über TestFlight verteilte Version 1.0.0 (Build 6) meldet Mitglieder ausschließlich auf `https://mitte.de` an. Der [Quellstand des Builds](https://github.com/christianreber/mitte-os/tree/ed64c6eea56d8b57cad7c737c8c1fe1557e64a31/apps/ios) bleibt in der Git-Historie verfügbar. Die Anmeldung setzt den Mobilzugang unter `/api/v1/` voraus. Ohne Anmeldedienst und gültige `MITTE_IOS`-Regel bleiben die Routen geschlossen. Der gemeinsame Staging-Dienst ignoriert die Einstellung, weil er echte Konten und Inhalte nutzt.
 
 ## Lokal prüfen
 
@@ -8,14 +8,14 @@ Die [isolierte PostgreSQL-Testinstanz](staging.md#qualitätssicherung) starten. 
 
 ```sh
 export MITTE_WEBSITE="$PWD/../mitte.de/website"
-node --test tests/mobil-zugang.test.mjs tests/mobil-zugang.staging.mjs tests/mobil-daten.staging.mjs
+node --test tests/ios-vertrag.test.mjs tests/mobil-zugang.test.mjs tests/mobil-zugang.staging.mjs tests/mobil-daten.staging.mjs
 node --test tests/iphone-weiterleitung.mjs
 node tests/iphone-browser.mjs
 ```
 
 Der Worker-Test ruft beide Weiterleitungen im selben Prozess auf und lenkt ihre Anfragen ausschließlich zum lokalen Dienst um. Die Browser-Tests verwenden Chrome und ein lokales Passkey-Testgerät. Sie prüfen den direkten Rücksprung nach dem Passkey und nach einem abgebrochenen Passkey mit anschließendem Passwort und zweitem Faktor. Danach prüfen sie das App-Protokoll über HTTP. Die im Browser erledigte Aufgabe bleibt auch bei verspäteter Wiederholung und veralteter App-Fassung erledigt. Die Sperre gilt sofort für Lese- und Schreibzugriffe und lässt sich zurücknehmen. Auf einem iPhone sind der HTTPS-Rücksprung, die Passkey-Anmeldung und die Speicherung im Schlüsselbund separat zu prüfen.
 
-Der [private Prüfdienst](iphone-pruefdienst.md) ist für isolierte Protokolltests vorgesehen. Die App akzeptiert diesen Host auch in TestFlight nicht. Die simulierte Anmeldung und die lokalen Prüfdatenbanken dürfen nicht ins Netz gestellt werden.
+Die simulierte Anmeldung und die lokalen Prüfdatenbanken dürfen nicht ins Netz gestellt werden.
 
 ## Geräte anmelden und abmelden
 
@@ -34,11 +34,13 @@ Die App verwendet `Authorization: Bearer …`. Cookies, `X-Mitte-Profil` und MCP
 1. Vor dem ersten Einschalten die [Freigabe für den gemeinsamen Datenbestand](freigabe.md) einholen, Sicherung und Wiederherstellung prüfen und die Migrationen 011 und 012 in Reihenfolge anwenden. Den [Rückfall](iphone-daten.md#freigabe-und-rückfall) vorher isoliert prüfen.
 2. Nach Freigabe zuerst den Website-Worker aus `mitte.de/website/worker.mjs` mit den neuen Routen und dann den kompatiblen Dienst bereitstellen. Auf beiden dasselbe zufällige Geheimnis `MITTE_WEITERLEITUNG` mit mindestens 32 Zeichen setzen. Als öffentlicher Ursprung für Passkeys und Rücksprung gilt `https://mitte.de`. Der Staging-Worker ist eine getrennte Weiterleitung.
 3. Für die [Apple-Zuordnung](../apps/macos/zuordnung.mjs) zusätzlich zur bestehenden `MITTE_MAC_KENNUNG` die `MITTE_IOS_KENNUNG` auf den signierten App-Identifier mit Präfix und `.de.mitte.os.iphone` setzen. Unter `https://mitte.de/.well-known/apple-app-site-association` den Eintrag für `webcredentials` und den Rücksprung `/api/v1/auth/callback` unter `applinks` prüfen. Die zugehörigen Associated Domains müssen auch in der signierten App enthalten sein.
-4. Die Versionsregel erst mit Freigabe aktivieren. Vor der internen Verteilung die TestFlight-Steuerung getrennt auf den neuen Build umstellen. Die Archivprüfung bestätigt weder die Apple-Zuordnung noch einen erfolgreichen Login.
+4. Die Versionsregel erst mit Freigabe aktivieren. Solange Build 6 unterstützt wird, darf die Mindestversion nicht über 6 liegen. Die Anmeldung und den Rücksprung auf dem Gerät prüfen.
 
 ## Mindestversion und Rücknahme
 
-`GET /api/v1/app-config/ios` ist ohne Sitzung erreichbar. Beispiel für `MITTE_IOS` bei einem ersten verfügbaren Build 2. Die tatsächliche Buildnummer nach der Verarbeitung in App Store Connect abgleichen. Der Live-Dienst akzeptiert ausschließlich App-Store-Ziele. Ein interner TestFlight-Build allein macht das Update im App Store noch nicht verfügbar.
+`GET /api/v1/app-config/ios` ist ohne Sitzung erreichbar. Vor dem Anheben der Mindestversion in `MITTE_IOS` prüfen, ob alle Betroffenen die neue Version über das angegebene Ziel installieren können. Der Live-Dienst akzeptiert ausschließlich App-Store-Ziele. Ein interner TestFlight-Build allein macht das Update im App Store noch nicht verfügbar.
+
+Das folgende Beispiel verwendet die Buildnummer 2.
 
 ```json
 {

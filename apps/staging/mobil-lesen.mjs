@@ -33,14 +33,12 @@ function aufgabe({id,nummer,titel,inhalt,person,erstelltVon,projekt,release,prio
 
 const abgeschlossen=s=>!!(s?.abgeschlossen || s?.ergebnis)
 const aktiveAufgabe=a=>a.status==='offen' || a.status==='arbeit'
-function frage({id,titel,grund,person,zeit,projekt,vorstellung,verlauf,beitraege,umfrage,zustimmung,ablehnung},{profil,fassungen,daten}) {
+function frage({id,titel,grund,person,zeit,projekt,verlauf,beitraege,umfrage,zustimmung,ablehnung},{profil,fassungen}) {
   const p=profil.persoenlich
-  const foto=vorstellung?daten.konten.find(k=>k.name===person)?.foto:undefined
   const abo=!p.stumm?.includes(id) && (p.abos?.includes(id) || person===profil.name || beitraege.some(b=>b.person===profil.name))
   const stimmen=({zustimmung=[],ablehnung=[]})=>({punkte:zustimmung.length-ablehnung.length,
     stimme:zustimmung.includes(profil.name)?1:ablehnung.includes(profil.name)?-1:0})
-  return {id,fassung:fassungen['fragen/'+id],titel,inhalt:grund,person,zeit,projekt,vorstellung,
-    foto:/^[a-f0-9]{16}$/.test(foto)?foto:undefined,
+  return {id,fassung:fassungen['fragen/'+id],titel,inhalt:grund,person,zeit,projekt,
     gemerkt:!!p.gemerkt?.includes(id),abo,gelesen:p.gelesen?.[id]??0,abgeschlossen:abgeschlossen(verlauf.at(-1)),
     ...stimmen({zustimmung,ablehnung}),beitraege:beitraege.map(({person,inhalt,zeit,antwortAuf,geloescht,...rest})=>
       ({person,inhalt,zeit,antwortAuf,geloescht,...stimmen(rest),umfrage:vorgabe(rest.umfrage)})),
@@ -94,43 +92,6 @@ function suchen(parameter,daten) {
     t=>t.art+'/'+t.id)
 }
 
-// Dieselbe sichtbare Fassung wie im Arbeitsbereich. Keine Texte aus früheren
-// Mailvorschauen und kein zusätzlicher Abruf der Diskussionen für den Posteingang.
-function posteingang({profil,daten}) {
-  const liste=[]
-  const themen=new Map()
-  for (const h of profil.hinweise) {
-    if (!lesestand.istNeuHinweis(profil,h)) continue
-    const thema=lesestand.postThema(h.ziel)
-    if (!themen.has(thema)) {
-      const [art,id]=thema.split('/')
-      let titel,neueAntworten,vorstellung,kommentare
-      if (art==='aufgabe') {
-        const a=daten.aufgaben.find(a=>a.id===id)
-        if (a) {
-          titel='MIT-'+String(a.nummer).padStart(2,'0')+' · '+a.titel
-          kommentare=a.kommentare
-        }
-      } else if (art==='frage' || art==='entscheidung') {
-        const f=daten.fragen.find(f=>f.id===id)
-        if (f && art==='frage') {
-          titel=f.titel
-          vorstellung=!!f.vorstellung
-          kommentare=f.beitraege
-          const ab=profil.persoenlich.gelesen?.[id]??0
-          neueAntworten=kommentare.filter((b,i)=>i>=ab && !b.geloescht && b.person!==profil.name).length
-        } else if (f) titel=f.verlauf.at(-1)?.ergebnis
-      }
-      themen.set(thema,{titel,neueAntworten,vorstellung,kommentare})
-    }
-    const {titel,neueAntworten,vorstellung,kommentare}=themen.get(thema)
-    if (kommentare?.[lesestand.kommentarNummer(h)-1]?.geloescht) continue
-    liste.push({id:String(h.id),art:h.art,ziel:h.ziel,betreff:h.betreff,zeit:h.zeit,titel,neueAntworten,vorstellung})
-    if (liste.length===10) break
-  }
-  return liste
-}
-
 async function start(stand,termine) {
   const {daten,profil,fassungen}=stand
   const jetzt=Date.now()
@@ -138,11 +99,10 @@ async function start(stand,termine) {
   const demnaechst=plan.filter(t=>!t.abgesagt && t.zeit+t.dauer*60000>jetzt).sort((a,b)=>a.zeit-b.zeit)
   const offen=daten.aufgaben.filter(a=>a.person===profil.name && aktiveAufgabe(a))
   const aktiv=daten.fragen.filter(f=>f.umfrage && !abgeschlossen(f.verlauf.at(-1)) && (!f.umfrage.frist || f.umfrage.frist>jetzt))
+  const hinweise=profil.hinweise.filter(h=>lesestand.istNeuHinweis(profil,h)).slice(0,10)
   return {aufgaben:offen.slice(0,10).map(a=>aufgabe(a,fassungen)),termine:demnaechst.slice(0,1).map(termin),
     abstimmungen:aktiv.slice(0,5).map(f=>frage(f,stand)),ungelesen:ungelesen(stand).size,
-    direkte:profil.hinweise.filter(h=>h.art==='direkt' && daten.nachrichten.some(m=>h.ziel==='nachrichten?nachricht='+m.id))
-      .map(h=>({id:String(h.id),ziel:h.ziel})),
-    hinweise:posteingang(stand)}
+    hinweise:hinweise.map(({id,art,ziel,betreff,zeit})=>({id:String(id),art,ziel,betreff,zeit}))}
 }
 
 const bereiche={
@@ -185,22 +145,7 @@ export async function lesenStand({url,live,pool,profil,versand,termine,online},r
   }
 
   daten.fragen.sort((a,b)=>b.zeit-a.zeit || a.id.localeCompare(b.id))
-  if (route==='home') {
-    const inhalt=await start(stand,termine)
-    // Auch nach weiteren Nachrichten muss eine ältere Mitteilung noch ihr
-    // Ziel öffnen. Die Nummer selbst gibt weder Leserechte noch Text frei.
-    if (url.pathname==='/api/v1/me' && parameter.has('hinweis')) {
-      const nr=parameter.get('hinweis')
-      pruefe(/^[1-9]\d{0,18}$/.test(nr) && BigInt(nr)<=9223372036854775807n)
-      const {rows:[h]}=await pool.query(`SELECT id::text,art,ziel FROM mitte.hinweis
-        WHERE konto=$1 AND id=$2 AND status<>'gesperrt' AND art NOT IN ('tagesrueckblick','wochenrueckblick')`,
-        [profil.id,nr])
-      if (h && (h.art!=='direkt' || daten.nachrichten.some(m=>h.ziel==='nachrichten?nachricht='+m.id))) {
-        inhalt.pushHinweis=h
-      }
-    }
-    return inhalt
-  }
+  if (route==='home') return start(stand,termine)
   if (route==='decisions') {
     const liste=daten.fragen.filter(f=>f.verlauf.at(-1)?.ergebnis)
     return seite(parameter,liste,({id,verlauf})=>{
@@ -210,10 +155,7 @@ export async function lesenStand({url,live,pool,profil,versand,termine,online},r
   }
   const zustand=parameter.get('abgeschlossen')
   pruefe([null,'0','1'].includes(zustand))
-  const vorstellung=parameter.get('vorstellung')
-  pruefe(vorstellung===null || (route==='discussions' && parameter.getAll('vorstellung').length===1 && ['0','1'].includes(vorstellung)))
   const liste=daten.fragen.filter(f=>(route!=='polls' || f.umfrage) && (!filter('gemerkt') || persoenlich.gemerkt?.includes(f.id))
-    && (vorstellung===null || !!f.vorstellung===(vorstellung==='1'))
     && (zustand===null || abgeschlossen(f.verlauf.at(-1))===(zustand==='1')))
   return seite(parameter,liste,f=>frage(f,stand))
 }

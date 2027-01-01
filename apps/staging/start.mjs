@@ -7,7 +7,6 @@ import { sesVersand } from '../api/versand.mjs'
 import { dateiLesen, integrieren, stagingseite } from '../api/website.mjs'
 import { loeschlauf } from './kontoloeschung.mjs'
 import { dienst } from './dienst.mjs'
-import { appleVersand, mobilPush } from './mobil-push.mjs'
 import { mobilKonfiguration } from './mobil.mjs'
 import { anbieter } from './supabase.mjs'
 import { guardDuty } from './virenpruefung.mjs'
@@ -20,7 +19,7 @@ function erforderlich(name) {
 }
 const testbetrieb=env.MITTE_BETRIEB==='test'
 if (env.RENDER_GIT_BRANCH!==(testbetrieb?'staging':'main')) throw new Error('Zweig und Betriebsart passen nicht zusammen.')
-if (testbetrieb && Object.keys(env).some(k=>/^MITTE_(SES|SICHERUNG|APNS)_/.test(k))) {
+if (testbetrieb && Object.keys(env).some(k=>/^MITTE_(SES|SICHERUNG)_/.test(k))) {
   throw new Error('Der Testdienst darf keine Versand- oder Sicherungszugänge erhalten.')
 }
 const ursprung='https://'+erforderlich('RENDER_EXTERNAL_HOSTNAME')
@@ -107,14 +106,7 @@ try {
   // Die Tabelle wird erst gebraucht, wenn die Zugänge hinterlegt sind.
   if (mitschnitte) await pool.query('SELECT bildspur,bereinigt_am FROM mitte.aufnahme LIMIT 0')
   const aufnahme=mitschnitte && {speicher:mitschnitte.speicher,dienst:aufnahmedienst(video,mitschnitte.ziel)}
-  // Separater APNs-Schlüssel. Der Testbetrieb darf nie mit Apple sprechen.
-  let push
-  if (ios && env.MITTE_APNS==='aktiv') {
-    await pool.query('SELECT zuletzt FROM mitte.mobil_push LIMIT 0')
-    push=mobilPush(pool,appleVersand({team:erforderlich('MITTE_APNS_TEAM'),keyId:erforderlich('MITTE_APNS_KEY_ID'),
-      pem:erforderlich('MITTE_APNS_KEY')}))
-  }
-  const server=dienst({ios,push,aufnahme,pool,liveTermine,video,terminschluessel,weiterleitung:env.MITTE_WEITERLEITUNG,postschluessel:testbetrieb?undefined:env.MITTE_POST_GEHEIMNIS,anbieter:supabase,speicher,versand,testbetrieb,testversand,anschrift:env.MITTE_ANSCHRIFT,ursprung,links:'https://mitte.de',
+  const server=dienst({ios,aufnahme,pool,liveTermine,video,terminschluessel,weiterleitung:env.MITTE_WEITERLEITUNG,postschluessel:testbetrieb?undefined:env.MITTE_POST_GEHEIMNIS,anbieter:supabase,speicher,versand,testbetrieb,testversand,anschrift:env.MITTE_ANSCHRIFT,ursprung,links:'https://mitte.de',
     // Der Browser sieht die eigene Domain, nicht die Adresse des Dienstes hinter Cloudflare.
     passkeys:{ursprung:testbetrieb?'https://staging.mitte.de':'https://mitte.de',domain:'mitte.de'}})
   const stoppen=!testbetrieb && supabase?rueckblickStarten(pool,versand,server.postausgang):null

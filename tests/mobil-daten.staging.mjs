@@ -50,8 +50,6 @@ test('Aufgabe vom iPhone im Web, parallele Wiederholung, veraltete Fassung und U
   const start=await kim.api('home')
   assert.deepEqual(start.aufgaben,[anfang])
   assert.equal(start.hinweise[0].art,'zuweisung')
-  assert.equal(start.hinweise[0].titel,'MIT-'+String(anfang.nummer).padStart(2,'0')+' · Erste Schritte')
-  assert.equal(start.hinweise[0].betreff,'Dir wurde eine Aufgabe zugewiesen')
   const hinweis={id:start.hinweise[0].id}
   assert.equal((await lea.roh('home/read',hinweis,'PUT')).status,404)
   assert.equal((await kim.roh('home/read',{id:'9223372036854775808'},'PUT')).status,400)
@@ -156,32 +154,6 @@ test('Widerruf im Web sperrt das verbundene iPhone bis zur erneuten persönliche
   const {devices}=await lea.api('auth/devices')
   assert.equal((await lea.roh('auth/devices/'+devices.find(g=>g.current).id+'/revoke',{})).status,204)
   assert.equal((await lea.roh('auth/devices')).status,401)
-})
-
-test('Posteingang liefert aktuelle Diskussionstitel und zählt fremde Antworten ohne den Lesestand zu verändern',async t=>{
-  const u=await umgebung(t),kim=await u.person('Kim'),lea=await u.person('Lea')
-  const {id}=await kim.api('discussions',{titel:'Gemeinsamer Start',inhalt:'Vorbereitung'})
-  const pfad='discussions/'+id
-  await lea.api(pfad+'/replies',{fassung:1,inhalt:'Erste Probeantwort'})
-  await kim.api(pfad+'/replies',{fassung:2,inhalt:'Eigene Probeantwort'})
-  await lea.api(pfad+'/replies',{fassung:3,inhalt:'@Kim Zweite Probeantwort'})
-  const {hinweise}=await kim.api('home')
-  assert.deepEqual(hinweise.map(h=>h.art),['erwaehnung','antwort'])
-  for (const h of hinweise) {
-    assert.equal(h.titel,'Gemeinsamer Start')
-    assert.equal(h.neueAntworten,2)
-    assert.equal(h.vorstellung,false)
-    assert.doesNotMatch(JSON.stringify(h),/Probeantwort|Vorbereitung/)
-  }
-  assert.deepEqual((await kim.api('home')).hinweise,hinweise)
-  assert.equal((await kim.api(pfad)).gelesen,0)
-  await kim.api(pfad+'/preferences',{art:'gelesen',anzahl:1},'PUT')
-  assert.equal((await kim.api('home')).hinweise[0].neueAntworten,1)
-  const wert=(await lea.web()).daten.fragen[0]
-  wert.beitraege[2]={...wert.beitraege[2],inhalt:'Dieser Kommentar wurde gelöscht.',geloescht:true}
-  assert.equal((await lea.b('/api/stand',{aenderungen:[{bereich:'fragen',wert,fassung:4}],bilder:[]},lea.id)).status,200)
-  const danach=(await kim.api('home')).hinweise
-  assert.deepEqual(danach,[{...hinweise[1],neueAntworten:0}])
 })
 
 test('Fragen, Antwortbezüge, Merken, Stimmen und Abstimmungen verwenden die Webregeln',async t=>{
@@ -386,9 +358,6 @@ test('Projekte und Releases aus dem Web, Teams, aktuelle Doku, Mitglieder, Mithe
   assert.equal(entscheidung.id,frage.id)
   assert.equal(entscheidung.titel,'Erste Lesung')
   assert.equal(entscheidung.inhalt,'Zur Vorbereitung')
-  const hinweis=(await lea.api('home')).hinweise.find(h=>h.ziel==='entscheidung/'+frage.id)
-  assert.equal(hinweis.titel,'Erste Lesung')
-  assert.equal(hinweis.neueAntworten,undefined)
 })
 
 test('Anhänge müssen die Dateiprüfung bestehen. Gelöschte Kommentare verschwinden aus den Treffern',async t=>{
@@ -492,18 +461,4 @@ test('Umfragen in Aufgaben, Kommentaren, Antworten und Nachrichten behalten ihre
   assert.equal((await lea.api('messages/'+m.id+'/read',{fassung:1},'PUT')).fassung,2)
   assert.equal((await kim.api(chat)).teilnahmen,1)
   assert.deepEqual((await noa.api('polls')).eintraege,[])
-})
-
-test('Ältere Push-Ziele bleiben trotz neuer Nachrichten ausschließlich für den Empfänger abrufbar',async t=>{
-  const u=await umgebung(t),kim=await u.person('Kim'),lea=await u.person('Lea')
-  const {id}=await kim.api('messages',{an:[lea.name],inhalt:'Ankunft'})
-  const ziel='nachrichten?nachricht='+id
-  const {rows:[ausgang]}=await u.pool.query('SELECT id::text FROM mitte.hinweis WHERE konto=$1 AND ziel=$2',[lea.id,ziel])
-  for (let n=0;n<6;n++) await kim.api('messages',{an:[lea.name],inhalt:'Folge '+n})
-  const pfad='me?start=1&hinweis='+ausgang.id
-  const {start}=await lea.api(pfad)
-  assert.ok(!start.direkte.some(h=>h.ziel===ziel))
-  assert.deepEqual(start.pushHinweis,{id:ausgang.id,art:'direkt',ziel})
-  assert.equal((await kim.api(pfad)).start.pushHinweis,undefined)
-  assert.equal((await lea.roh('me?start=1&hinweis=9223372036854775808')).status,400)
 })

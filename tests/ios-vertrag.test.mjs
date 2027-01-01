@@ -1,17 +1,19 @@
 import assert from 'node:assert/strict'
-import {execFileSync} from 'node:child_process'
-import {readFileSync, readdirSync} from 'node:fs'
+import {readFileSync} from 'node:fs'
 import test from 'node:test'
 import worker from '../apps/staging/weiterleitung.mjs'
 
-const lesen=pfad=>readFileSync(new URL('../'+pfad,import.meta.url),'utf8')
-const vertrag=JSON.parse(lesen('dokumentation/api/ios-v1.yaml'))
+const vertrag=JSON.parse(readFileSync(new URL('../dokumentation/api/ios-v1.yaml',import.meta.url),'utf8'))
 const id='11111111-2222-4333-8444-555555555555'
-test('Der Swift-Client ist aus dem eingecheckten Vertrag reproduzierbar',()=>{
-  execFileSync(process.execPath,['apps/ios/werkzeuge/client.mjs','--pruefen'],{cwd:new URL('../',import.meta.url)})
+
+test('Der Mobilvertrag legt eindeutige Operationen, Zugriffsrechte und Pflichtparameter fest',()=>{
+  assert.deepEqual(vertrag.servers,[{url:'https://mitte.de/api/v1'}])
+  assert.deepEqual(vertrag.security,[{Sitzung:[]}])
   const kennungen=new Set()
   for (const [weg,methoden] of Object.entries(vertrag.paths)) {
     for (const [methode,operation] of Object.entries(methoden)) {
+      assert.match(methode+' '+weg,/^(get|post|put) \/[a-z0-9/{}-]+$/)
+      assert.ok(operation.operationId)
       assert(!kennungen.has(operation.operationId))
       kennungen.add(operation.operationId)
       assert.equal(!!operation.requestBody,methode!=='get')
@@ -52,50 +54,5 @@ test('Alle iPhone-Operationen passieren den lokalen Worker ohne Browser-Cookies'
     }
     assert.equal((await worker.fetch(new Request(url,{method:'DELETE'}))).status,404)
     assert.equal(aufrufe.length,0)
-  }
-})
-
-test('Bei geänderten iPhone-Paketen die Exportangabe für TestFlight erneut prüfen',()=>{
-  const projekt=lesen('apps/ios/Mitte.xcodeproj/project.pbxproj')
-  // LiveKit 2.21.0 bindet WebRTC und LiveKitFFI jeweils mit einer festen Version ein.
-  const pakete=[...projekt.matchAll(/isa = (?:XCRemote|XCLocal)SwiftPackageReference;/g)]
-  assert.equal(pakete.length,1,'Neue oder entfernte Pakete können die Exportangabe ändern.')
-  assert.match(projekt,/repositoryURL = "https:\/\/github\.com\/livekit\/client-sdk-swift\.git";\s*requirement = \{\s*kind = exactVersion;\s*version = "?2\.21\.0"?;/)
-})
-
-test('Das iPhone-Archiv nutzt nur mitte.de und enthält keine lokalen Konten oder Demo-Dateien',()=>{
-  const projekt=lesen('apps/ios/Mitte.xcodeproj/project.pbxproj')
-  assert.equal(projekt.match(/MITTE_NETZ = NEIN;/g)?.length,1)
-  assert.equal(projekt.match(/MITTE_NETZ = JA;/g)?.length,1)
-  assert.equal(projekt.match(/MITTE_DIENST = "mitte.de";/g)?.length,2)
-  assert(!projekt.includes('DEVELOPMENT_TEAM'))
-  const dateien=readdirSync(new URL('../apps/ios/Mitte/',import.meta.url),{recursive:true})
-  for (const datei of dateien) {
-    assert.doesNotMatch(datei,/Testdaten|Testbereich|Teilhabe.imageset|Kim.imageset/)
-    if (datei.endsWith('.swift')) assert.doesNotMatch(lesen('apps/ios/Mitte/'+datei),/demoStarten|istDemo|Beispieldaten|Testbereich|iphone-test\./)
-  }
-  assert.match(lesen('apps/ios/Info.plist'),/UIUserInterfaceStyle<\/key>\s*<string>Light<\/string>/)
-})
-
-test('Gipfel mit Schrift ist in Debug und Release das Standardsymbol, die vier übrigen Motive sind wählbar',()=>{
-  const projekt=lesen('apps/ios/Mitte.xcodeproj/project.pbxproj')
-  const standard='GipfelMitSchrift'
-  const alternativen=['Abendrot','Aussicht','Gipfel','Lichtkante']
-  const primaer=[...projekt.matchAll(/ASSETCATALOG_COMPILER_APPICON_NAME = (\w+);/g)]
-  assert.deepEqual(primaer.map(treffer=>treffer[1]),[standard,standard])
-  const auswahl=[...projekt.matchAll(/ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = \(([^)]+)\);/g)]
-  assert.equal(auswahl.length,2)
-  for(const [,werte] of auswahl) assert.deepEqual(werte.match(/\w+/g).sort(),alternativen)
-  for(const name of [standard,...alternativen]) {
-    const katalog='apps/ios/Mitte/Medien.xcassets/'+name+'.appiconset/'
-    const eintrag=JSON.parse(lesen(katalog+'Contents.json')).images.find(b=>b.size==='1024x1024')
-    const bild=readFileSync(new URL('../'+katalog+eintrag.filename,import.meta.url))
-    assert.equal(bild.readUInt32BE(16),1024)
-    assert.equal(bild.readUInt32BE(20),1024)
-    assert.equal(bild[25],2,'RGB ohne Alphakanal')
-    const vorschau='apps/ios/Mitte/Medien.xcassets/Symbol'+name+'.imageset/'
-    const datei=JSON.parse(lesen(vorschau+'Contents.json')).images.find(b=>b.filename)
-    assert.equal(datei.filename,'Symbol'+name+'.png')
-    assert(readFileSync(new URL('../'+vorschau+datei.filename,import.meta.url)).length>0)
   }
 })

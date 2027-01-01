@@ -10,14 +10,6 @@ function berechtigt(profil) { pruefe(profil.verwaltung,403) }
 const id=z.number().int().positive().max(2147483647)
 const mehrzeilig=grenze=>z.string().trim().max(grenze)
 const notiz=mehrzeilig(5000)
-const stand=z.number().int().positive()
-// Das iPhone kann nur den geprüften Stand freigeben. Versand und interne
-// Entscheidung bleiben getrennt. Es gibt keinen mobilen Wiederholungsversand.
-const freigabe=z.discriminatedUnion('aktion',[
-  z.strictObject({aktion:z.enum(['pruefung','oeffnen']),id,stand}),
-  z.strictObject({aktion:z.literal('zusage'),id,stand,notiz:notiz.default('')}),
-  z.strictObject({aktion:z.literal('einladung'),id,stand,mail:adresse})
-])
 const heute=()=>new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'})
 const befehl=z.discriminatedUnion('aktion',[
   z.strictObject({aktion:z.literal('eingang'),name:z.string().trim().min(1).max(100),mail:adresse,
@@ -125,54 +117,12 @@ export function bewerbungen(pool,einladen,post) {
     return e
   }
 
-  async function mobilLesen(profil,nummer) {
-    berechtigt(profil)
-    return transaktion(pool,async db=>{
-      await sitzungPruefen(db,profil)
-      if (nummer==='anzahl') {
-        const {rows:[wert]}=await db.query("SELECT count(*)::int AS offen FROM mitte.bewerbung WHERE zustand NOT IN ('zugesagt','abgesagt')")
-        return wert
-      }
-      if (nummer===null) {
-        const zeilen=await liste(profil,db)
-        const entschieden=b=>Number(['zugesagt','abgesagt'].includes(b.zustand))
-        return zeilen.sort((a,b)=>entschieden(a)-entschieden(b))
-          .map(({id,name,eingang,zustand,eingeladen,beigetreten})=>({id,name,eingang,zustand,eingeladen,beigetreten}))
-      }
-      // Inhalt, Zustand und Verlauf müssen dieselbe Version beschreiben.
-      const nr=id.parse(Number(nummer))
-      await db.query('SELECT id FROM mitte.bewerbung WHERE id=$1 FOR SHARE',[nr])
-      const {id:kennung,name,mail,eingang,zustand,eingeladen,beigetreten,inhalt,verlauf}=await mitVerlauf(db,profil,nr)
-      return {id:kennung,name,mail,eingang,zustand,eingeladen,beigetreten,inhalt,stand:verlauf.length,
-        verlauf:verlauf.map(v=>({...v,zeit:v.zeit.getTime()}))}
-    })
-  }
-
-  async function mobilSchreiben(profil,wert) {
-    berechtigt(profil)
-    const {stand,mail,...b}=freigabe.parse(wert)
-    return ausfuehren(profil,b,{stand,mail})
-  }
-
-  // Erst unter der Schreibsperre vergleichen. Auch ein erneutes Öffnen oder
-  // eine weitere Antwort mit unverändertem Zustand macht den Auftrag ungültig.
-  async function standPruefen(db,nummer,erwartet) {
-    const {rows:[aktuell]}=await db.query('SELECT count(*)::int AS stand FROM mitte.bewerbungsverlauf WHERE bewerbung=$1',[nummer])
-    pruefe(aktuell.stand===erwartet.stand,409)
-  }
-
-  async function einladungSenden(profil,nummer,erwartet) {
+  async function einladungSenden(profil,nummer) {
     const {rows:[bewerbung]}=await pool.query('SELECT mail,zustand FROM mitte.bewerbung WHERE id=$1',[nummer])
     pruefe(bewerbung,404)
     pruefe(bewerbung.zustand==='zugesagt',409)
-    if (erwartet) pruefe(bewerbung.mail===erwartet.mail,409)
     // Einladung und Verlauf gelten gemeinsam. Scheitert der Versand, bleibt beides aus.
     await einladen(profil,bewerbung.mail,async (db,konto)=>{
-      if (erwartet) {
-        const alt=await db.query('SELECT id FROM mitte.bewerbung WHERE id=$1 AND mail=$2 AND konto IS NULL FOR UPDATE',[nummer,erwartet.mail])
-        pruefe(alt.rowCount,409)
-        await standPruefen(db,nummer,erwartet)
-      }
       const r=await db.query("UPDATE mitte.bewerbung SET konto=$2 WHERE id=$1 AND zustand='zugesagt'",[nummer,konto])
       pruefe(r.rowCount,409)
       await festhalten(db,profil,nummer,'einladung')
@@ -180,7 +130,7 @@ export function bewerbungen(pool,einladen,post) {
     })
   }
 
-  async function ausfuehren(profil,wert,erwartet) {
+  async function ausfuehren(profil,wert) {
     berechtigt(profil)
     if (['bestaetigen','verwerfen'].includes(wert?.aktion)) {
       const f=z.strictObject({aktion:z.enum(['bestaetigen','verwerfen']),id,entwurf:z.uuid()}).parse(wert)
@@ -189,7 +139,7 @@ export function bewerbungen(pool,einladen,post) {
     if (wert?.aktion==='senden') return post.senden(profil,wert)
     const b=befehl.parse(wert)
     if (b.aktion==='einladung') {
-      await einladungSenden(profil,b.id,erwartet)
+      await einladungSenden(profil,b.id)
       return {id:b.id}
     }
     return transaktion(pool,async db=>{
@@ -208,10 +158,6 @@ export function bewerbungen(pool,einladen,post) {
       }
       const {rows:[alt]}=await db.query('SELECT zustand,konto FROM mitte.bewerbung WHERE id=$1 FOR UPDATE',[b.id])
       pruefe(alt,404)
-      if (erwartet) {
-        pruefe(b.aktion!=='oeffnen' || alt.zustand==='zugesagt',409)
-        await standPruefen(db,b.id,erwartet)
-      }
       const {von,nach}=wechsel[b.aktion]
       // Nach dem Versand der Einladung steht die Entscheidung fest.
       pruefe(von.includes(alt.zustand) && !alt.konto,409)
@@ -220,5 +166,5 @@ export function bewerbungen(pool,einladen,post) {
       return {id:b.id}
     })
   }
-  return {liste,einzeln,ausfuehren,mcp,mobilLesen,mobilSchreiben}
+  return {liste,einzeln,ausfuehren,mcp}
 }

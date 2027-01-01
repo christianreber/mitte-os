@@ -239,18 +239,6 @@ export function aufnahmen({pool,zugang,termine,live,dienst,speicher}) {
     return lauf
   }
   return {zeigen,bearbeiten,senden,pruefen,takt,
-    // Ein Abruf für die gesamte Terminübersicht. Details und jeder Videoabschnitt
-    // durchlaufen anschließend erneut die Rechteprüfung in zeigen bzw. senden.
-    async abspielbareTermine(liste,konto) {
-      const ids=liste.filter(t=>t.kreis.includes(konto)).map(t=>t.id)
-      if (!ids.length) return []
-      const {rows}=await pool.query(`SELECT DISTINCT a.termin FROM mitte.aufnahme a
-        WHERE a.termin=ANY($1::uuid[]) AND a.status='fertig' AND NOT EXISTS
-          (SELECT 1 FROM mitte.meldung m WHERE m.bereich='aufnahmen' AND m.eintrag=a.id
-            AND m.stand='offen' AND m.verdeckt)`,[ids])
-      const sichtbar=new Set(rows.map(a=>a.termin))
-      return liste.filter(t=>sichtbar.has(t.id))
-    },
     async einlassPruefen(termin,bestaetigt) {
       pruefe(bestaetigt,409)
       const {rowCount}=await pool.query("SELECT 1 FROM mitte.aufnahme WHERE termin=$1 AND status='stoppt'",[termin])

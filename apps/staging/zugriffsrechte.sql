@@ -37,10 +37,6 @@ CREATE POLICY anwendungsdienst ON mitte.mcp_verbindung TO mitte_staging USING (t
 CREATE POLICY anwendungsdienst ON mitte.mcp_verbraucht TO mitte_staging USING (true) WITH CHECK (true);
 DO $$
 BEGIN
-  IF to_regclass('mitte.mobil_push') IS NOT NULL THEN
-    GRANT SELECT, INSERT, UPDATE, DELETE ON mitte.mobil_push TO mitte_staging;
-    CREATE POLICY anwendungsdienst ON mitte.mobil_push TO mitte_staging USING (true) WITH CHECK (true);
-  END IF;
   IF to_regclass('mitte.mobil_geraet') IS NOT NULL THEN
     GRANT SELECT, INSERT, UPDATE, DELETE ON mitte.mobil_freigabe,mitte.mobil_geraet,mitte.mobil_verbraucht TO mitte_staging;
     CREATE POLICY anwendungsdienst ON mitte.mobil_freigabe TO mitte_staging USING (true) WITH CHECK (true);

@@ -24,8 +24,7 @@ const befehle={
     comments:z.strictObject({fassung,inhalt,bilder,umfrage:anhang})
   },
   discussions:{
-    neu:z.strictObject({titel,inhalt,projekt:bezug,bilder,umfrage:fragebogen.optional(),vorstellung:z.literal(true).optional()})
-      .refine(f=>!f.vorstellung || (!f.projekt && !f.umfrage && !!f.inhalt.trim())),
+    neu:z.strictObject({titel,inhalt,projekt:bezug,bilder,umfrage:fragebogen.optional()}),
     replies:z.strictObject({fassung,inhalt,bilder,umfrage:anhang,antwortAuf:z.number().int().positive().optional()}),
     vote:z.strictObject({fassung,nummer:z.number().int().nonnegative(),stimme:z.number().int().min(-1).max(1)}),
     preferences:z.union([

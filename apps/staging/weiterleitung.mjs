@@ -6,8 +6,8 @@ const privat={'Cache-Control':'private, no-store','X-Robots-Tag':'noindex, nofol
 // Anmeldung und Rücksprung sind Browserseiten. Die App hat einen eigenen
 // Namensraum ohne Sitzungscookies. Unbekannte Methoden bleiben gesperrt.
 const appWege = {
-  GET: /^(?:app-config\/ios|auth\/devices|me|home|applications|sync|tasks|discussions|messages|members|projects|teams|documents|decisions|search|polls|events|calls|media\/[a-f0-9]{16}|events\/[\da-f-]{36}\/(?:calendar|recordings)|(?:tasks|discussions|polls|events|calls)\/[\da-f-]{36})$/,
-  PUT: /^(?:applications|push|home\/read|tasks\/[\da-f-]{36}(?:\/status)?|discussions\/[\da-f-]{36}\/(?:preferences|vote)|messages\/[\da-f-]{36}\/read|(?:polls|events)\/[\da-f-]{36})$/,
+  GET: /^(?:app-config\/ios|auth\/devices|me|home|tasks|discussions|messages|members|projects|teams|documents|decisions|search|polls|events|calls|media\/[a-f0-9]{16}|events\/[\da-f-]{36}\/calendar|(?:tasks|discussions|polls|events|calls)\/[\da-f-]{36})$/,
+  PUT: /^(?:home\/read|tasks\/[\da-f-]{36}(?:\/status)?|discussions\/[\da-f-]{36}\/(?:preferences|vote)|messages\/[\da-f-]{36}\/read|(?:polls|events)\/[\da-f-]{36})$/,
   POST: /^(?:auth\/(?:token|revoke|devices\/[\da-f-]{36}\/revoke)|tasks|messages|discussions|events|calls|tasks\/[\da-f-]{36}\/comments|discussions\/[\da-f-]{36}\/replies|events\/[\da-f-]{36}\/join|calls\/[\da-f-]{36}\/(?:join|end))$/
 }
 function appAnfrage(url, method) {
