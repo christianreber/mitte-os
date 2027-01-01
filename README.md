@@ -18,9 +18,9 @@ Seit dem 27. Dezember 2026 könnt ihr in einer Diskussion eine Umfrage starten, 
 
 [Öffentliche Updates](https://mitte.de/updates/) · [Changelog für Mitglieder](https://mitte.de/os/neuigkeiten) · [Video zu v0.4](https://youtu.be/1PHm21A-qi4)
 
-## iPhone-App in Entwicklung
+## Mobilzugang
 
-Die [native iPhone-App](apps/ios/) verwendet im Release die [Anmeldung über mitte.de](dokumentation/iphone-zugang.md). Für den internen Test muss die [Schnittstelle für Mitglieder](dokumentation/iphone-daten.md) auf dem Dienst freigeschaltet sein. Die App enthält keine Beispieldaten. Die automatisierten iPhone-Tests laufen ohne Verbindung zum Dienst.
+Bereits installierte iPhone-Versionen verwenden weiterhin die [Anmeldung über mitte.de](dokumentation/iphone-zugang.md) und die [Schnittstelle für Mitglieder](dokumentation/iphone-daten.md). Die automatisierten Tests prüfen den Mobilzugang mit erfundenen Daten auf einem lokalen Dienst.
 
 ## Im Arbeitsbereich mitmachen
 
