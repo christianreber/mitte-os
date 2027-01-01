@@ -42,6 +42,18 @@ export async function runDensity({max,origin,step}) {
         return [getComputedStyle(node).color,getComputedStyle(document.body).color]
       })
       assert.deepEqual(colors,['rgb(20, 40, 60)','rgb(20, 40, 60)'])
+      const nav=tablet.getByRole('navigation',{name:'Hauptnavigation'})
+      await nav.getByRole('link',{name:'Start',exact:true}).tap()
+      const allTasks=tablet.getByRole('main').getByRole('link',{name:/^Alle (Aufgaben|\d+ ansehen)$/})
+      await allTasks.waitFor()
+      for (const width of [1180,900]) {
+        await tablet.setViewportSize({width,height:632})
+        for (const target of [nav.getByRole('link',{name:'Termine'}),nav.getByRole('link',{name:'Suche'}),
+          tablet.getByRole('button',{name:'Posteingang',exact:true}),allTasks]) {
+          const box=await target.boundingBox()
+          assert.ok(box.width>=44 && box.height>=44,'Touch targets stay usable at '+width)
+        }
+      }
     } finally { await context.close() }
   })
 }

@@ -17,7 +17,7 @@ export function MessagePreview() {
 }
 
 function HomePreview() {
-  const { phone, duo } = useMorning()
+  const { phone, compact, type, target } = useMorning()
   const { bottom } = useSafeAreaInsets()
   const rooms = useConversations()
   const [id, setId] = useState<string>()
@@ -44,24 +44,25 @@ function HomePreview() {
   if (!item) return null
   const { message, slug } = item
   return (
-    <View style={[styles.preview, { bottom: bottom + (phone ? 16 : 20) },
-      phone ? { left: 23, right: 23 } : { right: 28, width: duo ? 294 : 340 }]}>
+    <View style={[styles.preview, { bottom: bottom + 16 },
+      phone ? { left: 20, right: 20 } : { right: 18, width: 300 }]}>
       <Pressable accessibilityRole="button" accessibilityLabel={'Nachricht von ' + message.von + ' öffnen'}
         onPress={() => router.push(('/messages/' + encodeURIComponent(slug)) as Href)} style={styles.open}>
         <View>
-          <Avatar morning name={message.von} size={40} />
+          <Avatar morning name={message.von} size={compact ? 30 : 36} />
           <View style={styles.dot} />
         </View>
         <View style={styles.copy}>
           <View style={styles.line}>
-            <Text numberOfLines={1} style={styles.sender}>{message.von}</Text>
-            <Text style={styles.time}>{clock(message.zeit)}</Text>
+            <Text numberOfLines={1} style={[styles.sender, { fontSize: type.body }]}>{message.von}</Text>
+            <Text style={[styles.time, { fontSize: type.meta }]}>{clock(message.zeit)}</Text>
           </View>
-          <Text numberOfLines={1} style={styles.body}>{plainText(message.inhalt) || (message.umfrage ? 'Umfrage' : 'Neue Nachricht')}</Text>
+          <Text numberOfLines={1} style={[styles.body, { fontSize: type.meta }]}>{plainText(message.inhalt) || (message.umfrage ? 'Umfrage' : 'Neue Nachricht')}</Text>
         </View>
       </Pressable>
-      <Pressable accessibilityRole="button" accessibilityLabel="Vorschau schließen" onPress={() => setId(undefined)} style={styles.close}>
-        <MorningIcon name="close" size={17} color={morning.muted} />
+      <Pressable accessibilityRole="button" accessibilityLabel="Vorschau schließen" onPress={() => setId(undefined)}
+        style={[styles.close, { width: target, height: target }]}>
+        <MorningIcon name="close" size={15} color={morning.muted} />
       </Pressable>
     </View>
   )
@@ -69,14 +70,14 @@ function HomePreview() {
 
 const styles = StyleSheet.create({
   preview: { position: 'absolute', flexDirection: 'row', alignItems: 'center', backgroundColor: morning.card,
-    borderRadius: 21, borderWidth: 0.8, borderColor: morning.line, boxShadow: '0px 4px 20px #39241229' },
-  open: { flexDirection: 'row', alignItems: 'center', flex: 1, paddingLeft: 15, paddingVertical: 14, gap: 11 },
-  copy: { flex: 1, gap: 3 },
+    borderRadius: 14, borderWidth: 0.8, borderColor: morning.line, boxShadow: '0px 4px 18px #32221020' },
+  open: { flexDirection: 'row', alignItems: 'center', flex: 1, paddingLeft: 12, paddingVertical: 10, gap: 9 },
+  copy: { flex: 1, gap: 2 },
   line: { flexDirection: 'row', alignItems: 'baseline', gap: 9 },
-  sender: { ...geist(615), fontSize: 15, flexShrink: 1, color: morning.text },
-  time: { ...geist(), color: morning.muted, fontSize: 13 },
-  body: { ...geist(), color: morning.muted, fontSize: 14 },
+  sender: { ...geist(525), flexShrink: 1, color: morning.text },
+  time: { ...geist(), color: morning.muted },
+  body: { ...geist(), color: morning.muted },
   dot: { position: 'absolute', backgroundColor: morning.accent, right: -1, bottom: 1,
     width: 10, height: 10, borderRadius: 5, borderColor: morning.card, borderWidth: 1.5 },
-  close: { width: 44, height: 44, alignSelf: 'flex-start', alignItems: 'center', justifyContent: 'center' }
+  close: { alignSelf: 'flex-start', alignItems: 'center', justifyContent: 'center' }
 })

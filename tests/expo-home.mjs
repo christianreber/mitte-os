@@ -29,9 +29,10 @@ export async function runHome({kim,step,shot}) {
     })
     assert.deepEqual(sectionFont,[true,'Geist','615','none'])
     for (const [label,width,height,sidebar,inset,size,taskCount] of [
-      ['desktop',1440,900,255,164,46.5,3],
-      ['duo',900,632,250,43,34.8,2],
-      ['phone',402,874,0,23,37,2]
+      ['desktop',1440,900,255,186.5,32,3],
+      ['laptop',1424,716,255,178.5,32,3],
+      ['duo',900,632,250,36,28,2],
+      ['phone',402,874,0,20,30,2]
     ]) {
       await kim.setViewportSize({width,height})
       await kim.waitForFunction(expected=>{
@@ -49,13 +50,30 @@ export async function runHome({kim,step,shot}) {
       const section=await tasks.boundingBox()
       const meeting=await event.boundingBox()
       const main=kim.getByRole('main')
-      assert.equal(await main.locator('a[href*="/task/"]').count(),taskCount)
+      const taskRows=main.locator('a[href*="/task/"]')
+      assert.equal(await taskRows.count(),taskCount)
       assert.equal(await main.getByText(/^MIT-\d+$/).count(),sidebar?taskCount:0)
       await button('Posteingang').waitFor()
       assert.ok(Math.abs(heading.x-sidebar-inset)<2,label+' greeting alignment')
       assert.ok(Math.abs(heading.x-section.x)<2,label+' section alignment')
       assert.ok(heading.y<meeting.y && meeting.y<section.y,label+' event comes before tasks')
       assert.ok(await fits(),label+' horizontal overflow')
+      if (label==='laptop') {
+        const start=await link('Start').boundingBox()
+        const next=await link('Termine').boundingBox()
+        assert.ok(start.y<100 && start.height>=32 && next.y-start.y<=35,'Compact navigation below the brand and search')
+        const task=await taskRows.first().boundingBox()
+        assert.ok(task.height>=40 && task.height<=44,'Compact single-line task')
+        const topic=main.getByText('Was brauchen wir für unser nächstes Treffen?',{exact:true})
+        const type=await topic.evaluate(node=>{
+          const style=getComputedStyle(node)
+          return [style.fontSize,style.fontWeight,style.fontSynthesisWeight]
+        })
+        assert.deepEqual(type,['14px','460','none'])
+        const vote=await main.getByText('Abstimmen',{exact:true}).boundingBox()
+        assert.ok(vote.y+vote.height<=height,'The poll follows the discussions within the first viewport')
+      }
+      if (!sidebar) assert.ok((await taskRows.first().boundingBox()).height>=44,'Phone task touch target')
       await shot(kim,'home-'+label)
     }
   })
@@ -65,7 +83,7 @@ export async function runHome({kim,step,shot}) {
     await button('Menü schließen').waitFor()
     assert.equal((await navigation.boundingBox()).width,402)
     for (const name of ['Start','Termine','Abstimmungen','Diskussionen','Aufgaben','Dokumentation','Mitglieder','Nachrichten','Suche']) {
-      await link(name).waitFor()
+      assert.ok((await link(name).boundingBox()).height>=44,name+' phone touch target')
     }
     for (const [group,entry] of [['Projekte','MITTE OS'],['Teams','Technik']]) {
       const toggle=navigation.getByRole('button',{name:group,exact:true})

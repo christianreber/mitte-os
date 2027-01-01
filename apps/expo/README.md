@@ -14,7 +14,11 @@ See the [rollout and test boundaries](../../docs/expo-rollout.md).
 
 ## Home and navigation
 
-The Morgenlicht 06 home and menu share one set of components. Check the narrow menu at 402 × 874, the two-pane layout at 900 × 632 and the desktop layout at 1440 × 900. Resizing keeps the route and the current editor mounted. The menu exposes project and team lists through their list buttons. Saved discussions live under discussions. The account keeps its permission checks for applications and administration.
+The Morgenlicht 06 home and menu share one set of components. Resizing keeps the route and the current editor mounted. The menu exposes project and team lists through their list buttons. Saved discussions live under discussions. The account keeps its permission checks for applications and administration.
+
+Use the [shared sizes](src/theme/morning.ts) as each screen is reviewed. Width sets the layout and typography. The [input density](src/theme/tokens.ts) sets a minimum target of 32 for a pointer and 44 for touch, including on wide screens. Keep text scaling enabled and allow rows to grow. Use `geist('list')` for list titles and reserve the large serif greeting for Home.
+
+Compare 402 × 874, 900 × 632, 1440 × 900 and a short 1424 × 716 browser window. At the last size, the desktop test account should see the meeting, three tasks, two discussions and the poll action before scrolling. Also check a member without tasks. The next section should follow the empty state naturally.
 
 The header uses the existing presence endpoint. Real activity updates presence, idle windows only read it. The message preview is local to the signed-in home screen. Dismissing it never confirms a read receipt.
 
