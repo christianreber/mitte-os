@@ -14,6 +14,16 @@ const website=path=>publicFiles.has(path) ||
   /^\/(?:registrieren|bibliothek|updates|datenschutz|impressum|teilnahme|statistik)\/?$/.test(path) ||
   /^\/(?:(?:medien|bibliothek|updates|statistik)\/(?:[\w-]+\/)*)?[\w.-]+\.(?:css|js|png|jpg|webp|svg|woff2|csv)$/.test(path)
 
+// Only the signed-in browser may reuse immutable, content-addressed Expo code.
+// Keep the default no-store policy for documents, attachments, redirects and API responses.
+function immutableCode(url,{statusCode,headers}) {
+  if (statusCode!==200 || headers['set-cookie'] || headers.location ||
+      headers['cache-control']!=='public, max-age=31536000, immutable') return false
+  const type=headers['content-type']?.split(';')[0]
+  return (type==='text/javascript' && /^\/os\/_expo\/static\/js\/web\/[\w.\[\]-]+-[a-f0-9]{32}\.js$/.test(url)) ||
+    (type==='text/css' && /^\/os\/_expo\/static\/css\/[\w.-]+-[a-f0-9]{32}\.css$/.test(url))
+}
+
 // Establish a regular local session with the isolated test provider. Only the
 // opaque, revocable gateway ticket goes to the browser.
 async function signIn(origin,{mail,password}) {
@@ -137,6 +147,9 @@ export function createGateway(sso,renderHost='',port=4328) {
         const out={...response.headers}
         for (const key of ['connection','keep-alive','transfer-encoding','cache-control','referrer-policy']) delete out[key]
         if (out.location && !/^\/(?![\\/])/.test(out.location)) { response.destroy(); return finish(502) }
+        if (read && grant && immutableCode(req.url,response)) {
+          res.setHeader('Cache-Control','private, max-age=31536000, immutable')
+        }
         delete out['set-cookie']
         // Avoid a redirect loop when the upstream session is revoked before the ticket expires.
         if (response.statusCode===401 || /^\/anmelden(?:\?|$)/.test(out.location)) tickets.delete(ticket)
