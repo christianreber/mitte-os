@@ -11,18 +11,23 @@ export const orderedReleases = (project?: Project) =>
   [...(project?.releases ?? [])].sort((a, b) => a.version.localeCompare(b.version, 'de', { numeric: true }))
 
 export function roadmap(project: Project, tasks: Task[]) {
-  const groups = new Map(orderedReleases(project).map(release => [release.id, { release, tasks: [] as Task[] }]))
+  const releases = orderedReleases(project)
+  const options = releases.length
+    ? [{ value: '', label: 'Ohne Release' }, ...releases.map(release => ({ value: release.id, label: release.version }))]
+    : []
+  const byRelease = new Map(releases.map(release => [release.id, { release, tasks: [] as Task[] }]))
   const backlog: { release: undefined; tasks: Task[] } = { release: undefined, tasks: [] }
   for (const task of tasks) {
     if (task.projekt !== project.id || task.status === 'abgelehnt') continue
-    const group = groups.get(task.release ?? '')
+    const group = byRelease.get(task.release ?? '')
     if (group) group.tasks.push(task)
     else if (!task.fertig) backlog.tasks.push(task)
   }
-  return [...groups.values(), backlog].map(group => ({
+  const groups = [...byRelease.values(), backlog].map(group => ({
     ...group, done: group.tasks.filter(task => task.fertig).length,
     tasks: group.tasks.sort((a, b) => statusOrder.indexOf(a.status) - statusOrder.indexOf(b.status))
   }))
+  return { groups, options }
 }
 
 export function prepareRelease(draft: Release): Release {

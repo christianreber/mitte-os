@@ -1,5 +1,5 @@
 import { Link, router, useIsFocused, useLocalSearchParams } from 'expo-router'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 
 import { Anchor } from '@/components/anchor'
@@ -15,12 +15,11 @@ import { PollCard } from '@/components/poll'
 import { ReportButton } from '@/components/report-button'
 import { T } from '@/components/text'
 import { Votes } from '@/components/votes'
-import { toUploads, withAttachments } from '@/data/attachments'
-import { getDraft, setDraft, useDraft, useFormDraft } from '@/data/drafts'
+import { setDraft, useDraftField, useFormDraft } from '@/data/drafts'
+import { useComment } from '@/data/use-comment'
 import { save, savePersonal, useWorkspace } from '@/data/workspace'
 import { appendReply, canEdit, changeClosed, inTopic, restricted, subscribed } from '@/domain/discussion-workflow'
 import { decisionOf, existingReplies, filterDiscussions, isClosed } from '@/domain/discussions'
-import { pollProblem, type PollDraft } from '@/domain/polls'
 import { fullDate } from '@/domain/time'
 import { colors, isWeb, radius, spacing } from '@/theme/tokens'
 
@@ -32,17 +31,23 @@ export function DiscussionDetailScreen({ id }: { id: string }) {
   const { data, profile } = useWorkspace()
   const { comment, topic = '' } = useLocalSearchParams<{ comment?: string; topic?: string }>()
   const focused = useIsFocused()
-  const [busy, setBusy] = useState(false)
   const [history, setHistory] = useState(false)
   const [privateChange, setPrivateChange] = useState(false)
-  const sending = useRef(false)
   const draftKey = 'question/' + profile.id + '/' + id
-  const draft = useDraft(draftKey)
-  const [poll, setPoll, clearPoll] = useFormDraft<PollDraft | undefined>(draftKey + '/poll', undefined)
+  const replyTo = useDraftField(draftKey, 'replyTo')
   const discussion = data.fragen.find(entry => entry.id === id)
   const count = discussion?.beitraege.length ?? 0
   const read = profile.persoenlich?.gelesen?.[id] ?? 0
   const [attempt, setAttempt, clearAttempt] = useFormDraft(draftKey + '/send', { offset: count, signature: '' })
+
+  const { busy, send, poll, setPoll } = useComment(draftKey, ({ content, images, replyTo, poll }) => {
+    const signature = JSON.stringify([content, replyTo, poll])
+    const offset = attempt.signature === signature ? attempt.offset : count
+    const now = Date.now()
+    setAttempt({ signature, offset })
+    return save('fragen', id, latest =>
+      appendReply(latest, profile, offset, content, replyTo ? Number(replyTo) : undefined, poll, now), { images })
+  }, clearAttempt)
 
   useEffect(() => {
     if (!focused || count <= read) return
@@ -61,31 +66,9 @@ export function DiscussionDetailScreen({ id }: { id: string }) {
   const following = subscribed(discussion, profile)
   const suppressed = restricted(id, profile)
   const quote = (number?: number) => !number || restricted(id, profile, number) ? undefined : discussion.beitraege[number - 1]
-  const target = quote(Number(draft.replyTo))
+  const target = quote(Number(replyTo))
   const next = closed ? filterDiscussions(data.fragen, 'open', profile.name).find(entry => inTopic(entry, topic)) : undefined
   const prior = closed ? discussion.verlauf.slice(0, -1) : discussion.verlauf
-  async function send() {
-    if (sending.current) return
-    const current = getDraft(draftKey)
-    const issue = pollProblem(poll)
-    if (issue) return showError(issue)
-    const body = withAttachments(current.text, current.images)
-    const now = Date.now()
-    const signature = JSON.stringify([body, current.replyTo, poll])
-    const offset = attempt.signature === signature ? attempt.offset : count
-    sending.current = true
-    setBusy(true)
-    setAttempt({ signature, offset })
-    const result = await save('fragen', id, latest =>
-      appendReply(latest, profile, offset, body, current.replyTo ? Number(current.replyTo) : undefined, poll, now),
-      { images: toUploads(current.images) })
-    sending.current = false
-    setBusy(false)
-    if (!result.ok) return showError(result.message)
-    if (getDraft(draftKey) === current) setDraft(draftKey, { text: '', images: [], replyTo: undefined })
-    clearPoll()
-    clearAttempt()
-  }
   async function toggleClosed() {
     const result = await save('fragen', id, latest => changeClosed(latest, profile, steps, !closed))
     if (!result.ok) showError(result.message)
@@ -100,8 +83,8 @@ export function DiscussionDetailScreen({ id }: { id: string }) {
       <Composer
         poll={!discussion.vorstellung ? { value: poll, onChange: setPoll } : undefined}
         draftKey={draftKey} placeholder="Antwort schreiben" sendLabel="Antwort senden" busy={busy} disabled={busy}
-        onSend={() => { void send() }}
-        above={draft.replyTo && (
+        onSend={send}
+        above={replyTo && (
           <View style={styles.target}>
             <View style={styles.flex}>{target ? <Quote original={target} /> : <T muted>Dieser Beitrag ist nicht mehr verfügbar.</T>}</View>
             <IconButton label="Bezug entfernen" icon="close" onPress={() => setDraft(draftKey, { replyTo: undefined })} />

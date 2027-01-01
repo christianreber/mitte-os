@@ -3,7 +3,8 @@ import { test } from 'node:test'
 
 import { deliveryOf, groupMessages, isLong, shorten, toggleReaction, typingText } from '../src/domain/chat.ts'
 import { buildConversations, findConversation } from '../src/domain/conversations.ts'
-import { addReply, filterDiscussions, newDiscussion, ownVote, voteOn } from '../src/domain/discussions.ts'
+import { appendReply } from '../src/domain/discussion-workflow.ts'
+import { filterDiscussions, latestActivity, newDiscussion, ownVote, voteOn } from '../src/domain/discussions.ts'
 import { resolveLink } from '../src/domain/links.ts'
 import { parseMarkdown, plainText } from '../src/domain/markdown.ts'
 import { createNewsTracker, openNotices } from '../src/domain/notifications.ts'
@@ -73,7 +74,9 @@ test('A reaction is set and withdrawn without touching the others', () => {
 })
 
 test('A repeated vote never reverses itself and closed discussions refuse it', () => {
-  const open = addReply(newDiscussion({ id: 'x', titel: ' Frage ', grund: '', projekt: '', person: 'Max', zeit: 1 }), { person: 'Lea', inhalt: 'Ja', zeit: 2 })!
+  const author = { id: 2, name: 'Lea', mail: 'lea@example.org', verwaltung: false }
+  const question = newDiscussion({ id: 'x', titel: ' Frage ', grund: '', projekt: '', person: 'Max', zeit: 1 })
+  const open = appendReply(question, author, 0, 'Ja', undefined, undefined, 2)!
   assert.equal(open.titel, 'Frage')
   assert.equal(open.zeit, 2)
   const once = voteOn(open, 1, 'Kim', 1)!
@@ -84,8 +87,17 @@ test('A repeated vote never reverses itself and closed discussions refuse it', (
   assert.equal(against.zeit, 2, 'a vote is not activity')
   const closed = { ...open, verlauf: [{ person: 'Max', zeit: 3, abgeschlossen: true }] }
   assert.equal(voteOn(closed, 0, 'Kim', 1), null)
-  assert.equal(addReply(closed, { person: 'Kim', inhalt: 'Zu spät', zeit: 4 }), null)
+  assert.equal(appendReply(closed, author, 1, 'Zu spät', undefined, undefined, 4), null)
   assert.deepEqual(filterDiscussions([open, closed], 'closed', 'Kim'), [closed])
+})
+
+test('Activity ignores trailing deletions and retains the original fallback for empty threads', () => {
+  const opening = newDiscussion({ id: 'x', titel: 'Frage', grund: '', projekt: '', person: 'Max', zeit: 1 })
+  const first = { person: 'Kim', zeit: 2, inhalt: 'Ja', anzahl: 0, zustimmung: [] }
+  const deleted = { ...first, zeit: 3, geloescht: true as const }
+  assert.equal(latestActivity(opening), 1)
+  assert.equal(latestActivity({ ...opening, beitraege: [first, deleted] }), 2)
+  assert.equal(latestActivity({ ...opening, beitraege: [deleted] }), 3)
 })
 
 test('Task status and completion always match', () => {

@@ -15,7 +15,8 @@ import { ListPage, Page } from '@/components/page'
 import { ReportButton } from '@/components/report-button'
 import { T } from '@/components/text'
 import { toUploads, withAttachments } from '@/data/attachments'
-import { getDraft, setDraft, useDraft, useFormDraft } from '@/data/drafts'
+import { setDraft, useDraft, useFormDraft } from '@/data/drafts'
+import { useComment } from '@/data/use-comment'
 import { save, useWorkspace } from '@/data/workspace'
 import { addComment, appendEdition, canCloseTicket, createTicket } from '@/domain/library'
 import { relativeTime } from '@/domain/time'
@@ -30,9 +31,10 @@ const missing = <MissingScreen text="Dieser Eintrag ist nicht mehr verfügbar." 
 export function LibraryScreen() {
   const { data } = useWorkspace()
   const [query, setQuery] = useState('')
+  const term = query.trim().toLocaleLowerCase('de')
   const entries = data.dokumente.flatMap(article => {
     const current = article.fassungen.at(-1)
-    if (!current || !(current.titel + ' ' + current.inhalt).toLocaleLowerCase('de').includes(query.trim().toLocaleLowerCase('de'))) return []
+    if (!current || !(current.titel + ' ' + current.inhalt).toLocaleLowerCase('de').includes(term)) return []
     return [{ ...current, article: article.id }]
   }).sort((a, b) => b.zeit - a.zeit)
   return <ListPage title="Bibliothek" data={entries} keyOf={item => item.article}
@@ -117,21 +119,10 @@ function Thread({ section, entry }: { section: Area; entry: Feedback | Document 
   const { profile } = useWorkspace()
   const { comment } = useLocalSearchParams<{ comment?: string }>()
   const key = [profile.id, section, entry.id, 'comments'].join('/')
-  const [busy, setBusy] = useState(false)
-  const locked = useRef(false)
-  async function submit() {
-    if (locked.current) return
-    locked.current = true
-    setBusy(true)
-    try {
-      const submitted = getDraft(key)
-      const { text, images } = submitted
-      const next = { person: profile.name, zeit: Date.now(), inhalt: withAttachments(text, images) }
-      const result = await save(section, entry.id, current => addComment(current, next), { images: toUploads(images) })
-      if (!result.ok) return showError(result.message)
-      if (getDraft(key) === submitted) setDraft(key, { text: '', images: [] })
-    } finally { locked.current = false; setBusy(false) }
-  }
+  const { busy, send } = useComment(key, ({ content, images }) => {
+    const next = { person: profile.name, zeit: Date.now(), inhalt: content }
+    return save(section, entry.id, current => addComment(current, next), { images })
+  })
   return <>
     <T variant="heading">Kommentare</T>
     {(entry.kommentare ?? []).map((item, index) => (
@@ -141,7 +132,7 @@ function Thread({ section, entry }: { section: Area; entry: Feedback | Document 
         </Comment>}
       </Anchor>
     ))}
-    <Composer draftKey={key} placeholder="Kommentar schreiben" sendLabel="Kommentieren" busy={busy} onSend={submit} />
+    <Composer draftKey={key} placeholder="Kommentar schreiben" sendLabel="Kommentieren" busy={busy} onSend={send} />
   </>
 }
 
