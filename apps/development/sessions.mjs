@@ -29,7 +29,10 @@ function record(session,message,status=session.status) {
 function summary(session,actor) {
   const {id,baseCommit,status,updatedAt,candidateCommit}=session
   const owned=session.owner===actor
-  const title=owned?session.prompt.replace(/\s+/g,' ').slice(0,90):'MITTE OS · Geteilte Änderung'
+  const topic=session.prompt.replace(/\s+/g,' ')
+  const label=topic.includes('Ausgangscommit')?'Ausgangscommit anzeigen':
+    topic.length>60?topic.slice(0,59)+'…':topic
+  const title=owned?label:'MITTE OS · Geteilte Änderung'
   return {id,title,baseCommit,status,updatedAt,candidateCommit,owned}
 }
 
@@ -59,22 +62,31 @@ function validResult(result) {
 export async function createManager({store,invites,baseCommit,runWorker,stopWorker,timeoutMs=90000}) {
   check(revision.test(baseCommit) && timeoutMs>0 && timeoutMs<=90000)
   let tail=Promise.resolve(),closed=false
-  const jobs=new Map()
+  const jobs=new Map(),terminations=new Map()
   function serialize(task) {
     const result=tail.then(task)
     tail=result.catch(()=>{})
     return result
   }
 
-  async function cleanup(session) {
-    await stopWorker(session.id)
-    record(session,'Worker beendet. Es wurden keine Ergebnisse übernommen.',session.stopReason || 'interrupted')
-    await store.save(session)
+  // Docker may take seconds to confirm removal. Other owners must still be
+  // able to read, start and stop jobs while this slot remains reserved.
+  function cleanup(id) {
+    if (!terminations.has(id)) {
+      const confirmed=stopWorker(id).then(()=>serialize(async()=>{
+        const session=await store.read(id)
+        if (!running(session)) return
+        record(session,'Worker beendet. Es wurden keine Ergebnisse übernommen.',session.stopReason || 'interrupted')
+        await store.save(session)
+      })).finally(()=>terminations.delete(id))
+      terminations.set(id,confirmed)
+    }
+    return terminations.get(id)
   }
 
   // A crash between dispatch and completion must not start another paid job.
   // Keep the slot occupied (and fail startup) unless termination is confirmed.
-  for (const session of await store.active()) await cleanup(session)
+  for (const session of await store.active()) await cleanup(session.id)
   await store.expire()
 
   async function stop(session,reason,message) {
@@ -88,7 +100,7 @@ export async function createManager({store,invites,baseCommit,runWorker,stopWork
   async function reconcile() {
     const people=await invites()
     for (const session of await store.active()) {
-      if (!jobs.has(session.id)) await cleanup(session)
+      if (!jobs.has(session.id)) cleanup(session.id).catch(()=>{ /* Retry on the next heartbeat. */ })
       else if (!people.has(session.owner)) await stop(session,'stopped','Pilotzugriff entzogen.')
     }
   }
@@ -139,13 +151,14 @@ export async function createManager({store,invites,baseCommit,runWorker,stopWork
     } finally {
       clearTimeout(timeout)
       try {
-        await serialize(async()=>{
+        const pending=await serialize(async()=>{
           const session=await store.read(id)
-          if (!running(session)) return
+          if (!running(session)) return false
           if (!session.stopReason) await stop(session,signal.aborted?'interrupted':'failed',
             signal.aborted?'Ausführung unterbrochen.':'Der Worker konnte den Auftrag nicht abschließen.')
-          await cleanup(session)
+          return true
         })
+        if (pending) await cleanup(id)
       } finally { jobs.delete(id) }
     }
   }
@@ -236,6 +249,7 @@ export async function createManager({store,invites,baseCommit,runWorker,stopWork
       await tail
       abortAll()
       await Promise.all([...jobs.values()].map(job=>job.done))
+      await Promise.allSettled(terminations.values())
       await tail
       await store.close()
     }

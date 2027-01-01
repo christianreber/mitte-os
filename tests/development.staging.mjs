@@ -187,3 +187,23 @@ test('A discarded plan never runs and a stuck SDK cannot delay external cancella
   await wait(actor,id,'stopped')
   assert.deepEqual(stopped,[id])
 })
+
+test('A slow container shutdown keeps its slot without locking out another owner',async t=>{
+  const removal=Promise.withResolvers()
+  const {request,wait,ids:[actor,other]}=await pilot(t,{stopWorker:()=>removal.promise})
+  const {id}=await request(actor,undefined,plan())
+  await request(actor,id,command('approve'))
+  await wait(actor,id,'running')
+  await request(actor,id,command('stop'))
+  const timer=setTimeout(()=>removal.resolve(),3000)
+  try {
+    await delay(50)
+    const next=await request(other,undefined,plan())
+    await request(other,next.id,command('approve'))
+    await wait(other,next.id,'running')
+    assert.equal((await request(actor,id)).status,'stopping')
+    const duplicate=await request(actor,undefined,plan())
+    await assert.rejects(request(actor,duplicate.id,command('approve')),{status:409})
+  } finally {clearTimeout(timer);removal.resolve()}
+  await wait(actor,id,'stopped')
+})

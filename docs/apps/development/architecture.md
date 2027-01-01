@@ -1,10 +1,22 @@
 # Entwicklung architecture
 
-[Product goal, active milestone and acceptance tests](README.md) · Proposed design for `app/entwicklung`
+[Product goal, active milestone and acceptance tests](README.md) · Rehearsal and target design for `app/entwicklung`
 
 Check roadmap overlap with #132, #134 and #136 before implementation. Use short-lived `app/<name>` branches for MITTE OS apps, based on and merged back into `dev`. Start with `mitte-os` as the only writable repository. Include the pinned `sources/mitte.de` submodule read-only for Expo builds.
 
+## Rehearsal boundary
+
+The [pilot gateway](../../../apps/staging/development.mjs) is opt-in. Only the local, synthetic preview can enable it. The browser sends the ordinary MITTE session and selected profile. The gateway checks that both belong together and rechecks the active account and consent. The private manager receives only a server-authenticated synthetic UID and a JSON request over loopback. Existing local and web MCP tools, grants, application roles and production schemas are unchanged. The hosted Dev start script does not forward these pilot settings.
+
+The [session manager](../../../apps/development/sessions.mjs) is a separate process. A dedicated socket-only PostgreSQL database stores the session and its retry keys in one statement. A database advisory lock admits one scheduler. This pilot serializes decisions, dispatches independent jobs and rejects a sixth active job or a second one by the same owner. Events have an explicit cursor. The Expo client currently polls while visible and rechecks access after reconnect. A service restart reconciles unfinished jobs by stopping the old worker and recording interruption. No job is automatically replayed.
+
+An invitation file maps test UIDs to synthetic display names. Withdrawal blocks every new request and the scheduler checks it every second while jobs run. A cancellation reserves the slot until cleanup succeeds. Loss of MITTE login alone disconnects the viewer. Changes to consent or account status block subsequent requests at the gateway. They currently have no independent notification path to a running worker. Add that path before allowing personal providers. A reviewer can read only the exact candidate, its base, checks, preview and comments. Prompts and execution controls stay private. Pilot records expire after 24 hours, with at most 50 sessions per owner in that window.
+
+The demonstration model has one scripted edit. It can read and modify the isolated commit-label helper. It has no model subscription or deployment path. The preview renders an exact, validated label in the trusted Expo component. The application never executes arbitrary worker output. Full site previews still require an isolated origin and separate, expiring grants.
+
 ## Cloud sessions
+
+The following sections describe the target beyond the constrained rehearsal.
 
 The phone controls work that continues in the cloud. MITTE owns the session and its history. OpenCode handles individual coding jobs. Each release target has a separate trusted build and delivery path.
 
@@ -19,6 +31,8 @@ The phone controls work that continues in the cloud. MITTE owns the session and 
 ### First worker decision
 
 Start with an isolated Docker rehearsal in the development workspace. Test with synthetic inputs and a simulated provider before using a personal subscription. This step needs no store or signing credentials. Evaluate Render Sandboxes first for hosted execution. Compare Cloudflare Sandbox or dedicated Linux VMs if region, isolation, network controls, resume, cancellation or costs fail the trial. Verify how to deliver a protected preview independently of worker lifetime.
+
+[Render Sandboxes](https://render.com/docs/sandboxes) remain a candidate for the disposable worker only. Check actual availability and limits in the intended region before provisioning. Set outbound traffic to deny by default on every create and restore. Keep the Render credential outside the guest. Record the sandbox ID before dispatch, terminate on cancellation and verify removal even after a dropped control connection. The beta guidance provides neither a private provider credential broker nor a browser preview URL. Require an independently authenticated model connection and a separate preview service before trusting either path.
 
 Pin the OpenCode version and set limits for time, spend, retention and idle cleanup before a live trial. Validate personal ChatGPT sign-in, renewal and revocation on the remote host. Keep provider credentials outside repository processes, logs, images and shared history. If the provider cannot meet these conditions, pause that integration. Never switch billing silently.
 
@@ -58,4 +72,4 @@ Show **checks passed → package built → signed → distributed to testers →
 - **Desktop.** [Packaged clients](../../../apps/desktop/addresses.cjs) currently target production. [Electron still receives the classic UI](../../../apps/staging/expo-web.mjs). Create separately identified test builds with a fixed isolated target. Verify links, passkeys, notifications, badges, calls and draft recovery before switching to Expo Web. Keep the [classic fallback](../../expo-rollout.md) available.
 - **Recovery.** Keep internal channels separate from public feeds. Verify available version numbers before building. Halt a failed rollout, retain working downloads and use a higher signed version where downgrades are unsupported. Consider Expo Updates only for compatible JavaScript and assets on an explicitly matched runtime and channel, subject to store rules. Native module, permission or incompatible runtime changes require a new binary.
 
-Staging shares real data with production. Use synthetic data for the pilot. Database migrations, store submissions and public releases require separate approval. This plan changes no running service, account grant or database schema.
+Staging shares real data with production. Use synthetic data for the pilot. Database migrations, store submissions and public releases require separate approval. The rehearsal creates tables only in its dedicated disposable database. It changes no hosted service, account grant or MITTE application schema.

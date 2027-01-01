@@ -1,0 +1,8 @@
+{
+  "name": "mitte-development-worker",
+  "private": true,
+  "dependencies": {
+    "@opencode/cli-linux-x64": "2.7.0",
+    "@opencode/client": "2.7.0"
+  }
+}
