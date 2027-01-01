@@ -1,10 +1,11 @@
 import { useSyncExternalStore } from 'react'
 
 import { applyOverlays, isCovered, mergeSnapshot } from '@/domain/snapshot'
+import { sameMessage } from '@/domain/submissions'
 import type { Overlay } from '@/domain/snapshot'
 import type { DeltaSnapshot, Entries, Entry, Message, Profile, Section, Snapshot, WorkspaceData } from '@/domain/types'
 
-import { clearDrafts } from './drafts'
+import { clearDrafts, keepDraftsForConsent, restoreDrafts, suspendDrafts } from './drafts'
 import { connectionError, request, writeError } from './http'
 import { createReadReceipts } from './read-receipts'
 import { invalidateMeetings } from './meeting-list'
@@ -49,18 +50,23 @@ function publish() {
   })
 }
 
-function reset(next: WorkspaceState) {
+function reset(next: WorkspaceState, expired = false) {
   generation++
   receipts?.cancel()
   receipts = undefined
   invalidateMeetings()
-  clearDrafts()
+  if (next.phase === 'consent' && !snapshot) {
+    keepDraftsForConsent(next.account.id)
+  } else if (snapshot && (expired || (next.phase === 'consent' && next.account.id === snapshot.profil.id))) {
+    const unsent = [...pending.values()].filter(item => item.section === 'nachrichten').map(item => item.value as Message)
+    suspendDrafts(snapshot.profil.id, unsent)
+  } else if (!expired) clearDrafts()
   snapshot = null
   offline = false
   for (const map of [confirmed, pending, uploads, queues]) map.clear()
   setState(next)
 }
-export const signedOut = () => reset({ phase: 'signedOut' })
+export const signedOut = (explicit = false) => reset({ phase: 'signedOut' }, !explicit)
 
 const subscribe = (listener: () => void) => {
   listeners.add(listener)
@@ -104,6 +110,7 @@ async function load(everything: boolean): Promise<void> {
     if (response.status === 401) return signedOut()
     if (response.status === 412) {
       const { nurKonto: account } = await response.json() as { nurKonto?: ConsentAccount }
+      if (started !== generation) return
       if (!account) throw new Error('The account is not accessible.')
       return reset({ phase: 'consent', account })
     }
@@ -113,7 +120,9 @@ async function load(everything: boolean): Promise<void> {
       if (started !== generation) return
       if (!merged) return await load(true)
       if (snapshot && snapshot.profil.id !== merged.profil.id) reset({ phase: 'loading' })
+      if (!snapshot) restoreDrafts(merged.profil.id, merged.daten.nachrichten)
       snapshot = merged
+      reconcileMessages()
       for (const [key, overlay] of confirmed) if (isCovered(overlay, merged)) confirmed.delete(key)
       offline = false
       return publish()
@@ -127,6 +136,20 @@ async function load(everything: boolean): Promise<void> {
     offline = true
     if (snapshot) publish()
     else setState({ phase: 'unreachable' })
+  }
+}
+
+// A lost write acknowledgement may be followed (or preceded) by a successful
+// read. Do not mask a delivered message and its read status with a stale error.
+function reconcileMessages() {
+  if (!snapshot || !pending.size) return
+  for (const [key, overlay] of pending) {
+    if (overlay.section !== 'nachrichten' || overlay.state !== 'failed' || !snapshot.fassungen[key]) continue
+    const stored = snapshot.daten.nachrichten.find(entry => entry.id === overlay.value.id)
+    if (stored && sameMessage(overlay.value as Message, stored)) {
+      pending.delete(key)
+      uploads.delete(key)
+    }
   }
 }
 
@@ -205,6 +228,11 @@ async function transfer<S extends Section>(
       if (options.keepFailed && overlay) {
         pending.set(key, { ...overlay, state: 'failed', error: message })
         if (options.images) uploads.set(key, options.images)
+        reconcileMessages()
+        if (!pending.has(key)) {
+          publish()
+          return { ok: true }
+        }
       } else pending.delete(key)
       publish()
     }
@@ -216,6 +244,7 @@ async function transfer<S extends Section>(
     if (!value) return fail(conflictMessage)
     if (value === base.value) {
       pending.delete(key)
+      uploads.delete(key)
       publish()
       return { ok: true }
     }
@@ -264,7 +293,10 @@ export function retry(section: Section, id: string): Promise<SaveResult> {
   const key = keyOf(section, id)
   const overlay = pending.get(key)
   if (overlay?.state !== 'failed') return Promise.resolve({ ok: true })
-  return save(section, id, current => (current ?? overlay.value) as never, { images: uploads.get(key), keepFailed: true })
+  return save(section, id, current => {
+    if (section === 'nachrichten' && current && !sameMessage(overlay.value as Message, current as Message)) return null
+    return current ?? overlay.value
+  }, { images: uploads.get(key), keepFailed: true })
 }
 
 export function discard(section: Section, id: string) {

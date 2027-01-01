@@ -2,14 +2,17 @@ import { useCallback, useSyncExternalStore, type SetStateAction } from 'react'
 
 import type { PollDraft } from '@/domain/polls'
 import type { ProjectDraft } from '@/domain/project-editor'
+import type { Message } from '@/domain/types'
 
 import type { PickedImage } from './attachments'
+import { createDraftRecovery } from './draft-recovery.ts'
 import type { SaveResult } from './workspace'
 
-export type Draft = { text: string; images: PickedImage[]; replyTo?: string; poll?: PollDraft; project?: ProjectDraft }
+export type Draft = { offset?: number; text: string; images: PickedImage[]; replyTo?: string; poll?: PollDraft; project?: ProjectDraft }
 const empty: Draft = { text: '', images: [] }
 
-/** Drafts stay in memory, so changing screens or a failed request loses nothing. */
+/** Keystrokes stay in memory. Only reauthentication or renewed consent triggers a short-lived handoff. */
+const recovery = createDraftRecovery()
 const drafts = new Map<string, Draft>()
 const sending = new Map<string, Draft>()
 const listeners = new Map<string, Set<() => void>>()
@@ -34,12 +37,34 @@ function useValue<T>(key: string, read: () => T) {
 
 export function setDraft(key: string, change: Partial<Draft>) {
   const next = { ...(drafts.get(key) ?? empty), ...change }
+  delete next.offset
   if (!next.text && !next.images.length && next.replyTo === undefined && !next.poll && !next.project) drafts.delete(key)
   else drafts.set(key, next)
   notify(key)
 }
 export const getDraft = (key: string): Draft => drafts.get(key) ?? empty
+export function suspendDrafts(account: number, unsent?: Message[]) {
+  recovery.suspend(account, drafts, forms, unsent)
+  resetDrafts()
+}
+
+export const keepDraftsForConsent = recovery.retainFor
+
+export function restoreDrafts(account: number, delivered?: Message[]) {
+  recovery.restore(account, drafts, forms, delivered)
+}
+
 export function clearDrafts() {
+  recovery.discard()
+  resetDrafts()
+}
+
+export function forgetDrafts() {
+  recovery.discard(true)
+  resetDrafts()
+}
+
+function resetDrafts() {
   drafts.clear()
   sending.clear()
   forms.clear()
@@ -51,9 +76,13 @@ export const useSending = (key: string) => useValue(key, () => sending.has(key))
 export const useDraftField = <K extends keyof Draft>(key: string, field: K) => useValue(key, () => getDraft(key)[field])
 
 /** The lock follows the draft across navigation. A late response cannot clear a new draft or session. */
-export async function submitDraft(key: string, send: (draft: Draft) => Promise<SaveResult>) {
-  const draft = drafts.get(key)
+export async function submitDraft(key: string, send: (draft: Draft) => Promise<SaveResult>, offset?: number) {
+  let draft = drafts.get(key)
   if (!draft || sending.has(key)) return
+  if (offset !== undefined && draft.offset === undefined) {
+    draft = { ...draft, offset }
+    drafts.set(key, draft)
+  }
   sending.set(key, draft)
   notify(key)
   try {

@@ -6,9 +6,9 @@ import { setDraft, submitDraft, useDraftField, useSending } from './drafts'
 import { connectionError } from './http'
 import type { SaveResult, Upload } from './workspace'
 
-type Comment = { content: string; now: number; images: Upload[]; poll?: PollDraft; replyTo?: string }
+type Comment = { offset: number; content: string; now: number; images: Upload[]; poll?: PollDraft; replyTo?: string }
 
-export function useComment(key: string, save: (comment: Comment) => Promise<SaveResult>, onSaved?: () => void) {
+export function useComment(key: string, count: number, save: (comment: Comment) => Promise<SaveResult>) {
   const busy = useSending(key)
   const poll = useDraftField(key, 'poll')
   const setPoll = (value?: PollDraft) => setDraft(key, { poll: value })
@@ -20,11 +20,10 @@ export function useComment(key: string, save: (comment: Comment) => Promise<Save
         if (issue) return { ok: false, message: issue }
         const content = withAttachments(draft.text, draft.images)
         if (!content) return { ok: false, message: 'Bitte schreibe einen Beitrag.' }
-        return save({ content, now: Date.now(), images: toUploads(draft.images), poll: draft.poll, replyTo: draft.replyTo })
-      })
+        return save({ content, offset: draft.offset ?? count, now: Date.now(), images: toUploads(draft.images), poll: draft.poll, replyTo: draft.replyTo })
+      }, count)
       if (!result) return
       if (!result.ok) return showError(result.message)
-      onSaved?.()
     } catch { showError(connectionError) }
   }
   return { busy, send, poll, setPoll }

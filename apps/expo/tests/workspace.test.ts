@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { buildConversations } from '../src/domain/conversations.ts'
 import { inbox, searchWorkspace } from '../src/domain/discovery.ts'
-import { addComment, appendEdition, canCloseTicket, createTicket } from '../src/domain/library.ts'
+import { addComment } from '../src/domain/submissions.ts'
+import { appendEdition, canCloseTicket, createTicket } from '../src/domain/library.ts'
 import { profileChanges } from '../src/domain/profile.ts'
 import type { Feedback, Profile, WorkspaceData } from '../src/domain/types.ts'
 
@@ -22,10 +23,10 @@ test('Editing a stale article never replaces another revision or loses a concurr
   assert.equal(appendEdition(next, article.id, first.id, change), next)
   assert.equal(appendEdition(next, article.id, first.id, { ...change, id: 'three' }), null)
   const comment = { ...fields, zeit: 2, inhalt: 'Antwort' }
-  const commented = addComment(next, comment)!
-  assert.equal(addComment(commented, comment), commented)
+  const commented = addComment(next, comment, 1)!
+  assert.equal(addComment(commented, comment, 1), commented)
   assert.deepEqual(commented.kommentare, [fields, comment])
-  assert.equal(addComment(undefined, comment), null)
+  assert.equal(addComment(undefined, comment, 0), null)
 })
 
 test('Only the author and administrators can change a ticket status', () => {

@@ -1,3 +1,4 @@
+import { forgetDrafts } from './drafts'
 import { request } from './http'
 import { signedOut, synchronize, workspaceSession } from './workspace'
 
@@ -34,8 +35,10 @@ export async function signOut(): Promise<boolean> {
     const response = await request('/abmelden', { method: 'POST' })
     if (!response.ok) return false
     // The browser leaves the app. Showing the sign-in page as well would race with that.
-    if (process.env.EXPO_OS === 'web') window.location.assign('/')
-    else signedOut()
+    if (process.env.EXPO_OS === 'web') {
+      forgetDrafts()
+      window.location.assign('/')
+    } else signedOut(true)
     return true
   } catch {
     return false
