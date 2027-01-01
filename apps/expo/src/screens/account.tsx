@@ -110,7 +110,7 @@ export function SecurityScreen() {
   }
   return <Page title="Sicherheit">
     <T variant="heading">Anmeldung und Datenschutz</T>
-    {profile.testbetrieb ? <T muted>Passkeys und Kontowiederherstellung verwaltest du mit deinem MITTE-Konto auf mitte.de.</T>
+    {profile.testbetrieb || profile.terminTestpost ? <T muted>Passkeys und Kontowiederherstellung verwaltest du mit deinem MITTE-Konto auf mitte.de.</T>
       : <Row leading={<MorningIcon name="lock" />} title="Passkeys, Wiederherstellung und Datenschutz im Web"
           trailing={<MorningIcon name="next" size={16} />} onPress={() => openLink('/os/konto/sicherheit?classic=1')} />}
     <T variant="heading">Angemeldete Geräte</T>
@@ -182,7 +182,7 @@ export function AdministrationScreen() {
       <Row title="Mitglied einladen" href="/members/invite" />
       <Row title="Mitgliederverzeichnis" href="/members" />
     </Section>
-    {profile.testbetrieb ? <T>Zugänge können im Testbetrieb nicht geändert werden.</T>
+    {profile.testbetrieb || profile.terminTestpost ? <T>Zugänge können im Testbetrieb nicht geändert werden.</T>
       : <Button label="Einladungen und Zugänge im Web verwalten" icon="link" onPress={() => openServicePage('/verwaltung')} />}
   </Page>
 }

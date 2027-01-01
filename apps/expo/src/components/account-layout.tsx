@@ -43,7 +43,7 @@ export function AccountLinks({ inline = false }: { inline?: boolean }) {
       {link('Mein Profil', 'account', '/account/profile', path === '/account' || path === '/account/profile')}
       {link('Benachrichtigungen', 'messages', '/account/notifications')}
       {link('Sicherheit', 'security', '/account/security')}
-      {profile.staging && !profile.testbetrieb && (
+      {profile.staging && !profile.testbetrieb && !profile.terminTestpost && (
         <Row compact={!inline} title="Verbundene KI-Apps" leading={<Icon name="link" size={17} color={colors.textMuted} />}
           onPress={() => openLink('/os/verbindungen')} />
       )}
