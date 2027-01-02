@@ -50,8 +50,55 @@ export async function runDraftRecovery({kim,origin,step}) {
       await comments.nth(1).waitFor()
       assert.equal(await comments.count(),2)
     })
-    await step('A delivered message clears its failed status after a lost acknowledgement',async()=>{
+    await step('A message without confirmation survives a reload and is sent only once',async()=>{
       await page.goto(chat)
+      const row=text=>page.locator('.message.own').filter({hasText:text})
+      const block=route=>route.request().method()==='PUT'?route.abort():route.fallback()
+      const first='Ohne Netz geschrieben',second='Während des Sendens neu geladen'
+      await page.route(endpoint,block)
+      await field.fill(first)
+      await field.press('Enter')
+      await row(first).getByRole('button',{name:'Erneut senden'}).waitFor()
+      await page.reload()
+      await row(first).getByRole('button',{name:'Erneut senden'}).waitFor()
+      assert.equal(await read(field),'')
+      await page.unroute(endpoint,block)
+      await row(first).getByRole('button',{name:'Erneut senden'}).click()
+      await row(first).getByText(/ · (Gesendet|Gelesen)$/).waitFor()
+
+      // The service stores the message, but the page is gone before the answer arrives.
+      let arrived
+      const stored=new Promise(resolve=>{arrived=resolve})
+      const hold=async route=>{
+        if (route.request().method()!=='PUT') return route.fallback()
+        await route.fetch()
+        arrived()
+      }
+      await page.route(endpoint,hold)
+      await field.fill(second)
+      await field.press('Enter')
+      await stored
+      await page.reload()
+      await row(second).getByText(/ · (Gesendet|Gelesen)$/).waitFor()
+      await page.unroute(endpoint,hold)
+      await page.reload()
+      for (const text of [first,second]) {
+        await row(text).waitFor()
+        assert.equal(await row(text).count(),1)
+        assert.equal(await row(text).getByRole('button',{name:'Erneut senden'}).count(),0)
+      }
+
+      // A discarded message does not return.
+      await page.route(endpoint,block)
+      await field.fill('Doch nicht')
+      await field.press('Enter')
+      await row('Doch nicht').getByRole('button',{name:'Verwerfen'}).click()
+      await page.unroute(endpoint,block)
+      await page.reload()
+      await row(second).waitFor()
+      assert.equal(await row('Doch nicht').count(),0)
+    })
+    await step('A delivered message clears its failed status after a lost acknowledgement',async()=>{
       const text='Nachricht mit verlorener Bestätigung'
       await field.fill(text)
       const before=writes

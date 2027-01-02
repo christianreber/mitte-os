@@ -5,11 +5,12 @@ import { sameMessage } from '@/domain/submissions'
 import type { Overlay } from '@/domain/snapshot'
 import type { DeltaSnapshot, Entries, Entry, Message, Profile, Section, Snapshot, WorkspaceData } from '@/domain/types'
 
-import { clearDrafts, installDraftStorage, keepDraftsForConsent, restoreDrafts, suspendDrafts } from './drafts'
+import { clearDrafts, installDraftStorage, keepDraftsForConsent, keepUnsent, restoreDrafts, suspendDrafts } from './drafts'
 import { draftStorage } from './draft-storage'
 import { connectionError, request, writeError } from './http'
 import { createReadReceipts } from './read-receipts'
 import { invalidateMeetings } from './meeting-list'
+import { withoutAttachments } from './writing-drafts'
 
 export type ConsentAccount = { id: number; mail: string }
 export type WorkspaceState =
@@ -32,6 +33,8 @@ let generation = 0
 const confirmed = new Map<string, Overlay>()
 const pending = new Map<string, Overlay>()
 const uploads = new Map<string, Upload[]>()
+/** Messages from before a reload. Their attachments are gone, so the content can differ from the sent one. */
+const restored = new Set<string>()
 const queues = new Map<string, Promise<unknown>>()
 const listeners = new Set<() => void>()
 
@@ -42,8 +45,11 @@ function setState(next: WorkspaceState) {
   for (const listener of listeners) listener()
 }
 
+const unsentMessages = () => [...pending.values()].filter(item => item.section === 'nachrichten').map(item => item.value as Message)
+
 function publish() {
   if (!snapshot) return
+  keepUnsent(unsentMessages())
   setState({
     phase: 'ready',
     data: applyOverlays(snapshot.daten, [...confirmed.values(), ...pending.values()]),
@@ -61,12 +67,11 @@ function reset(next: WorkspaceState, expired = false) {
   if (next.phase === 'consent' && !snapshot) {
     keepDraftsForConsent(next.account.id)
   } else if (snapshot && (expired || (next.phase === 'consent' && next.account.id === snapshot.profil.id))) {
-    const unsent = [...pending.values()].filter(item => item.section === 'nachrichten').map(item => item.value as Message)
-    suspendDrafts(snapshot.profil.id, unsent)
+    suspendDrafts(snapshot.profil.id, unsentMessages())
   } else if (!expired) clearDrafts()
   snapshot = null
   offline = false
-  for (const map of [confirmed, pending, uploads, queues]) map.clear()
+  for (const map of [confirmed, pending, uploads, queues, restored]) map.clear()
   setState(next)
 }
 export const signedOut = (explicit = false) => reset({ phase: 'signedOut' }, !explicit)
@@ -135,7 +140,7 @@ async function load(everything: boolean): Promise<void> {
         const session = generation
         const saved = await draftStorage.read()
         if (session !== generation) return
-        restoreDrafts(merged.profil.id, merged.daten.nachrichten, saved)
+        restoreMessages(restoreDrafts(merged.profil.id, merged.daten.nachrichten, saved), merged.profil.name)
       }
       snapshot = merged
       reconcileMessages()
@@ -155,6 +160,22 @@ async function load(everything: boolean): Promise<void> {
   }
 }
 
+// Never send automatically. The same ID keeps a repeated message from appearing twice.
+function restoreMessages(messages: Message[], name: string) {
+  for (const message of messages) {
+    const key = keyOf('nachrichten', message.id)
+    const text = withoutAttachments(message.inhalt)
+    const complete = text === message.inhalt.trim()
+    restored.add(key)
+    pending.set(key, {
+      section: 'nachrichten', revision: 0, state: 'failed',
+      // Without any text the message stays as it was, so the loss is visible.
+      value: { ...message, von: name, inhalt: text || message.inhalt },
+      error: complete ? connectionError : 'Der Anhang ging beim Neuladen verloren. Füge ihn in einer neuen Nachricht hinzu.'
+    })
+  }
+}
+
 // A lost write acknowledgement may be followed (or preceded) by a successful
 // read. Do not mask a delivered message and its read status with a stale error.
 function reconcileMessages() {
@@ -162,7 +183,7 @@ function reconcileMessages() {
   for (const [key, overlay] of pending) {
     if (overlay.section !== 'nachrichten' || overlay.state !== 'failed' || !snapshot.fassungen[key]) continue
     const stored = snapshot.daten.nachrichten.find(entry => entry.id === overlay.value.id)
-    if (stored && sameMessage(overlay.value as Message, stored)) {
+    if (stored && (restored.has(key) || sameMessage(overlay.value as Message, stored))) {
       pending.delete(key)
       uploads.delete(key)
     }
