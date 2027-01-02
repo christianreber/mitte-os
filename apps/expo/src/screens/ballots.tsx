@@ -67,7 +67,6 @@ export function Ballots({ page }: { page: typeof pages[number]['value'] }) {
       actions={[{ label: 'Neue Abstimmung', icon: 'add', onPress: () => router.push({ pathname: '/question/new', params: { poll: '1', project: topic } }) }]}
       top={<View style={styles.filters}>
         <Chips label="Abstimmungen filtern" options={[...pages]} value={page} onChange={target => changeFilter(target)} />
-        {!resolved && <T muted>Hier sammeln wir Meinungsbilder. Entscheidungen halten wir gesondert fest.</T>}
       </View>}
       empty={<Empty icon={resolved ? 'decision' : 'poll'} text={resolved ? 'Noch keine Entscheidungen.' : 'Hier gibt es gerade keine Abstimmungen.'} />}
       renderItem={({ item }) => {
@@ -83,7 +82,7 @@ export function Ballots({ page }: { page: typeof pages[number]['value'] }) {
   )
 }
 const styles = StyleSheet.create({
-  filters: { gap: spacing.md, paddingBottom: spacing.md },
+  filters: { paddingBottom: spacing.md },
   flex: { flex: 1, minWidth: 0 },
   title: { ...geist(525), flex: 1, minWidth: 0 },
   line: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
