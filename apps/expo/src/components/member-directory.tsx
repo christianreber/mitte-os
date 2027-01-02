@@ -63,17 +63,19 @@ export function MemberColumns({ by, reverse, sort }: { by: Sort; reverse: boolea
 export function MemberRow({ member, own, teams, points }: { member: Member; own: boolean; teams: string; points: number }) {
   const { compact, phone, desktop, target } = useMorning()
   const metadata = compact ? 'small' : 'body'
+  // Matches the task list. Phones need room for the place below the name.
+  const minHeight = phone ? (compact ? 48 : 62) : compact ? desktopLayout.taskHeight : 48
   const url = `/members/${member.konto}` as Href
   const destination = own ? '/account/profile' : '/messages/' + encodeURIComponent(directSlug(member.name))
   const action = StyleSheet.flatten([styles.button, { width: target, height: target }])
   return (
-    <View style={styles.row}>
+    <View style={[styles.row, { minHeight }]}>
       <Link href={url} asChild>
-        <Pressable style={styles.main} accessibilityRole="link">
+        <Pressable style={StyleSheet.flatten([styles.main, styles.fill])} accessibilityRole="link">
           <View style={[styles.inline, styles.name]}>
             <Avatar morning name={member.name} size={compact ? desktopLayout.avatar : phone ? 38 : 34} />
             <View style={styles.details}>
-              <T numberOfLines={2} style={compact ? geist('list') : styles.title}>
+              <T numberOfLines={phone ? 2 : 1} style={compact ? geist('list') : styles.title}>
                 {member.name}{own && <T muted variant="small"> (du)</T>}
               </T>
               {phone && !!member.ort && <T numberOfLines={1} variant="small" muted>{member.ort}</T>}
@@ -81,7 +83,7 @@ export function MemberRow({ member, own, teams, points }: { member: Member; own:
           </View>
           {!phone && <>
             <T numberOfLines={1} variant={metadata} muted style={styles.place}>{member.ort || '–'}</T>
-            {desktop && <T numberOfLines={2} variant={metadata} muted style={styles.team}>{teams || '–'}</T>}
+            {desktop && <T numberOfLines={1} variant={metadata} muted style={styles.team}>{teams || '–'}</T>}
             <View style={[styles.inline, styles.karma]}>
               <MorningIcon name="arrowUp" size={14} color={morning.muted} />
               <T variant={metadata} muted style={styles.number}>{scoreText(points)}</T>
@@ -103,6 +105,7 @@ export function MemberRow({ member, own, teams, points }: { member: Member; own:
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: morning.line },
   main: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.sm },
+  fill: { alignSelf: 'stretch', paddingVertical: spacing.xs },
   inline: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   name: { flex: 1.4, minWidth: 0 },
   place: { flex: 1, minWidth: 0 },
