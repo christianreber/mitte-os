@@ -1,14 +1,16 @@
 import { randomUUID } from 'expo-crypto'
-import { Link, router, useLocalSearchParams } from 'expo-router'
+import { router, useLocalSearchParams, type Href } from 'expo-router'
 import { useMemo, useRef, useState } from 'react'
-import { Platform, Pressable, StyleSheet, View } from 'react-native'
+import { Platform, StyleSheet, View } from 'react-native'
 
 import { AccountLayout, AccountPage } from '@/components/account-layout'
 import { Anchor } from '@/components/anchor'
 import { Avatar } from '@/components/avatar'
-import { Button } from '@/components/button'
+import { Button, IconButton } from '@/components/button'
+import { Byline } from '@/components/byline'
 import { Comment } from '@/components/comment'
 import { Composer } from '@/components/composer'
+import { ComposerDock } from '@/components/composer-dock'
 import { DiscussionTitle, DiscussionBody } from '@/components/discussion-editor-fields'
 import { Field } from '@/components/form'
 import { changeFilter, Chips, Empty, Row, Section } from '@/components/list'
@@ -147,40 +149,42 @@ export function EntryEditor({ ticket = false, id }: { ticket?: boolean; id?: str
   </EditorPage>
 }
 
-function Thread({ section, entry }: { section: Area; entry: Feedback | Document }) {
+type Commented = { section: Area; entry: Feedback | Document }
+
+function Comments({ section, entry, linked }: Commented & { linked?: boolean }) {
   const { profile } = useWorkspace()
   const { comment } = useLocalSearchParams<{ comment?: string }>()
-  const key = [profile.id, section, entry.id, 'comments'].join('/')
-  const { busy, send } = useComment(key, entry.kommentare?.length ?? 0, ({ content, now, images, offset }) => {
-    const next = { person: profile.name, zeit: now, inhalt: content }
-    return save(section, entry.id, current => addComment(current, next, offset), { images })
-  })
-  return <>
-    <T variant="heading">Kommentare</T>
-    {(entry.kommentare ?? []).map((item, index) => (
+  const entries = entry.kommentare ?? []
+  return <View>
+    <Anchor active={!!linked && !comment} highlight={false}>
+      <T variant="heading" role="heading" aria-level={2} style={styles.comments}>
+        {entries.length ? `Kommentare (${entries.filter(item => !item.geloescht).length})` : 'Kommentare'}
+      </T>
+    </Anchor>
+    {entries.map((item, index) => (
       <Anchor key={index} active={Number(comment) === index + 1}>
         {profile.sperren?.includes([section, entry.id, index + 1].join('/')) ? <T muted>Kommentar in Prüfung.</T> :
           <Comment comment={item} report={{ section, id: entry.id, index: index + 1 }} />}
       </Anchor>
     ))}
-    <Composer draftKey={key} placeholder="Kommentar schreiben" sendLabel="Kommentieren" busy={busy} onSend={send}
-      source={section === 'dokumente' ? { art: 'wissen', id: entry.id } : undefined} />
-  </>
+  </View>
 }
 
-function ArticleAction({ href, label, icon }: { href: string; label: string; icon: 'history' | 'document' | 'discussions' }) {
-  const { target } = useMorning()
-  return <Link href={href} asChild>
-    <Pressable accessibilityRole="link" style={StyleSheet.flatten([styles.line, { minHeight: target, flexWrap: 'nowrap' }])}>
-      <MorningIcon name={icon} size={16} color={morning.muted} />
-      <T variant="small" muted>{label}</T>
-    </Pressable>
-  </Link>
+function CommentComposer({ section, entry }: Commented) {
+  const { profile } = useWorkspace()
+  const key = [profile.id, section, entry.id, 'comments'].join('/')
+  const { busy, send } = useComment(key, entry.kommentare?.length ?? 0, ({ content, now, images, offset }) => {
+    const next = { person: profile.name, zeit: now, inhalt: content }
+    return save(section, entry.id, current => addComment(current, next, offset), { images })
+  })
+  return <Composer draftKey={key} placeholder="Kommentar schreiben" sendLabel="Kommentar senden" busy={busy} onSend={send}
+    source={section === 'dokumente' ? { art: 'wissen', id: entry.id } : undefined} />
 }
 
 export function ArticleScreen() {
-  const { id, view, comment } = useLocalSearchParams<{ id: string; view?: string; comment?: string }>()
+  const { id, view } = useLocalSearchParams<{ id: string; view?: string }>()
   const { data, profile } = useWorkspace()
+  const { phone } = useMorning()
   const article = data.dokumente.find(doc => doc.id === id)
   if (!article) return missing
   if (view === 'edit') return <EntryEditor key={id} id={id} />
@@ -190,39 +194,41 @@ export function ArticleScreen() {
   const edition = revisions[number - 1]
   if (!edition) return missing
   if (profile.sperren?.includes(['dokumente', id, -number].join('/'))) return <Page title="Dokumentation"><T>Artikel in Prüfung.</T></Page>
-  const base = '/library/' + id
+  const base: Href = `/library/${id}`
   const latest = number === revisions.length
-  return <Page title={edition.titel}>
-    <ReportableHeader label="Artikeloptionen" report={{ section: 'dokumente', id, author: edition.person, index: -number }}>
-      <View style={styles.line}>
-        <Avatar morning name={edition.person} size={28} />
-        <T variant="small">{edition.person}</T>
-        <T muted variant="small">{fullDate(edition.zeit)} · Version {number}</T>
-        <View style={styles.bylineActions}>
-          {!view && <ArticleAction label="Versionsverlauf" icon="history" href={base + '/history'} />}
-          {latest && <ArticleAction label="Bearbeiten" icon="document" href={base + '/edit'} />}
-        </View>
-      </View>
-    </ReportableHeader>
-    {view && <Row title="Aktuelle Version" leading={<MorningIcon name="document" color={morning.accent} />} href={base} />}
-    {(view === 'history' || version) && (
-      <Section title="Versionsverlauf">
-        {revisions.map((revision, index) => <Row key={revision.id} selected={number === index + 1} title={'Version ' + (index + 1)}
-          leading={<Avatar morning name={revision.person} size={26} />}
-          subtitle={revision.person + ' · ' + fullDate(revision.zeit)}
-          trailing={index + 1 === revisions.length ? <T variant="small" color={morning.green}>Aktuell</T>
-            : <MorningIcon name={number === index + 1 ? 'check' : 'next'} color={morning.muted} size={15} />}
-          href={base + '/v' + (index + 1)} />).reverse()}
-      </Section>
-    )}
-    <Markdown content={edition.inhalt} />
-    {latest && <View style={styles.articleActions}>
-      {!comment && view !== 'comments' && <ArticleAction icon="discussions"
-        label={'Kommentare (' + (article.kommentare ?? []).filter(item => !item.geloescht).length + ')'} href={base + '/comments'} />}
-      <EventSourcePanel source={{ art: 'wissen', id }} />
-    </View>}
-    {(view === 'comments' || !!comment) && <Thread section="dokumente" entry={article} />}
-  </Page>
+  const history = !!version || view === 'history'
+  const switcher = {
+    label: !history ? 'Versionsverlauf' : latest ? 'Verlauf ausblenden' : 'Aktuelle Version', icon: 'clock',
+    onPress: () => history ? router.dismissTo(base) : router.push(`/library/${id}/history`)
+  } as const
+  return (
+    <Page
+      title={edition.titel} fitFooter
+      actions={latest ? [{ label: 'Artikel bearbeiten', icon: 'edit', onPress: () => router.push(`/library/${id}/edit`) }] : []}
+      footer={latest && <ComposerDock><CommentComposer section="dokumente" entry={article} /></ComposerDock>}
+    >
+      <ReportableHeader label="Artikeloptionen" report={{ section: 'dokumente', id, author: edition.person, index: -number }}>
+        <Byline person={edition.person} actions={phone ? <IconButton {...switcher} /> : <Button variant="plain" {...switcher} />}>
+          {fullDate(edition.zeit) + ' · Version\u00a0' + number}
+        </Byline>
+      </ReportableHeader>
+      {history && (
+        <Section title="Versionsverlauf">
+          {revisions.map((revision, index) => <Row key={revision.id} selected={number === index + 1} title={'Version ' + (index + 1)}
+            leading={<Avatar morning name={revision.person} size={26} />}
+            subtitle={revision.person + ' · ' + fullDate(revision.zeit)}
+            trailing={index + 1 === revisions.length ? <T variant="small" color={morning.green}>Aktuell</T>
+              : <MorningIcon name={number === index + 1 ? 'check' : 'next'} color={morning.muted} size={15} />}
+            href={base + '/v' + (index + 1)} />).reverse()}
+        </Section>
+      )}
+      <Markdown content={edition.inhalt} />
+      {latest && <>
+        <EventSourcePanel source={{ art: 'wissen', id }} />
+        <Comments section="dokumente" entry={article} linked={view === 'comments'} />
+      </>}
+    </Page>
+  )
 }
 
 export function TicketScreen() {
@@ -244,14 +250,13 @@ export function TicketScreen() {
     {!profile.sperren?.includes('feedback/' + id + '/0') && <Markdown content={entry.inhalt} />}
     {canCloseTicket(entry, profile) && <Button variant="secondary" label={entry.erledigt ? 'Wieder öffnen' : 'Abschließen'} busy={busy} onPress={() => toggle(entry)} />}
     <ReportButton section="feedback" id={entry.id} author={entry.person} />
-    <Thread section="feedback" entry={entry} />
+    <Comments section="feedback" entry={entry} />
+    <CommentComposer section="feedback" entry={entry} />
   </AccountPage>
 }
 
 const styles = StyleSheet.create({
-  bylineActions: { marginLeft: 'auto', flexDirection: 'row', flexWrap: 'wrap', gap: spacing.lg, alignItems: 'center' },
-  articleActions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: spacing.sm,
-    marginTop: spacing.sm, paddingTop: spacing.md, borderTopColor: morning.line, borderTopWidth: 1 },
+  comments: { marginTop: spacing.sm, paddingTop: spacing.lg, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: morning.line },
   ticketActions: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: spacing.sm, alignItems: 'center', justifyContent: 'space-between' },
   line: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm }
 })
