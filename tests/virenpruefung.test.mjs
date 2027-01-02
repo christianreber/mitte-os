@@ -3,6 +3,7 @@ import test from 'node:test'
 import { createHash } from 'node:crypto'
 import { auftrag, freigeben, guardDuty, Prueffehler } from '../apps/staging/virenpruefung.mjs'
 import { beispielPdf } from './pdf.mjs'
+import { medienformate } from '../apps/api/medien.mjs'
 import { anbieter } from '../apps/staging/supabase.mjs'
 
 const pdf={format:'application/pdf',puffer:beispielPdf()}
@@ -47,6 +48,23 @@ test('Staging ergänzt einmalig nur Markdown im geprüften privaten Speicher',as
   eimer={...eimer,allowed_mime_types:formate}
   await assert.rejects(oeffnen(stand),{status:503})
   assert.equal(schreibvorgaenge,1)
+})
+
+test('Supabase liefert die Dateigröße ausschließlich über die Objektinformationen',async t=>{
+  const name='mitte-staging',eimer={id:name,public:false,allowed_mime_types:medienformate}
+  let size=3145728
+  const pfade=[]
+  t.mock.method(globalThis,'fetch',async url=>{
+    const pfad=new URL(url).pathname
+    if (pfad==='/storage/v1/bucket') return Response.json([eimer])
+    if (pfad==='/storage/v1/bucket/'+name) return Response.json(eimer)
+    pfade.push(pfad)
+    return Response.json({size})
+  })
+  const speicher=await anbieter('https://test.example.org','lokal','beispiel').speicher({einrichten:false})
+  assert.equal(await speicher.groesse('plan'),size)
+  for (size of [undefined,-1,1.5]) await assert.rejects(speicher.groesse('plan'),{status:503})
+  assert.deepEqual(pfade,Array(4).fill('/storage/v1/object/info/'+name+'/plan'))
 })
 
 test('Nur ein eigener Prüfzugang ist zulässig. Ohne ihn bleiben PDFs und Videos gesperrt.',async()=>{
