@@ -104,7 +104,8 @@ textarea[data-testid="composer"]::placeholder { white-space: nowrap; text-overfl
   .choice-trigger:focus-visible, .choice-menu [data-active] { outline: 2px solid Highlight; }
 }
 
-.linked-message { background: var(--mitte-accentSoft); border-radius: 12px; }
+/* A tint, so the bubble of an own message stays visible on top. */
+.linked-message { background: color-mix(in srgb, var(--mitte-accent) 9%, transparent); border-radius: 12px; }
 
 .history-page { display: block; min-height: var(--mitte-target); margin: 0 auto; border: 0; border-radius: 8px; padding: 8px 12px; color: var(--mitte-accent); background: transparent; font: inherit; cursor: pointer; }
 .history-page:hover { background: var(--mitte-muted); }

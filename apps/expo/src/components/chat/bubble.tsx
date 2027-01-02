@@ -26,10 +26,16 @@ export function UnreadLine() {
   )
 }
 
-type Props = Pick<ChatHandlers, 'onReact' | 'onRetry' | 'onDiscard'> & { row: ChatMessage; group: boolean; account: number }
+type Props = Pick<ChatHandlers, 'onReact' | 'onRetry' | 'onDiscard'> & {
+  row: ChatMessage; group: boolean; account: number
+  /** Missing while leaving this place would lose input. */
+  onJump?: (id: string) => void
+  /** The quote takes the touch, so it has to pass on a long press. Only phones use it. */
+  onActions?: () => void
+}
 
 /** One message with its quote, reactions and delivery state. */
-export function Bubble({ row, group, account, onReact, onRetry, onDiscard }: Props) {
+export function Bubble({ row, group, account, onJump, onActions, onReact, onRetry, onDiscard }: Props) {
   const { message, own, first, last, delivery, reactions, quoted } = row
   const { compact, touchTarget } = useDensity()
   const members = useMembers()
@@ -58,10 +64,11 @@ export function Bubble({ row, group, account, onReact, onRetry, onDiscard }: Pro
           !first && (own ? styles.joinTopOwn : styles.joinTop), !last && (own ? styles.joinBottomOwn : styles.joinBottom)
         ]}>
           {quoted && (
-            <View style={styles.quote}>
+            <Pressable accessibilityRole="button" accessibilityHint="Zeigt die ursprüngliche Nachricht" disabled={!onJump}
+              onPress={() => onJump?.(quoted.id)} onLongPress={onActions} delayLongPress={280} style={[styles.quote, { minHeight: touchTarget }]}>
               <T variant="small" style={styles.quoteName}>{quoted.von}</T>
               <T variant="small" muted numberOfLines={2}>{plainText(quoted.inhalt) || 'Nachricht ansehen'}</T>
-            </View>
+            </Pressable>
           )}
           {!message.inhalt && delivery === 'failed'
             ? <T muted>Kein Anhang verfügbar</T>
@@ -130,7 +137,7 @@ const styles = StyleSheet.create({
   joinBottom: { borderBottomLeftRadius: tight },
   joinTopOwn: { borderTopRightRadius: tight },
   joinBottomOwn: { borderBottomRightRadius: tight },
-  quote: { borderLeftWidth: 3, borderLeftColor: colors.accent, paddingLeft: spacing.sm },
+  quote: { justifyContent: 'center', borderLeftWidth: 3, borderLeftColor: colors.accent, paddingLeft: spacing.sm },
   quoteName: { ...geist(615), color: morning.accent },
   reactions: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: -6, marginLeft: spacing.sm },
   reactionsOwn: { marginLeft: 0, marginRight: spacing.sm },
