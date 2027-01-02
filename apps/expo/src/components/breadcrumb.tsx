@@ -11,7 +11,7 @@ import { MorningIcon } from './morning-icon'
 
 // Reuse the screen's visible title. The path never needs to look up private
 // records (e.g. moderated article revisions) or remember browser history.
-function useParent(): [string, Href] | undefined {
+export function useParent(): [string, Href] | undefined {
   const [, area, id, part] = usePathname().split('/')
   const question = useSelection(state => area === 'question' && id !== 'new'
     ? state.data.fragen.find(item => item.id === id) : undefined)
