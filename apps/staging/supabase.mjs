@@ -103,6 +103,11 @@ export function provider(url,isPublic,secret) {
       const files=service.storage.from(name)
       return {
         async schreiben(b) { payload(await files.upload(b.pfad,b.puffer,{contentType:b.format,upsert:false})) },
+        async groesse(path) {
+          const {size}=payload(await files.info(path))
+          assertThat(Number.isSafeInteger(size) && size>=0,503)
+          return size
+        },
         async lesen(path) { return Buffer.from(await payload(await files.download(path)).arrayBuffer()) },
         async entfernen(path) { payload(await files.remove([path])) }
       }

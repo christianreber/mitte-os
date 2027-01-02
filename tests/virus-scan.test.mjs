@@ -3,6 +3,7 @@ import test from 'node:test'
 import { createHash } from 'node:crypto'
 import { job, approve, guardDuty, CheckError } from '../apps/staging/virus-scan.mjs'
 import { examplePdf } from './pdf.mjs'
+import { mediaFormats } from '../apps/api/media.mjs'
 import { provider } from '../apps/staging/supabase.mjs'
 
 const pdf={format:'application/pdf',puffer:examplePdf()}
@@ -47,6 +48,23 @@ test('Staging adds only Markdown once in the checked private storage',async t=>{
   bucket={...bucket,allowed_mime_types:formats}
   await assert.rejects(openEntry(state),{status:503})
   assert.equal(writes,1)
+})
+
+test('Supabase reports the file size from the object information only',async t=>{
+  const name='mitte-staging',bucket={id:name,public:false,allowed_mime_types:mediaFormats}
+  let size=3145728
+  const paths=[]
+  t.mock.method(globalThis,'fetch',async url=>{
+    const path=new URL(url).pathname
+    if (path==='/storage/v1/bucket') return Response.json([bucket])
+    if (path==='/storage/v1/bucket/'+name) return Response.json(bucket)
+    paths.push(path)
+    return Response.json({size})
+  })
+  const storage=await provider('https://test.example.org','lokal','beispiel').speicher({einrichten:false})
+  assert.equal(await storage.groesse('plan'),size)
+  for (size of [undefined,-1,1.5]) await assert.rejects(storage.groesse('plan'),{status:503})
+  assert.deepEqual(paths,Array(4).fill('/storage/v1/object/info/'+name+'/plan'))
 })
 
 test('Only a dedicated check credential is allowed. Without it, PDFs and videos stay blocked.',async()=>{

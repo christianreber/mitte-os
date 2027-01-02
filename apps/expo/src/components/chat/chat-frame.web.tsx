@@ -5,6 +5,7 @@ import { CallButton } from '@/components/call-button'
 import { ConversationAvatar } from '@/components/conversation-row'
 import { HomeActions } from '@/components/home-actions'
 import { MorningIcon } from '@/components/morning-icon'
+import { StagingMark } from '@/components/staging-mark'
 import { MenuButton } from '@/components/workspace-header'
 import { geist, morning, useMorning } from '@/theme/morning'
 import { desktopLayout } from '@/theme/tokens'
@@ -23,7 +24,7 @@ function ChatHeader({ onBack, children }: { onBack: () => void; children: ReactN
         </Pressable>
       </>}
       {children}
-      {(!phone || split) && <HomeActions />}
+      {!phone || split ? <HomeActions /> : <View style={styles.mark}><StagingMark /></View>}
     </View>
   )
 }
@@ -55,6 +56,7 @@ const styles = StyleSheet.create({
   frame: { flex: 1, minHeight: 0, backgroundColor: morning.background },
   head: { flexDirection: 'row', alignItems: 'center', gap: 5, borderBottomWidth: 1, borderBottomColor: morning.line },
   button: { alignItems: 'center', justifyContent: 'center' },
+  mark: { marginRight: 8 },
   names: { flex: 1, minWidth: 0, paddingLeft: 3 },
   name: { ...geist(615), color: morning.text },
   meta: { ...geist(), color: morning.muted },

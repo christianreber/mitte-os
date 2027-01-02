@@ -74,6 +74,7 @@ try {
 
   await runHome({kim,step,shot})
   await (await import('./expo-skip.mjs')).runSkip({kim,origin,step})
+  await (await import('./expo-staging.mjs')).runStaging({kim,origin,step})
   await runDiscovery({kim,step,shot})
 
   await step('First navigation has no empty frame and switching rooms preserves the conversation list',async()=>{
