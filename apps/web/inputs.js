@@ -50,3 +50,15 @@ document.addEventListener('submit',e=>{
   field.focus()
 },true)
 checkInputs(document)
+
+// Keep the password masked until a deliberate click, including after a history restore.
+for (const toggle of document.querySelectorAll('.zugang .kennwort button[aria-controls]')) {
+  const field=document.getElementById(toggle.getAttribute('aria-controls'))
+  function reveal(visible) {
+    field.type=visible?'text':'password'
+    toggle.setAttribute('aria-label',visible?'Passwort verbergen':'Passwort anzeigen')
+  }
+  toggle.hidden=false
+  toggle.addEventListener('click',()=>reveal(field.type==='password'))
+  window.addEventListener('pagehide',()=>reveal(false))
+}
