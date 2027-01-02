@@ -85,23 +85,25 @@ function OpenConversation({ room }: { room: Conversation }) {
     <ChatFrame
       title={room.name} members={room.members} subtitle={group ? `${room.members.length + 1} Personen` : undefined} onBack={() => router.replace('/messages')}
       list={<MessageList rows={rows} group={group} features={features} typing={typingText(typingNames)} account={profile.id} {...handlers} />}
-      composer={<MessageComposer room={room} draftKey={draftKey} anchor={anchor} byId={byId} />}
+      composer={<MessageComposer members={room.members} name={room.name} draftKey={draftKey} anchor={anchor} byId={byId} />}
     />
   )
 }
 
 // Only the composer listens to keystrokes, so editing a draft never rebuilds the history.
-export function MessageComposer({ room, draftKey, anchor, byId, afterSend }: {
-  room: Conversation; draftKey: string; anchor?: string; byId: Map<string, Message>; afterSend?: () => void
+export function MessageComposer({ members, name, draftKey, anchor, byId, beforeSend, afterSend }: {
+  members: string[]; name?: string; draftKey: string; anchor?: string; byId?: Map<string, Message>
+  /** Return false to keep the draft, for example while nobody is selected. */
+  beforeSend?: () => boolean; afterSend?: () => void
 }) {
   const { profile } = useWorkspace()
-  const group = room.members.length > 1
+  const group = members.length > 1
   const draft = useDraft(draftKey)
   const { poll } = draft
   const setPoll = (value?: PollDraft) => setDraft(draftKey, { poll: value })
   const [events, setEvents] = useState(false)
   const typing = useTypingReport(anchor, profile.id, !!profile.chat)
-  const target = draft.replyTo ? byId.get(draft.replyTo) : undefined
+  const target = draft.replyTo ? byId?.get(draft.replyTo) : undefined
   const delivery = profile.produktiverVersand
     ? 'Die Beteiligten können eine E-Mail mit Textvorschau erhalten.'
     : 'Es wird keine E-Mail verschickt.'
@@ -111,9 +113,9 @@ export function MessageComposer({ room, draftKey, anchor, byId, afterSend }: {
     const issue = pollProblem(poll)
     if (issue) return showError(issue)
     const content = withAttachments(text, images) || poll?.title?.trim()
-    if (!content) return
+    if (!content || beforeSend?.() === false) return
     // Text leaves the field at once. If sending fails, the message stays in the history with a retry button.
-    void sendMessage(room.members, group, content, toUploads(images), replyTo, poll && buildPoll(poll))
+    void sendMessage(members, group, content, toUploads(images), replyTo, poll && buildPoll(poll))
     setDraft(draftKey, { text: '', images: [], replyTo: undefined, poll: undefined })
     typing.stop()
     afterSend?.()
@@ -122,8 +124,8 @@ export function MessageComposer({ room, draftKey, anchor, byId, afterSend }: {
   return (
     <>
       <Composer
-        draftKey={draftKey} placeholder={`Nachricht an ${group ? 'die Gruppe' : room.name}`} shortPlaceholder="Nachricht" sendLabel="Nachricht senden" onSend={send} onTyped={typing.typed}
-        poll={{ value: poll, onChange: setPoll, optionalText: true, recipient: room.members.join(', ') }}
+        draftKey={draftKey} placeholder={members.length ? `Nachricht an ${group ? 'die Gruppe' : name}` : 'Nachricht schreiben'} shortPlaceholder="Nachricht" sendLabel="Nachricht senden" onSend={send} onTyped={typing.typed}
+        poll={{ value: poll, onChange: setPoll, optionalText: true, recipient: members.join(', ') }}
         source={anchor && !target ? { art: 'chat', id: anchor } : undefined}
         meetings={{ visible: events, toggle: () => setEvents(open => !open) }}
         above={target ? (

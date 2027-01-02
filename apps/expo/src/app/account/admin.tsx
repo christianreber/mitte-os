@@ -1,1 +1,1 @@
-export { AdministrationScreen as default } from '@/screens/account'
+export { MembersRedirect as default } from '@/components/members-redirect'

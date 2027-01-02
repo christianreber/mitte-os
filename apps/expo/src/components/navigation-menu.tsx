@@ -23,8 +23,9 @@ const destinations = [
   { href: '/questions', label: 'Diskussionen', icon: 'discussions', matches: /^\/(question|closed|saved)/ },
   { href: '/tasks', label: 'Aufgaben', icon: 'tasks', matches: /^\/task/ },
   { href: '/library', label: 'Dokumentation', icon: 'book', matches: /^\/library/ },
-  { href: '/members', label: 'Mitglieder', icon: 'members', matches: /^\/members/ }
+  { href: '/members', label: 'Mitglieder', icon: 'members', matches: /^\/(members|applications)/ }
 ] as const
+const settings = /^\/(account|support|updates|about)/
 
 type MenuLinkProps = {
   href: Href; label: string; selected?: boolean; hint?: string; children: ReactNode; onPress: () => void; style?: StyleProp<ViewStyle>
@@ -51,7 +52,7 @@ function Count({ value }: { value: number }) {
 }
 
 function SearchLink() {
-  const { target, phone, compact } = useMorning()
+  const { target, phone, duo, compact } = useMorning()
   const { open } = usePanels()
   return (
     <Link href="/search" asChild onPress={event => {
@@ -61,7 +62,7 @@ function SearchLink() {
     }}>
       <Pressable accessibilityRole="link" accessibilityLabel="Suche" accessibilityHint="⌘ K / Ctrl K"
         style={StyleSheet.flatten([styles.button, { width: target, height: target }])}>
-        <MorningIcon name="search" color={morning.muted} size={compact ? desktopLayout.navIcon : phone ? 19 : 17} />
+        <MorningIcon name="search" color={morning.muted} size={compact ? desktopLayout.navIcon : phone ? 19 : duo ? 17 : 16} />
       </Pressable>
     </Link>
   )
@@ -120,6 +121,7 @@ function Directory({ group, groups, toggle, close, rail }: Pick<MenuProps, 'grou
 /** The full-screen menu and both sidebar sizes share destinations and live counters. */
 export function NavigationMenu({ drawer, rail, close, resize, groups, toggle }: MenuProps) {
   const path = usePathname()
+  const { open, active } = usePanels()
   const { phone, duo, desktop, compact, sidebar, header, target, type, split } = useMorning()
   const { top, bottom, left, right } = useSafeAreaInsets()
   const name = useSelection(({ profile }) => profile.name) ?? ''
@@ -144,9 +146,7 @@ export function NavigationMenu({ drawer, rail, close, resize, groups, toggle }: 
           <SearchLink />
           <Pressable accessibilityRole="button" accessibilityLabel={toggleLabel} aria-expanded={!drawer && compact ? !rail : undefined}
             onPress={resize} style={button}>
-            <View style={!desktop && !compact && styles.circle}>
-              <MorningIcon name={drawer ? 'close' : 'sidebar'} size={16} />
-            </View>
+            <MorningIcon name={drawer ? 'close' : 'sidebar'} color={morning.muted} size={iconSize} />
           </Pressable>
         </View>
         {destinations.map(({ href, label, icon, matches }) => {
@@ -173,16 +173,13 @@ export function NavigationMenu({ drawer, rail, close, resize, groups, toggle }: 
         {rail ? unread > 0 && <View style={styles.dot} /> : <Count value={unread} />}
       </MenuLink>
       <View style={[styles.footer, rail && styles.railFooter, { minHeight: header }, (desktop || compact) && styles.desktopFooter]}>
-        <MenuLink href="/account" label={name} onPress={close} selected={path.startsWith('/account')}
-          style={rail ? button : [styles.profile, { minHeight: target }, styles.fill]}>
+        <Pressable accessibilityRole="button" accessibilityLabel={name + ' · Einstellungen'} aria-haspopup="dialog" aria-expanded={active === 'account'}
+          onPress={() => open('account')}
+          style={[rail ? styles.railAccount : [styles.profile, { minHeight: target }, styles.fill], (active === 'account' || settings.test(path)) && styles.selected]}>
           <Avatar morning name={name} size={compact ? desktopLayout.avatar : desktop ? 24 : 30} />
           {!rail && <Text style={labelStyle} numberOfLines={1}>{name}</Text>}
-        </MenuLink>
-        <MenuLink href="/account" label="Einstellungen" onPress={close} style={button}>
-          <View style={duo && !compact && styles.circle}>
-            <MorningIcon name="settings" color={duo && !compact ? morning.text : morning.muted} size={iconSize} />
-          </View>
-        </MenuLink>
+          <MorningIcon name="settings" color={morning.muted} size={iconSize} />
+        </Pressable>
       </View>
     </View>
   )
@@ -196,8 +193,6 @@ const styles = StyleSheet.create({
   brand: { flexDirection: 'row', alignItems: 'center', paddingLeft: 17, paddingRight: 8 },
   railBrand: { alignItems: 'center', paddingVertical: 6 },
   button: { alignItems: 'center', justifyContent: 'center', borderRadius: 10 },
-  circle: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center', borderRadius: 16,
-    borderWidth: 0.75, borderColor: morning.line, backgroundColor: morning.card },
   row: { flexDirection: 'row', alignItems: 'center', borderRadius: 8 },
   selected: { backgroundColor: morning.selected },
   link: { marginHorizontal: 8, paddingHorizontal: 9, gap: 9 },
@@ -215,5 +210,6 @@ const styles = StyleSheet.create({
   footer: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, gap: 2, marginTop: 6 },
   railFooter: { flexDirection: 'column-reverse', paddingVertical: 6 },
   desktopFooter: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: morning.line },
-  profile: { minWidth: 44, gap: 7, paddingLeft: 5 }
+  profile: { flexDirection: 'row', alignItems: 'center', borderRadius: 8, minWidth: 44, gap: 7, paddingLeft: 5, paddingRight: 8 },
+  railAccount: { alignItems: 'center', gap: 10, padding: 8, borderRadius: 10 }
 })

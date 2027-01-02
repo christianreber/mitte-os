@@ -16,6 +16,7 @@ export const morning = {
   green: '#207052',
   orange: '#C96919',
   badge: '#E7E2DA',
+  toggle: '#CFC9BE',
   white: '#FFFFFF'
 } as const
 

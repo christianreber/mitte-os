@@ -3,7 +3,6 @@ import { router, useLocalSearchParams, type Href } from 'expo-router'
 import { useMemo, useRef, useState } from 'react'
 import { Platform, StyleSheet, View } from 'react-native'
 
-import { AccountLayout, AccountPage } from '@/components/account-layout'
 import { Anchor } from '@/components/anchor'
 import { Avatar } from '@/components/avatar'
 import { Button, IconButton } from '@/components/button'
@@ -68,15 +67,13 @@ export function FeedbackScreen({ closed = false }: { closed?: boolean }) {
   const last = (item: Feedback) => item.kommentare.findLast(entry => !entry.geloescht)?.zeit ?? item.zeit
   const entries = data.feedback.filter(ticket => ticket.erledigt === closed).sort((a, b) => last(b) - last(a))
   return (
-    <AccountLayout>
-      <ListPage title="Feedback" data={entries} keyOf={ticket => ticket.id}
-        actions={[{ label: 'Neues Feedback', icon: 'add', onPress: () => router.push('/support/new') }]}
-        top={<FeedbackTabs closed={closed} />}
-        empty={<Empty icon="check" text={closed ? 'Keine abgeschlossenen Tickets.' : 'Keine offenen Tickets.'} />}
-        renderItem={({ item }) => <Row title={item.titel} href={'/support/' + item.id}
-          trailing={<MorningIcon name="next" size={14} color={morning.muted} />}
-          subtitle={(item.art === 'fehler' ? 'Fehler' : 'Funktionswunsch') + ' · ' + relativeTime(last(item))} />} />
-    </AccountLayout>
+    <ListPage title="Feedback" data={entries} keyOf={ticket => ticket.id}
+      actions={[{ label: 'Neues Feedback', icon: 'add', onPress: () => router.push('/support/new') }]}
+      top={<FeedbackTabs closed={closed} />}
+      empty={<Empty icon="check" text={closed ? 'Keine abgeschlossenen Tickets.' : 'Keine offenen Tickets.'} />}
+      renderItem={({ item }) => <Row title={item.titel} href={'/support/' + item.id}
+        trailing={<MorningIcon name="next" size={14} color={morning.muted} />}
+        subtitle={(item.art === 'fehler' ? 'Fehler' : 'Funktionswunsch') + ' · ' + relativeTime(last(item))} />} />
   )
 }
 
@@ -124,8 +121,7 @@ export function EntryEditor({ ticket = false, id }: { ticket?: boolean; id?: str
       router.replace((ticket ? '/support/' : '/library/') + target)
     } finally { locked.current = false; setBusy(false) }
   }
-  const EditorPage = ticket ? AccountPage : Page
-  return <EditorPage title={ticket ? 'Feedback' : id ? 'Artikel bearbeiten' : 'Neuer Artikel'}>
+  return <Page title={ticket ? 'Feedback' : id ? 'Artikel bearbeiten' : 'Neuer Artikel'}>
     {conflict && <T role="alert">Es gibt eine neue Version. Dein Original bleibt erhalten. Du kannst deinen Entwurf als Kopie speichern.</T>}
     {ticket ? <>
       <FeedbackTabs />
@@ -146,7 +142,7 @@ export function EntryEditor({ ticket = false, id }: { ticket?: boolean; id?: str
         router.replace(ticket ? '/support' : id ? '/library/' + id : '/library')
       }} />
     </View>
-  </EditorPage>
+  </Page>
 }
 
 type Commented = { section: Area; entry: Feedback | Document }
@@ -245,14 +241,14 @@ export function TicketScreen() {
     if (!result.ok) return showError(result.message)
     showNotice(ticket.erledigt ? 'Ticket wieder geöffnet.' : 'Ticket abgeschlossen.')
   }
-  return <AccountPage title={entry.titel}>
+  return <Page title={entry.titel}>
     <T muted>{entry.person} · {entry.erledigt ? 'Abgeschlossen' : 'Offen'} · Für alle Mitglieder sichtbar</T>
     {!profile.sperren?.includes('feedback/' + id + '/0') && <Markdown content={entry.inhalt} />}
     {canCloseTicket(entry, profile) && <Button variant="secondary" label={entry.erledigt ? 'Wieder öffnen' : 'Abschließen'} busy={busy} onPress={() => toggle(entry)} />}
     <ReportButton section="feedback" id={entry.id} author={entry.person} />
     <Comments section="feedback" entry={entry} />
     <CommentComposer section="feedback" entry={entry} />
-  </AccountPage>
+  </Page>
 }
 
 const styles = StyleSheet.create({
