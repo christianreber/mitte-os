@@ -1,5 +1,5 @@
 import { useRoute } from 'expo-router'
-import { createContext, useContext, useEffect, useRef, useState, type ComponentRef, type ReactElement, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useRef, useState, type ComponentRef, type ReactElement } from 'react'
 import { FlatList, ScrollView, StyleSheet, View } from 'react-native'
 import type { ListRenderItem } from 'react-native'
 
@@ -7,27 +7,20 @@ import { useMorning } from '@/theme/morning'
 import { colors, spacing } from '@/theme/tokens'
 
 import { PageScroll } from './anchor'
-import { Button, IconButton } from './button'
+import { Button } from './button'
 import type { PageAction, PageProps } from './page'
-import { T } from './text'
+import { TitleLine } from './title-line'
 import { WorkspaceHeader } from './workspace-header'
 
-type HeaderProps = { title: string; large?: boolean; actions?: PageAction[]; heading?: ReactNode }
+type HeaderProps = { title: string; large?: boolean; actions?: PageAction[]; heading?: string }
 
-/** Editing is always the pencil beside the title. The filled button is for creating an entry. */
+/** An edit action becomes the pencil beside the title. The filled button is for creating an entry. */
 export function PageHeader({ title, actions = [], heading }: HeaderProps) {
-  const { type, target } = useMorning()
   useEffect(() => { document.title = `${title} · MITTE OS` }, [title])
-  if (heading) return heading
   const edit = actions.find(action => action.icon === 'edit')
   return (
     <View style={styles.header}>
-      <View style={styles.line}>
-        <T variant="title" role="heading" aria-level={1} style={styles.title}>{title}</T>
-        {edit && <View style={{ marginVertical: (type.titleLine - target) / 2 }}>
-          <IconButton label={edit.label} icon={edit.icon} color={colors.text} onPress={edit.onPress} />
-        </View>}
-      </View>
+      <TitleLine title={heading ?? title} edit={edit} />
       {actions.filter(action => action !== edit).map(action =>
         <Button key={action.label} label={action.label} icon={action.icon} onPress={action.onPress} />)}
     </View>
@@ -122,8 +115,6 @@ const column = { width: '100%', marginHorizontal: 'auto' } as const
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.background },
   header: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.md, paddingTop: spacing.lg, paddingBottom: spacing.md },
-  line: { flexDirection: 'row', alignItems: 'flex-start', flexGrow: 1, flexShrink: 1, minWidth: 132, gap: spacing.md },
-  title: { flex: 1, minWidth: 0, letterSpacing: -0.75 },
   content: { ...column, gap: spacing.lg, paddingBottom: spacing.xxl },
   fit: { flexGrow: 0 },
   tight: { paddingBottom: spacing.md },

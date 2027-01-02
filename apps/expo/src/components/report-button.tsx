@@ -14,8 +14,8 @@ import { showError, showNotice } from './notice'
 import { T } from './text'
 import { Toggle } from './toggle'
 
-type Target = { section: Section | 'termine' | 'aufnahmen' | 'profil'; id: string; author?: string; index?: number }
-type Props = Target & { revision?: number; onClose?: () => void }
+type Target = { section: Section | 'termine' | 'aufnahmen' | 'profil'; id: string; author?: string; index?: number; revision?: number }
+type Props = Target & { onClose?: () => void }
 
 function reportStatus(profile: Profile, { section, id, index = 0, author }: Target) {
   if (!profile.sperren || author === profile.name || !id) return 'hidden'

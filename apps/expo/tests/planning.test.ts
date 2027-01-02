@@ -5,8 +5,8 @@ import { attachmentFormat, attachmentText, base64Size, fileProblem, selectionPro
 import { applyProjectDraft, startProjectDraft } from '../src/domain/project-editor.ts'
 import { canEditProject } from '../src/domain/projects.ts'
 import { applyRelease, canPlan, moveTask, prepareRelease, releaseProblem, roadmap } from '../src/domain/roadmap.ts'
-import { applyTaskDraft, reviewTaskDraft, reviseTaskComment, taskProblem } from '../src/domain/task-editor.ts'
-import { addComment } from '../src/domain/submissions.ts'
+import { applyTaskDraft, reviewTaskDraft, taskProblem } from '../src/domain/task-editor.ts'
+import { addComment, reviseComment } from '../src/domain/submissions.ts'
 import { filterTasks, newTask, withStatus } from '../src/domain/tasks.ts'
 import { applyTeamDraft, canEditTeam, teamProblem } from '../src/domain/teams.ts'
 import type { Project, Release } from '../src/domain/types.ts'
@@ -123,16 +123,16 @@ test('Task edits require active assignees and valid releases while preserving le
   assert.equal(applyTaskDraft(undefined, task, { ...task, titel: 'Andere Aufgabe' }), null)
 })
 
-test('Task comment corrections require authorship and a matching base. Deletion strips content and keeps the slot', () => {
+test('Comment corrections require authorship and a matching base. Deletion strips content and keeps the slot', () => {
   const first = { person: 'Max', zeit: 1, inhalt: 'Privater Entwurf', umfrage: { optionen: ['A', 'B'], mehrfach: false, ohneNamen: true, frist: null } }
   const second = { person: 'Kim', zeit: 2, inhalt: 'Antwort' }
   const before = { ...task, kommentare: [first, second] }
-  assert.equal(reviseTaskComment(before, 0, first, lead, null), null)
-  assert.equal(reviseTaskComment(before, 0, first, admin, 'Änderung'), null)
-  const edited = reviseTaskComment(before, 0, first, member, 'Korrektur')!
-  assert.deepEqual(edited.kommentare[0], { ...first, inhalt: 'Korrektur', bearbeitet: true })
-  assert.equal(reviseTaskComment(edited, 0, first, member, 'Stale'), null)
-  const removed = reviseTaskComment(before, 0, first, admin, null)!
+  assert.equal(reviseComment(before, 0, first, lead, null), null)
+  assert.equal(reviseComment(before, 0, first, admin, 'Änderung'), null)
+  const edited = reviseComment(before, 0, first, member, 'Korrektur')!
+  assert.deepEqual(edited.kommentare![0], { ...first, inhalt: 'Korrektur', bearbeitet: true })
+  assert.equal(reviseComment(edited, 0, first, member, 'Stale'), null)
+  const removed = reviseComment(before, 0, first, admin, null)!
   assert.deepEqual(removed.kommentare, [{ person: 'Max', zeit: 1, inhalt: 'Dieser Kommentar wurde gelöscht.', geloescht: true }, second])
 })
 

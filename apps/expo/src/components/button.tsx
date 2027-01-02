@@ -61,6 +61,11 @@ export function Button({ label, variant = 'primary', icon, iconOnly, busy, disab
   )
 }
 
+/** Secondary actions keep their width and start at the left edge. */
+export function Actions({ children }: { children: ReactNode }) {
+  return <View style={styles.actions}>{children}</View>
+}
+
 type IconButtonProps = Omit<PressableProps, 'children' | 'style'> & {
   label: string; icon: IconName; size?: number; color?: string; selected?: boolean
 }
@@ -80,6 +85,7 @@ export function IconButton({ label, icon, size, color, selected, disabled, ...pr
 }
 
 const styles = StyleSheet.create({
+  actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
   base: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm,
     paddingHorizontal: spacing.lg, borderRadius: radius.full, borderWidth: 1, borderColor: 'transparent'

@@ -1,20 +1,20 @@
 import { randomUUID } from 'expo-crypto'
-import { Link, router } from 'expo-router'
+import { router } from 'expo-router'
 import { useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 
-import { Button } from '@/components/button'
+import { Actions, Button, IconButton } from '@/components/button'
 import { Choice, type ChoiceProps } from '@/components/choice'
 import { DateField } from '@/components/date-field'
 import { Field } from '@/components/form'
 import { changeFilter } from '@/components/list'
 import { MorningIcon } from '@/components/morning-icon'
-import { PhaseBadge, PlanningToolbar } from '@/components/planning'
+import { PhaseBadge, PlanningActions, PlanningToolbar } from '@/components/planning'
 import { FilterChoice } from '@/components/filter-choice'
 import { TaskStatusFilter } from '@/components/task-filters'
 import { showError, showNotice } from '@/components/notice'
 import { Page } from '@/components/page'
-import { ReportButton } from '@/components/report-button'
+import { ReportableHeader } from '@/components/report-button'
 import { TaskRow } from '@/components/task-row'
 import { T } from '@/components/text'
 import { useFormDraft } from '@/data/drafts'
@@ -75,10 +75,10 @@ function ReleaseEditor({ project, release, close }: EditorProps) {
           <Button variant="secondary" label="Aktuellen Stand übernehmen" onPress={clear} />
         </>
       )}
-      <View style={styles.actions}>
+      <PlanningActions>
         <Button label="Abbrechen" variant="plain" disabled={saving} onPress={() => { clear(); close() }} />
         <Button label={release ? 'Speichern' : 'Release erstellen'} disabled={!!issue || conflict} busy={saving} onPress={() => { void submit() }} />
-      </View>
+      </PlanningActions>
     </View>
   )
 }
@@ -138,7 +138,7 @@ export function RoadmapScreen({ id }: { id?: string }) {
         <FilterChoice label="Projekt für die Roadmap" options={data.projekte.map(entry => ({ label: entry.titel, value: entry.id }))}
           value={project.id} onChange={value => changeFilter(`/tasks/roadmap/${value}`)} />
         <TaskStatusFilter value={status} onChange={setStatus} />
-        <Link href={`/project/${project.id}`}><T variant="small" color={colors.accent}>Zum Projekt</T></Link>
+        <Button variant="plain" label="Zum Projekt" onPress={() => router.push(`/project/${project.id}`)} />
         {planning && !editing && <Button variant="secondary" label="Neues Release" icon="add" onPress={() => setEditing('new')} />}
       </PlanningToolbar>
       {planning && editing === 'new' && <ReleaseEditor project={project} close={close} />}
@@ -150,36 +150,37 @@ export function RoadmapScreen({ id }: { id?: string }) {
         const title = release ? release.version + ' · ' + release.titel : 'Ohne Release'
         return (
           <View key={key} style={styles.group}>
-            <Pressable accessibilityRole="button" aria-expanded={expanded} accessibilityLabel={title} style={styles.header}
-              onPress={() => setOpened(expanded ? visible.filter(entry => entry !== key) : [...visible, key])}>
-              <MorningIcon name={expanded ? 'down' : 'next'} size={15} color={morning.muted} />
-              <View style={styles.description}>
-                <View style={styles.actions}>
-                  <T variant="heading" style={styles.title}>{title}</T>
-                  {release && <PhaseBadge label={releaseStatuses[release.status]} active={release.status === 'entwicklung'} />}
-                  {release && tasks.length > 0 && (
-                    <View style={styles.track}>
-                      <View style={[styles.progress, { width: `${100 * done / tasks.length}%` }]} />
+            <ReportableHeader label={`Optionen für ${title}`} report={release && { section: 'projekte', id: project.id, index, author: project.person }}>
+              <View style={styles.release}>
+                <Pressable accessibilityRole="button" aria-expanded={expanded} accessibilityLabel={title} style={styles.header}
+                  onPress={() => setOpened(expanded ? visible.filter(entry => entry !== key) : [...visible, key])}>
+                  <MorningIcon name={expanded ? 'down' : 'next'} size={15} color={morning.muted} />
+                  <View style={styles.description}>
+                    <View style={styles.actions}>
+                      <T variant="heading" style={styles.title}>{title}</T>
+                      {release && <PhaseBadge label={releaseStatuses[release.status]} active={release.status === 'entwicklung'} />}
+                      {release && tasks.length > 0 && (
+                        <View style={styles.track}>
+                          <View style={[styles.progress, { width: `${100 * done / tasks.length}%` }]} />
+                        </View>
+                      )}
+                      <T variant="small" muted>{release ? `${done} von ${tasks.length} erledigt` : `${tasks.length} offen`}</T>
                     </View>
-                  )}
-                  <T variant="small" muted>{release ? `${done} von ${tasks.length} erledigt` : `${tasks.length} offen`}</T>
-                </View>
-                {!!release?.datum && <T variant="small" muted>Zieltermin {new Date(release.datum + 'T12:00:00').toLocaleDateString('de-DE')}</T>}
-                {release?.ziel && !profile.sperren?.includes(`projekte/${project.id}/${index}`) ? <T>{release.ziel}</T> : null}
+                    {!!release?.datum && <T variant="small" muted>Zieltermin {new Date(release.datum + 'T12:00:00').toLocaleDateString('de-DE')}</T>}
+                    {release?.ziel && !profile.sperren?.includes(`projekte/${project.id}/${index}`) ? <T>{release.ziel}</T> : null}
+                  </View>
+                </Pressable>
+                {release && planning && !editing && <IconButton label={release.version + ' bearbeiten'} icon="edit" color={colors.text} onPress={() => setEditing(key)} />}
               </View>
-            </Pressable>
-            {release && (
-              <View style={styles.actions}>
-                {planning && !editing && <Button variant="plain" label={release.version + ' bearbeiten'} onPress={() => setEditing(key)} />}
-                <ReportButton section="projekte" id={project.id} index={index} author={project.person} />
-              </View>
-            )}
+            </ReportableHeader>
             {release && planning && editing === release.id && <ReleaseEditor project={project} release={release} close={close} />}
             {expanded && (
               <>
                 {tasks.filter(task => !status || task.status === status).map(task => <Assignment key={task.id} task={task} project={project} options={options} />)}
-                <Button label={release ? 'Aufgabe für ' + release.version + ' erstellen' : 'Aufgabe erstellen'} variant="plain" icon="add"
-                  onPress={() => router.push({ pathname: '/task/new', params: { project: project.id, ...(release && { release: release.id }) } })} />
+                <Actions>
+                  <Button label={release ? 'Aufgabe für ' + release.version + ' erstellen' : 'Aufgabe erstellen'} variant="plain" icon="add"
+                    onPress={() => router.push({ pathname: '/task/new', params: { project: project.id, ...(release && { release: release.id }) } })} />
+                </Actions>
               </>
             )}
           </View>
@@ -193,7 +194,8 @@ const styles = StyleSheet.create({
   title: { flexShrink: 1 },
   track: { height: 5, width: 90, marginLeft: 'auto', borderRadius: radius.full, backgroundColor: morning.line },
   progress: { height: 5, borderRadius: radius.full, backgroundColor: morning.green },
-  header: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 44 },
+  release: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  header: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 44 },
   description: { flex: 1, gap: spacing.xs },
   actions: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.md },
   editor: { gap: spacing.md, padding: spacing.md, backgroundColor: colors.muted, borderRadius: radius.md },

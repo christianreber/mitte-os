@@ -2,7 +2,7 @@ import { setStringAsync } from 'expo-clipboard'
 import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 
-import { Button } from '@/components/button'
+import { Actions, Button } from '@/components/button'
 import { Field } from '@/components/form'
 import { Section } from '@/components/list'
 import { showError, showNotice } from '@/components/notice'
@@ -78,12 +78,10 @@ export function InviteMemberScreen() {
                   <T>Der bisherige Link und laufende Registrierungen darüber werden ungültig. Bestehende Konten bleiben erhalten.</T>
                 </Review>
               ) : (
-                <>
-                  <View style={styles.actions}>
-                    <Button label="Link kopieren" icon="copy" onPress={() => copy(value.link)} />
-                    <Button label="Link erneuern" variant="plain" disabled={!!review} onPress={() => setReview({ link: value.link })} />
-                  </View>
-                </>
+                <Actions>
+                  <Button label="Link kopieren" icon="copy" onPress={() => copy(value.link)} />
+                  <Button label="Link erneuern" variant="plain" disabled={!!review} onPress={() => setReview({ link: value.link })} />
+                </Actions>
               )}
             </>
           ) : <LoadingState error={error} reload={reload} />}
@@ -98,7 +96,9 @@ export function InviteMemberScreen() {
             <>
               <Field label="E-Mail-Adresse" value={mail} onChangeText={setMail} autoCapitalize="none" autoComplete="off"
                 keyboardType="email-address" autoCorrect={false} maxLength={254} />
-              <Button label="Einladung prüfen" disabled={!!review || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient)} onPress={() => setReview('mail')} />
+              <Actions>
+                <Button label="Einladung prüfen" disabled={!!review || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient)} onPress={() => setReview('mail')} />
+              </Actions>
             </>
           )}
           {value && (
@@ -119,6 +119,5 @@ export function InviteMemberScreen() {
 }
 
 const styles = StyleSheet.create({
-  link: { backgroundColor: colors.card, borderRadius: radius.md, borderWidth: 1, borderColor: colors.line, padding: spacing.md },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm }
+  link: { backgroundColor: colors.card, borderRadius: radius.md, borderWidth: 1, borderColor: colors.line, padding: spacing.md }
 })

@@ -3,8 +3,8 @@ import { useEffect, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 
 import { Anchor } from '@/components/anchor'
-import { Avatar } from '@/components/avatar'
-import { Button, IconButton } from '@/components/button'
+import { Actions, Button, IconButton } from '@/components/button'
+import { Byline } from '@/components/byline'
 import { Composer } from '@/components/composer'
 import { ComposerDock } from '@/components/composer-dock'
 import { DiscussionReply, Quote } from '@/components/discussion-reply'
@@ -21,7 +21,7 @@ import { save, savePersonal, useWorkspace } from '@/data/workspace'
 import { appendReply, canEdit, changeClosed, inTopic, restricted, subscribed } from '@/domain/discussion-workflow'
 import { decisionOf, existingReplies, filterDiscussions, isClosed } from '@/domain/discussions'
 import { fullDate, relativeTime } from '@/domain/time'
-import { geist, morning, useMorning } from '@/theme/morning'
+import { morning, useMorning } from '@/theme/morning'
 import { isWeb, radius, spacing } from '@/theme/tokens'
 
 import { Implementation } from './decision'
@@ -56,7 +56,6 @@ export function DiscussionDetailScreen({ id }: { id: string }) {
   const closed = isClosed(discussion)
   const decision = decisionOf(discussion)
   const steps = discussion.verlauf.length
-  const author = data.konten.find(member => member.name === discussion.person)
   const project = !discussion.vorstellung && data.projekte.find(entry => entry.id === discussion.projekt)
   const showActions = !discussion.vorstellung && !decision
   const mayClose = profile.verwaltung || discussion.person === profile.name
@@ -93,34 +92,24 @@ export function DiscussionDetailScreen({ id }: { id: string }) {
     </ComposerDock>
   )
   return (
-    <Page title={isWeb ? discussion.titel : 'Diskussion'} footer={footer}>
+    <Page title={isWeb ? discussion.titel : 'Diskussion'} heading={discussion.titel} fitFooter footer={footer}
+      actions={canEdit(discussion, profile) ? [{ label: 'Startbeitrag bearbeiten', icon: 'edit', onPress: () => router.push(`/question/${id}/edit`) }] : []}>
       <View style={styles.opening}>
-        {!isWeb && <T variant="title" selectable role="heading">{discussion.titel}</T>}
         <ReportableHeader label="Diskussionsoptionen" report={{ section: 'fragen', id, author: discussion.person }}>
-          <View style={styles.author}>
-            <Avatar morning name={discussion.person} size={28} />
-            <T variant="small" muted style={styles.flex}>
-              <T variant="small" style={styles.name}>
-                {author ? <Link href={`/members/${author.konto}`}>{discussion.person}</Link> : discussion.person}
-              </T>
-              {' · '}{project ? <Link href={`/project/${project.id}`}><T variant="small" muted>{project.titel}</T></Link>
-                : discussion.vorstellung ? <Link href="/questions/introductions">Vorstellungen</Link> : 'Allgemein'}
-              {discussion.bearbeitet ? ' · bearbeitet' : ''}
-              {' · '}{relativeTime(discussion.zeit)}
-            </T>
-            <View style={styles.personal}>
-              {phone ? <>
-                <IconButton label="Speichern" icon="bookmark" selected={saved} disabled={privateChange} onPress={() => toggle('gemerkt', !saved)} />
-                <IconButton label="Abonnieren" icon="bell" selected={following} disabled={privateChange} onPress={() => toggle('abos', !following)} />
-              </> : <>
-                <Button label={saved ? 'Gespeichert' : 'Speichern'} accessibilityLabel="Speichern" aria-pressed={saved}
-                  variant="plain" icon="bookmark" disabled={privateChange} onPress={() => toggle('gemerkt', !saved)} />
-                <Button label={following ? 'Abonniert' : 'Abonnieren'} accessibilityLabel="Abonnieren" aria-pressed={following}
-                  variant="plain" icon="bell" disabled={privateChange} onPress={() => toggle('abos', !following)} />
-              </>}
-              {canEdit(discussion, profile) && <IconButton label="Startbeitrag bearbeiten" icon="edit" onPress={() => router.push(`/question/${id}/edit`)} />}
-            </View>
-          </View>
+          <Byline person={discussion.person} actions={phone ? <>
+            <IconButton label="Speichern" icon="bookmark" selected={saved} disabled={privateChange} onPress={() => toggle('gemerkt', !saved)} />
+            <IconButton label="Abonnieren" icon="bell" selected={following} disabled={privateChange} onPress={() => toggle('abos', !following)} />
+          </> : <>
+            <Button label={saved ? 'Gespeichert' : 'Speichern'} accessibilityLabel="Speichern" aria-pressed={saved}
+              variant="plain" icon="bookmark" disabled={privateChange} onPress={() => toggle('gemerkt', !saved)} />
+            <Button label={following ? 'Abonniert' : 'Abonnieren'} accessibilityLabel="Abonnieren" aria-pressed={following}
+              variant="plain" icon="bell" disabled={privateChange} onPress={() => toggle('abos', !following)} />
+          </>}>
+            {project ? <Link href={`/project/${project.id}`}><T variant="small" muted>{project.titel}</T></Link>
+              : discussion.vorstellung ? <Link href="/questions/introductions">Vorstellungen</Link> : 'Allgemein'}
+            {discussion.bearbeitet ? ' · bearbeitet' : ''}
+            {' · '}{relativeTime(discussion.zeit)}
+          </Byline>
         </ReportableHeader>
         {!suppressed && !!discussion.grund && <Markdown content={discussion.grund} />}
         {!suppressed && discussion.umfrage && <PollCard poll={discussion.umfrage} path={id} closed={closed} />}
@@ -147,7 +136,9 @@ export function DiscussionDetailScreen({ id }: { id: string }) {
         </View>
       )}
       {closed && !decision && <T muted>Abgeschlossen von {discussion.verlauf.at(-1)!.person} · {fullDate(discussion.verlauf.at(-1)!.zeit)}</T>}
-      {prior.length > 0 && <Button variant="plain" label={history ? 'Verlauf ausblenden' : 'Verlauf'} onPress={() => setHistory(!history)} />}
+      {prior.length > 0 && <Actions>
+        <Button variant="plain" icon="clock" label={history ? 'Verlauf ausblenden' : 'Verlauf'} onPress={() => setHistory(!history)} />
+      </Actions>}
       {history && prior.map((step, index) => restricted(id, profile, -index - 1) ? <T key={index} muted>In Prüfung</T> : (
         <View key={index} style={styles.opening}>
           <ReportableHeader label="Entscheidungsoptionen"
@@ -160,6 +151,7 @@ export function DiscussionDetailScreen({ id }: { id: string }) {
       ))}
       {next && <Link href={topic ? `/question/${next.id}/${topic}` : `/question/${next.id}`}><T color={morning.accent}>Nächste offene Frage</T></Link>}
       {!discussion.vorstellung && <Implementation id={id} />}
+      <EventSourcePanel source={{ art: 'frage', id }} />
       <View>
         <T variant="heading" role="heading" aria-level={2} style={styles.replies}>
           {visibleReplies === 0 ? 'Noch keine Antwort' : visibleReplies === 1 ? '1 Antwort' : `${visibleReplies} Antworten`}
@@ -170,16 +162,12 @@ export function DiscussionDetailScreen({ id }: { id: string }) {
           </Anchor>
         ))}
       </View>
-      <EventSourcePanel source={{ art: 'frage', id }} />
     </Page>
   )
 }
 const styles = StyleSheet.create({
   opening: { gap: spacing.lg },
-  author: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  name: { ...geist(525), color: morning.text },
   flex: { flex: 1, minWidth: 0 },
-  personal: { flexDirection: 'row', alignItems: 'center' },
   actions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: spacing.sm },
   votes: { marginRight: 'auto' },
   decision: { gap: spacing.sm, padding: spacing.lg, borderRadius: radius.lg, backgroundColor: morning.sidebar },

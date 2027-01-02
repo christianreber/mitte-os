@@ -12,25 +12,25 @@ import { Markdown } from './markdown'
 import { ReportableHeader } from './report-button'
 import { T } from './text'
 
-type CommentProps = {
-  comment: CommentEntry; quote?: ReactNode; children?: ReactNode
-  reply?: ReplyActions
+export type CommentProps = {
+  comment: CommentEntry; label: string; quote?: ReactNode; children?: ReactNode
+  actions?: ReplyActions
   report?: { section: 'fragen' | 'aufgaben' | 'dokumente' | 'feedback'; id: string; index: number }
 }
 
-/** A post in a discussion or a comment on a task. A deleted one keeps its place and its number. */
-export function Comment({ comment, quote, report, reply, children }: CommentProps) {
+/** A reply or a comment. A deleted one keeps its place and its number. */
+export function Comment({ comment, label, quote, report, actions, children }: CommentProps) {
   const { phone, compact, target } = useMorning()
   const size = compact ? desktopLayout.avatar : phone ? 28 : 30
   return (
     <View role="article" style={styles.comment}>
       <Avatar morning name={comment.person} size={size} />
-      <View style={[styles.body, reply && { gap: spacing.xs, marginTop: (size - target) / 2 }]}>
-        <ReportableHeader label={reply ? 'Antwortoptionen' : 'Kommentaroptionen'} reply={comment.geloescht ? undefined : reply}
+      <View style={[styles.body, { marginTop: (size - target) / 2 }]}>
+        <ReportableHeader label={label} reply={comment.geloescht ? undefined : actions}
           report={report && !comment.geloescht ? { ...report, author: comment.person } : undefined}>
-          <View style={[styles.head, reply && { minHeight: target, alignContent: 'center' }]}>
+          <View style={[styles.head, { minHeight: target }]}>
             <T variant="label" style={styles.author}>{comment.person}</T>
-            <T variant="small" muted>{reply && '·  '}{relativeTime(comment.zeit)}{comment.bearbeitet ? ' · bearbeitet' : ''}</T>
+            <T variant="small" muted>·  {relativeTime(comment.zeit)}{comment.bearbeitet ? ' · bearbeitet' : ''}</T>
           </View>
         </ReportableHeader>
         {comment.geloescht ? <T muted style={styles.deleted}>Dieser Kommentar wurde gelöscht.</T> : (
@@ -43,7 +43,7 @@ export function Comment({ comment, quote, report, reply, children }: CommentProp
 const styles = StyleSheet.create({
   comment: { flexDirection: 'row', gap: spacing.sm, paddingVertical: spacing.md },
   author: { ...geist(525), flexShrink: 1 },
-  body: { flex: 1, minWidth: 0, gap: spacing.sm },
-  head: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: spacing.sm },
+  body: { flex: 1, minWidth: 0, gap: spacing.xs },
+  head: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', alignContent: 'center', columnGap: spacing.sm },
   deleted: { fontStyle: 'italic' }
 })

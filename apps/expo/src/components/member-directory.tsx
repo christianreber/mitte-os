@@ -11,6 +11,7 @@ import { desktopLayout, isWeb, spacing } from '@/theme/tokens'
 
 import { Avatar } from './avatar'
 import { CallButton } from './call-button'
+import { Icon } from './icon'
 import { MorningIcon } from './morning-icon'
 import { T } from './text'
 
@@ -93,7 +94,7 @@ export function MemberRow({ member, own, teams, points }: { member: Member; own:
       </Link>
       <Link href={destination as Href} asChild>
         <Pressable style={action} accessibilityRole="link" accessibilityLabel={own ? 'Mein Profil bearbeiten' : 'Nachricht an ' + member.name}>
-          <MorningIcon name={own ? 'settings' : 'messages'} size={16} color={morning.muted} />
+          {own ? <Icon name="edit" size={16} color={morning.muted} /> : <MorningIcon name="messages" size={16} color={morning.muted} />}
         </Pressable>
       </Link>
       {isWeb && !own

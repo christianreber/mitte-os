@@ -3,13 +3,10 @@ import { router, useLocalSearchParams, type Href } from 'expo-router'
 import { useMemo, useRef, useState } from 'react'
 import { Platform, StyleSheet, View } from 'react-native'
 
-import { Anchor } from '@/components/anchor'
 import { Avatar } from '@/components/avatar'
-import { Button, IconButton } from '@/components/button'
+import { Actions, Button, IconButton } from '@/components/button'
 import { Byline } from '@/components/byline'
-import { Comment } from '@/components/comment'
-import { Composer } from '@/components/composer'
-import { ComposerDock } from '@/components/composer-dock'
+import { CommentComposer, Comments } from '@/components/comments'
 import { DiscussionTitle, DiscussionBody } from '@/components/discussion-editor-fields'
 import { Field } from '@/components/form'
 import { changeFilter, Chips, Empty, Row, Section } from '@/components/list'
@@ -17,16 +14,15 @@ import { Markdown } from '@/components/markdown'
 import { MorningIcon } from '@/components/morning-icon'
 import { showError, showNotice } from '@/components/notice'
 import { ListPage, Page } from '@/components/page'
-import { ReportableHeader, ReportButton } from '@/components/report-button'
+import { PlanningActions } from '@/components/planning'
+import { ReportableHeader } from '@/components/report-button'
 import { T } from '@/components/text'
 import { toUploads, withAttachments } from '@/data/attachments'
 import { setDraft, useDraft, useFormDraft } from '@/data/drafts'
-import { useComment } from '@/data/use-comment'
 import { save, useSelection, useWorkspace } from '@/data/workspace'
-import { addComment } from '@/domain/submissions'
 import { appendEdition, canCloseTicket, createTicket } from '@/domain/library'
 import { fullDate, relativeTime } from '@/domain/time'
-import type { Document, Feedback } from '@/domain/types'
+import type { Feedback } from '@/domain/types'
 
 import { morning, useMorning } from '@/theme/morning'
 import { spacing } from '@/theme/tokens'
@@ -34,7 +30,6 @@ import { spacing } from '@/theme/tokens'
 import { EventSourcePanel } from './events'
 import { MissingScreen } from './missing'
 
-type Area = 'dokumente' | 'feedback'
 const missing = <MissingScreen text="Dieser Eintrag ist nicht mehr verfügbar." />
 
 export function LibraryScreen() {
@@ -134,47 +129,15 @@ export function EntryEditor({ ticket = false, id }: { ticket?: boolean; id?: str
     <DiscussionBody label={ticket ? 'Beschreibung' : 'Artikeltext'} value={draft.body} disabled={busy} draftKey={key}
       change={body => set({ ...draft, body })} onPicking={setPicking} />
     <T muted>Für alle Mitglieder sichtbar</T>
-    <View style={ticket && styles.ticketActions}>
-      <Button label={ticket ? 'Ticket erstellen' : conflict ? 'Als Kopie speichern' : 'Speichern'} icon={ticket ? 'send' : undefined}
-        busy={busy} disabled={picking || !title || !body} onPress={submit} />
+    <PlanningActions>
       <Button label="Entwurf verwerfen" disabled={busy || picking} variant="plain" onPress={() => {
         discard()
         router.replace(ticket ? '/support' : id ? '/library/' + id : '/library')
       }} />
-    </View>
+      <Button label={ticket ? 'Ticket erstellen' : conflict ? 'Als Kopie speichern' : 'Speichern'}
+        busy={busy} disabled={picking || !title || !body} onPress={submit} />
+    </PlanningActions>
   </Page>
-}
-
-type Commented = { section: Area; entry: Feedback | Document }
-
-function Comments({ section, entry, linked }: Commented & { linked?: boolean }) {
-  const { profile } = useWorkspace()
-  const { comment } = useLocalSearchParams<{ comment?: string }>()
-  const entries = entry.kommentare ?? []
-  return <View>
-    <Anchor active={!!linked && !comment} highlight={false}>
-      <T variant="heading" role="heading" aria-level={2} style={styles.comments}>
-        {entries.length ? `Kommentare (${entries.filter(item => !item.geloescht).length})` : 'Kommentare'}
-      </T>
-    </Anchor>
-    {entries.map((item, index) => (
-      <Anchor key={index} active={Number(comment) === index + 1}>
-        {profile.sperren?.includes([section, entry.id, index + 1].join('/')) ? <T muted>Kommentar in Prüfung.</T> :
-          <Comment comment={item} report={{ section, id: entry.id, index: index + 1 }} />}
-      </Anchor>
-    ))}
-  </View>
-}
-
-function CommentComposer({ section, entry }: Commented) {
-  const { profile } = useWorkspace()
-  const key = [profile.id, section, entry.id, 'comments'].join('/')
-  const { busy, send } = useComment(key, entry.kommentare?.length ?? 0, ({ content, now, images, offset }) => {
-    const next = { person: profile.name, zeit: now, inhalt: content }
-    return save(section, entry.id, current => addComment(current, next, offset), { images })
-  })
-  return <Composer draftKey={key} placeholder="Kommentar schreiben" sendLabel="Kommentar senden" busy={busy} onSend={send}
-    source={section === 'dokumente' ? { art: 'wissen', id: entry.id } : undefined} />
 }
 
 export function ArticleScreen() {
@@ -201,7 +164,7 @@ export function ArticleScreen() {
     <Page
       title={edition.titel} fitFooter
       actions={latest ? [{ label: 'Artikel bearbeiten', icon: 'edit', onPress: () => router.push(`/library/${id}/edit`) }] : []}
-      footer={latest && <ComposerDock><CommentComposer section="dokumente" entry={article} /></ComposerDock>}
+      footer={latest && <CommentComposer section="dokumente" entry={article} />}
     >
       <ReportableHeader label="Artikeloptionen" report={{ section: 'dokumente', id, author: edition.person, index: -number }}>
         <Byline person={edition.person} actions={phone ? <IconButton {...switcher} /> : <Button variant="plain" {...switcher} />}>
@@ -241,18 +204,21 @@ export function TicketScreen() {
     if (!result.ok) return showError(result.message)
     showNotice(ticket.erledigt ? 'Ticket wieder geöffnet.' : 'Ticket abgeschlossen.')
   }
-  return <Page title={entry.titel}>
-    <T muted>{entry.person} · {entry.erledigt ? 'Abgeschlossen' : 'Offen'} · Für alle Mitglieder sichtbar</T>
+  return <Page title={entry.titel} fitFooter footer={<CommentComposer section="feedback" entry={entry} />}>
+    <ReportableHeader label="Ticketoptionen" report={{ section: 'feedback', id, author: entry.person }}>
+      <Byline person={entry.person}>
+        {[entry.art === 'fehler' ? 'Fehler' : 'Funktionswunsch', entry.erledigt ? 'Abgeschlossen' : 'Offen', relativeTime(entry.zeit)].join(' · ')}
+      </Byline>
+    </ReportableHeader>
     {!profile.sperren?.includes('feedback/' + id + '/0') && <Markdown content={entry.inhalt} />}
-    {canCloseTicket(entry, profile) && <Button variant="secondary" label={entry.erledigt ? 'Wieder öffnen' : 'Abschließen'} busy={busy} onPress={() => toggle(entry)} />}
-    <ReportButton section="feedback" id={entry.id} author={entry.person} />
+    {canCloseTicket(entry, profile) && <Actions>
+      <Button variant={entry.erledigt ? 'secondary' : 'primary'} label={entry.erledigt ? 'Wieder öffnen' : 'Abschließen'}
+        icon={entry.erledigt ? 'clock' : 'check'} busy={busy} onPress={() => toggle(entry)} />
+    </Actions>}
     <Comments section="feedback" entry={entry} />
-    <CommentComposer section="feedback" entry={entry} />
   </Page>
 }
 
 const styles = StyleSheet.create({
-  comments: { marginTop: spacing.sm, paddingTop: spacing.lg, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: morning.line },
-  ticketActions: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: spacing.sm, alignItems: 'center', justifyContent: 'space-between' },
   line: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm }
 })

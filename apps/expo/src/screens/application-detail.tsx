@@ -3,7 +3,7 @@ import { router } from 'expo-router'
 import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 
-import { Button } from '@/components/button'
+import { Actions, Button } from '@/components/button'
 import { Choice } from '@/components/choice'
 import { Field } from '@/components/form'
 import { showError, showNotice } from '@/components/notice'
@@ -135,11 +135,13 @@ function ApplicationBody({ entry, reload }: { entry: Application; reload: () => 
           <T role="alert">Der Verlauf hat sich geändert. Prüfe die neuen Einträge, bevor du fortfährst.</T>
           {!!draft.text && <T selectable>E-Mail-Entwurf · {draft.text}</T>}
           {!!draft.note && <T selectable>Interne Notiz · {draft.note}</T>}
-          <Button variant="secondary" label="Entwurf behalten und erneut prüfen" onPress={() => {
-            setReview(undefined)
-            update({ kind: decided(entry) ? 'nachricht' : draft.kind })
-          }} />
-          <Button label="Eigene Eingaben verwerfen" variant="plain" onPress={() => { clear(); setReview(undefined) }} />
+          <Actions>
+            <Button variant="secondary" label="Entwurf behalten und erneut prüfen" onPress={() => {
+              setReview(undefined)
+              update({ kind: decided(entry) ? 'nachricht' : draft.kind })
+            }} />
+            <Button label="Eigene Eingaben verwerfen" variant="plain" onPress={() => { clear(); setReview(undefined) }} />
+          </Actions>
         </View>
       ) : action && command ? (
         <Review confirm={label(action)} busy={busy} onCancel={() => setReview(undefined)} onConfirm={save}>
@@ -175,8 +177,10 @@ function ApplicationBody({ entry, reload }: { entry: Application; reload: () => 
               <T variant="heading">Entwurf von {suggestion.app}</T>
               <T muted>Gültig bis {new Date(suggestion.bis).toLocaleString('de-DE')} · {sequence[suggestion.art]}</T>
               <T selectable>{suggestion.nachricht}</T>
-              <Button label="Entwurf prüfen" onPress={() => check('bestaetigen')} />
-              <Button label="Entwurf verwerfen" variant="plain" onPress={() => check('verwerfen')} />
+              <Actions>
+                <Button label="Entwurf prüfen" onPress={() => check('bestaetigen')} />
+                <Button label="Entwurf verwerfen" variant="plain" onPress={() => check('verwerfen')} />
+              </Actions>
             </View>
           )}
           {entry.beigetreten && <T>Die Person ist beigetreten.</T>}
@@ -185,11 +189,11 @@ function ApplicationBody({ entry, reload }: { entry: Application; reload: () => 
               <T variant="heading" role="heading" aria-level={2}>Nächster Schritt</T>
               {!decided(entry) && <T muted>Interne Entscheidung. Es wird keine E-Mail verschickt. Die Einladung folgt erst nach der Zusage separat.</T>}
               {steps.includes('zusage') && <Field label={noteLabel + ' oder interne Begründung'} value={draft.note} multiline maxLength={5000} onChangeText={note => update({ note })} />}
-              <View style={styles.actions}>
+              <Actions>
                 {steps.filter(step => step !== 'senden').map(step => (
                   <Button key={step} label={label(step)} variant={['zusage', 'pruefung', 'einladung'].includes(step) ? 'primary' : 'secondary'} onPress={() => check(step)} />
                 ))}
-              </View>
+              </Actions>
             </View>
           )}
           {steps.includes('senden') && (
@@ -199,10 +203,10 @@ function ApplicationBody({ entry, reload }: { entry: Application; reload: () => 
               {!decided(entry) && <Choice label="Nachrichtentyp" options={kinds} value={draft.kind} onChange={kind => update({ kind: kind as MailKind })} />}
               <Field label="Dein Text" multiline maxLength={20000} value={draft.text} placeholder="Anrede und Gruß ergänzt MITTE." onChangeText={text => update({ text })} />
               <T muted>{sequence[draft.kind]}</T>
-              <Button label="E-Mail prüfen" variant="secondary" onPress={() => check('senden')} />
+              <Actions><Button label="E-Mail prüfen" variant="secondary" onPress={() => check('senden')} /></Actions>
             </View>
           )}
-          {(!!draft.note || !!draft.text) && <Button label="Eigene Eingaben verwerfen" variant="plain" onPress={clear} />}
+          {(!!draft.note || !!draft.text) && <Actions><Button label="Eigene Eingaben verwerfen" variant="plain" onPress={clear} /></Actions>}
         </>
       )}
       <T variant="heading" role="heading" aria-level={2}>Verlauf</T>
@@ -213,12 +217,11 @@ function ApplicationBody({ entry, reload }: { entry: Application; reload: () => 
           {!!step.notiz && <T selectable>{step.notiz}</T>}
         </View>
       ))}
-      {!review && !changed && <Button label="Bewerbung löschen" variant="plain" onPress={() => check('loeschen')} />}
+      {!review && !changed && <Actions><Button label="Bewerbung löschen" variant="plain" onPress={() => check('loeschen')} /></Actions>}
     </>
   )
 }
 const styles = StyleSheet.create({
-  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, alignItems: 'center' },
   group: { gap: spacing.sm, paddingBottom: spacing.md, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
   identity: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.md },
   contact: { flexGrow: 1, flexBasis: 160, minWidth: 0 }

@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native'
 
 import { Anchor } from '@/components/anchor'
 import { Avatar } from '@/components/avatar'
-import { Button, IconButton } from '@/components/button'
+import { Actions, Button, IconButton } from '@/components/button'
 import { Choice } from '@/components/choice'
 import { DateField } from '@/components/date-field'
 import { Field } from '@/components/form'
@@ -12,6 +12,7 @@ import { Row, tabProps } from '@/components/list'
 import { PrivateBadge } from '@/components/meeting'
 import { MorningIcon } from '@/components/morning-icon'
 import { showError } from '@/components/notice'
+import { PlanningActions } from '@/components/planning'
 import { Review } from '@/components/private-page'
 import { T } from '@/components/text'
 import { useFormDraft } from '@/data/drafts'
@@ -154,9 +155,11 @@ export function EventEditor({ meeting, source = meeting?.quelle, fixed, close, s
               </View>
             )
           })}
-          {!draft.fixed && draft.times.length < 12 && <Button variant="plain" icon="add" label="Weitere Zeit" onPress={() => update({
-            times: [...draft.times, nextDay(draft.times.at(-1)!, now)]
-          })} />}
+          {!draft.fixed && draft.times.length < 12 && <Actions>
+            <Button variant="plain" icon="add" label="Weitere Zeit" onPress={() => update({
+              times: [...draft.times, nextDay(draft.times.at(-1)!, now)]
+            })} />
+          </Actions>}
         </>
       )}
       {(!meeting || draft.fixed) && (
@@ -213,11 +216,13 @@ export function EventEditor({ meeting, source = meeting?.quelle, fixed, close, s
       )}
       <T variant="small" muted>Nur Eingeladene sehen den Termin und die Antworten.</T>
       {plan.error && <T muted>{plan.error}</T>}
-      <View style={styles.spread}>
-        <Button label="Entwurf behalten und schließen" variant="plain" onPress={close} />
+      <PlanningActions>
+        <Actions>
+          <Button label="Entwurf behalten und schließen" variant="plain" onPress={close} />
+          <Button label="Entwurf verwerfen" variant="plain" onPress={() => { clear(); close() }} />
+        </Actions>
         <Button label="Termin prüfen" disabled={!!plan.error} onPress={check} />
-      </View>
-      <View style={styles.row}><Button label="Entwurf verwerfen" variant="plain" onPress={() => { clear(); close() }} /></View>
+      </PlanningActions>
     </>
   )
 }

@@ -10,11 +10,12 @@ import { PageScroll } from './anchor'
 import { Breadcrumb } from './breadcrumb'
 import type { IconName } from './icon-names'
 import { PageActions } from './page-actions'
+import { TitleLine } from './title-line'
 
 export type PageAction = { label: string; icon: IconName; onPress: () => void }
-type HeaderProps = { title: string; large?: boolean; actions?: PageAction[]; heading?: ReactNode }
+type HeaderProps = { title: string; large?: boolean; actions?: PageAction[]; heading?: string }
 
-/** The title and actions live in the native header of the surrounding stack. */
+/** The title and actions live in the native header of the surrounding stack. A heading is the full title in the page. */
 export function PageHeader({ title, large, actions = [] }: HeaderProps) {
   const { phone } = useMorning()
   return (
@@ -38,7 +39,7 @@ export function Page({ children, footer, ...header }: PageProps) {
         <ScrollView ref={scroll}
           contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive"
-        >{header.heading}{children}</ScrollView>
+        >{header.heading && <TitleLine title={header.heading} />}{children}</ScrollView>
       </PageScroll.Provider>
       {footer}
     </View>

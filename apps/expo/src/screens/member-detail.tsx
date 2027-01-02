@@ -10,7 +10,7 @@ import { Markdown } from '@/components/markdown'
 import { useKarma } from '@/components/member-directory'
 import { MorningIcon } from '@/components/morning-icon'
 import { Page } from '@/components/page'
-import { ReportButton } from '@/components/report-button'
+import { ReportableHeader } from '@/components/report-button'
 import { TaskRow } from '@/components/task-row'
 import { T } from '@/components/text'
 import { useWorkspace } from '@/data/workspace'
@@ -37,30 +37,31 @@ export function MemberDetailScreen({ id }: { id: string }) {
     .filter(entry => entry.person === member.name && !restricted(entry.id, profile))
   const own = member.konto === profile.id
   return (
-    <Page title={member.name}>
-      <View style={styles.head}>
-        <Avatar morning name={member.name} size={phone && !compact ? 70 : 76} />
-        <View style={styles.details}>
-          {!!member.ort && <T muted>{member.ort}</T>}
-          <View style={styles.meta}>
-            <MorningIcon name="arrowUp" size={14} color={morning.muted} />
-            <T variant="small" muted>{scoreText(karma.get(member.name) ?? 0)} Karma</T>
+    <Page title={member.name}
+      actions={own ? [{ label: 'Mein Profil bearbeiten', icon: 'edit', onPress: () => router.push('/account/profile') }] : []}>
+      <ReportableHeader label="Profiloptionen" report={report && { section: 'profil', id: report[0], revision: report[1], author: member.name }}>
+        <View style={styles.head}>
+          <Avatar morning name={member.name} size={phone && !compact ? 70 : 76} />
+          <View style={styles.details}>
+            {!!member.ort && <T muted>{member.ort}</T>}
+            <View style={styles.meta}>
+              <MorningIcon name="arrowUp" size={14} color={morning.muted} />
+              <T variant="small" muted>{scoreText(karma.get(member.name) ?? 0)} Karma</T>
+            </View>
           </View>
+          {!own && member.status === 'aktiv' && (
+            <View style={styles.actions}>
+              <Button label="Nachricht schreiben" icon="messages" onPress={() => router.push(`/messages/${encodeURIComponent(directSlug(member.name))}` as Href)} />
+              <CallButton name={member.name} recipient={member.konto} labelled />
+            </View>
+          )}
         </View>
-        {!own && member.status === 'aktiv' && (
-          <View style={styles.actions}>
-            <Button label="Nachricht schreiben" icon="messages" onPress={() => router.push(`/messages/${encodeURIComponent(directSlug(member.name))}` as Href)} />
-            <CallButton name={member.name} recipient={member.konto} labelled />
-          </View>
-        )}
-      </View>
+      </ReportableHeader>
       {!!member.beitrag && <View style={styles.contribution}>
         <T variant="heading" role="heading" aria-level={2}>So helfe ich mit</T>
         <Markdown content={member.beitrag} />
       </View>}
-      {report && <ReportButton section="profil" id={report[0]} revision={report[1]} author={member.name} />}
       <View>
-        {own && <Row title="Mein Profil bearbeiten" leading={<MorningIcon name="settings" />} href="/account/profile" />}
         {data.teams.filter(entry => entry.mitglieder.includes(member.name)).map(entry =>
           <Row key={entry.id} title={entry.name} subtitle="Team" leading={<MorningIcon name="members" />} href={'/team/' + entry.id} />)}
         {introductions.map(entry => <Row key={entry.id} title={entry.titel} subtitle="Vorstellung"
