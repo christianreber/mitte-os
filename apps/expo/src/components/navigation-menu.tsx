@@ -11,6 +11,7 @@ import { geist, morning, useMorning } from '@/theme/morning'
 import { desktopLayout, isWeb } from '@/theme/tokens'
 
 import { Avatar } from './avatar'
+import { useParent } from './breadcrumb'
 import { Icon } from './icon'
 import { MorningIcon, Wordmark } from './morning-icon'
 import { usePanels } from './morning-panel'
@@ -125,6 +126,8 @@ export function NavigationMenu({ drawer, rail, close, resize, groups, toggle }: 
   const { phone, duo, desktop, compact, sidebar, header, target, type, split } = useMorning()
   const { top, bottom, left, right } = useSafeAreaInsets()
   const name = useSelection(({ profile }) => profile.name) ?? ''
+  // A poll opens under /question but belongs to the section that the path above it names.
+  const section = (useParent()?.[1] ?? path) as string
   const questions = useSelection(({ data }) => data.fragen.filter(item => !item.vorstellung && !isClosed(item)).length)
   const tasks = useSelection(({ data, profile }) => data.aufgaben.filter(item => item.person === profile.name && !isDone(item)).length)
   const unread = useConversations().reduce((sum, room) => sum + room.unread.length, 0)
@@ -150,7 +153,7 @@ export function NavigationMenu({ drawer, rail, close, resize, groups, toggle }: 
           </Pressable>
         </View>
         {destinations.map(({ href, label, icon, matches }) => {
-          const selected = matches.test(path)
+          const selected = matches.test(section)
           const count = (icon === 'discussions' ? questions : icon === 'tasks' ? tasks : 0) ?? 0
           return (
             <MenuLink key={href} href={href} label={label} selected={selected} onPress={close} style={row}
