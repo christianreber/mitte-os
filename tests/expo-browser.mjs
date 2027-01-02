@@ -12,6 +12,7 @@ import { runCommunity } from './expo-community.mjs'
 import { runWorkspace } from './expo-workspace.mjs'
 import { greeting, runHome } from './expo-home.mjs'
 import { runDiscovery } from './expo-discovery.mjs'
+import { runApplicationOpening, runPolish } from './expo-polish.mjs'
 import { chromium } from 'playwright-core'
 
 // Any free port, so the test never collides with other programs on this computer.
@@ -314,7 +315,9 @@ try {
   })
 
   await runChatHistory({max,origin,step})
-  const context={kim,max,origin,step,shot,discussion}
+  const context={kim,max,origin,signedIn,step,shot,discussion}
+  await runApplicationOpening(context)
+  await runPolish(context)
   await (await import('./expo-recovery.mjs')).runRecovery(context)
   await runPlanning(context)
   await runParticipation(context)
@@ -367,7 +370,8 @@ try {
 
   await step('Signing out in one window locks the other',async()=>{
     const second=await kim.context().newPage()
-    await second.goto(origin+'/os/account')
+    await second.goto(origin+'/os/home')
+    await second.getByRole('button',{name:/Einstellungen$/}).click()
     await second.getByRole('button',{name:'Abmelden'}).click()
     await second.waitForURL(origin+'/')
     await kim.waitForURL(/\/anmelden/,{timeout:40000})

@@ -8,6 +8,7 @@ import { Empty } from '@/components/list'
 import { columns, MemberColumns, MemberRow, useKarma, type Sort } from '@/components/member-directory'
 import { MorningIcon } from '@/components/morning-icon'
 import { ListPage } from '@/components/page'
+import { openServicePage } from '@/components/private-page'
 import { T } from '@/components/text'
 import { noteActivity } from '@/data/polling'
 import { useWorkspace } from '@/data/workspace'
@@ -64,7 +65,7 @@ export function MembersScreen() {
                 placeholderTextColor={morning.muted} style={[styles.input, compact && styles.compact, { fontSize: type.body }]} />
             </View>
             {!applicationRestriction(profile) && <Button variant="secondary" label="Bewerbungen" onPress={() => router.push('/applications')} />}
-            {profile.verwaltung && !profile.testbetrieb && <Button variant="plain" label="Mitglieder verwalten" onPress={() => router.push('/account/members')} />}
+            {profile.verwaltung && !profile.testbetrieb && <Button variant="plain" label="Mitglieder verwalten" icon="link" onPress={() => openServicePage('/verwaltung')} />}
           </View>
           {phone ? <View style={styles.actions}>
             <Choice label="Sortieren" value={order} options={ordering} onChange={setOrder} />

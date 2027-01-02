@@ -120,8 +120,10 @@ export function accountService(db) {
     const list=()=>db.prepare(`SELECT nummer,geraet,aktiv,kennung=? AS aktuell FROM sitzung
       WHERE konto=? AND bis>? ORDER BY aktuell DESC, aktiv DESC`).all(previous,account.id,Date.now())
       .map(e=>({...e,aktuell:!!e.aktuell}))
-    const finish=number=>db.prepare('DELETE FROM sitzung WHERE konto=? AND kennung<>? AND nummer=? AND bis>?')
-      .run(account.id,previous,number,Date.now()).changes===1
+    const finish=number=>number===undefined
+      ?db.prepare('DELETE FROM sitzung WHERE konto=? AND kennung<>?').run(account.id,previous).changes>=0
+      :db.prepare('DELETE FROM sitzung WHERE konto=? AND kennung<>? AND nummer=? AND bis>?')
+        .run(account.id,previous,number,Date.now()).changes===1
     function cookie(value) {
       reply.setHeader('Set-Cookie',`${key}=${value}; Path=/; Max-Age=${value?duration:0}; HttpOnly; SameSite=Strict`)
     }

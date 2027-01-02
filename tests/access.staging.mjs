@@ -701,6 +701,23 @@ test('Devices are limited to your own account and sign-outs stay in effect',asyn
   assert.equal((await b('/api/stand')).status,200)
   await pool.query("INSERT INTO mitte.sitzung(kennung,konto,bis) VALUES('alt',1,now()-interval '1 second')")
   assert.deepEqual((await (await a('/api/sitzungen')).json()).map(s=>s.nummer),[here.nummer])
+
+  const all='/api/sitzungen/beenden'
+  const more=[browser(),browser()]
+  for (const device of more) {
+    assert.equal((await device('/anmelden',{mail,passwort: password})).status,303)
+    assert.equal((await device('/zweiter-faktor',{code:'123456'})).status,303)
+  }
+  assert.equal((await browser()(all,{},1)).status,401)
+  assert.equal((await a(all,{},2)).status,401)
+  assert.equal((await a(all,{},1,'https://example.org')).status,403)
+  assert.equal((await a(all)).status,404)
+  assert.equal((await (await a('/api/sitzungen')).json()).length,3)
+  // Nothing left to end is a success too.
+  for (let index=0;index<2;index++) assert.equal((await a(all,{},1)).status,204)
+  for (const device of more) assert.equal((await device('/api/stand')).status,401)
+  assert.equal((await b('/api/stand')).status,200)
+  assert.deepEqual((await (await a('/api/sitzungen')).json()).map(s=>s.nummer),[here.nummer])
 })
 
 test('Unchanged entries are transferred by ID only during sync',async t=>{

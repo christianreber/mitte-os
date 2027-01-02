@@ -1,6 +1,7 @@
 // Browser and server use the same deadline in seconds.
 export const sessionDuration = 31 * 24 * 60 * 60
-export const signOutPath=/^\/api\/sitzungen\/([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})\/beenden$/
+// Without a number, the request ends every session except the current one.
+export const signOutPath=/^\/api\/sitzungen\/(?:([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})\/)?beenden$/
 export const passkeyPath=/^\/api\/passkeys\/(?:([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})\/(benennen|entfernen)|(pruefung|bestaetigen|vorbereiten|einrichten))$/
 
 // Only store rough categories. The information is for orientation, never for

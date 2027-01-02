@@ -1,5 +1,5 @@
 import { useRef, useState, type ReactNode } from 'react'
-import { StyleSheet, Switch, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 
 import { connectionError, request, writeError } from '@/data/http'
 import { currentRevision, synchronize, useSelection, useWorkspace } from '@/data/workspace'
@@ -11,6 +11,7 @@ import { DiscussionOptions, type ReplyActions } from './discussion-options'
 import { Field } from './form'
 import { showError, showNotice } from './notice'
 import { T } from './text'
+import { Toggle } from './toggle'
 
 type Target = { section: Section | 'termine' | 'aufnahmen' | 'profil'; id: string; author?: string; index?: number }
 type Props = Target & { revision?: number; onClose?: () => void }
@@ -90,7 +91,7 @@ export function ReportButton({ section, id, index = 0, author, revision, onClose
       {sensitive && <T>{section === 'nachrichten' ? 'Diese einzelne Nachricht samt Anhängen' : section === 'termine' ? 'Titel und Ort dieses Termins' : 'Diese private Aufnahme'} wird zur Prüfung weitergegeben.</T>}
       <Field label="Was sollen wir prüfen?" value={reason} onChangeText={setReason} multiline maxLength={500} editable={!busy} />
       <T>Ich melde nach bestem Wissen und Gewissen und stimme der Weitergabe zur Prüfung zu.</T>
-      <Switch accessibilityLabel="Meldung bestätigen" value={confirmed} onValueChange={setConfirmed} disabled={busy} />
+      <Toggle accessibilityLabel="Meldung bestätigen" value={confirmed} onValueChange={setConfirmed} disabled={busy} />
       <Button label="Meldung senden" disabled={!confirmed || reason.trim().length < 5} busy={busy} onPress={submit} />
       <Button label="Abbrechen" variant="plain" onPress={close} disabled={busy} />
     </View>

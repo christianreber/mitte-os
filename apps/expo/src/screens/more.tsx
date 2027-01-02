@@ -1,6 +1,6 @@
 import { StyleSheet, View } from 'react-native'
 
-import { AccountLinks } from '@/components/account-layout'
+import { AccountMenu } from '@/components/account-menu'
 import { Avatar } from '@/components/avatar'
 import { Icon } from '@/components/icon'
 import type { IconName } from '@/components/icon-names'
@@ -11,7 +11,7 @@ import { T } from '@/components/text'
 import { useWorkspace } from '@/data/workspace'
 import { colors, isWeb, spacing } from '@/theme/tokens'
 
-import { ProfileScreen } from './account'
+import { ProfileScreen } from './on-demand'
 
 export const extraAreas: { label: string; icon: IconName; href: string }[] = [
   { label: 'Abstimmungen', icon: 'poll', href: '/polls' },
@@ -42,7 +42,7 @@ export function MoreScreen() {
           {extraAreas.map(area => <Row key={area.href} title={area.label} leading={<Icon name={area.icon} />} trailing={arrow} href={area.href} />)}
         </Section>
       )}
-      <AccountLinks inline />
+      <AccountMenu />
       <NotificationSetting />
     </Page>
   )

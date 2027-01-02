@@ -27,6 +27,12 @@ test('Locally, too, only another session of your own can be ended',async t=>{
   assert.equal((await signOut(there)).status,204)
   assert.equal((await fetch(place+'/api/stand',{headers:{cookie:second}})).status,401)
   assert.equal((await fetchData('/api/stand')).status,200)
+  const third=(await send('/anmelden',account)).headers.get('set-cookie').split(';')[0]
+  const all=profile=>fetch(place+'/api/sitzungen/beenden',{method:'PUT',headers:{cookie,origin:place,'X-Mitte-Profil':profile}})
+  assert.equal((await all('2')).status,401)
+  for (let index=0;index<2;index++) assert.equal((await all('1')).status,204)
+  assert.equal((await fetch(place+'/api/stand',{headers:{cookie:third}})).status,401)
+  assert.equal((await fetchData('/api/stand')).status,200)
 })
 
 async function launch(t,file=':memory:',newAccount=true,password=randomUUID()) {

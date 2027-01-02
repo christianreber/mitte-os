@@ -24,7 +24,7 @@ See the [rollout and test boundaries](../../docs/expo-rollout.md).
 
 ## Home and navigation
 
-The wordmark opens the public site on the current host. Use the magnifier next to the sidebar toggle for workspace search. On unfolded displays, conversations, discussions and account details can use the sidebar for the current section. Documentation always keeps the normal navigation. Use workspace search to find articles, and the breadcrumb to return to the index. The menu button always opens the main navigation.
+The wordmark opens the public site on the current host. Use the magnifier next to the sidebar toggle for workspace search. On unfolded displays, conversations and discussions can use the sidebar for the current section. The member's name opens the settings as a popup above it, or as a sheet on phones. Applications belong to the members screen. Documentation always keeps the normal navigation. Use workspace search to find articles, and the breadcrumb to return to the index. The menu button always opens the main navigation.
 
 Lists, forms and detail screens share the Morgenlicht palette, Geist weights and Georgia headings. In the browser, less frequent screens such as editors, applications and documentation load on first use. Native stacks include them synchronously. Keep the web and native exports in `src/screens/on-demand` aligned.
 
@@ -72,7 +72,7 @@ Search runs locally over permitted workspace data and the existing meeting list.
 
 Members, private conversations and the online list share one web call button. Calls to active members can register as missed even when the recipient is offline. Without conferencing the button is disabled. Browsers reserve a tab immediately. Electron opens the final room URL directly. Receiving a call still requires the classic client. Browser tests intercept calls and room navigation in an isolated context.
 
-The wordmark and icon outlines come from the supplied design study. The web client uses the existing variable Geist font. The native instances at weights 430, 525 and 615 are derived from that file under the [SIL Open Font License](assets/geist-license.txt). The greeting uses Georgia where available and a system serif fallback elsewhere.
+The wordmark comes from the supplied design study. The icon outlines are the Hugeicons set of the previous client ([license](../web/icons/LICENSE.md)); take missing symbols from the same free set, at the same stroke width. The web client uses the existing variable Geist font. The native instances at weights 430, 525 and 615 are derived from that file under the [SIL Open Font License](assets/geist-license.txt). The greeting uses Georgia where available and a system serif fallback elsewhere.
 
 <a id="entwickeln"></a>
 

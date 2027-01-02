@@ -130,3 +130,11 @@ textarea[data-testid="composer"]::placeholder { white-space: nowrap; text-overfl
   color: var(--mitte-background);
   font: 430 var(--mitte-smallSize)/18px Geist, system-ui, sans-serif;
 }
+
+.release-film { position: relative; display: block; width: 100%; aspect-ratio: 16 / 9; padding: 0; border: 0; border-radius: 14px; overflow: hidden; background: var(--mitte-muted); color: var(--mitte-text); font: inherit; cursor: pointer; }
+.release-film img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.release-play { position: absolute; inset: 0; margin: auto; display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: var(--mitte-card); box-shadow: 0 4px 16px var(--mitte-shadow); }
+.release-title { position: absolute; left: 12px; bottom: 12px; max-width: calc(100% - 24px); padding: 4px 10px; border-radius: 8px; background: var(--mitte-card); font-size: var(--mitte-smallSize); font-weight: 525; text-align: left; }
+.release-privacy { margin: 6px 0 0; color: var(--mitte-textMuted); font-size: var(--mitte-smallSize); }
+.release-privacy a { color: inherit; }
+.release-film img[hidden] { display: none; }

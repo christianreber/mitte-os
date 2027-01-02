@@ -7,7 +7,7 @@ export { Wordmark } from './wordmark'
 export function MorningIcon({ name, size = 18, color = morning.text }: IconProps) {
   return (
     <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color}
-      strokeWidth={1.65} strokeLinecap="round" strokeLinejoin="round" className="icon">
+      strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" className="icon">
       <path d={outlines[name]} />
     </svg>
   )

@@ -1,5 +1,5 @@
 import { usePathname } from 'expo-router'
-import { lazy, Suspense, type ComponentType } from 'react'
+import { lazy, Suspense, useState, type ComponentType } from 'react'
 import { ActivityIndicator } from 'react-native'
 
 import { WorkspaceHeader } from '@/components/workspace-header'
@@ -28,18 +28,27 @@ function deferred<Props extends object>(load: () => Promise<ComponentType<Props>
     })
   }
   let Screen = create()
-  return function DeferredScreen(props: Props) {
+  let Loaded: ComponentType<Props> | undefined
+  const preload = async () => { Loaded = await load() }
+  function DeferredScreen(props: Props) {
+    // A preloaded screen paints at once. Never switch components while it is mounted.
+    const [Current] = useState(() => Loaded ?? Screen)
     return (
       <Suspense fallback={<LoadingScreen />}>
-        <Screen {...props} />
+        <Current {...props} />
       </Suspense>
     )
   }
+  return Object.assign(DeferredScreen, { preload })
 }
 
-export const ApplicationsScreen = deferred(async () => (await import('./applications')).ApplicationsScreen)
 export const NewApplicationScreen = deferred(async () => (await import('./applications')).NewApplicationScreen)
 export const ApplicationDetailScreen = deferred(async () => (await import('./application-detail')).ApplicationDetailScreen)
+// Opening an entry must not blank the workspace while its code loads.
+export const ApplicationsScreen = deferred(async () => {
+  void ApplicationDetailScreen.preload().catch(() => undefined)
+  return (await import('./applications')).ApplicationsScreen
+})
 export const InviteMemberScreen = deferred(async () => (await import('./invite-member')).InviteMemberScreen)
 export const NewConversationScreen = deferred(async () => (await import('./new-conversation')).NewConversationScreen)
 export const LibraryScreen = deferred(async () => (await import('./library')).LibraryScreen)
@@ -53,3 +62,13 @@ export const TeamEditor = deferred(async () => (await import('./team-editor')).T
 export const DiscussionEditor = deferred(async () => (await import('./discussion-editor')).DiscussionEditor)
 export const RoadmapScreen = deferred(async () => (await import('./roadmap')).RoadmapScreen)
 export const EventEditor = deferred(async () => (await import('./event-editor.tsx')).EventEditor)
+export const ProfileScreen = deferred(async () => (await import('./account')).ProfileScreen)
+export const SecurityScreen = deferred(async () => (await import('./account')).SecurityScreen)
+export const NotificationScreen = deferred(async () => (await import('./account')).NotificationScreen)
+export const UpdatesScreen = deferred(async () => (await import('./about')).UpdatesScreen)
+export const AboutScreen = deferred(async () => (await import('./about')).AboutScreen)
+
+/** Called when the settings open, so choosing an entry paints without a loading state. */
+export function preloadSettings() {
+  for (const screen of [ProfileScreen, SecurityScreen, NotificationScreen, UpdatesScreen, AboutScreen]) void screen.preload().catch(() => undefined)
+}

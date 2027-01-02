@@ -8,6 +8,7 @@ import { geist, morning, useMorning } from '@/theme/morning'
 import { colors, isWeb } from '@/theme/tokens'
 
 import type { Filter } from './discussion-filters'
+import { AccountMenu } from './account-menu'
 import { DiscussionRail } from './discussion-rail'
 import { OnlineList } from './home-actions'
 import { OpenMenu } from './workspace-header'
@@ -27,8 +28,7 @@ export function NavigationLayout({ children }: { children: ReactNode }) {
   const detail = question && question !== 'new' && topic !== 'edit'
   if (picked && !detail) pick(undefined)
   const showQuestions = !desktop && split && detail
-  const contextual = messages || showQuestions
-    || /^\/(?:(?:account|applications|support)(?:\/|$)|about$|updates$|members\/invite$)/.test(path)
+  const contextual = messages || !!showQuestions
   const drawer = (phone && !split) || (!compact && !desktop && contextual)
   const offline = useSelection(state => state.offline)
   const [collapsed, setCollapsed] = useState(false)
@@ -109,10 +109,11 @@ export function NavigationLayout({ children }: { children: ReactNode }) {
               </View>
             ))}
             {active !== 'menu' && (
-              <MorningPanel name={active} close={dismiss}>
+              <MorningPanel name={active} close={dismiss} rail={rail}>
                 {active === 'search' && <WorkspaceSearch close={close} dismiss={dismiss} />}
                 {active === 'inbox' && <WorkspaceInbox close={close} dismiss={dismiss} />}
                 {active === 'online' && <OnlineList close={close} />}
+                {active === 'account' && <AccountMenu close={close} />}
               </MorningPanel>
             )}
             <NoticeHost />

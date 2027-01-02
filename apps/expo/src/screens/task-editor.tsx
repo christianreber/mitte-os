@@ -1,7 +1,7 @@
 import { randomUUID } from 'expo-crypto'
 import { router, useNavigation } from 'expo-router'
 import { useState } from 'react'
-import { StyleSheet, Switch, View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 
 import { Button } from '@/components/button'
 import { Choice } from '@/components/choice'
@@ -14,6 +14,7 @@ import { Page } from '@/components/page'
 import { PlanningActions } from '@/components/planning'
 import { PollEditor } from '@/components/poll-editor'
 import { T } from '@/components/text'
+import { Toggle } from '@/components/toggle'
 import { toUploads, withAttachments } from '@/data/attachments'
 import { setDraft, useDraft, useFormDraft } from '@/data/drafts'
 import { save, useWorkspace } from '@/data/workspace'
@@ -137,7 +138,7 @@ export function TaskEditor({ id, project, release, discussion, mine, help }: Pro
       </View>
       <View style={styles.toggle}>
         <T style={styles.name}>Hier wird Unterstützung gesucht</T>
-        <Switch accessibilityLabel="Hier wird Unterstützung gesucht" value={!!fields.hilfe} disabled={saving}
+        <Toggle accessibilityLabel="Hier wird Unterstützung gesucht" value={!!fields.hilfe} disabled={saving}
           onValueChange={enabled => update({ hilfe: enabled ? base?.hilfe ?? emptyHelp() : undefined })} />
       </View>
       {fields.hilfe && (
@@ -147,7 +148,7 @@ export function TaskEditor({ id, project, release, discussion, mine, help }: Pro
           <Choice label="Kontakt" options={choices(fields.hilfe.kontakt)} value={fields.hilfe.kontakt} onChange={contact => updateHelp({ kontakt: contact })} />
           <View style={styles.toggle}>
             <T style={styles.name}>Für den Einstieg geeignet</T>
-            <Switch accessibilityLabel="Für den Einstieg geeignet" value={fields.hilfe.einstieg} disabled={saving} onValueChange={beginnerFriendly => updateHelp({ einstieg: beginnerFriendly })} />
+            <Toggle accessibilityLabel="Für den Einstieg geeignet" value={fields.hilfe.einstieg} disabled={saving} onValueChange={beginnerFriendly => updateHelp({ einstieg: beginnerFriendly })} />
           </View>
         </>
       )}
