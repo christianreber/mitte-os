@@ -2,14 +2,13 @@ import { Link, router, useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 
-import { Button } from '@/components/button'
 import { Icon } from '@/components/icon'
 import { changeFilter, Chips, Empty, Row, Section } from '@/components/list'
 import { GuestStack, JoinButton, PrivateBadge } from '@/components/meeting'
 import { MorningIcon } from '@/components/morning-icon'
 import { showNotice } from '@/components/notice'
 import { Page } from '@/components/page'
-import { LoadingState, openServicePage } from '@/components/private-page'
+import { LoadingState } from '@/components/private-page'
 import { T } from '@/components/text'
 import { useMeetings } from '@/data/use-meetings'
 import { useNow } from '@/data/use-now'
@@ -18,7 +17,6 @@ import { eventList, eventStatus, joinTarget } from '@/domain/events'
 import type { EventSource, Meeting } from '@/domain/events'
 import { clock, dayKey } from '@/domain/time'
 import { geist, morning, useMorning } from '@/theme/morning'
-import { spacing } from '@/theme/tokens'
 
 import { EventEditor } from './event-editor'
 
@@ -108,18 +106,18 @@ export function EventsScreen({ archive = false }: { archive?: boolean }) {
   const { source: kind, entry } = useLocalSearchParams<{ source?: string; entry?: string }>()
   const source: EventSource | undefined = kind && ['frage', 'aufgabe', 'wissen', 'chat'].includes(kind) && entry && /^[a-z0-9-]{1,80}$/.test(entry)
     ? { art: kind as EventSource['art'], id: entry } : undefined
-  const [fixed, setFixed] = useState<boolean | undefined>(source ? false : undefined)
-  const { value, error, reload } = useMeetings(!!profile.konferenz && fixed === undefined)
+  const [planning, setPlanning] = useState(!!source)
+  const { value, error, reload } = useMeetings(!!profile.konferenz && !planning)
   if (!profile.konferenz) return <Page title="Termine"><T muted>Termine sind hier noch nicht verfügbar.</T></Page>
-  if (fixed !== undefined) return (
+  if (planning) return (
     <Page title={source ? 'Termin planen' : 'Neuer Termin'}>
-      <EventEditor fixed={fixed} source={source} close={() => {
+      <EventEditor fixed={!source} source={source} close={() => {
         if (source && router.canGoBack()) router.back()
         else if (source) router.replace('/events')
-        else setFixed(undefined)
+        else setPlanning(false)
       }} saved={result => {
         showNotice('Termin gespeichert.')
-        setFixed(undefined)
+        setPlanning(false)
         if (source) router.replace(`/events/${result.id}`)
         else router.push(`/events/${result.id}`)
       }} />
@@ -127,11 +125,7 @@ export function EventsScreen({ archive = false }: { archive?: boolean }) {
   )
   const entries = eventList(value ?? [], now, archive)
   return (
-    <Page title="Termine" actions={[{ label: 'Neuer Termin', icon: 'add', onPress: () => setFixed(true) }]}>
-      <View style={styles.row}>
-        <Button label="Termin finden" variant="plain" icon="calendar" onPress={() => setFixed(false)} />
-        {profile.terminTestpost && <Button variant="plain" label="Testpostfach" onPress={() => openServicePage('/api/termine/testpost')} />}
-      </View>
+    <Page title="Termine" actions={[{ label: 'Neuer Termin', icon: 'add', onPress: () => setPlanning(true) }]}>
       <Chips label="Termine" options={groups} value={archive ? 'archive' : 'upcoming'}
         onChange={value => changeFilter(value === 'archive' ? '/events/archive' : '/events')} />
       {(!value || error) && <LoadingState error={error} reload={reload} />}
@@ -145,7 +139,6 @@ export function EventsScreen({ archive = false }: { archive?: boolean }) {
   )
 }
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   event: { flexDirection: 'row', alignItems: 'center', gap: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: morning.line },
   today: { paddingHorizontal: 12, borderWidth: 1, borderRadius: 16, backgroundColor: morning.card, marginVertical: 4,
     boxShadow: '0px 2px 6px #3627170A' },

@@ -71,7 +71,8 @@ export async function runCommunity({kim,max,origin,step,shot,discussion}) {
   await step('Guests answer a private scheduling poll, the organizer fixes a time and cancels',async()=>{
     await kim.goto(origin+'/os/termine')
     await kim.waitForURL(origin+'/os/events')
-    await button(kim,'Termin finden').click()
+    await button(kim,'Neuer Termin').click()
+    await kim.getByRole('tab',{name:'Termin finden',exact:true}).click()
     await field(kim,'Titel').fill('Private Testrunde')
     await choose(kim,'Ort','Vor Ort')
     await field(kim,'Adresse').fill('Bürgerhaus · Raum 4')

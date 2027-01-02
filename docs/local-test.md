@@ -61,7 +61,7 @@ Start the [Expo app](../apps/expo/README.md), sign in to two browsers with diffe
 
 Use port 4328 or 4319. Central **Abstimmungen** require deadlines and remain advisory. Compare a short poll in **Diskussionen** and verify decisions remain separate.
 
-1. Under **Termine** compare **Fester Termin** (immediate calendar file) with **Termin finden** (requires confirmation even for one slot). Search names, include teams with no other active members and verify the guest list and **Privat** labels.
+1. Under **Termine → Neuer Termin** compare **Fester Termin** (immediate calendar file) with **Termin finden** (requires confirmation even for one slot). Search names, include teams with no other active members and verify the guest list and **Privat** labels.
 2. As Max answer one slot, reload and leave another open. As Kim use **Termin ändern → Weitere Zeit** to add an earlier slot. Max should see the poll on the home page with existing answers preserved. Move or remove an answered slot and check the number of lost replies. If Max answers while the dialog is open, preserve edits and reconfirm additional losses.
 3. Try **+ → Termin planen** in discussions, task and article comments and chats. Chat guests must be participants. Only invitees see the card. Confirm, edit and cancel in place while preserving drafts. Compare guest details with an uninvited account.
 4. Confirm a time. Guests can use **Termin herunterladen** and later **Absage herunterladen**. **In Kalender eintragen** gives the organizer a private entry without inviting people again. No automatic import occurs.
@@ -70,7 +70,7 @@ Use port 4328 or 4319. Central **Abstimmungen** require deadlines and remain adv
 
 ### Calendar mail and replies
 
-On port 4328 open **Termine → Testpostfach** for Kim and Max. Inspect each `.eml` for the two fixed fixtures. Expect no image, one room link in the location and one event link in the note. Only the organizer's calendar file lists both people.
+On port 4328 open `/api/termine/testpost` for Kim and Max. Inspect each `.eml` for the two fixed fixtures. Expect no image, one room link in the location and one event link in the note. Only the organizer's calendar file lists both people.
 
 Send a simulated calendar reply as Max. Kim's open event should update within about 15 seconds. Compare **Zu- oder absagen** in the message. Opening the link alone must change nothing. After 30–60 seconds only Kim should receive an update with the original ID. Time changes reset Max to **Offen** and invalidate old replies. Location changes preserve replies. Cancellation reaches both mailboxes. Check opt-out under **Benachrichtigungen**. No mail leaves the preview.
 
