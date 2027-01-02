@@ -6,6 +6,7 @@ import { type KeyDownEvent, Pressable, ScrollView, StyleSheet, View } from 'reac
 
 import { colors, geist, isWeb, morning, spacing, useDensity } from '@/theme/tokens'
 
+import { Button } from './button'
 import { tapFeedback } from './haptics'
 import { Icon } from './icon'
 import type { IconName } from './icon-names'
@@ -43,7 +44,7 @@ export function Section({ title, action, children }: { title: string; action?: {
     <View style={styles.section}>
       <View style={styles.sectionHead}>
         <T variant="heading" role="heading" aria-level={2}>{title}</T>
-        {action && <Link href={action.href}><T variant="small" color={colors.accent}>{action.label}</T></Link>}
+        {action && <Button variant="plain" icon="add" label={action.label} onPress={() => router.push(action.href)} />}
       </View>
       <View style={styles.card}>{children}</View>
     </View>
@@ -125,7 +126,7 @@ const styles = StyleSheet.create({
   title: geist('list'),
   strong: geist(615),
   section: { gap: spacing.sm },
-  sectionHead: { flexWrap: 'wrap', gap: spacing.sm, flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', paddingHorizontal: spacing.xs },
+  sectionHead: { flexWrap: 'wrap', gap: spacing.sm, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   card: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
   empty: { alignItems: 'center', gap: spacing.md, paddingVertical: isWeb ? 32 : 40, paddingHorizontal: spacing.xl },
   centered: { textAlign: 'center' },

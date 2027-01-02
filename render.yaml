@@ -1,8 +1,7 @@
 services:
-  # With this blueprint, Render appends -4ghk to each in the dashboard. The fixed addresses are in
-  # docs/staging.md.
+  # Names match the dashboard. The onrender.com addresses keep the names from creation, see docs/staging.md.
   - type: web
-    name: mitte-os-produktion
+    name: mitte-os-production
     runtime: node
     branch: main
     domains: []
@@ -55,7 +54,7 @@ services:
         sync: false
   # The test version accesses the same data. The shared outbox and backup stay with main. Staging has its own sending access.
   - type: web
-    name: mitte-os-testbetrieb
+    name: mitte-os-staging
     runtime: node
     branch: staging
     region: frankfurt
@@ -75,31 +74,31 @@ services:
         value: expo
       - key: MITTE_STAGING_PROJEKT
         fromService:
-          name: mitte-os-produktion
+          name: mitte-os-production
           type: web
           envVarKey: MITTE_STAGING_PROJEKT
       - key: MITTE_STAGING_DATENBANK
         fromService:
-          name: mitte-os-produktion
+          name: mitte-os-production
           type: web
           envVarKey: MITTE_STAGING_DATENBANK
       - key: MITTE_STAGING_CA
         fromService:
-          name: mitte-os-produktion
+          name: mitte-os-production
           type: web
           envVarKey: MITTE_STAGING_CA
       - key: MITTE_SUPABASE_PUBLIC
         fromService:
-          name: mitte-os-produktion
+          name: mitte-os-production
           type: web
           envVarKey: MITTE_SUPABASE_PUBLIC
       - key: MITTE_SUPABASE_SECRET
         fromService:
-          name: mitte-os-produktion
+          name: mitte-os-production
           type: web
           envVarKey: MITTE_SUPABASE_SECRET
       - key: MITTE_ANSCHRIFT
         fromService:
-          name: mitte-os-produktion
+          name: mitte-os-production
           type: web
           envVarKey: MITTE_ANSCHRIFT

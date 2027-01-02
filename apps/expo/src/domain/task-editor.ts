@@ -1,4 +1,4 @@
-import type { Comment, Profile, Task, WorkspaceData } from './types.ts'
+import type { Task, WorkspaceData } from './types.ts'
 
 type Fields = Pick<Task, 'titel' | 'inhalt' | 'projekt' | 'release' | 'person' | 'status' | 'prioritaet' | 'hilfe' | 'umfrage'>
 const keys = ['titel', 'inhalt', 'projekt', 'release', 'person', 'status', 'prioritaet', 'hilfe', 'umfrage'] as const
@@ -53,17 +53,4 @@ export function reviewTaskDraft(base: Task, draft: Task, current: Task) {
     if (!same(base, draft, key) && !(key === 'umfrage' && current.umfrage)) next = { ...next, [key]: draft[key] }
   }
   return next
-}
-
-/** Positions are permanent. Deletion strips the attachment and the original text. */
-export function reviseTaskComment(task: Task, index: number, before: Comment, profile: Pick<Profile, 'name' | 'verwaltung'>, text: string | null) {
-  const old = task.kommentare[index]
-  if (!old || old.geloescht || old.zeit !== before.zeit || old.person !== before.person || old.inhalt !== before.inhalt) return null
-  if (old.person !== profile.name && !(text === null && profile.verwaltung)) return null
-  if (text !== null && (!text.trim() || text.length > 100000)) return null
-  if (text === old.inhalt) return task
-  const next: Comment = text === null
-    ? { person: old.person, zeit: old.zeit, inhalt: 'Dieser Kommentar wurde gelöscht.', geloescht: true }
-    : { ...old, inhalt: text, bearbeitet: true }
-  return { ...task, kommentare: task.kommentare.with(index, next) }
 }

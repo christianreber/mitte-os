@@ -1,4 +1,4 @@
-import type { Comment, Document, Feedback, Message, Poll, Reply, Task } from './types.ts'
+import type { Comment, Document, Feedback, Message, Poll, Profile, Reply, Task } from './types.ts'
 
 function samePoll(a?: Poll, b?: Poll) {
   if (!a || !b) return a === b
@@ -21,6 +21,21 @@ export function addComment<T extends Task | Document | Feedback>(current: T | un
   if (offset > comments.length) return null
   if (alreadyAppended(comments, offset, comment)) return current
   return { ...current, kommentare: [...comments, comment] }
+}
+
+/** Positions are permanent. Deletion strips the attachment and the original text. */
+export function reviseComment<T extends Task | Document | Feedback>(
+  current: T | undefined, index: number, before: Comment, profile: Pick<Profile, 'name' | 'verwaltung'>, text: string | null
+): T | null {
+  const old = current?.kommentare?.[index]
+  if (!old || old.geloescht || old.zeit !== before.zeit || old.person !== before.person || old.inhalt !== before.inhalt) return null
+  if (old.person !== profile.name && !(text === null && profile.verwaltung)) return null
+  if (text !== null && (!text.trim() || text.length > 100000)) return null
+  if (text === old.inhalt) return current
+  const next: Comment = text === null
+    ? { person: old.person, zeit: old.zeit, inhalt: 'Dieser Kommentar wurde gelöscht.', geloescht: true }
+    : { ...old, inhalt: text, bearbeitet: true }
+  return { ...current, kommentare: current.kommentare!.with(index, next) }
 }
 
 /** Ignore updated read receipts and server timestamps, never the sender or payload. */

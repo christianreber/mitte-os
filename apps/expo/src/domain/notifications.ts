@@ -16,6 +16,12 @@ const subjects: Record<string, string> = {
 }
 export const noticeSubject = (notice: Notice) => subjects[notice.art] ?? 'Neuer Eintrag im Posteingang'
 
+/** Everything about one entry belongs to one topic, whichever comment a notice points to. */
+export function noticeTopic(target: string) {
+  const [area, id] = target.split('?')[0]!.split('/')
+  return area && id ? area + '/' + id : undefined
+}
+
 type NoticeProfile = Pick<Profile, 'persoenlich' | 'hinweise'>
 
 export function activityNotices(profile: NoticeProfile) {

@@ -8,8 +8,10 @@
 
 | Site | Branch and Render service | Fixed origin behind Cloudflare |
 | --- | --- | --- |
-| mitte.de | `main` · `mitte-os-produktion-4ghk` | `mitte-os-staging-4ghk.onrender.com` |
-| staging.mitte.de | `staging` · `mitte-os-testbetrieb-4ghk` | `mitte-os-test-4ghk.onrender.com` |
+| mitte.de | `main` · `mitte-os-production` | `mitte-os-staging-4ghk.onrender.com` |
+| staging.mitte.de | `staging` · `mitte-os-staging` | `mitte-os-test-4ghk.onrender.com` |
+
+**`mitte-os-staging-4ghk.onrender.com` is production.** Render fixes an address when it creates a service. Renaming changes only the dashboard name, so both addresses keep their historical names.
 
 Only production handles the shared outbox, recaps, scheduled account deletions and [daily backups](data-backup.md). Staging has [separate email credentials](#staging-email). The [staging Worker](../apps/staging/redirect.mjs) forwards only staging session cookies for `staging.mitte.de/*`. The banner says **Staging · Echte Daten**. Password changes and administration stay on mitte.de.
 
@@ -18,7 +20,7 @@ Only production handles the shared outbox, recaps, scheduled account deletions a
 1. **Supabase.** Disable public signup. Enable password login and [authenticator codes](https://supabase.com/docs/guides/auth/auth-mfa/totp). For a new installation, apply the [schema](../apps/staging/schema.sql), then [access rights](../apps/staging/access-rights.sql) once as administrator. Give `mitte_staging` a random password and login access without schema modification rights. Production can provision the private `mitte-staging` bucket and enable MP4, MOV and WebM. Staging normally verifies the existing bucket. See the [Markdown exception](virus-scan.md#setup-in-frankfurt).
 2. **Amazon SES.** Verify `updates@mitte.de` and check SES domain records in Cloudflare. Limit delivery to this sender and region. [Sandbox](https://docs.aws.amazon.com/ses/latest/dg/request-production-access.html) recipients also need verification. The [HTTPS API](https://docs.aws.amazon.com/ses/latest/APIReference-V2/API_SendEmail.html) avoids [Render's blocked mail ports](https://render.com/docs/free).
 3. **Render.** Use the [blueprint](../render.yaml) on `main`. Both services use Node 24, `npm ci --omit=dev --ignore-scripts`, `npm run staging` and `/gesundheit` returning `Bereit`. Staging also [builds the Expo export](../apps/expo/README.md#auf-mittedeos-ausliefern) and sets `MITTE_WEB=expo`. Change its build command before the first Expo deployment and set the variable only after that build succeeds. Disable auto-deploy on both. Only staging sets `MITTE_BETRIEB=test`. A branch mismatch or production `MITTE_SES_*` or `MITTE_SICHERUNG_*` settings on staging stop startup.
-4. **Before syncing.** Compare dashboard names, IDs, fixed origins and plans. Render appends `-4ghk` to names. The blueprint and its `fromService` references omit that suffix. Abort any rename that creates, replaces or deletes services. Review blueprint changes manually. Referenced settings update on sync. Check both services after rotation.
+4. **Before syncing.** Compare dashboard names, IDs, fixed origins and plans. Names in the blueprint and its `fromService` references match the dashboard. Until 26 December 2026 `mitte-os-staging` was the blueprint name of the production service. Confirm by service ID that a plan leaves the service behind mitte.de on `main` and its paid plan. Abort any plan that creates, replaces or deletes services. Review blueprint changes manually. Referenced settings update on sync. Check both services after rotation.
 5. **Website.** [Render loads the pinned submodule](https://render.com/docs/git-provider). Run `git submodule update --init sources/mitte.de` locally. Serve only `sources/mitte.de/website/`. Staging shows bundled statistics and does not increment production counts. Pin approved public revisions through the normal branch process. Confirm **Anmelden** and **Bewerben** on the homepage and library when signed out, **Dashboard** and **Abmelden** when signed in, and the logo's return link.
 
 Keep a single instance unless the in-memory state below is shared across instances. Free instances can take longer to answer after idle periods.
@@ -64,7 +66,7 @@ The run summary shows scope or links reused evidence. A staging push can reuse a
 
 Cache only npm downloads, Electron and PostgreSQL archives, keyed by platform, architecture and dependencies. Keep clean installs and download verification. Exclude credentials, test data and installed programs. Full checks also run nightly at 01:37 UTC, on manual dispatch and on version tags. Those runs do not deploy. Follow the [release checklist](approval.md#release) before an official release.
 
-1. Store the [deploy hook](https://render.com/docs/deploy-hooks) for **mitte-os-testbetrieb-4ghk** as the GitHub Actions secret `MITTE_STAGING_DEPLOY_HOOK`. If the service changes, update the expected service ID in the workflow. Only the staging deployment step receives this secret.
+1. Store the [deploy hook](https://render.com/docs/deploy-hooks) for **mitte-os-staging** as the GitHub Actions secret `MITTE_STAGING_DEPLOY_HOOK`. If the service changes, update the expected service ID in the workflow. Only the staging deployment step receives this secret.
 2. After successful checks GitHub compares the current staging branch with the tested SHA, deploys that revision and verifies [version](https://staging.mitte.de/gesundheit/version) and [health](https://staging.mitte.de/gesundheit) three times with pauses. Public contributor images are checked afterward. On failure compare the branch and latest Render deployment before retrying the failed job for the current revision.
 3. Deploy production separately after explicit approval. Check the revision and sign-in on both domains. To measure rollout time, record the first staging PR run's creation time, each matching Render live timestamp, domain confirmation, approval wait, scope and cache hits separately.
 

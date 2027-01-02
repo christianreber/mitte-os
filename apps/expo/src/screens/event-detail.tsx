@@ -5,12 +5,12 @@ import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { Avatar } from '@/components/avatar'
 import { GuestStack, JoinButton, PrivateBadge } from '@/components/meeting'
 import { MorningIcon } from '@/components/morning-icon'
-import { Button } from '@/components/button'
+import { Actions, Button } from '@/components/button'
 import { showNotice } from '@/components/notice'
 import { openLink } from '@/components/open-link'
 import { Page } from '@/components/page'
 import { LoadingState, openServicePage, Review } from '@/components/private-page'
-import { ReportButton } from '@/components/report-button'
+import { ReportableHeader } from '@/components/report-button'
 import { T } from '@/components/text'
 import { useMeetingResource, useMeetingWrite } from '@/data/use-meetings'
 import { useConversations } from '@/data/use-conversations'
@@ -19,10 +19,11 @@ import { useWorkspace } from '@/data/workspace'
 import { admission, answerCommand, answerNames, attendanceNames, deliveryNotice, eventStatus, eventTime, expired, joinTarget, placeName } from '@/domain/events'
 import type { Answer, EventSource, Meeting } from '@/domain/events'
 import { geist, morning, useMorning } from '@/theme/morning'
-import { desktopLayout, spacing } from '@/theme/tokens'
+import { desktopLayout } from '@/theme/tokens'
 
 import { EventEditor } from './event-editor'
 import { EventRecordings } from './event-recordings'
+import { MissingScreen } from './missing'
 
 function SourceLink({ source }: { source: EventSource }) {
   const conversations = useConversations()
@@ -76,13 +77,8 @@ export function EventDetailScreen({ id }: { id: string }) {
   const { submit, busy } = useMeetingWrite()
   const [fixed, setFixed] = useState<boolean>()
   const [review, setReview] = useState<{ action: 'absagen' | 'ausblenden'; revision: number }>()
-  const back = <View style={styles.row}><Button label="Alle Termine" variant="plain" onPress={() => router.navigate('/events')} /></View>
-  if (!meeting) return (
-    <Page title="Termin">
-      {back}
-      {valid ? <LoadingState error={error} reload={reload} /> : <T>Dieser Termin ist für dich nicht verfügbar.</T>}
-    </Page>
-  )
+  if (!valid) return <MissingScreen text="Dieser Termin ist für dich nicht verfügbar." />
+  if (!meeting) return <Page title="Termin"><LoadingState error={error} reload={reload} /></Page>
   const own = profile.id === meeting.von
   const ended = expired(meeting, now)
   const target = joinTarget(meeting, profile.konferenz, now)
@@ -92,6 +88,7 @@ export function EventDetailScreen({ id }: { id: string }) {
     return id === meeting.von ? 'Organisation' : choice ? attendanceNames[choice] : 'Offen'
   }
   const cancel = review?.action === 'absagen'
+  const confirming = review?.revision === meeting.version
   async function update(command: object) {
     const result = await submit<Meeting>(path, { method: 'PUT', json: command })
     setReview(undefined)
@@ -121,16 +118,19 @@ export function EventDetailScreen({ id }: { id: string }) {
   )
 
   return (
-    <Page title={meeting.titel}>
-      {back}
+    <Page title={meeting.titel}
+      actions={own && !ended && !busy && !confirming ? [{ label: 'Termin ändern', icon: 'edit', onPress: () => setFixed(!!meeting.zeit) }] : []}>
       {!!error && <LoadingState error={error} reload={reload} />}
       <View style={styles.group}>
-        <View style={styles.line}>
-          <T muted style={styles.details}>
-            {meeting.zeit ? eventTime(meeting.zeit) + ' Uhr · ' : ''}{meeting.dauer} Min. · {eventStatus(meeting, profile.id, now)}
-          </T>
-          <PrivateBadge />
-        </View>
+        <ReportableHeader label="Terminoptionen"
+          report={{ section: 'termine', id, author: name(meeting.von), revision: meeting.version }}>
+          <View style={styles.line}>
+            <T muted style={styles.details}>
+              {meeting.zeit ? eventTime(meeting.zeit) + ' Uhr · ' : ''}{meeting.dauer} Min. · {eventStatus(meeting, profile.id, now)}
+            </T>
+            <PrivateBadge />
+          </View>
+        </ReportableHeader>
         {!!meeting.zeit && <T muted variant="small">Zeitzone · {Intl.DateTimeFormat().resolvedOptions().timeZone}</T>}
         {!ended && <View style={styles.line}>
           <MorningIcon name={meeting.ort.art === 'adresse' ? 'calendar' : 'video'} size={18} color={morning.muted} />
@@ -152,7 +152,7 @@ export function EventDetailScreen({ id }: { id: string }) {
         <>
           <T variant="heading">Bist du dabei?</T>
           <T muted>Alle Eingeladenen sehen deine Antwort.{!!meeting.kalenderstand && ' Die Organisation erhält sie auch im Kalender.'}</T>
-          <Answers attendance selected={meeting.teilnahmen?.[profile.id]?.wahl} busy={busy || review?.revision === meeting.version} onSelect={reply} />
+          <Answers attendance selected={meeting.teilnahmen?.[profile.id]?.wahl} busy={busy || confirming} onSelect={reply} />
         </>
       )}
       {profile.aufnahmen && <EventRecordings eventId={id} accounts={meeting.kreis} />}
@@ -172,7 +172,7 @@ export function EventDetailScreen({ id }: { id: string }) {
                   <T variant="label">{eventTime(time)}{time <= now && ' · vorbei'}</T>
                   <T variant="small" muted>{names.join(', ') || 'Noch keine Antworten.'}</T>
                 </View>
-                {time > now && <Answers busy={busy || review?.revision === meeting.version}
+                {time > now && <Answers busy={busy || confirming}
                   choices={meeting.kreis.map(account => meeting.antworten[account]?.[index])}
                   selected={meeting.antworten[profile.id]?.[index]} onSelect={choice => reply(choice, time)} />}
               </View>
@@ -194,40 +194,33 @@ export function EventDetailScreen({ id }: { id: string }) {
           </View>
         ))}
       </View>
-      {!!meeting.zeit && (
-        <Button label={meeting.abgesagt ? 'Absage herunterladen' : own ? 'In Kalender eintragen' : 'Termin herunterladen'} icon="calendar"
-          variant="plain" onPress={() => openServicePage(`${path}/kalender.ics${own && !meeting.abgesagt ? '?eintrag=1' : ''}`)} />
-      )}
-      {review && review.revision === meeting.version ? (
+      {review && !confirming && <T role="alert">Der Termin wurde geändert. Prüfe den aktuellen Stand.</T>}
+      <Actions>
+        {own && !ended && !confirming && !meeting.zeit && <Button label="Termin festlegen" disabled={busy} onPress={() => setFixed(true)} />}
+        {!!meeting.zeit && (
+          <Button label={meeting.abgesagt ? 'Absage herunterladen' : own ? 'In Kalender eintragen' : 'Termin herunterladen'} icon="calendar"
+            variant="plain" onPress={() => openServicePage(`${path}/kalender.ics${own && !meeting.abgesagt ? '?eintrag=1' : ''}`)} />
+        )}
+        {meeting.quelle && <SourceLink source={meeting.quelle} />}
+        {own && !ended && !confirming && (
+          <Button variant="plain" icon="close" label={meeting.zeit ? 'Termin absagen' : 'Terminfindung abbrechen'} disabled={busy}
+            onPress={() => setReview({ action: 'absagen', revision: meeting.version })} />
+        )}
+        {ended && !confirming && <Button variant="plain" icon="close" label="Aus meiner Liste entfernen" disabled={busy}
+          onPress={() => setReview({ action: 'ausblenden', revision: meeting.version })} />}
+      </Actions>
+      {confirming && (
         <Review confirm={cancel ? 'Jetzt absagen' : 'Entfernen'} busy={busy} onCancel={() => setReview(undefined)}
-          onConfirm={() => update({ aktion: review.action, version: meeting.version, ...(cancel && profile.terminversand && { perMail: true }) })}>
+          onConfirm={() => update({ aktion: review!.action, version: meeting.version, ...(cancel && profile.terminversand && { perMail: true }) })}>
           <T variant="label">{meeting.titel}</T>
           {cancel ? <T>Absage für alle Eingeladenen · {meeting.kreis.map(name).join(', ')}. {deliveryNotice(profile)}</T>
             : <T>Der Termin verschwindet nur aus deiner Übersicht. Keine E-Mail. Einträge im Kalender bleiben erhalten.</T>}
         </Review>
-      ) : (
-        <>
-          {review && <T role="alert">Der Termin wurde geändert. Prüfe den aktuellen Stand.</T>}
-          {own && !ended && (
-            <View style={styles.row}>
-              {!meeting.zeit && <Button label="Termin festlegen" disabled={busy} onPress={() => setFixed(true)} />}
-              <Button variant="secondary" label="Termin ändern" disabled={busy} onPress={() => setFixed(!!meeting.zeit)} />
-              <Button variant="plain" label={meeting.zeit ? 'Termin absagen' : 'Terminfindung abbrechen'} disabled={busy}
-                onPress={() => setReview({ action: 'absagen', revision: meeting.version })} />
-            </View>
-          )}
-          {ended && <Button variant="plain" label="Aus meiner Liste entfernen" disabled={busy}
-            onPress={() => setReview({ action: 'ausblenden', revision: meeting.version })} />}
-        </>
       )}
-      {meeting.quelle && <SourceLink source={meeting.quelle} />}
-      <Button variant="plain" label="Aktualisieren" disabled={busy} onPress={reload} />
-      <ReportButton section="termine" id={id} author={name(meeting.von)} revision={meeting.version} />
     </Page>
   )
 }
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   group: { gap: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: morning.line, paddingBottom: 15 },
   line: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   details: { flex: 1, minWidth: 0, gap: 3 },
@@ -239,6 +232,6 @@ const styles = StyleSheet.create({
   hit: { flex: 1, justifyContent: 'center' },
   dimmed: { opacity: 0.65 },
   answer: { borderWidth: 1, borderRadius: 10, borderColor: morning.line, backgroundColor: morning.card, paddingVertical: 8, paddingHorizontal: 2 },
-  answerLabel: { ...geist(525), textAlign: 'center' },
+  answerLabel: { ...geist(615), textAlign: 'center' },
   person: { flexDirection: 'row', alignItems: 'center', gap: 11, paddingVertical: 4 }
 })

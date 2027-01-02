@@ -1,6 +1,6 @@
 import type { Conversation } from './conversations.ts'
 import { eventTime, type Meeting } from './events.ts'
-import { activityNotices, type Notice } from './notifications.ts'
+import { activityNotices, noticeTopic, openNotices, type Notice } from './notifications.ts'
 import type { Profile, WorkspaceData } from './types.ts'
 
 export function noticeTitle(path: string, data: WorkspaceData) {
@@ -22,9 +22,9 @@ export function inbox(profile: Profile, data: WorkspaceData, view: 'unread' | 'f
     if (view === 'unread' && notice.read) continue
     const [path, query] = notice.ziel.split('?')
     const [area, id] = path!.split('/')
-    if (!area || !id) continue
+    const key = noticeTopic(notice.ziel)
+    if (!area || !id || !key) continue
     const comment = Number(new URLSearchParams(query).get('kommentar'))
-    const key = area + '/' + id
     if (hidden.size) {
       // Moderation numbers comments from 1 and revisions from -1. Check both the target and the displayed title.
       const location = sections[area] + '/' + id + '/'
@@ -58,6 +58,15 @@ export function inbox(profile: Profile, data: WorkspaceData, view: 'unread' | 'f
     const unread = group.notices.filter(notice => !notice.read)
     return { ...group, read: !unread.length, notices: unread.length ? unread : group.notices }
   })
+}
+
+/** Counts topics like the bell. Hidden tabs receive pointers to entries that are not loaded yet,
+ * so leave out only notices that the bell is known to skip. */
+export function countTopics(notices: Pick<Notice, 'id' | 'ziel'>[], profile: Profile, data: WorkspaceData) {
+  const shown = new Set(inbox(profile, data).flatMap(group => group.notices.map(notice => notice.id)))
+  const skipped = new Set(openNotices(profile).map(notice => notice.id).filter(id => !shown.has(id)))
+  const topics = notices.filter(notice => !skipped.has(notice.id)).map(notice => noticeTopic(notice.ziel))
+  return new Set(topics.filter(Boolean)).size
 }
 
 type SearchKind = 'project' | 'question' | 'decision' | 'task' | 'event' | 'document' | 'team' | 'member' | 'feedback' | 'conversation'

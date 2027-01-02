@@ -111,14 +111,14 @@ function background(account: number, update: (items: Unread) => void) {
 
 export function useBrowserNotices(account: number, unread: Unread) {
   const { nachrichten, posteingang } = usePreferences(account)
-  const [counts, setCounts] = useState({ messages: 0, inbox: 0 })
+  const [latest, setLatest] = useState(unread)
   const receive = useRef<((items: Unread) => void) | null>(null)
   useEffect(() => {
     const trackers = { nachrichten: createNewsTracker(), posteingang: createNewsTracker() }
     const shown: Partial<Record<Category, Notification>> = {}
     const controller = new AbortController()
     function update(items: Unread) {
-      setCounts({ messages: items.nachrichten.length, inbox: items.posteingang.length })
+      setLatest(items)
       for (const kind of preferences) {
         const entries = items[kind]
         if (!entries.length) shown[kind]?.close()
@@ -141,5 +141,5 @@ export function useBrowserNotices(account: number, unread: Unread) {
     }
   }, [account, nachrichten, posteingang])
   useEffect(() => { receive.current?.(unread) }, [account, nachrichten, posteingang, unread])
-  return counts
+  return latest
 }

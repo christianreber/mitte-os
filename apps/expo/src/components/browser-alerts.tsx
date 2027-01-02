@@ -4,6 +4,7 @@ import { useEffect, useMemo } from 'react'
 import { isDesktop, useBrowserNotices } from '@/data/browser-notices'
 import { useConversations } from '@/data/use-conversations'
 import { getWorkspace, synchronize, useWorkspace } from '@/data/workspace'
+import { countTopics } from '@/domain/discovery'
 import { openNotices } from '@/domain/notifications'
 import { toCurrentRoute, toPreviousRoute } from '@/domain/routes'
 
@@ -11,7 +12,7 @@ import { IncomingCall } from './incoming-call'
 export { default as BrowserSettings } from './browser-settings'
 
 export default function BrowserAlerts() {
-  const { profile } = useWorkspace()
+  const { profile, data } = useWorkspace()
   const path = usePathname()
   const rooms = useConversations()
   const unread = useMemo(() => ({
@@ -22,7 +23,9 @@ export default function BrowserAlerts() {
     }),
     posteingang: openNotices(profile)
   }), [rooms, profile])
-  const { messages, inbox } = useBrowserNotices(profile.id, unread)
+  const latest = useBrowserNotices(profile.id, unread)
+  const messages = latest.nachrichten.length
+  const inbox = useMemo(() => countTopics(latest.posteingang, profile, data), [latest, profile, data])
   // The isolated preload reads the same limited snapshot as the classic client.
   // No message text, member profiles, credentials or native methods cross this boundary.
   useEffect(() => {
@@ -51,9 +54,10 @@ export default function BrowserAlerts() {
     return () => { delete host.mitteDesktop }
   }, [path, profile.id, profile.name, rooms, unread])
   useEffect(() => {
-    const data = document.body.dataset
-    data.unreadMessages = String(messages)
-    data.unreadInbox = String(inbox)
+    const { dataset } = document.body
+    dataset.unreadMessages = String(messages)
+    dataset.unreadInbox = String(inbox)
+    // The title adds up the numbers beside the bell and the messages link.
     // Each screen sets its own title, including after a detail view finishes loading.
     const count = messages + inbox
     const prefix = '(' + count + ') '
@@ -66,8 +70,8 @@ export default function BrowserAlerts() {
     return () => {
       observer.disconnect()
       if (document.title.startsWith(prefix)) document.title = document.title.slice(prefix.length)
-      delete data.unreadMessages
-      delete data.unreadInbox
+      delete dataset.unreadMessages
+      delete dataset.unreadInbox
     }
   }, [inbox, messages])
   return profile.konferenz === 'lokal' || profile.konferenz === 'cloud' ? <IncomingCall account={profile.id} /> : null

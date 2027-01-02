@@ -4,13 +4,13 @@ import { StyleSheet, View } from 'react-native'
 
 import { Avatar, AvatarPair } from '@/components/avatar'
 import { IconButton } from '@/components/button'
-import { Field } from '@/components/form'
 import { Empty, Row, Section } from '@/components/list'
 import { ListPage, Page } from '@/components/page'
 import { MorningIcon } from '@/components/morning-icon'
-import { PhaseBadge } from '@/components/planning'
+import { PhaseBadge, PlanningToolbar } from '@/components/planning'
 import { ProjectSymbol } from '@/components/project-symbol'
-import { ReportButton } from '@/components/report-button'
+import { ReportableHeader } from '@/components/report-button'
+import { SearchField } from '@/components/search-field'
 import { T } from '@/components/text'
 import { useWorkspace } from '@/data/workspace'
 import { directSlug } from '@/domain/conversations'
@@ -37,7 +37,7 @@ export function TeamsScreen() {
     <ListPage
       title="Teams" large data={teams} keyOf={team => team.id}
       actions={[{ icon: 'add', label: 'Neues Team', onPress: () => router.push('/team/new') }]}
-      top={<View style={styles.search}><Field label="Team oder Mitglied suchen" value={query} onChangeText={setQuery} autoCorrect={false} /></View>}
+      top={<PlanningToolbar><SearchField label="Team oder Mitglied suchen" value={query} onChange={setQuery} /></PlanningToolbar>}
       empty={<Empty icon="teams" text={query.trim() ? 'Keine passenden Teams.' : 'Noch keine Teams.'} />}
       renderItem={({ item }) => {
         const members = item.mitglieder.length
@@ -61,12 +61,14 @@ export function TeamDetailScreen({ id }: { id: string }) {
   const editable = canEditTeam(team, profile)
   return (
     <Page title={team.name}
-      actions={editable ? [{ label: 'Team bearbeiten', icon: 'settings', onPress: () => router.push(`/team/${id}/edit`) }] : []}>
-      <T muted>{teamSummary(team.mitglieder.length, projects.length)}</T>
+      actions={editable ? [{ label: 'Team bearbeiten', icon: 'edit', onPress: () => router.push(`/team/${id}/edit`) }] : []}>
+      <ReportableHeader label="Teamoptionen" report={{ section: 'teams', id }}>
+        <T variant="small" muted>{teamSummary(team.mitglieder.length, projects.length)}</T>
+      </ReportableHeader>
       <Section title="Mitglieder">
         {team.mitglieder.map(name => {
           const member = data.konten.find(entry => entry.name === name && entry.status === 'aktiv')
-          if (!member) return <T key={name} muted style={styles.search}>{name} · Inaktiv</T>
+          if (!member) return <T key={name} muted style={styles.note}>{name} · Inaktiv</T>
           const own = member.konto === profile.id
           return (
             <View key={name} style={styles.member}>
@@ -89,18 +91,17 @@ export function TeamDetailScreen({ id }: { id: string }) {
         })}
       </Section>
       <Section title="Projekte" action={editable ? { label: 'Neues Projekt', href: { pathname: '/project/new', params: { team: id } } } : undefined}>
-        {!projects.length && <T muted style={styles.search}>Noch keine Projekte zugeordnet.</T>}
+        {!projects.length && <T muted style={styles.note}>Noch keine Projekte zugeordnet.</T>}
         {projects.map(project => (
           <Row key={project.id} href={`/project/${project.id}`} title={project.titel} leading={<ProjectSymbol value={project.symbol} size={26} />}
             subtitle={project.person} trailing={<PhaseBadge label={phaseNames[project.phase]} active={project.phase === 0} />} />
         ))}
       </Section>
-      <ReportButton section="teams" id={id} />
     </Page>
   )
 }
 const styles = StyleSheet.create({
-  search: { padding: spacing.md },
+  note: { padding: spacing.md },
   member: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   profile: { flex: 1, minWidth: 0 },
   city: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
