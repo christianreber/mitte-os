@@ -1,3 +1,6 @@
+import { useState } from 'react'
+import { Keyboard } from 'react-native'
+
 import { showError } from '@/components/notice'
 import { pollProblem, type PollDraft } from '@/domain/polls'
 
@@ -14,6 +17,8 @@ export function useComment(key: string, count: number, save: (comment: Comment) 
   const setPoll = (value?: PollDraft) => setDraft(key, { poll: value })
 
   async function send() {
+    // The native keyboard covers the end of the page, where the new entry appears.
+    if (process.env.EXPO_OS !== 'web') Keyboard.dismiss()
     try {
       const result = await submitDraft(key, async draft => {
         const issue = pollProblem(draft.poll)
@@ -27,4 +32,12 @@ export function useComment(key: string, count: number, save: (comment: Comment) 
     } catch { showError(connectionError) }
   }
   return { busy, send, poll, setPoll }
+}
+
+/** Index of the entry sent from this page. An entry added by someone else ends it. */
+export function useSentComment(key: string, count: number) {
+  const sending = useSending(key)
+  const [last, setLast] = useState({ count, sent: -1 })
+  if (count !== last.count) setLast({ count, sent: sending && count > last.count ? count - 1 : -1 })
+  return last.sent
 }

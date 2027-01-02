@@ -1,7 +1,7 @@
 import { useLocalSearchParams } from 'expo-router'
 import { StyleSheet, View } from 'react-native'
 
-import { useComment } from '@/data/use-comment'
+import { useComment, useSentComment } from '@/data/use-comment'
 import { save, useWorkspace } from '@/data/workspace'
 import { buildPoll } from '@/domain/polls'
 import { addComment, reviseComment } from '@/domain/submissions'
@@ -29,6 +29,7 @@ export function Comments({ linked, ...props }: Props & { linked?: boolean }) {
   const { section, entry } = props
   const comments = entry.kommentare ?? []
   const count = comments.filter(comment => !comment.geloescht).length
+  const sent = useSentComment(draftKey(profile.id, props), comments.length)
   return (
     <View>
       <Anchor active={!!linked && !number} highlight={false}>
@@ -40,7 +41,7 @@ export function Comments({ linked, ...props }: Props & { linked?: boolean }) {
         const path = `${section}/${entry.id}/${index + 1}`
         const own = profile.name === comment.person
         return (
-          <Anchor key={index} active={number === index + 1}>
+          <Anchor key={index} active={number === index + 1} sent={sent === index}>
             {profile.sperren?.includes(path) ? <T muted>Kommentar in Prüfung.</T> : (
               <RevisableComment comment={comment} noun="Kommentar" draftKey={`${draftKey(profile.id, props)}/edit/${index + 1}`}
                 editable={own} removable={own || profile.verwaltung} report={{ section, id: entry.id, index: index + 1 }}
