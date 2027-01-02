@@ -31,6 +31,20 @@ export async function runWriting({kim,origin,step,discussion}) {
       await button('Link einfügen').click()
       await button('Markdown').click()
       assert.equal(await body.inputValue(),'**Hallo** [MITTE](https://mitte.de)')
+      await button('Markdown').click()
+      const run=await body.locator('strong').elementHandle()
+      await body.evaluate(node=>{
+        const from=node.querySelector('strong').firstChild
+        const to=node.querySelector('.link').firstChild
+        window.getSelection().setBaseAndExtent(from,2,to,3)
+        const data=new DataTransfer()
+        data.setData('text/plain','Text')
+        node.dispatchEvent(new ClipboardEvent('paste',{bubbles:true,cancelable:true,clipboardData:data}))
+      })
+      assert.equal(await body.locator('.link').textContent(),'TE')
+      assert.equal(await run.evaluate(node=>node.isConnected),true)
+      await button('Markdown').click()
+      assert.equal(await body.inputValue(),'**Ha**Text[TE](https://mitte.de)')
       await body.fill('')
       await button('Markdown').click()
       await body.fill('@Ki')

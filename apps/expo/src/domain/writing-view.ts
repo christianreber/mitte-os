@@ -70,16 +70,21 @@ export function writingView(source: string) {
     let a = 0, b = text.length, c = next.length
     while (a < b && a < caret && text[a] === next[a]) a++
     while (b > a && c > a && text[b - 1] === next[c - 1]) { b--; c-- }
-    const value = next.slice(a, c)
+    return replace({ start: a, end: b }, next.slice(a, c), previous)
+  }
+  // Paste already has exact visible offsets. Reuse the same Markdown boundary
+  // handling as typing without guessing the replacement from repeated text.
+  function replace({ start: a, end: b }: Selection, value: string, previous?: number) {
     const run = parts.find(p => p.edge && a >= p.start && b <= p.end)
+    const split = value.includes('\n')
     // Keep typing inside the selected placeholder until a space or a cursor move.
     const continuing = run && previous === run.to - run.edge && /^(strong|em)$/.test(run.tag) && /^\S/.test(value)
-    if (run && ((a < b && (value || a !== run.start || b !== run.end)) || continuing)) {
+    if (run && !split && ((a < b && (value || a !== run.start || b !== run.end)) || continuing)) {
       const shift = run.from + run.edge - run.start
       return insert(source, { start: a + shift, end: b + shift }, value)
     }
     const range: Selection = { start: original(a), end: original(b) }
-    if (a === b || run) return insert(source, range, value)
+    if (!split && (a === b || run)) return insert(source, range, value)
 
     // Preserve both delimiters when a selection crosses a styled run.
     function edge(pos: number, before: boolean) {
@@ -96,5 +101,5 @@ export function writingView(source: string) {
     const left = edge(a, true) + value
     return insert(source, range, left + edge(b, false), left.length)
   }
-  return { parts, text, original, display, edit, styled: parts.some(p => p.edge || p.style || p.content === '•') }
+  return { parts, text, original, display, edit, replace, styled: parts.some(p => p.edge || p.style || p.content === '•') }
 }

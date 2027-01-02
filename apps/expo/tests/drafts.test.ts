@@ -37,6 +37,18 @@ test('A pending save keeps the follow-up text without attaching the previous pol
   assert.equal(getDraft(key).poll, undefined)
 })
 
+test('A delayed save removes only the delivered quote and file even when the file moved', async () => {
+  const file = { id: 'one', name: 'one.png', format: 'image/png', preview: '', inhalt: '', position: 1 }
+  const next = { ...file, id: 'two' }
+  setDraft(key, { text: 'Erste Antwort', images: [file], replyTo: '3' })
+  const pending = submitDraft(key, async () => success)
+  setDraft(key, { text: 'Nächste Antwort', images: [{ ...file, position: 4 }, next] })
+  await pending
+  assert.deepEqual(getDraft(key).images, [next])
+  assert.equal(getDraft(key).replyTo, undefined)
+  assert.equal(getDraft(key).text, 'Nächste Antwort')
+})
+
 test('Failed and interrupted sends retain the draft and release the lock for retries', async () => {
   setDraft(key, { text: 'Mein Beitrag', poll })
   const draft = getDraft(key)

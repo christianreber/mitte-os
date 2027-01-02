@@ -1,9 +1,33 @@
 import { useImperativeHandle, useLayoutEffect, useMemo, useRef, type KeyboardEvent } from 'react'
 
-import { insert, newLine, type Edit, type Selection } from '@/domain/writing'
+import { newLine, type Edit, type Selection } from '@/domain/writing'
 import { writingView } from '@/domain/writing-view'
 
 import type { InputProps } from './writing-input'
+
+// Keep unchanged DOM runs in place while editing long articles.
+function renderRuns(field: HTMLDivElement, model: ReturnType<typeof writingView>) {
+  let current = field.firstChild
+  for (const part of model.parts) {
+    let node: HTMLElement
+    if (current instanceof HTMLElement && current.localName === part.tag) node = current
+    else {
+      node = document.createElement(part.tag)
+      if (current) current.replaceWith(node)
+      else field.append(node)
+    }
+    if (node.className !== (part.style ?? '')) node.className = part.style ?? ''
+    if (node.title !== (part.href ?? '')) node.title = part.href ?? ''
+    if (node.childNodes.length !== 1 || node.firstChild?.nodeValue !== part.content) node.textContent = part.content
+    current = node.nextSibling
+  }
+  while (current) {
+    const next = current.nextSibling
+    current.remove()
+    current = next
+  }
+  if (model.text.endsWith('\n')) field.append(document.createElement('br'))
+}
 
 export function WritingInput({ ref, label, placeholder, value, disabled, composer, source, onEdit, onSelect, onKey, onUndo }: InputProps) {
   const plain = useRef<HTMLTextAreaElement>(null)
@@ -63,17 +87,7 @@ export function WritingInput({ ref, label, placeholder, value, disabled, compose
   // The DOM is only a projection. Never parse markup from pasted or stored content.
   useLayoutEffect(() => {
     const field = view.current
-    if (field && rich) {
-      const nodes = model.parts.map(part => {
-        const node = document.createElement(part.tag)
-        if (part.style) node.className = part.style
-        if (part.href) node.title = part.href
-        node.textContent = part.content
-        return node
-      })
-      if (value.endsWith('\n')) nodes.push(document.createElement('br'))
-      field.replaceChildren(...nodes)
-    }
+    if (field && rich) renderRuns(field, model)
     if (pending.current) {
       select(pending.current)
       pending.current = null
@@ -106,7 +120,12 @@ export function WritingInput({ ref, label, placeholder, value, disabled, compose
       event.preventDefault()
     } else if (key === 'Enter' && rich) {
       event.preventDefault()
-      update(event.shiftKey ? insert(value, range, '\n') : newLine(value, range))
+      const selected = visibleSelection()
+      if (selected) {
+        const line = event.shiftKey ? undefined : newLine(value, range)
+        if (line && line.selection.start <= range.start) update(line) // Leave an empty list item.
+        else update(model.replace(selected, line ? line.text.slice(range.start, line.selection.start) : '\n'))
+      }
     } else if (key.toLowerCase() === 'z' && modifier) {
       event.preventDefault()
       onUndo(event.shiftKey)
@@ -124,8 +143,9 @@ export function WritingInput({ ref, label, placeholder, value, disabled, compose
       onCompositionEnd={() => { composing.current = false; modified() }}
       onPaste={event => {
         event.preventDefault()
-        const range = selection()
-        if (range) update(insert(value, range, event.clipboardData.getData('text/plain').replace(/\r\n?/g, '\n')))
+        const range = visibleSelection()
+        const text = event.clipboardData.getData('text/plain').replace(/\r\n?/g, '\n')
+        if (range && text) update(model.replace(range, text))
       }} />
   ) : (
     <textarea {...common} ref={plain} value={value} rows={composer ? Math.min(8, value.split('\n').length) : 7}

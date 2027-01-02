@@ -125,7 +125,16 @@ export async function submitDraft(key: string, send: (draft: Draft) => Promise<S
     if (result.ok) {
       const current = drafts.get(key)
       if (current === draft) drafts.delete(key)
-      else if (draft.poll && current?.poll === draft.poll) setDraft(key, { poll: undefined })
+      else if (current) {
+        // Typing can move an attachment while its original position is being saved.
+        // Match by upload ID so it cannot accompany the next comment as well.
+        const sent = new Set(draft.images.map(file => file.id))
+        setDraft(key, {
+          images: current.images.filter(file => !sent.has(file.id)),
+          ...(draft.poll && current.poll === draft.poll && { poll: undefined }),
+          ...(draft.replyTo !== undefined && current.replyTo === draft.replyTo && { replyTo: undefined })
+        })
+      }
     }
     return result
   } finally {

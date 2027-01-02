@@ -39,6 +39,15 @@ test('Editing preserves unrelated Markdown, code, member IDs and file references
   assert.equal(writingView('<em>html</em>').styled, false)
 })
 
+test('Replacing visible text preserves partially selected links and emphasis, including across newlines', () => {
+  const view = writingView('[Ein Bild](https://beispiel.de) und **Hallo**')
+  const result = view.replace({ start: 1, end: view.text.length - 1 }, 'Test')
+  assert.equal(result.text, '[E](https://beispiel.de)Test**o**')
+  assert.equal(writingView(result.text).display(result.selection.start), 5)
+  assert.equal(writingView('**Hallo**').replace(at(2), '\n').text, '**Ha**\n**llo**')
+  assert.equal(writingView('**Hallo**').replace({ start: 1, end: 4 }, 'i').text, '**Hio**')
+})
+
 test('Typing replaces the selected placeholder and retains its style until a space', () => {
   const start = format('', at(0), 'bold')
   assert.equal(start.text.slice(start.selection.start, start.selection.end), 'Text')
