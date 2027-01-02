@@ -1,0 +1,82 @@
+/* The existing sidebar and breadcrumb extend to the window edge. */
+body > header, #navigation > .marke { app-region: drag; user-select: none }
+body > header :is(a, button, input), #navigation > .marke :is(a, button), #mac-verlauf {
+  app-region: no-drag;
+}
+#navigation > .marke {
+  min-height: max(52px, var(--mac-hoehe));
+  padding-left: calc(var(--mac-links) - 9px);
+  justify-content: flex-end;
+}
+#navigation > .marke a, #navigation > .marke kbd { display: none }
+body:has(> #navigation) {
+  --oben: max(52px, var(--mac-hoehe));
+  --breite: max(clamp(224px, 20vw, 248px), calc(var(--mac-links) + 140px));
+}
+body:has(> #navigation) > header {
+  padding-left: 18px;
+  padding-right: max(15px, var(--mac-rechts));
+}
+body.schmal:has(#mac-verlauf:not([hidden])) > header { padding-left: var(--verlauf-platz, 72px) }
+body.schmal:has(> #navigation) > header { margin-left: var(--mac-links) }
+body.zugang::before { app-region: drag }
+body.zugang { padding-top: max(52px, var(--mac-hoehe, 0px)) }
+body:not(.zugang):not(:has(> #navigation)) > header { padding-left: calc(var(--mac-links) + 66px) }
+#mac-verlauf {
+  position: fixed;
+  top: calc(max(52px, var(--mac-hoehe)) / 2 - 14px);
+  left: var(--mac-links);
+  display: flex;
+  gap: 2px;
+  z-index: 2;
+}
+#mac-verlauf[hidden] { display: none }
+#mac-verlauf button {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: #494640;
+  cursor: pointer;
+}
+#mac-verlauf button:disabled { opacity: .3; cursor: default }
+#mac-verlauf button:hover:enabled { background: #211f1e0c }
+#mac-verlauf button::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-top: 1.65px solid;
+  border-left: 1.65px solid;
+  transform: rotate(-45deg);
+}
+#mac-verlauf button:last-child::before { transform: rotate(135deg) }
+@media (max-width:760px) {
+  body:has(> #navigation):has(#mac-verlauf:not([hidden])) > header { padding-left: var(--verlauf-platz, 70px) }
+  body.offen #mac-verlauf { display: none }
+  body:has(> #navigation) > header { margin-left: var(--mac-links) }
+  body:has(#mac-verlauf:not([hidden])) > header .pfad a { flex-shrink: 1 }
+}
+
+/* The same keyboard highlight as in the icon picker. */
+:root { --fokus: #2874cd }
+body.zugang :focus-visible, body.zugang .fotowahl:focus-within .fotokreis { outline-color: var(--fokus) }
+
+/* The Windows system buttons stay on the right in the native window frame. */
+#mac-verlauf button[hidden] { display: none }
+#mac-verlauf #mitte-menue::before {
+  width: 3px;
+  height: 3px;
+  border: none;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: -5px 0, 5px 0;
+  transform: none;
+}
+body:has(#mitte-menue) > header { padding-right: var(--mac-rechts) }
+body:has(#mitte-menue) { --verlauf-platz: 100px }
+body:has(#mitte-menue + button[hidden]) { --verlauf-platz: 38px }
+body:has(#mitte-menue) #navigation > .marke { padding-left: var(--verlauf-platz) }

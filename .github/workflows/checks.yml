@@ -1,0 +1,319 @@
+name: Check MITTE OS
+on:
+  pull_request:
+    # Temporary during the Expo rewrite. The dev push still runs expo.yml.
+    branches-ignore: [dev]
+  push:
+    branches: [staging, main, windows-testversion]
+    tags: ['v*', 'mac-v*', 'windows-v*']
+  schedule:
+    - cron: '37 1 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('checks-pr-{0}', github.event.pull_request.number) || format('checks-run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  scope:
+    # Historical job names and receipt steps are part of the promotion contract.
+    name: Prüfumfang bestimmen
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      plan: ${{ steps.selection.outputs.plan }}
+      expo: ${{ steps.selection.outputs.expo }}
+      proof_level: ${{ steps.selection.outputs.proof_level }}
+      run_id: ${{ steps.selection.outputs.run_id }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Compare changed files with previous results
+        id: selection
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node .github/check-scope.mjs
+      - name: Check documentation and development scope
+        if: steps.selection.outputs.plan == 'development'
+        run: node --test tests/check-scope.test.mjs tests/documentation.test.mjs
+      - name: Verify the local MCP tool inventory when its guide changes
+        if: steps.selection.outputs.plan == 'development' && steps.selection.outputs.tool_guide == 'true'
+        run: |
+          npm ci --ignore-scripts --no-audit
+          node --test --test-name-pattern='Every local MCP tool' tests/mcp.test.mjs
+      - name: Prüfvorschlag ${{ github.event.pull_request.base.sha }} ${{ steps.selection.outputs.proof_level }} ${{ steps.selection.outputs.state }}
+        if: github.event_name == 'pull_request' && github.base_ref == 'staging' && github.event.pull_request.head.repo.full_name == github.repository
+        run: echo "Record the check for promotion to staging."
+      - name: Freigabe ${{ steps.selection.outputs.state }}
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && steps.selection.outputs.plan == 'full'
+        run: echo "Record the full check before release."
+      - name: Testzweig ${{ steps.selection.outputs.proof_level }} ${{ steps.selection.outputs.state }}
+        if: github.event_name == 'push' && github.ref == 'refs/heads/staging'
+        run: echo "Record the check for promotion to main."
+
+  expo:
+    needs: scope
+    if: needs.scope.outputs.expo == 'true'
+    uses: ./.github/workflows/expo.yml
+
+  checks:
+    needs: scope
+    if: ${{ !cancelled() && needs.scope.outputs.plan != 'development' }}
+    name: Programm, Datenbank und Browser
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - &verify_scope
+        name: Verify the check scope or previous run
+        shell: bash
+        env:
+          SCOPE_RESULT: ${{ needs.scope.result }}
+          PLAN: ${{ needs.scope.outputs.plan }}
+          PRIOR_RUN_ID: ${{ needs.scope.outputs.run_id }}
+        run: |
+          set -eu
+          test "$SCOPE_RESULT" = success
+          case "$PLAN" in
+            small|standard|full) echo "Check scope $PLAN" ;;
+            reuse)
+              [[ "$PRIOR_RUN_ID" =~ ^[0-9]+$ ]] || exit 1
+              echo "Reusing identical revision from https://github.com/$GITHUB_REPOSITORY/actions/runs/$PRIOR_RUN_ID" >> "$GITHUB_STEP_SUMMARY"
+              ;;
+            *) exit 1 ;;
+          esac
+      - name: Check out the repository and website
+        if: needs.scope.outputs.plan != 'reuse'
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          submodules: true
+      - name: Set up Node.js
+        if: needs.scope.outputs.plan != 'reuse'
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - &packages
+        name: Cache downloaded packages only
+        if: needs.scope.outputs.plan != 'reuse' && (github.job == 'checks' || runner.os != 'Linux')
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: |
+            ${{ runner.temp }}/npm/_cacache
+            ${{ runner.temp }}/electron
+            ${{ runner.temp }}/Postgres-2.9.7-17.dmg
+            ${{ runner.temp }}/postgres-17.12.0-beta.19.tgz
+          key: pakete-1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json', 'apps/desktop/package-lock.json', 'apps/windows/package-lock.json') }}
+      - name: Test the application
+        if: needs.scope.outputs.plan != 'reuse'
+        env:
+          npm_config_cache: ${{ runner.temp }}/npm
+          MITTE_WEBSITE: ${{ github.workspace }}/sources/mitte.de/website
+        run: |
+          npm ci --ignore-scripts
+          npm test
+      - name: Run tests with an isolated database and Chrome
+        if: needs.scope.outputs.plan != 'reuse'
+        run: |
+          export PATH="$(pg_config --bindir):$PATH"
+          export MITTE_TEST_SOCKET="$(mktemp -d)" MITTE_TEST_PORT=55892
+          export PGDATA="$RUNNER_TEMP/mitte-test"
+          initdb -A trust --encoding=UTF8 --locale=C
+          pg_ctl -l "$RUNNER_TEMP/database.log" -o "-h '' -k $MITTE_TEST_SOCKET -p $MITTE_TEST_PORT" start
+          trap 'pg_ctl -m fast stop' EXIT
+          npm run test:staging
+          npm run test:browser
+
+  macos:
+    needs: scope
+    if: ${{ !cancelled() && needs.scope.outputs.plan != 'development' }}
+    name: Mac-App mit dem nächsten Web und Dienst (${{ matrix.system }})
+    strategy:
+      fail-fast: false
+      matrix:
+        system: [macos-15, macos-15-intel]
+    runs-on: ${{ (needs.scope.outputs.plan == 'full' || (needs.scope.outputs.plan == 'standard' && matrix.system == 'macos-15')) && matrix.system || 'ubuntu-24.04' }}
+    timeout-minutes: 20
+    steps:
+      - *verify_scope
+      - &defer_desktop
+        name: Defer desktop checks to the full run
+        if: runner.os == 'Linux' && needs.scope.outputs.plan != 'reuse'
+        run: echo "The full run checks this platform." >> "$GITHUB_STEP_SUMMARY"
+      - name: Check out the repository, website and previous Mac releases
+        if: runner.os == 'macOS'
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          submodules: true
+          fetch-depth: 0
+      - name: Set up Node.js
+        if: runner.os == 'macOS'
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - *packages
+      - name: Test the desktop app and service with isolated data
+        if: runner.os == 'macOS'
+        env: &desktop
+          npm_config_cache: ${{ runner.temp }}/npm
+          electron_config_cache: ${{ runner.temp }}/electron
+          MITTE_PRUEFUMFANG: ${{ needs.scope.outputs.proof_level }}
+        run: |
+          npm ci --ignore-scripts
+          cd apps/desktop
+          npm ci --ignore-scripts
+          ./node_modules/.bin/install-electron
+          # On Intel there is no longer a prebuilt Homebrew package for this version.
+          package="$RUNNER_TEMP/Postgres-2.9.7-17.dmg"
+          volume="$(mktemp -d)"
+          test -f "$package" || curl -fsSL --retry 3 'https://github.com/PostgresApp/PostgresApp/releases/download/v2.9.7/Postgres-2.9.7-17.dmg' -o "$package"
+          echo "e1f45cf63f2dfc4120e9ef3caae7ffe70dade56d54b9f0e00235dce347f847c9  $package" | shasum -a 256 -c -
+          hdiutil attach -readonly -nobrowse -noautoopen -mountpoint "$volume" "$package"
+          trap 'hdiutil detach "$volume"' EXIT
+          codesign --verify --deep --strict "$volume/Postgres.app"
+          export PATH="$volume/Postgres.app/Contents/Versions/17/bin:$PATH"
+          postgres --version
+          npm run test:compatibility
+
+  windows:
+    needs: scope
+    if: ${{ !cancelled() && needs.scope.outputs.plan != 'development' }}
+    name: Windows-App und Installation auf ${{ matrix.system }}
+    strategy:
+      fail-fast: false
+      matrix:
+        system: [windows-2025, windows-11-arm]
+    runs-on: ${{ (needs.scope.outputs.plan == 'full' || (needs.scope.outputs.plan == 'standard' && matrix.system == 'windows-2025')) && matrix.system || 'ubuntu-24.04' }}
+    timeout-minutes: 30
+    steps:
+      - *verify_scope
+      - *defer_desktop
+      - name: Check out the repository, website and previous Windows releases
+        if: runner.os == 'Windows'
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          submodules: true
+          fetch-depth: 0
+      - name: Set up Node.js
+        if: runner.os == 'Windows'
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - *packages
+      - name: Check Windows signing scripts with fake certificates
+        if: runner.os == 'Windows' && matrix.system == 'windows-2025'
+        shell: pwsh
+        run: ./apps/desktop/tests/windows-signature.ps1
+      - name: Test Windows versions with an isolated service and passkeys
+        if: runner.os == 'Windows'
+        shell: bash
+        env: *desktop
+        run: |
+          set -eu
+          npm ci --ignore-scripts
+          npm ci --prefix apps/windows --ignore-scripts
+          cd apps/desktop
+          npm ci --ignore-scripts
+          node node_modules/electron/install.js
+          npm run test:windows-update
+          # The same local PostgreSQL service on both machines. The app runs natively on each.
+          folder="$(mktemp -d)"
+          package="$(cygpath -u "$RUNNER_TEMP")/postgres-17.12.0-beta.19.tgz"
+          test -f "$package" || curl -fsSL --retry 3 'https://registry.npmjs.org/@embedded-postgres/windows-x64/-/windows-x64-17.12.0-beta.19.tgz' -o "$package"
+          echo "7abb702ed3b9b82fe2807e48938f53638ee61f91f9f79454895c28b9205b956a  $package" | sha256sum -c -
+          tar -xzf "$package" -C "$folder"
+          export PATH="$folder/package/native/bin:$PATH"
+          bash tests/compatibility.sh
+      - name: Check both installation packages
+        if: needs.scope.outputs.plan == 'full'
+        shell: bash
+        env: *desktop
+        run: |
+          set -eu
+          cd apps/desktop
+          npm run package:windows
+          npm run test:windows-package
+      - name: Test installation and uninstallation
+        if: needs.scope.outputs.plan == 'full'
+        shell: pwsh
+        run: ./apps/windows/installation-check.ps1
+
+  staging:
+    name: Testversion veröffentlichen und vergleichen
+    needs: [checks, macos, windows]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/staging' && github.repository == 'christianreber/mitte-os'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    concurrency: mitte-staging
+    steps:
+      - name: Deploy only the current staging commit
+        env:
+          DEPLOY_HOOK: ${{ secrets.MITTE_STAGING_DEPLOY_HOOK }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ensure_current() {
+            local head_sha
+            head_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/staging" --jq .object.sha) || exit 1
+            if [[ "$head_sha" != "$GITHUB_SHA" ]]; then
+              echo "A newer commit is available. Skipping this deployment."
+              exit 0
+            fi
+          }
+          deployed_version() {
+            curl -fsS --max-time 15 https://staging.mitte.de/gesundheit/version || true
+          }
+          # Requests can still fail for a moment while the old instance shuts down.
+          stays_ready() {
+            for check in {1..3}; do
+              curl -fsS --retry 4 --retry-all-errors --max-time 20 https://staging.mitte.de/gesundheit | grep -Fxq 'Bereit'
+              [[ "$(deployed_version)" == "$GITHUB_SHA" ]]
+              if [[ "$check" != 3 ]]; then sleep 20; fi
+            done
+          }
+          ensure_current
+          if [[ "$(deployed_version)" == "$GITHUB_SHA" ]]; then
+            stays_ready
+            exit 0
+          fi
+          if [[ ! "$DEPLOY_HOOK" =~ ^https://api\.render\.com/deploy/srv-dclp7ec0916s73a2unrg\?key=[a-zA-Z0-9_-]+$ ]]; then
+            echo "The staging deploy hook is missing or invalid."
+            exit 1
+          fi
+          curl --silent --fail --max-time 30 --output /dev/null --request POST "$DEPLOY_HOOK&ref=$GITHUB_SHA"
+          for attempt in {1..48}; do
+            sleep 10
+            ensure_current
+            if [[ "$(deployed_version)" == "$GITHUB_SHA" ]]; then
+              stays_ready
+              echo "staging.mitte.de serves the verified commit."
+              exit 0
+            fi
+          done
+          echo "The deployed revision still differs from the staging branch."
+          exit 1
+      - name: Check out the test script and public release notes
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Check all post images without signing in
+        run: |
+          version=$(curl -fsS --max-time 20 https://staging.mitte.de/gesundheit/version)
+          if [[ "$version" == "$GITHUB_SHA" ]]; then
+            node tests/post-images.mjs
+          fi

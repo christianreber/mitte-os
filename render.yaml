@@ -1,5 +1,6 @@
 services:
-  # Render ergänzt bei diesem Bauplan im Dashboard jeweils -4ghk. Die festen Adressen stehen in dokumentation/staging.md.
+  # With this blueprint, Render appends -4ghk to each in the dashboard. The fixed addresses are in
+  # docs/staging.md.
   - type: web
     name: mitte-os-produktion
     runtime: node
@@ -52,23 +53,26 @@ services:
         sync: false
       - key: MITTE_AUFNAHME_SCHREIB_SCHLUESSEL
         sync: false
-  # Die Testversion greift auf dieselben Daten zu. Gemeinsamer Postausgang und Sicherung bleiben bei main. Staging hat einen eigenen Versandzugang.
+  # The test version accesses the same data. The shared outbox and backup stay with main. Staging has its own sending access.
   - type: web
     name: mitte-os-testbetrieb
     runtime: node
     branch: staging
     region: frankfurt
     plan: free
-    buildCommand: npm ci --omit=dev --ignore-scripts
+    # Staging rehearses the Expo workspace. Production follows with its own approval.
+    buildCommand: npm ci --omit=dev --ignore-scripts && npm --prefix apps/expo ci --ignore-scripts && npm --prefix apps/expo run export:web
     startCommand: npm run staging
     healthCheckPath: /gesundheit
-    # GitHub veröffentlicht den geprüften Stand. Keine zweite Veröffentlichung beim Push.
+    # GitHub publishes the checked state. No second deployment on push.
     autoDeployTrigger: "off"
     envVars:
       - key: NODE_VERSION
         value: "24"
       - key: MITTE_BETRIEB
         value: test
+      - key: MITTE_WEB
+        value: expo
       - key: MITTE_STAGING_PROJEKT
         fromService:
           name: mitte-os-produktion

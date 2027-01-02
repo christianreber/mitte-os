@@ -1,0 +1,101 @@
+name: Check Expo
+on:
+  pull_request:
+    branches: [dev]
+    paths:
+      - 'apps/expo/**'
+      - 'apps/staging/**'
+      - 'preview/**'
+      - 'sources/mitte.de'
+      - 'tests/**'
+      - 'package*.json'
+      - '.github/workflows/expo.yml'
+  push:
+    branches: [dev]
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: expo-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web:
+    name: Types, tests and web export
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          submodules: true
+          fetch-depth: 2
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            preview/package-lock.json
+            apps/expo/package-lock.json
+      - name: Check development isolation and routing
+        run: node --test preview/*.test.mjs
+      - name: Verify the development database across a restart
+        run: |
+          npm ci --ignore-scripts
+          npm --prefix preview ci --ignore-scripts
+          node preview/node_modules/@embedded-postgres/linux-x64/scripts/hydrate-symlinks.js
+          node preview/storage-restart.mjs
+      - name: Check Expo and export for the web
+        working-directory: apps/expo
+        env:
+          EXPO_NO_TELEMETRY: '1'
+        run: |
+          npm ci --ignore-scripts
+          npm run typecheck
+          npm run lint
+          npm test
+          npm run export:web
+      - name: Check the web export against an isolated database
+        env:
+          MITTE_WEBSITE: ${{ github.workspace }}/sources/mitte.de/website
+        run: |
+          export PATH="$(pg_config --bindir):$PATH"
+          export MITTE_TEST_SOCKET="$(mktemp -d)" MITTE_TEST_PORT=55892
+          export PGDATA="$RUNNER_TEMP/mitte-test"
+          initdb -A trust --encoding=UTF8 --locale=C
+          pg_ctl -l "$RUNNER_TEMP/database.log" -o "-h '' -k $MITTE_TEST_SOCKET -p $MITTE_TEST_PORT" start
+          trap 'pg_ctl -m fast stop' EXIT
+          node --test tests/expo-web.test.mjs
+          if git rev-parse --verify -q HEAD^ >/dev/null && ! git diff --quiet HEAD^ HEAD -- \
+            apps/expo/src/components/chat apps/expo/src/components/conversation-row.tsx \
+            apps/expo/src/components/writing* apps/expo/src/components/composer* \
+            apps/expo/src/screens/conversation*.tsx tests/expo-chat-history.mjs; then
+            node node_modules/playwright-core/cli.js install --with-deps webkit
+            export MITTE_EXPO_WEBKIT=1
+          fi
+          npm run test:expo
+
+  native:
+    name: Bundle iOS and Android
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: apps/expo/package-lock.json
+      - name: Export both native bundles
+        working-directory: apps/expo
+        env:
+          EXPO_NO_TELEMETRY: '1'
+        run: |
+          npm ci --ignore-scripts --no-audit
+          npx expo export --platform ios --platform android --output-dir "$RUNNER_TEMP/native"

@@ -5,41 +5,41 @@ const {execFileSync} = require('node:child_process')
 const {productName} = require('./package.json')
 const {chromium} = require('playwright-core')
 
-// Positionen in Finder-Punkten. Die Mitte des Pfeils liegt zwischen beiden Symbolen.
-const groesse = {width: 660, height: 424}
-async function gestaltung(ausgabe) {
-  const ordner = join(ausgabe, 'Installation')
-  const satz = join(ordner, 'Laufwerk.iconset')
-  const hintergrund = join(ordner, 'Installation.png')
-  const symbol = join(ordner, 'Laufwerk.icns')
-  mkdirSync(satz, {recursive: true})
+// Positions in Finder points. The center of the arrow lies between the two icons.
+const size = {width: 660, height: 424}
+async function styling(output) {
+  const folder = join(output, 'Installation')
+  const sentence = join(folder, 'Laufwerk.iconset')
+  const background = join(folder, 'Installation.png')
+  const icon = join(folder, 'Laufwerk.icns')
+  mkdirSync(sentence, {recursive: true})
   const browser = await chromium.launch({channel: 'chrome', headless: true})
   try {
-    for (const faktor of [1, 2]) {
-      const seite = await browser.newPage({viewport: groesse, deviceScaleFactor: faktor})
-      await seite.goto(pathToFileURL(resolve('../macos/Installation.html')).href)
-      await seite.evaluate(() => document.fonts.ready)
-      await seite.screenshot({path: faktor === 1 ? hintergrund : join(ordner, 'Installation@2x.png')})
-      await seite.close()
+    for (const factor of [1, 2]) {
+      const page = await browser.newPage({viewport: size, deviceScaleFactor: factor})
+      await page.goto(pathToFileURL(resolve('../macos/Installation.html')).href)
+      await page.evaluate(() => document.fonts.ready)
+      await page.screenshot({path: factor === 1 ? background : join(folder, 'Installation@2x.png')})
+      await page.close()
     }
-    const marke = readFileSync('../../design/app-symbol/auswahl/6-Aussicht/MITTE OS.icon/Assets/Monogramm.svg', 'utf8')
-    const platte = readFileSync('../macos/Laufwerk.svg', 'utf8').replace('<!-- Monogramm -->', () => marke)
-    const seite = await browser.newPage()
-    await seite.setContent('<style>body{margin:0}body>svg{width:100%;height:100%;display:block}</style>' + platte)
-    for (const breite of [16, 32, 128, 256, 512]) {
-      for (const faktor of [1, 2]) {
-        const mass = breite * faktor
-        const name = 'icon_' + breite + 'x' + breite + (faktor === 2 ? '@2x' : '') + '.png'
-        await seite.setViewportSize({width: mass, height: mass})
-        await seite.screenshot({path: join(satz, name), omitBackground: true})
+    const marker = readFileSync('../../design/app-icon/selected/6-outlook/MITTE OS.icon/Assets/monogram.svg', 'utf8')
+    const disk = readFileSync('../macos/disk.svg', 'utf8').replace('<!-- monogram -->', () => marker)
+    const page = await browser.newPage()
+    await page.setContent('<style>body{margin:0}body>svg{width:100%;height:100%;display:block}</style>' + disk)
+    for (const width of [16, 32, 128, 256, 512]) {
+      for (const factor of [1, 2]) {
+        const measure = width * factor
+        const name = 'icon_' + width + 'x' + width + (factor === 2 ? '@2x' : '') + '.png'
+        await page.setViewportSize({width: measure, height: measure})
+        await page.screenshot({path: join(sentence, name), omitBackground: true})
       }
     }
   } finally { await browser.close() }
-  execFileSync('iconutil', ['-c', 'icns', '-o', symbol, satz])
+  execFileSync('iconutil', ['-c', 'icns', '-o', icon, sentence])
   return {
     title: productName + ' installieren',
-    background: hintergrund,
-    icon: symbol,
+    background: background,
+    icon: icon,
     iconSize: 106, iconTextSize: 13,
     contents: [
       {x: 177, y: 198, type: 'file', name: productName + '.app'},
@@ -50,4 +50,4 @@ async function gestaltung(ausgabe) {
   }
 }
 
-module.exports = {gestaltung}
+module.exports = {gestaltung: styling}

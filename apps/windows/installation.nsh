@@ -1,5 +1,5 @@
 !macro customInit
-  # Vor dem Ersetzen der bisherigen Programmdateien auch manuelle Updates erkennen.
+  # Also detect manual updates before replacing the previous program files.
   Var /GLOBAL mitteNeu
   ${IfNot} ${isUpdated}
   ${AndIfNot} ${FileExists} "$INSTDIR\${APP_EXECUTABLE_FILENAME}"
@@ -8,7 +8,7 @@
 !macroend
 
 !macro customInstall
-  # Die App bestätigt die neue Symbolwahl im Profil. Die Sitzung bleibt erhalten.
+  # The app confirms the new icon choice in the profile. The session is kept.
   ${If} $mitteNeu == "1"
   ${AndIf} ${FileExists} "$APPDATA\${PRODUCT_FILENAME}\einstellungen.json"
     FileOpen $0 "$APPDATA\${PRODUCT_FILENAME}\symbol-auswaehlen" a
@@ -20,7 +20,7 @@
   WriteRegStr HKCU "Software\Classes\mitte" "URL Protocol" ""
   WriteRegStr HKCU "Software\Classes\mitte\DefaultIcon" "" '"$INSTDIR\${APP_EXECUTABLE_FILENAME}",0'
   WriteRegStr HKCU "Software\Classes\mitte\shell\open\command" "" '"$INSTDIR\${APP_EXECUTABLE_FILENAME}" -- "%1"'
-  # Nur der signierte Kanal enthält das optionale Linkpaket. Keine Änderung des Standardbrowsers.
+  # Only the signed channel contains the optional link package. The default browser is not changed.
   ${If} ${FileExists} "$INSTDIR\resources\Weblinks.appx"
     System::Call 'kernel32::SetEnvironmentVariable(t "MITTE_LINKPAKET", t "$INSTDIR\resources\Weblinks.appx")'
     nsExec::ExecToLog '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -Command "Add-AppxPackage -Path $$env:MITTE_LINKPAKET -ErrorAction Stop"'
@@ -32,8 +32,8 @@
 !macroend
 
 !macro customUnInstall
-  # Windows kann die Programmdatei nach dem Beenden noch kurz sperren.
-  # Bei Updates übernimmt der Installer selbst das Verschieben und Zurücksetzen.
+  # Windows can briefly lock the program file after the app has quit.
+  # During updates the installer itself handles moving and rolling back.
   ${IfNot} ${isUpdated}
     StrCpy $0 40
     ${DoWhile} ${FileExists} "$INSTDIR\${APP_EXECUTABLE_FILENAME}"
@@ -44,7 +44,7 @@
       ${EndIf}
       IntOp $0 $0 - 1
       ${If} $0 == 0
-        # Bei einer dauerhaften Sperre die Registrierung für einen neuen Versuch behalten.
+        # If the lock persists, keep the registration for another attempt.
         MessageBox MB_OK|MB_ICONEXCLAMATION "Mitte ist noch in Verwendung. Bitte beende Mitte und versuche die Deinstallation erneut." /SD IDOK
         SetErrorLevel 1
         Abort

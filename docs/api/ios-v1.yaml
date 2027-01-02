@@ -1,0 +1,1247 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "MITTE OS für iPhone",
+    "version": "1.0.0",
+    "description": "Daten- und Tokenaufrufe der App. Zeitangaben in Millisekunden ab 1970, Termine dauern Minuten. Browseranmeldung und HTTPS-Rücksprung sind in iphone-access.md beschrieben. Beispiele sind erfunden."
+  },
+  "servers": [{"url":"https://mitte.de/api/v1"}],
+  "security": [{"Sitzung":[]}],
+  "paths": {
+    "/app-config/ios": {
+      "get": {
+        "operationId": "getAppConfigIos",
+        "security": [],
+        "parameters": [],
+        "responses": {
+          "200": {"description":"Erfolgreich","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Versionen"}}}},
+          "default": {"$ref":"#/components/responses/Fehler"}
+        }
+      }
+    },
+    "/auth/token": {
+      "post": {
+        "operationId": "postAuthToken",
+        "security": [],
+        "parameters": [{"$ref":"#/components/parameters/Build"}],
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Anmeldung"}}}},
+        "responses": {
+          "200": {"description":"Erfolgreich","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Sitzung"}}}},
+          "default": {"$ref":"#/components/responses/Fehler"}
+        }
+      }
+    },
+    "/auth/revoke": {
+      "post": {
+        "operationId": "postAuthRevoke",
+        "security": [],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json":{"schema":{"type":"object","properties":{"token":{"type":"string"}},"required":["token"]}}}
+        },
+        "responses": {"204":{"description":"Erfolgreich ohne Inhalt"},"default":{"$ref":"#/components/responses/Fehler"}}
+      }
+    },
+    "/auth/devices": {
+      "get": {
+        "operationId": "getAuthDevices",
+        "parameters": [{"$ref":"#/components/parameters/Build"}],
+        "responses": {
+          "200": {"description":"Erfolgreich","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Geraete"}}}},
+          "default": {"$ref":"#/components/responses/Fehler"}
+        }
+      }
+    },
+    "/auth/devices/{id}/revoke": {
+      "post": {
+        "operationId": "postAuthDevicesIdRevoke",
+        "parameters": [{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"$ref":"#/components/parameters/Build"}],
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"type":"object","properties":{}}}}},
+        "responses": {"204":{"description":"Erfolgreich ohne Inhalt"},"default":{"$ref":"#/components/responses/Fehler"}}
+      }
+    },
+    "/me": {
+      "get": {
+        "operationId": "getMe",
+        "parameters": [{"$ref":"#/components/parameters/Build"}],
+        "responses": {
+          "200": {"description":"Erfolgreich","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Konto"}}}},
+          "default": {"$ref":"#/components/responses/Fehler"}
+        }
+      }
+    },
+    "/home": {
+      "get": {
+        "operationId": "getHome",
+        "parameters": [{"$ref":"#/components/parameters/Build"}],
+        "responses": {
+          "200": {"description":"Erfolgreich","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Start"}}}},
+          "default": {"$ref":"#/components/responses/Fehler"}
+        }
+      }
+    },
+    "/home/read": {
+      "put": {
+        "operationId": "putHomeRead",
+        "parameters": [{"$ref":"#/components/parameters/Build"}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json":{"schema":{"type":"object","properties":{"id":{"type":"string"}},"required":["id"]}}}
+        },
+        "responses": {"204":{"description":"Erfolgreich ohne Inhalt"},"default":{"$ref":"#/components/responses/Fehler"}}
+      }
+    },
+    "/tasks": {
+      "get": {
+        "operationId": "getTasks",
+        "parameters": [{"$ref":"#/components/parameters/Build"},{"name":"cursor","in":"query","required":false,"schema":{"type":"string"}},{"name":"limit","in":"query","required":false,"schema":{"type":"integer","minimum":1,"maximum":100}},{"name":"mine","in":"query","required":false,"schema":{"type":"string","enum":["0","1"]}},{"name":"hilfe","in":"query","required":false,"schema":{"type":"string","enum":["0","1"]}}],
+        "responses": {
+          "200": {
+            "description": "Erfolgreich",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {"eintraege":{"type":"array","items":{"$ref":"#/components/schemas/Aufgabe"}},"cursor":{"type":"string"}},
+                  "required": ["eintraege"]
+                }
+              }
+            }
+          },
+          "default": {"$ref":"#/components/responses/Fehler"}
+        }
+      },
+      "post": {
+        "operationId": "postTasks",
+        "parameters": [{"$ref":"#/components/parameters/Build"},{"$ref":"#/components/parameters/Vorgang"}],
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/NeueAufgabe"}}}},
+        "responses": {
+          "200": {
+            "description": "Erfolgreich",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Gespeichert"}}}
+          },
+          "default": {"$ref":"#/components/responses/Fehler"}
+        }
+      }
+    },
+    "/discussions": {
+      "get": {
+        "operationId": "getDiscussions",
+        "parameters": [{"$ref":"#/components/parameters/Build"},{"name":"cursor","in":"query","required":false,"schema":{"type":"string"}},{"name":"limit","in":"query","required":false,"schema":{"type":"integer","minimum":1,"maximum":100}},{"name":"gemerkt","in":"query","required":false,"schema":{"type":"string","enum":["0","1"]}},{"name":"abgeschlossen","in":"query","required":false,"schema":{"type":"string","enum":["0","1"]}}],
+        "responses": {
+          "200": {
+            "description": "Erfolgreich",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {"eintraege":{"type":"array","items":{"$ref":"#/components/schemas/Frage"}},"cursor":{"type":"string"}},
+                  "required": ["eintraege"]
+                }
+              }
+            }
+          },
+          "default": {"$ref":"#/components/responses/Fehler"}
+        }
+      },
+      "post": {
+        "operationId": "postDiscussions",
+        "parameters": [{"$ref":"#/components/parameters/Build"},{"$ref":"#/components/parameters/Vorgang"}],
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/NeueFrage"}}}},
+        "responses": {
+          "200": {
+            "description": "Erfolgreich",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Gespeichert"}}}
+          },
+          "default": {"$ref":"#/components/responses/Fehler"}
+        }
+      }
+    },
+    "/messages": {
+      "get": {
+        "operationId": "getMessages",
+        "parameters": [{"$ref":"#/components/parameters/Build"},{"name":"cursor","in":"query","required":false,"schema":{"type":"string"}},{"name":"limit","in":"query","required":false,"schema":{"type":"integer","minimum":1,"maximum":100}}],
+        "responses": {
+          "200": {
+            "description": "Erfolgreich",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {"eintraege":{"type":"array","items":{"$ref":"#/components/schemas/Nachricht"}},"cursor":{"type":"string"}},
+                  "required": ["eintraege"]
+                }
+              }
+            }
+          },
+          "default": {"$ref":"#/components/responses/Fehler"}
+        }
+      },
+      "post": {
+        "operationId": "postMessages",
+        "parameters": [{"$ref":"#/components/parameters/Build"},{"$ref":"#/components/parameters/Vorgang"}],
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/NeueNachricht"}}}},
+        "responses": {
+          "200": {
+            "description": "Erfolgreich",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Gespeichert"}}}
+          },
+          "default": {"$ref":"#/components/responses/Fehler"}
+        }
+      }
+    },
+    "/members": {
+      "get": {
+        "operationId": "getMembers",
+        "parameters": [{"$ref":"#/components/parameters/Build"},{"name":"cursor","in":"query","required":false,"schema":{"type":"string"}},{"name":"limit","in":"query","required":false,"schema":{"type":"integer","minimum":1,"maximum":100}}],
+        "responses": {
+          "200": {
+            "description": "Erfolgreich",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {"eintraege":{"type":"array","items":{"$ref":"#/components/schemas/Mitglied"}},"cursor":{"type":"string"}},
+                  "required": ["eintraege"]
+                }
+              }
+            }
+          },
+          "default": {"$ref":"#/components/responses/Fehler"}
+        }
+      }
+    },
+    "/projects": {
+      "get": {
+        "operationId": "getProjects",
+        "parameters": [{"$ref":"#/components/parameters/Build"},{"name":"cursor","in":"query","required":false,"schema":{"type":"string"}},{"name":"limit","in":"query","required":false,"schema":{"type":"integer","minimum":1,"maximum":100}}],
+        "responses": {
+          "200": {
+            "description": "Erfolgreich",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {"eintraege":{"type":"array","items":{"$ref":"#/components/schemas/Projekt"}},"cursor":{"type":"string"}},
+                  "required": ["eintraege"]
+                }
+              }
+            }
+          },
+          "default": {"$ref":"#/components/responses/Fehler"}
+        }
+      }
+    },
+    "/teams": {
+      "get": {
+        "operationId": "getTeams",
+        "parameters": [{"$ref":"#/components/parameters/Build"},{"name":"cursor","in":"query","required":false,"schema":{"type":"string"}},{"name":"limit","in":"query","required":false,"schema":{"type":"integer","minimum":1,"maximum":100}}],
+        "responses": {
+          "200": {
+            "description": "Erfolgreich",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {"eintraege":{"type":"array","items":{"$ref":"#/components/schemas/Team"}},"cursor":{"type":"string"}},
+                  "required": ["eintraege"]
+                }
+              }
+            }
+          },
+          "default": {"$ref":"#/components/responses/Fehler"}
+        }
+      }
+    },
+    "/decisions": {
+      "get": {
+        "operationId": "getDecisions",
+        "parameters": [{"$ref":"#/components/parameters/Build"},{"name":"cursor","in":"query","required":false,"schema":{"type":"string"}},{"name":"limit","in":"query","required":false,"schema":{"type":"integer","minimum":1,"maximum":100}}],
+        "responses": {
+          "200": {
+            "description": "Erfolgreich",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {"eintraege":{"type":"array","items":{"$ref":"#/components/schemas/Artikel"}},"cursor":{"type":"string"}},
+                  "required": ["eintraege"]
+                }
+              }
+            }
+          },
+          "default": {"$ref":"#/components/responses/Fehler"}
+        }
+      }
+    },
+    "/documents": {
+      "get": {
+        "operationId": "getDocuments",
+        "parameters": [{"$ref":"#/components/parameters/Build"},{"name":"cursor","in":"query","required":false,"schema":{"type":"string"}},{"name":"limit","in":"query","required":false,"schema":{"type":"integer","minimum":1,"maximum":100}}],
+        "responses": {
+          "200": {
+            "description": "Erfolgreich",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {"eintraege":{"type":"array","items":{"$ref":"#/components/schemas/Artikel"}},"cursor":{"type":"string"}},
+                  "required": ["eintraege"]
+                }
+              }
+            }
+          },
+          "default": {"$ref":"#/components/responses/Fehler"}
+        }
+      }
+    },
+    "/search": {
+      "get": {
+        "operationId": "getSearch",
+        "parameters": [{"$ref":"#/components/parameters/Build"},{"name":"cursor","in":"query","required":false,"schema":{"type":"string"}},{"name":"limit","in":"query","required":false,"schema":{"type":"integer","minimum":1,"maximum":100}},{"name":"q","in":"query","required":true,"schema":{"type":"string"}}],
+        "responses": {
+          "200": {
+            "description": "Erfolgreich",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {"eintraege":{"type":"array","items":{"$ref":"#/components/schemas/Treffer"}},"cursor":{"type":"string"}},
+                  "required": ["eintraege"]
+                }
+              }
+            }
+          },
+          "default": {"$ref":"#/components/responses/Fehler"}
+        }
+      }
+    },
+    "/polls": {
+      "get": {
+        "operationId": "getPolls",
+        "parameters": [{"$ref":"#/components/parameters/Build"},{"name":"cursor","in":"query","required":false,"schema":{"type":"string"}},{"name":"limit","in":"query","required":false,"schema":{"type":"integer","minimum":1,"maximum":100}}],
+        "responses": {
+          "200": {
+            "description": "Erfolgreich",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {"eintraege":{"type":"array","items":{"$ref":"#/components/schemas/Frage"}},"cursor":{"type":"string"}},
+                  "required": ["eintraege"]
+                }
+              }
+            }
+          },
+          "default": {"$ref":"#/components/responses/Fehler"}
+        }
+      }
+    },
+    "/events": {
+      "get": {
+        "operationId": "getEvents",
+        "parameters": [{"$ref":"#/components/parameters/Build"},{"name":"cursor","in":"query","required":false,"schema":{"type":"string"}},{"name":"limit","in":"query","required":false,"schema":{"type":"integer","minimum":1,"maximum":100}}],
+        "responses": {
+          "200": {
+            "description": "Erfolgreich",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {"eintraege":{"type":"array","items":{"$ref":"#/components/schemas/Termin"}},"cursor":{"type":"string"}},
+                  "required": ["eintraege"]
+                }
+              }
+            }
+          },
+          "default": {"$ref":"#/components/responses/Fehler"}
+        }
+      },
+      "post": {
+        "operationId": "postEvents",
+        "parameters": [{"$ref":"#/components/parameters/Build"}],
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/NeuerTermin"}}}},
+        "responses": {
+          "200": {"description":"Erfolgreich","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Termin"}}}},
+          "default": {"$ref":"#/components/responses/Fehler"}
+        }
+      }
+    },
+    "/tasks/{id}": {
+      "get": {
+        "operationId": "getTasksId",
+        "parameters": [{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"$ref":"#/components/parameters/Build"}],
+        "responses": {
+          "200": {"description":"Erfolgreich","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Aufgabe"}}}},
+          "default": {"$ref":"#/components/responses/Fehler"}
+        }
+      },
+      "put": {
+        "operationId": "putTasksId",
+        "parameters": [{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"$ref":"#/components/parameters/Build"},{"$ref":"#/components/parameters/Vorgang"}],
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Aenderung"}}}},
+        "responses": {
+          "200": {
+            "description": "Erfolgreich",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Gespeichert"}}}
+          },
+          "default": {"$ref":"#/components/responses/Fehler"}
+        }
+      }
+    },
+    "/discussions/{id}": {
+      "get": {
+        "operationId": "getDiscussionsId",
+        "parameters": [{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"$ref":"#/components/parameters/Build"}],
+        "responses": {
+          "200": {"description":"Erfolgreich","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Frage"}}}},
+          "default": {"$ref":"#/components/responses/Fehler"}
+        }
+      }
+    },
+    "/polls/{id}": {
+      "get": {
+        "operationId": "getPollsId",
+        "parameters": [{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"$ref":"#/components/parameters/Build"},{"name":"bereich","in":"query","required":false,"schema":{"type":"string","enum":["fragen","aufgaben","nachrichten"]}},{"name":"nr","in":"query","required":false,"schema":{"type":"integer","minimum":0,"maximum":99999999}}],
+        "responses": {
+          "200": {"description":"Erfolgreich","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Ergebnis"}}}},
+          "default": {"$ref":"#/components/responses/Fehler"}
+        }
+      },
+      "put": {
+        "operationId": "putPollsId",
+        "parameters": [{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"$ref":"#/components/parameters/Build"},{"name":"bereich","in":"query","required":false,"schema":{"type":"string","enum":["fragen","aufgaben","nachrichten"]}},{"name":"nr","in":"query","required":false,"schema":{"type":"integer","minimum":0,"maximum":99999999}}],
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Abstimmung"}}}},
+        "responses": {
+          "200": {"description":"Erfolgreich","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Ergebnis"}}}},
+          "default": {"$ref":"#/components/responses/Fehler"}
+        }
+      }
+    },
+    "/events/{id}": {
+      "get": {
+        "operationId": "getEventsId",
+        "parameters": [{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"$ref":"#/components/parameters/Build"}],
+        "responses": {
+          "200": {"description":"Erfolgreich","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Termin"}}}},
+          "default": {"$ref":"#/components/responses/Fehler"}
+        }
+      },
+      "put": {
+        "operationId": "putEventsId",
+        "parameters": [{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"$ref":"#/components/parameters/Build"}],
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Rueckmeldung"}}}},
+        "responses": {
+          "200": {"description":"Erfolgreich","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Termin"}}}},
+          "default": {"$ref":"#/components/responses/Fehler"}
+        }
+      }
+    },
+    "/calls/{id}": {
+      "get": {
+        "operationId": "getCallsId",
+        "parameters": [{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"$ref":"#/components/parameters/Build"}],
+        "responses": {
+          "200": {"description":"Erfolgreich","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Anruf"}}}},
+          "default": {"$ref":"#/components/responses/Fehler"}
+        }
+      }
+    },
+    "/calls": {
+      "get": {
+        "operationId": "getCalls",
+        "parameters": [{"$ref":"#/components/parameters/Build"}],
+        "responses": {
+          "200": {"description":"Erfolgreich","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Klingeln"}}}},
+          "default": {"$ref":"#/components/responses/Fehler"}
+        }
+      },
+      "post": {
+        "operationId": "postCalls",
+        "parameters": [{"$ref":"#/components/parameters/Build"}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json":{"schema":{"type":"object","properties":{"an":{"type":"integer"}},"required":["an"]}}}
+        },
+        "responses": {
+          "200": {"description":"Erfolgreich","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Anrufstand"}}}},
+          "default": {"$ref":"#/components/responses/Fehler"}
+        }
+      }
+    },
+    "/media/{id}": {
+      "get": {
+        "operationId": "getMediaId",
+        "parameters": [{"name":"id","in":"path","required":true,"schema":{"type":"string","pattern":"^[a-f0-9]{16}$"}},{"$ref":"#/components/parameters/Build"}],
+        "responses": {
+          "200": {"description":"Erfolgreich","content":{"application/octet-stream":{"schema":{"type":"string"}}}},
+          "default": {"$ref":"#/components/responses/Fehler"}
+        }
+      }
+    },
+    "/events/{id}/calendar": {
+      "get": {
+        "operationId": "getEventsIdCalendar",
+        "parameters": [{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"$ref":"#/components/parameters/Build"}],
+        "responses": {
+          "200": {"description":"Erfolgreich","content":{"text/calendar":{"schema":{"type":"string"}}}},
+          "default": {"$ref":"#/components/responses/Fehler"}
+        }
+      }
+    },
+    "/tasks/{id}/comments": {
+      "post": {
+        "operationId": "postTasksIdComments",
+        "parameters": [{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"$ref":"#/components/parameters/Build"},{"$ref":"#/components/parameters/Vorgang"}],
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Kommentar"}}}},
+        "responses": {
+          "200": {
+            "description": "Erfolgreich",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Gespeichert"}}}
+          },
+          "default": {"$ref":"#/components/responses/Fehler"}
+        }
+      }
+    },
+    "/discussions/{id}/replies": {
+      "post": {
+        "operationId": "postDiscussionsIdReplies",
+        "parameters": [{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"$ref":"#/components/parameters/Build"},{"$ref":"#/components/parameters/Vorgang"}],
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Antwort"}}}},
+        "responses": {
+          "200": {
+            "description": "Erfolgreich",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Gespeichert"}}}
+          },
+          "default": {"$ref":"#/components/responses/Fehler"}
+        }
+      }
+    },
+    "/tasks/{id}/status": {
+      "put": {
+        "operationId": "putTasksIdStatus",
+        "parameters": [{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"$ref":"#/components/parameters/Build"},{"$ref":"#/components/parameters/Vorgang"}],
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Status"}}}},
+        "responses": {
+          "200": {
+            "description": "Erfolgreich",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Gespeichert"}}}
+          },
+          "default": {"$ref":"#/components/responses/Fehler"}
+        }
+      }
+    },
+    "/discussions/{id}/vote": {
+      "put": {
+        "operationId": "putDiscussionsIdVote",
+        "parameters": [{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"$ref":"#/components/parameters/Build"},{"$ref":"#/components/parameters/Vorgang"}],
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Stimme"}}}},
+        "responses": {
+          "200": {
+            "description": "Erfolgreich",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Gespeichert"}}}
+          },
+          "default": {"$ref":"#/components/responses/Fehler"}
+        }
+      }
+    },
+    "/discussions/{id}/preferences": {
+      "put": {
+        "operationId": "putDiscussionsIdPreferences",
+        "parameters": [{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"$ref":"#/components/parameters/Build"},{"$ref":"#/components/parameters/Vorgang"}],
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Einstellung"}}}},
+        "responses": {
+          "200": {
+            "description": "Erfolgreich",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Gespeichert"}}}
+          },
+          "default": {"$ref":"#/components/responses/Fehler"}
+        }
+      }
+    },
+    "/messages/{id}/read": {
+      "put": {
+        "operationId": "putMessagesIdRead",
+        "parameters": [{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"$ref":"#/components/parameters/Build"},{"$ref":"#/components/parameters/Vorgang"}],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {"schema":{"type":"object","properties":{"fassung":{"type":"integer"}},"required":["fassung"]}}
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Erfolgreich",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Gespeichert"}}}
+          },
+          "default": {"$ref":"#/components/responses/Fehler"}
+        }
+      }
+    },
+    "/calls/{id}/end": {
+      "post": {
+        "operationId": "postCallsIdEnd",
+        "parameters": [{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"$ref":"#/components/parameters/Build"}],
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"type":"object","properties":{}}}}},
+        "responses": {
+          "200": {"description":"Erfolgreich","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Anrufstand"}}}},
+          "default": {"$ref":"#/components/responses/Fehler"}
+        }
+      }
+    },
+    "/events/{id}/join": {
+      "post": {
+        "operationId": "postEventsIdJoin",
+        "parameters": [{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"$ref":"#/components/parameters/Build"}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json":{"schema":{"type":"object","properties":{"aufnahme":{"type":"boolean"}}}}}
+        },
+        "responses": {
+          "200": {"description":"Erfolgreich","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Raum"}}}},
+          "default": {"$ref":"#/components/responses/Fehler"}
+        }
+      }
+    },
+    "/calls/{id}/join": {
+      "post": {
+        "operationId": "postCallsIdJoin",
+        "parameters": [{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"$ref":"#/components/parameters/Build"}],
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"type":"object","properties":{}}}}},
+        "responses": {
+          "200": {"description":"Erfolgreich","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Raum"}}}},
+          "default": {"$ref":"#/components/responses/Fehler"}
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {"Sitzung":{"type":"http","scheme":"bearer"}},
+    "parameters": {
+      "Build": {
+        "name": "X-Mitte-Build",
+        "in": "header",
+        "required": true,
+        "schema": {"type":"integer","minimum":1,"maximum":2147483647}
+      },
+      "Vorgang": {"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","format":"uuid"}}
+    },
+    "responses": {
+      "Fehler": {
+        "description": "400 Eingabe, 401 Sitzung, 403 Rechte oder APP_UPDATE_REQUIRED, 404 nicht sichtbar, 409 Konflikt, 413 Größe, 415 Format, 429 Rate, 503 Dienst",
+        "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Fehler"}}}
+      }
+    },
+    "schemas": {
+      "Versionen": {
+        "type": "object",
+        "properties": {
+          "minimumBuild": {"type":"integer"},
+          "latestBuild": {"type":"integer"},
+          "latestVersion": {"type":"string"},
+          "updateUrl": {"type":"string","format":"uri"}
+        },
+        "required": ["minimumBuild","latestBuild","latestVersion","updateUrl"],
+        "example": {
+          "minimumBuild": 120,
+          "latestBuild": 140,
+          "latestVersion": "1.4.0",
+          "updateUrl": "https://testflight.apple.com/join/Beispiel"
+        }
+      },
+      "Fehler": {
+        "type": "object",
+        "properties": {"code":{"type":"string","description":"Bei HTTP 412 meldet CONSENT_REQUIRED eine fehlende Einwilligung."},"minimumBuild":{"type":"integer"},"fehler":{"type":"string"}},
+        "example": {"code":"APP_UPDATE_REQUIRED","minimumBuild":120}
+      },
+      "Anmeldung": {
+        "oneOf": [{"type":"object","properties":{"client_id":{"type":"string","enum":["mitte-ios"]},"grant_type":{"type":"string","enum":["authorization_code"]},"code":{"type":"string"},"code_verifier":{"type":"string"},"redirect_uri":{"type":"string"}},"required":["client_id","grant_type","code","code_verifier","redirect_uri"]},{"type":"object","properties":{"client_id":{"type":"string","enum":["mitte-ios"]},"grant_type":{"type":"string","enum":["refresh_token"]},"refresh_token":{"type":"string"}},"required":["client_id","grant_type","refresh_token"]}]
+      },
+      "Sitzung": {
+        "type": "object",
+        "properties": {
+          "token_type": {"type":"string"},
+          "access_token": {"type":"string"},
+          "expires_in": {"type":"integer"},
+          "refresh_token": {"type":"string"}
+        },
+        "required": ["token_type","access_token","expires_in","refresh_token"]
+      },
+      "Geraete": {
+        "type": "object",
+        "properties": {
+          "devices": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {"type":"string","format":"uuid"},
+                "createdAt": {"type":"string"},
+                "lastSeen": {"type":"string"},
+                "current": {"type":"boolean"}
+              },
+              "required": ["id","createdAt","lastSeen","current"]
+            }
+          }
+        },
+        "required": ["devices"]
+      },
+      "Konto": {
+        "type": "object",
+        "properties": {
+          "id": {"type":"integer"},
+          "name": {"type":"string"},
+          "verwaltung": {"type":"boolean"},
+          "aktionen": {"type":"array","items":{"type":"string"}}
+        },
+        "required": ["id","name","verwaltung","aktionen"],
+        "example": {"id":1,"name":"Kim Beispiel","verwaltung":false,"aktionen":["tasks"]}
+      },
+      "Start": {
+        "type": "object",
+        "properties": {
+          "aufgaben": {"type":"array","items":{"$ref":"#/components/schemas/Aufgabe"}},
+          "termine": {"type":"array","items":{"$ref":"#/components/schemas/Termin"}},
+          "abstimmungen": {"type":"array","items":{"$ref":"#/components/schemas/Frage"}},
+          "hinweise": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {"type":"string"},
+                "art": {"type":"string"},
+                "ziel": {"type":"string"},
+                "betreff": {"type":"string"},
+                "zeit": {"type":"integer","format":"int64"}
+              },
+              "required": ["id","art","ziel","betreff","zeit"]
+            }
+          },
+          "ungelesen": {"type":"integer"}
+        },
+        "required": ["aufgaben","termine","abstimmungen","hinweise","ungelesen"]
+      },
+      "Gespeichert": {
+        "type": "object",
+        "properties": {"id":{"type":"string","format":"uuid"},"fassung":{"type":"integer"}},
+        "required": ["id","fassung"]
+      },
+      "Aufgabe": {
+        "type": "object",
+        "properties": {
+          "id": {"type":"string","format":"uuid"},
+          "fassung": {"type":"integer"},
+          "nummer": {"type":"integer"},
+          "titel": {"type":"string"},
+          "inhalt": {"type":"string"},
+          "person": {"type":"string"},
+          "projekt": {"type":"string"},
+          "release": {"type":"string"},
+          "prioritaet": {"type":"string","enum":["hoch","normal","niedrig"]},
+          "status": {"type":"string","enum":["offen","arbeit","fertig","abgelehnt"]},
+          "umfrage": {
+            "type": "object",
+            "properties": {
+              "titel": {"type":"string"},
+              "optionen": {"type":"array","items":{"type":"string"}},
+              "mehrfach": {"type":"boolean"},
+              "ohneNamen": {"type":"boolean"},
+              "frist": {"oneOf":[{"type":"integer","format":"int64"},{"type":"null"}]}
+            },
+            "required": ["optionen","mehrfach","ohneNamen"]
+          },
+          "erstelltVon": {"type":"string"},
+          "hilfe": {
+            "type": "object",
+            "properties": {
+              "kontakt": {"type":"string"},
+              "faehigkeiten": {"type":"string"},
+              "aufwand": {"type":"string"},
+              "einstieg": {"type":"boolean"}
+            }
+          },
+          "kommentare": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "person": {"type":"string"},
+                "inhalt": {"type":"string"},
+                "zeit": {"type":"integer","format":"int64"},
+                "geloescht": {"type":"boolean"},
+                "umfrage": {
+                  "type": "object",
+                  "properties": {
+                    "titel": {"type":"string"},
+                    "optionen": {"type":"array","items":{"type":"string"}},
+                    "mehrfach": {"type":"boolean"},
+                    "ohneNamen": {"type":"boolean"},
+                    "frist": {"oneOf":[{"type":"integer","format":"int64"},{"type":"null"}]}
+                  },
+                  "required": ["optionen","mehrfach","ohneNamen"]
+                }
+              },
+              "required": ["person","inhalt","zeit"]
+            }
+          }
+        },
+        "required": ["id","fassung","nummer","titel","inhalt","person","prioritaet","status","kommentare"]
+      },
+      "NeueAufgabe": {
+        "type": "object",
+        "properties": {
+          "titel": {"type":"string"},
+          "inhalt": {"type":"string"},
+          "person": {"type":"string"},
+          "projekt": {"type":"string"},
+          "release": {"type":"string"},
+          "prioritaet": {"type":"string","enum":["hoch","normal","niedrig"]},
+          "status": {"type":"string","enum":["offen","arbeit","fertig","abgelehnt"]},
+          "bilder": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {"type":"string","pattern":"^[a-f0-9]{16}$"},
+                "format": {"type":"string"},
+                "inhalt": {"type":"string","contentEncoding":"base64"}
+              },
+              "required": ["id","format","inhalt"]
+            }
+          },
+          "umfrage": {
+            "type": "object",
+            "properties": {
+              "titel": {"type":"string"},
+              "optionen": {"type":"array","items":{"type":"string"}},
+              "mehrfach": {"type":"boolean"},
+              "ohneNamen": {"type":"boolean"},
+              "frist": {"oneOf":[{"type":"integer","format":"int64"},{"type":"null"}]}
+            },
+            "required": ["titel","optionen","mehrfach","ohneNamen"]
+          }
+        },
+        "required": ["titel"]
+      },
+      "Aenderung": {
+        "type": "object",
+        "properties": {
+          "fassung": {"type":"integer"},
+          "titel": {"type":"string"},
+          "inhalt": {"type":"string"},
+          "person": {"type":"string"},
+          "projekt": {"type":"string"},
+          "release": {"type":"string"},
+          "prioritaet": {"type":"string","enum":["hoch","normal","niedrig"]},
+          "status": {"type":"string","enum":["offen","arbeit","fertig","abgelehnt"]},
+          "bilder": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {"type":"string","pattern":"^[a-f0-9]{16}$"},
+                "format": {"type":"string"},
+                "inhalt": {"type":"string","contentEncoding":"base64"}
+              },
+              "required": ["id","format","inhalt"]
+            }
+          },
+          "umfrage": {
+            "type": "object",
+            "properties": {
+              "titel": {"type":"string"},
+              "optionen": {"type":"array","items":{"type":"string"}},
+              "mehrfach": {"type":"boolean"},
+              "ohneNamen": {"type":"boolean"},
+              "frist": {"oneOf":[{"type":"integer","format":"int64"},{"type":"null"}]}
+            },
+            "required": ["titel","optionen","mehrfach","ohneNamen"]
+          }
+        },
+        "required": ["fassung"]
+      },
+      "Status": {
+        "type": "object",
+        "properties": {"fassung":{"type":"integer"},"status":{"type":"string","enum":["offen","arbeit","fertig","abgelehnt"]}},
+        "required": ["fassung","status"],
+        "example": {"fassung":7,"status":"arbeit"}
+      },
+      "Kommentar": {
+        "type": "object",
+        "properties": {
+          "fassung": {"type":"integer"},
+          "inhalt": {"type":"string"},
+          "bilder": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {"type":"string","pattern":"^[a-f0-9]{16}$"},
+                "format": {"type":"string"},
+                "inhalt": {"type":"string","contentEncoding":"base64"}
+              },
+              "required": ["id","format","inhalt"]
+            }
+          },
+          "umfrage": {
+            "type": "object",
+            "properties": {
+              "titel": {"type":"string"},
+              "optionen": {"type":"array","items":{"type":"string"}},
+              "mehrfach": {"type":"boolean"},
+              "ohneNamen": {"type":"boolean"},
+              "frist": {"oneOf":[{"type":"integer","format":"int64"},{"type":"null"}]}
+            },
+            "required": ["titel","optionen","mehrfach","ohneNamen"]
+          }
+        },
+        "required": ["fassung","inhalt"]
+      },
+      "Frage": {
+        "type": "object",
+        "properties": {
+          "id": {"type":"string","format":"uuid"},
+          "fassung": {"type":"integer"},
+          "titel": {"type":"string"},
+          "person": {"type":"string"},
+          "inhalt": {"type":"string"},
+          "zeit": {"type":"integer","format":"int64"},
+          "projekt": {"type":"string"},
+          "gemerkt": {"type":"boolean"},
+          "abo": {"type":"boolean"},
+          "gelesen": {"type":"integer"},
+          "abgeschlossen": {"type":"boolean"},
+          "punkte": {"type":"integer"},
+          "stimme": {"type":"integer","enum":[-1,0,1]},
+          "beitraege": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "person": {"type":"string"},
+                "inhalt": {"type":"string"},
+                "zeit": {"type":"integer","format":"int64"},
+                "punkte": {"type":"integer"},
+                "stimme": {"type":"integer","enum":[-1,0,1]},
+                "antwortAuf": {"type":"integer"},
+                "geloescht": {"type":"boolean"},
+                "umfrage": {
+                  "type": "object",
+                  "properties": {
+                    "titel": {"type":"string"},
+                    "optionen": {"type":"array","items":{"type":"string"}},
+                    "mehrfach": {"type":"boolean"},
+                    "ohneNamen": {"type":"boolean"},
+                    "frist": {"oneOf":[{"type":"integer","format":"int64"},{"type":"null"}]}
+                  },
+                  "required": ["optionen","mehrfach","ohneNamen"]
+                }
+              },
+              "required": ["person","inhalt","zeit","punkte","stimme"]
+            }
+          },
+          "umfrage": {
+            "type": "object",
+            "properties": {
+              "titel": {"type":"string"},
+              "optionen": {"type":"array","items":{"type":"string"}},
+              "mehrfach": {"type":"boolean"},
+              "ohneNamen": {"type":"boolean"},
+              "frist": {"oneOf":[{"type":"integer","format":"int64"},{"type":"null"}]}
+            },
+            "required": ["optionen","mehrfach","ohneNamen"]
+          }
+        },
+        "required": ["id","fassung","titel","person","inhalt","zeit","gemerkt","abo","gelesen","abgeschlossen","punkte","stimme","beitraege"]
+      },
+      "NeueFrage": {
+        "type": "object",
+        "properties": {
+          "titel": {"type":"string"},
+          "inhalt": {"type":"string"},
+          "projekt": {"type":"string"},
+          "umfrage": {
+            "type": "object",
+            "properties": {
+              "titel": {"type":"string"},
+              "optionen": {"type":"array","items":{"type":"string"}},
+              "mehrfach": {"type":"boolean"},
+              "ohneNamen": {"type":"boolean"},
+              "frist": {"oneOf":[{"type":"integer","format":"int64"},{"type":"null"}]}
+            },
+            "required": ["optionen","mehrfach","ohneNamen"]
+          },
+          "bilder": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {"type":"string","pattern":"^[a-f0-9]{16}$"},
+                "format": {"type":"string"},
+                "inhalt": {"type":"string","contentEncoding":"base64"}
+              },
+              "required": ["id","format","inhalt"]
+            }
+          }
+        },
+        "required": ["titel","inhalt"]
+      },
+      "Antwort": {
+        "type": "object",
+        "properties": {
+          "fassung": {"type":"integer"},
+          "inhalt": {"type":"string"},
+          "antwortAuf": {"type":"integer"},
+          "bilder": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {"type":"string","pattern":"^[a-f0-9]{16}$"},
+                "format": {"type":"string"},
+                "inhalt": {"type":"string","contentEncoding":"base64"}
+              },
+              "required": ["id","format","inhalt"]
+            }
+          },
+          "umfrage": {
+            "type": "object",
+            "properties": {
+              "titel": {"type":"string"},
+              "optionen": {"type":"array","items":{"type":"string"}},
+              "mehrfach": {"type":"boolean"},
+              "ohneNamen": {"type":"boolean"},
+              "frist": {"oneOf":[{"type":"integer","format":"int64"},{"type":"null"}]}
+            },
+            "required": ["titel","optionen","mehrfach","ohneNamen"]
+          }
+        },
+        "required": ["fassung","inhalt"]
+      },
+      "Stimme": {
+        "type": "object",
+        "properties": {"fassung":{"type":"integer"},"nummer":{"type":"integer"},"stimme":{"type":"integer","enum":[-1,0,1]}},
+        "required": ["fassung","nummer","stimme"]
+      },
+      "Einstellung": {
+        "oneOf": [{"type":"object","properties":{"art":{"type":"string","enum":["abos","gemerkt"]},"aktiv":{"type":"boolean"}},"required":["art","aktiv"]},{"type":"object","properties":{"art":{"type":"string","enum":["gelesen"]},"anzahl":{"type":"integer"}},"required":["art","anzahl"]}]
+      },
+      "Nachricht": {
+        "type": "object",
+        "properties": {
+          "id": {"type":"string","format":"uuid"},
+          "fassung": {"type":"integer"},
+          "von": {"type":"string"},
+          "an": {"type":"array","items":{"type":"string"}},
+          "inhalt": {"type":"string"},
+          "zeit": {"type":"integer","format":"int64"},
+          "gelesen": {"type":"boolean"},
+          "umfrage": {
+            "type": "object",
+            "properties": {
+              "titel": {"type":"string"},
+              "optionen": {"type":"array","items":{"type":"string"}},
+              "mehrfach": {"type":"boolean"},
+              "ohneNamen": {"type":"boolean"},
+              "frist": {"oneOf":[{"type":"integer","format":"int64"},{"type":"null"}]}
+            },
+            "required": ["optionen","mehrfach","ohneNamen"]
+          }
+        },
+        "required": ["id","fassung","von","an","inhalt","zeit","gelesen"]
+      },
+      "NeueNachricht": {
+        "type": "object",
+        "properties": {
+          "an": {"type":"array","items":{"type":"string"}},
+          "inhalt": {"type":"string"},
+          "bilder": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {"type":"string","pattern":"^[a-f0-9]{16}$"},
+                "format": {"type":"string"},
+                "inhalt": {"type":"string","contentEncoding":"base64"}
+              },
+              "required": ["id","format","inhalt"]
+            }
+          },
+          "umfrage": {
+            "type": "object",
+            "properties": {
+              "titel": {"type":"string"},
+              "optionen": {"type":"array","items":{"type":"string"}},
+              "mehrfach": {"type":"boolean"},
+              "ohneNamen": {"type":"boolean"},
+              "frist": {"oneOf":[{"type":"integer","format":"int64"},{"type":"null"}]}
+            },
+            "required": ["titel","optionen","mehrfach","ohneNamen"]
+          }
+        },
+        "required": ["an","inhalt"]
+      },
+      "Mitglied": {
+        "type": "object",
+        "properties": {
+          "id": {"type":"integer"},
+          "name": {"type":"string"},
+          "ort": {"type":"string"},
+          "online": {"type":"boolean"},
+          "beitrag": {"type":"string"},
+          "foto": {"type":"string","pattern":"^[a-f0-9]{16}$"}
+        },
+        "required": ["id","name","ort","online","beitrag"]
+      },
+      "Projekt": {
+        "type": "object",
+        "properties": {
+          "id": {"type":"string","format":"uuid"},
+          "titel": {"type":"string"},
+          "ziel": {"type":"string"},
+          "person": {"type":"string"},
+          "releases": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {"type":"string"},
+                "version": {"type":"string"},
+                "titel": {"type":"string"},
+                "ziel": {"type":"string"},
+                "status": {"type":"string"},
+                "datum": {"type":"string"}
+              },
+              "required": ["id","version"]
+            }
+          }
+        },
+        "required": ["id","titel","ziel","person","releases"]
+      },
+      "Team": {
+        "type": "object",
+        "properties": {"id":{"type":"string"},"name":{"type":"string"},"mitglieder":{"type":"array","items":{"type":"string"}}},
+        "required": ["id","name","mitglieder"]
+      },
+      "Artikel": {
+        "type": "object",
+        "properties": {
+          "id": {"type":"string","format":"uuid"},
+          "titel": {"type":"string"},
+          "person": {"type":"string"},
+          "inhalt": {"type":"string"},
+          "zeit": {"type":"integer","format":"int64"}
+        },
+        "required": ["id","titel","person","inhalt","zeit"]
+      },
+      "Treffer": {
+        "type": "object",
+        "properties": {"id":{"type":"string"},"art":{"type":"string"},"titel":{"type":"string"},"inhalt":{"type":"string"}},
+        "required": ["id","art","titel","inhalt"]
+      },
+      "Abstimmung": {
+        "type": "object",
+        "properties": {"auswahl":{"type":"array","items":{"type":"integer"}},"vorher":{"type":"array","items":{"type":"integer"}}},
+        "required": ["auswahl","vorher"]
+      },
+      "Ergebnis": {
+        "type": "object",
+        "properties": {
+          "beendet": {"type":"boolean"},
+          "teilnahmen": {"type":"integer"},
+          "eigene": {"type":"array","items":{"type":"integer"}},
+          "ergebnis": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {"anzahl":{"type":"integer"},"personen":{"type":"array","items":{"type":"string"}}},
+              "required": ["anzahl"]
+            }
+          }
+        },
+        "required": ["beendet","teilnahmen","eigene"]
+      },
+      "Termin": {
+        "type": "object",
+        "properties": {
+          "id": {"type":"string","format":"uuid"},
+          "titel": {"type":"string"},
+          "von": {"type":"integer"},
+          "kreis": {"type":"array","items":{"type":"integer"}},
+          "zeit": {"oneOf":[{"type":"integer","format":"int64"},{"type":"null"}]},
+          "zeiten": {"type":"array","items":{"type":"integer","format":"int64"}},
+          "dauer": {"type":"integer"},
+          "version": {"type":"integer"},
+          "folge": {"type":"integer"},
+          "ort": {
+            "type": "object",
+            "properties": {"art":{"type":"string","enum":["adresse","link","livekit"]},"wert":{"type":"string"}},
+            "required": ["art"]
+          },
+          "teilnahmen": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "properties": {"wahl":{"type":"string","enum":["ja","nein","vielleicht"]},"zeit":{"type":"integer","format":"int64"}},
+              "required": ["wahl","zeit"]
+            }
+          },
+          "antworten": {
+            "type": "object",
+            "additionalProperties": {"type":"array","items":{"oneOf":[{"type":"string","enum":["ja","nein","vielleicht"]},{"type":"null"}]}}
+          },
+          "abgesagt": {"type":"boolean"}
+        },
+        "required": ["id","titel","von","kreis","zeiten","dauer","version","folge"]
+      },
+      "NeuerTermin": {
+        "type": "object",
+        "properties": {
+          "vorgang": {"type":"string","format":"uuid"},
+          "titel": {"type":"string"},
+          "zeiten": {"type":"array","items":{"type":"integer","format":"int64"}},
+          "dauer": {"type":"integer"},
+          "gaeste": {"type":"array","items":{"type":"integer"}},
+          "ort": {
+            "type": "object",
+            "properties": {"art":{"type":"string","enum":["adresse","link","livekit"]},"wert":{"type":"string"}},
+            "required": ["art"]
+          },
+          "fest": {"type":"boolean"}
+        },
+        "required": ["vorgang","titel","zeiten","dauer","gaeste","ort","fest"]
+      },
+      "Rueckmeldung": {
+        "oneOf": [{"type":"object","properties":{"aktion":{"type":"string","enum":["teilnahme"]},"version":{"type":"integer"},"folge":{"type":"integer"},"wahl":{"type":"string","enum":["ja","nein","vielleicht"]},"vorher":{"oneOf":[{"type":"integer","format":"int64"},{"type":"null"}]}},"required":["aktion","version","folge","wahl"]},{"type":"object","properties":{"aktion":{"type":"string","enum":["antwort"]},"version":{"type":"integer"},"zeit":{"type":"integer","format":"int64"},"wahl":{"type":"string","enum":["ja","nein","vielleicht"]},"vorher":{"oneOf":[{"type":"string","enum":["ja","nein","vielleicht"]},{"type":"null"}]}},"required":["aktion","version","zeit","wahl","vorher"]},{"type":"object","properties":{"aktion":{"type":"string","enum":["festlegen"]},"version":{"type":"integer"},"zeit":{"type":"integer","format":"int64"},"ort":{"type":"object","properties":{"art":{"type":"string","enum":["adresse","link","livekit"]},"wert":{"type":"string"}},"required":["art"]}},"required":["aktion","version","zeit","ort"]},{"type":"object","properties":{"aktion":{"type":"string","enum":["absagen"]},"version":{"type":"integer"}},"required":["aktion","version"]}]
+      },
+      "Raum": {"type":"object","properties":{"url":{"type":"string"},"token":{"type":"string"}},"required":["url","token"]},
+      "Klingeln": {
+        "type": "object",
+        "properties": {
+          "anruf": {
+            "oneOf": [{"type":"object","properties":{"id":{"type":"string","format":"uuid"},"von":{"type":"integer"},"name":{"type":"string"}},"required":["id","von","name"]},{"type":"null"}]
+          }
+        },
+        "required": ["anruf"]
+      },
+      "Anruf": {
+        "type": "object",
+        "properties": {
+          "id": {"type":"string","format":"uuid"},
+          "von": {"type":"integer"},
+          "an": {"type":"integer"},
+          "beginn": {"type":"integer","format":"int64"},
+          "status": {"type":"string"},
+          "grund": {"type":"string"}
+        },
+        "required": ["id","von","an","beginn","status"]
+      },
+      "Anrufstand": {
+        "type": "object",
+        "properties": {"id":{"type":"string","format":"uuid"},"status":{"type":"string"}},
+        "required": ["status"]
+      }
+    }
+  }
+}

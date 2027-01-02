@@ -1,0 +1,50 @@
+/* The palette lies outside the workspace. Lists and drafts stay in place. */
+#befehle {
+  position:fixed;inset:0;
+  width:min(566px,calc(100vw - 32px));max-width:none;max-height:none;
+  margin:clamp(28px,15dvh,155px) auto auto;padding:0;
+  color:var(--schrift);background:var(--rechts);
+  border:1px solid #332c211a;border-radius:17px;
+  box-shadow:0 24px 70px -12px #291f1240,0 6px 16px -4px #291f1214;
+}
+#befehle::backdrop {background:rgb(37 32 23 / .20);backdrop-filter:blur(2px)}
+.palette {display:flex;flex-direction:column;max-height:min(528px,75dvh)}
+.suchleiste {display:flex;gap:12px;align-items:center;padding:0 16px;color:var(--leise);border-bottom:1px solid var(--linie)}
+#suche {flex:1;background:none;border:0;border-radius:0;padding:16px 0;font-size:15px;line-height:24px;color:var(--schrift);font-weight:400;outline:none}
+#suche::placeholder {color:var(--leise);opacity:.85}
+#befehle kbd {display:inline-grid;place-items:center;min-width:19px;height:19px;border:1px solid var(--linie);border-radius:5px;font:inherit;font-size:11px;line-height:1}
+.suchleiste kbd {height:22px;padding:0 6px}
+.suchleiste button:hover kbd {background:var(--aktiv)}
+#treffer {overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scroll-padding:7px;padding:7px}
+#treffer:empty {display:none}
+.befehlsgruppe {padding:8px 11px 5px;color:var(--leise);font-weight:460;font-size:12px}
+#treffer [role=option] {
+  display:flex;align-items:center;gap:11px;min-height:36px;border-radius:9px;
+  padding:7px 11px;cursor:pointer;line-height:20px;
+}
+#treffer [aria-selected=true] {background:var(--aktiv)}
+#treffer svg {color:var(--leise)}
+#treffer .treffertext {display:grid;min-width:0}
+#treffer .treffertext small {margin:0;font-weight:400}
+#treffer mark {background:none;color:var(--schrift);font-weight:460}
+#treffer [role=option]>small {flex-shrink:0;margin:0 0 0 auto;white-space:nowrap;max-width:42%;overflow:hidden;text-overflow:ellipsis}
+#keine-treffer {padding:34px 16px;color:var(--leise);text-align:center;margin:0}
+#tastenhilfe {display:flex;align-items:center;justify-content:flex-end;gap:5px;border-top:1px solid var(--linie);color:var(--leise);padding:10px 17px;font-size:12px}
+#tastenhilfe kbd:last-child {margin-left:10px}
+@media (max-width:600px), (max-height:520px) {
+  #befehle {width:min(566px,calc(100vw - 20px));margin-top:max(12px,env(safe-area-inset-top))}
+  .palette {max-height:calc(100dvh - 34px - env(safe-area-inset-top))}
+  .suchleiste {padding:0 12px;gap:8px}
+  #suche {font-size:16px;padding:13px 0}
+  #treffer [role=option] {min-height:42px}
+  /* On narrow screens, start directly at the match so that the lead-in does not push it out. */
+  #treffer .vorlauf {display:none}
+  #treffer .treffertext small {display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;overflow-wrap:anywhere}
+}
+@media (pointer:coarse) {
+  #tastenhilfe {display:none}
+}
+@media (forced-colors:active) {
+  #treffer [aria-selected=true] {outline:2px solid Highlight;outline-offset:-2px}
+  #treffer mark {background:Mark;color:MarkText}
+}

@@ -1,197 +1,197 @@
-function mitmachen() {
-  const faehigkeiten=(mitgliedskonto(profil().name)?.beitrag||'').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(w=>w.length>=3)
-  const passt=a=>a.hilfe.faehigkeiten.toLowerCase().split(/[^\p{L}\p{N}]+/u).some(w=>faehigkeiten.includes(w))
-  return aufgaben.filter(a=>a.hilfe && !a.fertig && a.status!=='abgelehnt')
-    .sort((a,b)=>passt(b)-passt(a) || Number(b.hilfe.einstieg)-Number(a.hilfe.einstieg) || b.hilfe.zeit-a.hilfe.zeit)
+function joinIn() {
+  const capabilities=(memberAccount(profile().name)?.beitrag||'').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(w=>w.length>=3)
+  const matches=a=>a.hilfe.faehigkeiten.toLowerCase().split(/[^\p{L}\p{N}]+/u).some(w=>capabilities.includes(w))
+  return tasks.filter(a=>a.hilfe && !a.fertig && a.status!=='abgelehnt')
+    .sort((a,b)=>matches(b)-matches(a) || Number(b.hilfe.einstieg)-Number(a.hilfe.einstieg) || b.hilfe.zeit-a.hilfe.zeit)
 }
-function kontaktdaten(h) {
-  const wer=mitgliedskonto(h.kontakt)
-  const angaben=[h.faehigkeiten,h.aufwand,h.einstieg?'Für den Einstieg geeignet':''].filter(Boolean).map(text)
-  if (wer?.konto) angaben.push(`<a class="textlink" href="/os/mitglieder/${wer.konto}">${text(wer.name)}</a>`)
-  else if (h.kontakt) angaben.push(text(h.kontakt))
-  return angaben.join(' · ')
+function contactDetails(h) {
+  const who=memberAccount(h.kontakt)
+  const details=[h.faehigkeiten,h.aufwand,h.einstieg?'Für den Einstieg geeignet':''].filter(Boolean).map(text)
+  if (who?.konto) details.push(`<a class="textlink" href="/os/mitglieder/${who.konto}">${text(who.name)}</a>`)
+  else if (h.kontakt) details.push(text(h.kontakt))
+  return details.join(' · ')
 }
 
-function hilfegesuche(liste) {
-  if (!liste.length) return '<p class="leer">Gerade sucht niemand Unterstützung. <a class="textlink" href="/os/aufgaben/offen">Alle offenen Aufgaben ansehen</a></p>'
-  return `<div class="liste">${liste.map(a=>{
+function helpRequests(list) {
+  if (!list.length) return '<p class="leer">Gerade sucht niemand Unterstützung. <a class="textlink" href="/os/aufgaben/offen">Alle offenen Aufgaben ansehen</a></p>'
+  return `<div class="liste">${list.map(a=>{
     const h=a.hilfe
     const details=[h.faehigkeiten,h.aufwand,h.einstieg?'Für den Einstieg geeignet':''].filter(Boolean).map(text)
-    if (a.projekt) details.unshift(projektname(a.projekt))
-    return `<a class="reihe" href="/os/${ausListe('aufgabe/'+a.id)}">
-      ${standSymbol(a.status==='arbeit'?0:1)}<span class="beschreibung"><strong>${text(a.titel)}</strong>
+    if (a.projekt) details.unshift(projectName(a.projekt))
+    return `<a class="reihe" href="/os/${fromList('aufgabe/'+a.id)}">
+      ${stateIcon(a.status==='arbeit'?0:1)}<span class="beschreibung"><strong>${text(a.titel)}</strong>
       <small>${details.join(' · ')||'Unterstützung gesucht'}</small></span>
-      ${h.kontakt?`<span title="Kontakt · ${text(h.kontakt)}">${bild(h.kontakt)}</span>`:icon('rechts',16)}</a>`
+      ${h.kontakt?`<span title="Kontakt · ${text(h.kontakt)}">${image(h.kontakt)}</span>`:icon('rechts',16)}</a>`
   }).join('')}</div>`
 }
 
-const postSchritt=10
-let postGrenze=postSchritt
+const inboxStep=10
+let inboxLimit=inboxStep
 
-// Alle ungelesenen Hinweise zu einem Ziel bilden ein Thema, das neueste steht oben.
-function postThemen() {
-  const themen=new Map()
-  for (const h of neuePost().sort((a,b)=>b.zeit-a.zeit)) {
-    const ziel=postThema(h.ziel)
-    if (!themen.has(ziel)) themen.set(ziel,[])
-    themen.get(ziel).push(h)
+// All unread notices for one target form a topic, the newest is on top.
+function inboxTopics() {
+  const topics=new Map()
+  for (const h of newMail().sort((a,b)=>b.zeit-a.zeit)) {
+    const target=inboxTopic(h.ziel)
+    if (!topics.has(target)) topics.set(target,[])
+    topics.get(target).push(h)
   }
-  return themen
+  return topics
 }
 
-function postzeile([thema,hinweise],vorsatz='') {
-  const [bereich,kennung]=thema.split('/')
-  const diskussion=bereich==='frage' && findeFrage(kennung)
-  const titel=zieltitel(thema)||hinweise[0].betreff
-  const symbol=({frage:'diskussion',projekt:'projekte',aufgabe:'aufgaben',wissen:'buch',entscheidung:'entscheidung',feedback:'chat'})[bereich]||'post'
-  const stellen=erwaehnteStellen(hinweise)
-  const kommentare=new Set(hinweise.map(kommentarNummer).filter(Boolean))
-  const ungelesen=diskussion?ersteUngelesene(diskussion):-1
-  const erste=ungelesen>=0?ungelesen+1:kommentare.size?Math.min(...kommentare):0
-  const anzahl=diskussion?neueAntworten(diskussion,ungelesen):kommentare.size
+function inboxLine([topic,notices],intent='') {
+  const [area,identifier]=topic.split('/')
+  const discussion=area==='frage' && findQuestion(identifier)
+  const title=targetTitle(topic)||notices[0].betreff
+  const symbolIcon=({frage:'diskussion',projekt:'projekte',aufgabe:'aufgaben',wissen:'buch',entscheidung:'entscheidung',feedback:'chat'})[area]||'post'
+  const places=mentionedPlaces(notices)
+  const comments=new Set(notices.map(commentNumber).filter(Boolean))
+  const unread=discussion?firstUnread(discussion):-1
+  const first=unread>=0?unread+1:comments.size?Math.min(...comments):0
+  const count=discussion?newReplies(discussion,unread):comments.size
   const infos=[]
-  const direkt=hinweise.filter(h=>!kommentarNummer(h))
-  const art=direkt.find(h=>['zuweisung','diskussion','entscheidung','feedback'].includes(h.art))?.art
-  if (art==='zuweisung') infos.push('Dir zugewiesen')
-  if (art==='diskussion') infos.push(diskussion?.vorstellung?'Neue Vorstellung':'Neue Diskussion')
-  if (art==='entscheidung') infos.push('Neue Entscheidung')
-  if (art==='feedback') infos.push('Neues Feedback')
-  if (anzahl) {
-    const antwort=bereich==='frage' || bereich==='feedback'
-    const was=antwort?(anzahl===1?'neue Antwort':'neue Antworten'):(anzahl===1?'neuer Kommentar':'neue Kommentare')
-    infos.push(anzahl+' '+was)
-  } else if (diskussion && hinweise.some(h=>h.art==='antwort' && kommentarNummer(h))) {
-    // Seit dem Öffnen eingetroffene Antworten können schon im Blickfeld gewesen sein.
-    infos.push(kommentare.size===1?'1 Antwort':kommentare.size+' Antworten')
+  const direct=notices.filter(h=>!commentNumber(h))
+  const kind=direct.find(h=>['zuweisung','diskussion','entscheidung','feedback'].includes(h.art))?.art
+  if (kind==='zuweisung') infos.push('Dir zugewiesen')
+  if (kind==='diskussion') infos.push(discussion?.vorstellung?'Neue Vorstellung':'Neue Diskussion')
+  if (kind==='entscheidung') infos.push('Neue Entscheidung')
+  if (kind==='feedback') infos.push('Neues Feedback')
+  if (count) {
+    const reply=area==='frage' || area==='feedback'
+    const what=reply?(count===1?'neue Antwort':'neue Antworten'):(count===1?'neuer Kommentar':'neue Kommentare')
+    infos.push(count+' '+what)
+  } else if (discussion && notices.some(h=>h.art==='antwort' && commentNumber(h))) {
+    // Replies that arrived since opening may already have been in view.
+    infos.push(comments.size===1?'1 Antwort':comments.size+' Antworten')
   }
-  const geaendert=direkt.filter(h=>h.art!==art && h.art!=='erwaehnung').length
-  if (geaendert) infos.push(geaendert===1?'1 Änderung':geaendert+' Änderungen')
-  function link(nummer) {
-    const pfad=bereich==='wissen' && nummer?thema+'/kommentare':thema
-    return '/os/'+text(pfad+(nummer?'?kommentar='+nummer+'&':'?')+'aus=start')
+  const changed=direct.filter(h=>h.art!==kind && h.art!=='erwaehnung').length
+  if (changed) infos.push(changed===1?'1 Änderung':changed+' Änderungen')
+  function link(number) {
+    const path=area==='wissen' && number?topic+'/kommentare':topic
+    return '/os/'+text(path+(number?'?kommentar='+number+'&':'?')+'aus=start')
   }
-  const nr=vorsatz+text(hinweise[0].id)
-  const marke=stellen.length?`<a class="postmarke" href="${link(stellen[0])}" aria-describedby="posttitel-${nr}" title="Zur ersten Erwähnung">
-    @ ${stellen.length} ${stellen.length===1?'Erwähnung':'Erwähnungen'}</a>`:''
+  const nr=intent+text(notices[0].id)
+  const marker=places.length?`<a class="postmarke" href="${link(places[0])}" aria-describedby="posttitel-${nr}" title="Zur ersten Erwähnung">
+    @ ${places.length} ${places.length===1?'Erwähnung':'Erwähnungen'}</a>`:''
   return `<div class="postthema">
-    ${icon(symbol,18)}
-    <a class="reihe" id="posttitel-${nr}" href="${link(erste||stellen[0])}" aria-describedby="postinfo-${nr}">${text(titel)}</a>
-    <div class="postinfo" id="postinfo-${nr}">${infos.join(' · ')}${marke}</div>
-    <small>${abstand(hinweise[0].zeit)}</small>
+    ${icon(symbolIcon,18)}
+    <a class="reihe" id="posttitel-${nr}" href="${link(first||places[0])}" aria-describedby="postinfo-${nr}">${text(title)}</a>
+    <div class="postinfo" id="postinfo-${nr}">${infos.join(' · ')}${marker}</div>
+    <small>${distance(notices[0].zeit)}</small>
   </div>`
 }
-function eingang(themen) {
-  if (!themen.size) return ''
-  const weitere=Math.min(postSchritt,themen.size-postGrenze)
-  const mehr=weitere===1?'Ein weiteres Thema anzeigen':weitere+' weitere Themen anzeigen'
+function inbox(topics) {
+  if (!topics.size) return ''
+  const further=Math.min(inboxStep,topics.size-inboxLimit)
+  const more=further===1?'Ein weiteres Thema anzeigen':further+' weitere Themen anzeigen'
   return `<section class="eingang">
-    ${abschnitt('Posteingang <span>'+themen.size+'</span>',knopf('post-lesen','Alle als gelesen markieren','','weiter'))}
-    <div class="liste">${[...themen].slice(0,postGrenze).map(e=>postzeile(e)).join('')}</div>
-    ${weitere>0?knopf('post-mehr',mehr+icon('unten',14),'','weiter'):''}
+    ${section('Posteingang <span>'+topics.size+'</span>',buttonElement('post-lesen','Alle als gelesen markieren','','weiter'))}
+    <div class="liste">${[...topics].slice(0,inboxLimit).map(e=>inboxLine(e)).join('')}</div>
+    ${further>0?buttonElement('post-mehr',more+icon('unten',14),'','weiter'):''}
   </section>`
 }
 
-function startseite() {
-  const vorname=text(profil().name.trim().split(/\s+/)[0])
-  const begruessung=willkommensbereich()
-  const post=postThemen()
-  const gezeigt=new Set([...post.keys()].slice(0,postGrenze))
-  const eigene=meineAufgaben().filter(a=>!gezeigt.has('aufgabe/'+a.id))
-    .sort((a,b)=>statusRang[a.status]-statusRang[b.status]).slice(0,3)
-  for (const a of eigene) gezeigt.add('aufgabe/'+a.id)
-  const themen=offene().filter(f=>!gezeigt.has('frage/'+f.id))
-  const aktuell=themen.filter(f=>!f.vorstellung && !f.umfrage?.zentral)
-  const fragen=aktuell.slice(0,4)
-  const still=aktuell.find(f=>!loeschungen.vorhandene(f.beitraege).length && f.person!==profil().name)
-  if (still && !fragen.includes(still)) fragen.push(still)
-  const hilfe=mitmachen().filter(a=>!gezeigt.has('aufgabe/'+a.id)).slice(0,4)
-  const vorstellungen=themen.filter(f=>f.vorstellung).slice(0,2)
-  const link=(titel,ziel)=>`<a href="/os/${ziel}" class="weiter">${titel}${icon('rechts',14)}</a>`
-  return kopf(begruessung?'Willkommen, '+vorname:'Hallo, '+vorname)+begruessung+
+function homePage() {
+  const firstName=text(profile().name.trim().split(/\s+/)[0])
+  const greeting=welcomeArea()
+  const mails=inboxTopics()
+  const shown=new Set([...mails.keys()].slice(0,inboxLimit))
+  const own=myTasks().filter(a=>!shown.has('aufgabe/'+a.id))
+    .sort((a,b)=>statusRank[a.status]-statusRank[b.status]).slice(0,3)
+  for (const a of own) shown.add('aufgabe/'+a.id)
+  const topics=openItems().filter(f=>!shown.has('frage/'+f.id))
+  const current=topics.filter(f=>!f.vorstellung && !f.umfrage?.zentral)
+  const questions=current.slice(0,4)
+  const still=current.find(f=>!deletions.vorhandene(f.beitraege).length && f.person!==profile().name)
+  if (still && !questions.includes(still)) questions.push(still)
+  const help=joinIn().filter(a=>!shown.has('aufgabe/'+a.id)).slice(0,4)
+  const introductions=topics.filter(f=>f.vorstellung).slice(0,2)
+  const link=(title,target)=>`<a href="/os/${target}" class="weiter">${title}${icon('rechts',14)}</a>`
+  return header(greeting?'Willkommen, '+firstName:'Hallo, '+firstName)+greeting+
     `<div class="startinhalt">
-      ${meldestelle.zugang(profil(),true)}
-      ${abstimmungen.start()}
-      ${termine.start()}
-      ${eigene.length?`<section>${abschnitt('Meine Aufgaben',link('Alle ansehen','aufgaben/meine'))}
-        ${aufgabenliste(eigene)}</section>`:''}
-      ${eingang(post)}
-      ${fragen.length || !offene().some(f=>!f.vorstellung)?`<section>${abschnitt('Aktuelle Diskussionen',link('Alle ansehen','fragen'))}
-        ${fragen.length?fragenliste(fragen):'<a class="weiter" href="/os/frage/neu?aus=start">Die erste Frage stellen →</a>'}
+      ${toastRegion.zugang(profile(),true)}
+      ${ballots.start()}
+      ${events.start()}
+      ${own.length?`<section>${section('Meine Aufgaben',link('Alle ansehen','aufgaben/meine'))}
+        ${taskList(own)}</section>`:''}
+      ${inbox(mails)}
+      ${questions.length || !openItems().some(f=>!f.vorstellung)?`<section>${section('Aktuelle Diskussionen',link('Alle ansehen','fragen'))}
+        ${questions.length?questionList(questions):'<a class="weiter" href="/os/frage/neu?aus=start">Die erste Frage stellen →</a>'}
       </section>`:''}
-      <section>${abschnitt('Hier kannst du mithelfen',link('Aufgaben','aufgaben/mithelfen'))}
-        ${hilfe.length?hilfegesuche(hilfe):'<a href="/os/aufgaben/offen" class="weiter">Offene Aufgaben entdecken →</a>'}
+      <section>${section('Hier kannst du mithelfen',link('Aufgaben','aufgaben/mithelfen'))}
+        ${help.length?helpRequests(help):'<a href="/os/aufgaben/offen" class="weiter">Offene Aufgaben entdecken →</a>'}
       </section>
-      ${vorstellungen.length?`<section>${abschnitt('Neu bei MITTE',link('Vorstellungen','fragen/vorstellungen'))}
-        ${fragenliste(vorstellungen,'','vorstellungen')}</section>`:''}
+      ${introductions.length?`<section>${section('Neu bei MITTE',link('Vorstellungen','fragen/vorstellungen'))}
+        ${questionList(introductions,'','vorstellungen')}</section>`:''}
     </div>`
 }
 
-function beitragsbild(kennung) {
-  const zuordnung=mitwirkende[kennung]
-  if (!zuordnung) return '<span class="vorschauzeichen"><img src="/os/medien/zeichen.webp" alt="MITTE OS · Vorschau"></span>'
-  const github='https://github.com/'+kennung
-  // Eine geprüfte Zuordnung bleibt auch nach einer Umbenennung erhalten.
-  const fest=daten?.konten?.find(k=>k.status==='aktiv' && k.beitragskonto===kennung.toLowerCase())
-  const person=zuordnung.nurInitiale?null:fest || (zuordnung.profilname && mitgliedskonto(zuordnung.profilname)) || mitgliedskonto(zuordnung.name)
-  const profil=person?.kontakt?.github?.toLowerCase().replace(/\/$/,'')
-  const passt=person && (person===fest || (!person.beitragskonto && (!profil || profil===github)))
-  const name=passt && !zuordnung.gitNameAnzeigen?person.name:zuordnung.name
-  const foto=passt && person.foto
-  const motiv=foto?bild(person.name):`<span class="person" aria-hidden="true">${text(name[0])}</span>`
+function postImage(identifier) {
+  const association=contributors[identifier]
+  if (!association) return '<span class="vorschauzeichen"><img src="/os/media/logo.webp" alt="MITTE OS · Vorschau"></span>'
+  const github='https://github.com/'+identifier
+  // A checked assignment is also preserved after a rename.
+  const fixed=data?.konten?.find(k=>k.status==='aktiv' && k.beitragskonto===identifier.toLowerCase())
+  const person=association.nurInitiale?null:fixed || (association.profilname && memberAccount(association.profilname)) || memberAccount(association.name)
+  const profile=person?.kontakt?.github?.toLowerCase().replace(/\/$/,'')
+  const matches=person && (person===fixed || (!person.beitragskonto && (!profile || profile===github)))
+  const name=matches && !association.gitNameAnzeigen?person.name:association.name
+  const photo=matches && person.foto
+  const motif=photo?image(person.name):`<span class="person" aria-hidden="true">${text(name[0])}</span>`
   return `<a class="mitwirkend" href="${github}" target="_blank" rel="noopener noreferrer"
-    aria-label="${text(name)} auf GitHub">${motiv}<span>${text(name)}</span></a>`
+    aria-label="${text(name)} auf GitHub">${motif}<span>${text(name)}</span></a>`
 }
 
-async function mcpAdresseKopieren(adresse) {
+async function copyMcpAddress(address) {
   try {
-    await navigator.clipboard.writeText(adresse.textContent)
-    hinweis('MCP-Adresse kopiert.')
+    await navigator.clipboard.writeText(address.textContent)
+    notice('MCP-Adresse kopiert.')
   } catch {
-    window.getSelection()?.selectAllChildren(adresse)
-    hinweis('Bitte kopiere die markierte MCP-Adresse.')
+    window.getSelection()?.selectAllChildren(address)
+    notice('Bitte kopiere die markierte MCP-Adresse.')
   }
 }
 
-function neuigkeiten() {
-  const basis='https://github.com/christianreber/mitte-os/'
-  const vorher='7520f1e327423f20dd0b17d61369b1d07040e9ce'
-  const stand=document.documentElement?.dataset.stand
-  const link=(pfad,label,titel)=>`<a class="quellverweis" href="${basis}${pfad}" target="_blank" rel="noopener noreferrer" aria-label="${titel}">${label}${icon('pfeil',12)}</a>`
-  const vergleich=/^[a-f0-9]{40}$/.test(stand) && stand!==vorher
-    ?link('compare/'+vorher+'...'+stand,'Commits auf GitHub','Alle Änderungen seit v0.3 auf GitHub'):''
-  function punkte(eintraege) {
-    return eintraege.map(([satz,commit,kennung,{pr,zusatz}={}])=>{
-      let inhalt=text(satz)
-      if (zusatz==='mcp') inhalt+=' <button type="button" data-aktion="mcp-kopieren" title="MCP-Adresse kopieren"><span>https://mitte.de/mcp</span> kopieren</button> · <a href="/os/verbindungen" target="_self">Zugriff verwalten</a>'
-      if (zusatz==='anleitung') inhalt+=' <a href="'+basis+anleitungMcp+'" target="_blank" rel="noopener noreferrer">Anleitung</a>'
-      if (zusatz==='morgen') inhalt=inhalt.replace('Morgenüberblick','<a href="/os/konto/benachrichtigungen">Morgenüberblick</a>')
-      if (pr) inhalt+=' '+link('pull/'+pr,'PR #'+pr,'Pull Request #'+pr+' auf GitHub')
+function news() {
+  const base='https://github.com/christianreber/mitte-os/'
+  const before='7520f1e327423f20dd0b17d61369b1d07040e9ce'
+  const state=document.documentElement?.dataset.stand
+  const link=(path,label,title)=>`<a class="quellverweis" href="${base}${path}" target="_blank" rel="noopener noreferrer" aria-label="${title}">${label}${icon('pfeil',12)}</a>`
+  const comparison=/^[a-f0-9]{40}$/.test(state) && state!==before
+    ?link('compare/'+before+'...'+state,'Commits auf GitHub','Alle Änderungen seit v0.3 auf GitHub'):''
+  function points(entries) {
+    return entries.map(([sentence,commit,identifier,{pr,zusatz: extra}={}])=>{
+      let content=text(sentence)
+      if (extra==='mcp') content+=' <button type="button" data-aktion="mcp-kopieren" title="MCP-Adresse kopieren"><span>https://mitte.de/mcp</span> kopieren</button> · <a href="/os/verbindungen" target="_self">Zugriff verwalten</a>'
+      if (extra==='anleitung') content+=' <a href="'+base+guideMcp+'" target="_blank" rel="noopener noreferrer">Anleitung</a>'
+      if (extra==='morgen') content=content.replace('Morgenüberblick','<a href="/os/konto/benachrichtigungen">Morgenüberblick</a>')
+      if (pr) content+=' '+link('pull/'+pr,'PR #'+pr,'Pull Request #'+pr+' auf GitHub')
       const commits=Array.isArray(commit)?commit:[commit]
-      const verweise=commits.filter(Boolean).map(id=>{
-        const kurz=id.slice(0,7)
-        return link('commit/'+id,kurz,'Commit '+kurz+' auf GitHub')
+      const references=commits.filter(Boolean).map(id=>{
+        const short=id.slice(0,7)
+        return link('commit/'+id,short,'Commit '+short+' auf GitHub')
       })
-      return `<li>${beitragsbild(kennung)}<span>${[inhalt,...verweise].join(' ')}</span></li>`
+      return `<li>${postImage(identifier)}<span>${[content,...references].join(' ')}</span></li>`
     }).join('')
   }
-  function version(nummer,eintraege,verweis='') {
-    const film=versionsfilme.get(nummer)
-    const titel='v'+nummer
+  function version(number,entries,reference='') {
+    const film=versionFilms.get(number)
+    const title='v'+number
     const youtube=film?`<a href="https://www.youtube.com/watch?v=${film.id}" rel="noopener noreferrer" target="_blank">Auf YouTube ansehen ${icon('pfeil',13)}</a>`:''
     const player=film?`<div class="versionsfilm">
       <button class="sekundaer" data-aktion="versionsfilm">YouTube-Video laden</button>
       <span>Dabei erhält Google deine IP-Adresse und Gerätedaten. <a href="/datenschutz/#abschnitt-2" target="_blank" rel="noopener noreferrer">Datenschutz</a></span>
-      <template><iframe title="MITTE OS v${nummer} – ${text(film.titel)}"
+      <template><iframe title="MITTE OS v${number} – ${text(film.titel)}"
       src="https://www.youtube-nocookie.com/embed/${film.id}?playsinline=1&amp;rel=0&amp;hl=de"
       allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen
       referrerpolicy="strict-origin-when-cross-origin"></iframe></template></div>`:''
-    return `<section><h2>${titel}${verweis}${youtube}</h2>${player}<ul role="list">${punkte(eintraege)}</ul></section>`
+    return `<section><h2>${title}${reference}${youtube}</h2>${player}<ul role="list">${points(entries)}</ul></section>`
   }
-  const gruppen=versionsbeitraege()
-  const abschnitte=versionsfolge.map(({nummer,vorschau})=>{
-    const liste=gruppen.filter(e=>e.version===nummer).flatMap(e=>e.eintraege)
-    if (vorschau) return '<section class="ausblick"><h2>v'+nummer+' <span>In Entwicklung</span></h2><ul role="list">'+punkte(liste)+'</ul></section>'
-    return version(nummer,liste,nummer===aktuelleVersion?vergleich:'')
+  const groups=versionPosts()
+  const sections=versionSequence.map(({nummer: number,vorschau: preview})=>{
+    const list=groups.filter(e=>e.version===number).flatMap(e=>e.eintraege)
+    if (preview) return '<section class="ausblick"><h2>v'+number+' <span>In Entwicklung</span></h2><ul role="list">'+points(list)+'</ul></section>'
+    return version(number,list,number===currentVersion?comparison:'')
   })
-  return kopf('Changelog')+'<div class="versionsliste">'+abschnitte.join('')+'</div>'
+  return header('Changelog')+'<div class="versionsliste">'+sections.join('')+'</div>'
 }

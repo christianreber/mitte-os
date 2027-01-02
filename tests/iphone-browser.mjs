@@ -1,144 +1,146 @@
-// Systemanmeldung im Browser und App-Protokoll über HTTP. Nur lokaler Dienst und Wegwerfdatenbank.
+// System sign-in in the browser and app protocol over HTTP. Only a local service and a throwaway
+// database.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {beiAnmeldung,fassung as teilnahmefassung} from '../apps/staging/teilnahme.mjs'
+import {onSignIn,revision as participationRevision} from '../apps/staging/participation.mjs'
 import {randomUUID} from 'node:crypto'
 import {createServer} from 'node:net'
 import {once} from 'node:events'
 import {chromium} from 'playwright-core'
-import {pruefumgebung} from './pruefumgebung.mjs'
-import {passkeygeraet} from './passkeygeraet.mjs'
-import {anfrage,client_id,iosTest,pruefwert,start,ziel} from './iphone.mjs'
+import {testEnvironment} from './test-environment.mjs'
+import {passkeyDevice} from './passkey-device.mjs'
+import {request,client_id,iosTest,checkValue,start,target} from './iphone.mjs'
 
-async function vorbereiten(t) {
+async function prepare(t) {
   const browser=await chromium.launch({channel:'chrome',headless:true,chromiumSandbox:true})
   t.after(()=>browser.close())
-  const netz=createServer().listen(0,'127.0.0.1')
-  await once(netz,'listening')
-  const {port}=netz.address()
-  await new Promise(ok=>netz.close(ok))
+  const network=createServer().listen(0,'127.0.0.1')
+  await once(network,'listening')
+  const {port}=network.address()
+  await new Promise(ok=>network.close(ok))
   const ios=iosTest()
-  const u=await pruefumgebung(t,port,false,false,'127.0.0.1',undefined,undefined,false,false,false,undefined,ios)
-  const uid=randomUUID(),mail='kim@example.org',passwort=randomUUID()
-  u.konten.set(uid,passwort)
+  const u=await testEnvironment(t,port,false,false,'127.0.0.1',undefined,undefined,false,false,false,undefined,ios)
+  const uid=randomUUID(),mail='kim@example.org',password=randomUUID()
+  u.konten.set(uid,password)
   u.faktoren.add(uid)
-  await u.pool.query('INSERT INTO mitte.konto(mail,name,uid,teilnahme) VALUES($1,$2,$3,$4)',[mail,'Kim',uid,beiAnmeldung({meinungen:teilnahmefassung})])
+  await u.pool.query('INSERT INTO mitte.konto(mail,name,uid,teilnahme) VALUES($1,$2,$3,$4)',[mail,'Kim',uid,onSignIn({meinungen:participationRevision})])
 
   const p=await browser.newPage({viewport:{width:390,height:844}})
   p.setDefaultTimeout(10000)
   await p.route('**/*',r=>new URL(r.request().url()).origin===u.ort?r.continue():r.abort())
-  const fehler=[]
-  p.on('pageerror',e=>fehler.push(e.message))
-  const code_verifier=pruefwert(),state=pruefwert()
-  const knopf=p.getByRole('button',{name:'Mit Passkey anmelden',exact:true})
-  const oeffnen=()=>p.goto(u.ort+start(code_verifier,state))
-  async function abschliessen(aktion) {
-    const bestaetigung=p.waitForResponse(r=>r.request().method()==='POST' && r.url()===u.ort+'/zweiter-faktor')
-    await aktion()
-    const antwort=await bestaetigung
-    // Schon die Antwort auf den Login muss direkt zur App führen.
-    assert.equal(antwort.status(),303)
-    assert.match(antwort.headers().location,/^\/api\/v1\/auth\/callback\?/)
+  const error=[]
+  p.on('pageerror',e=>error.push(e.message))
+  const code_verifier=checkValue(),state=checkValue()
+  const button=p.getByRole('button',{name:'Mit Passkey anmelden',exact:true})
+  const openEntry=()=>p.goto(u.ort+start(code_verifier,state))
+  async function complete(action) {
+    const confirmation=p.waitForResponse(r=>r.request().method()==='POST' && r.url()===u.ort+'/zweiter-faktor')
+    await action()
+    const reply=await confirmation
+    // The response to the login must already lead directly to the
+    // app.
+    assert.equal(reply.status(),303)
+    assert.match(reply.headers().location,/^\/api\/v1\/auth\/callback\?/)
     await p.waitForURL(url=>url.pathname==='/api/v1/auth/callback')
-    const werte=new URL(p.url()).searchParams
-    assert.equal(werte.get('state'),state)
-    assert.equal(werte.get('iss'),new URL(ziel).origin)
-    assert.ok(werte.get('code'))
+    const values=new URL(p.url()).searchParams
+    assert.equal(values.get('state'),state)
+    assert.equal(values.get('iss'),new URL(target).origin)
+    assert.ok(values.get('code'))
     const header={'X-Mitte-Build':'1'}
-    const r=await anfrage(u.ort,'/api/v1/auth/token',{
-      client_id,grant_type:'authorization_code',code_verifier,code:werte.get('code'),redirect_uri:ziel
+    const r=await request(u.ort,'/api/v1/auth/token',{
+      client_id,grant_type:'authorization_code',code_verifier,code:values.get('code'),redirect_uri:target
     },'POST',header)
     assert.equal(r.status,200)
     header.Authorization='Bearer '+(await r.json()).access_token
     return header
   }
-  return {u,p,mail,passwort,ios,fehler,knopf,oeffnen,abschliessen}
+  return {u,p,mail,passwort: password,ios,fehler: error,knopf: button,oeffnen: openEntry,abschliessen: complete}
 }
 
-test('Mit Passkey direkt in die iPhone-App zurückkehren und das eigene Profil laden',async t=>{
-  const {u,p,mail,passwort,fehler,knopf,oeffnen,abschliessen}=await vorbereiten(t)
-  const b=u.browser(),geraet=passkeygeraet()
-  await b('/anmelden',{mail,passwort})
+test('Return directly to the iPhone app with a passkey and load your own profile',async t=>{
+  const {u,p,mail,passwort: password,fehler: error,knopf: button,oeffnen: openEntry,abschliessen: complete}=await prepare(t)
+  const b=u.browser(),device=passkeyDevice()
+  await b('/anmelden',{mail,passwort: password})
   await b('/zweiter-faktor',{code:'123456'})
-  assert.equal((await b('/api/passkeys/bestaetigen',{passwort,code:'123456'},1)).status,204)
-  const angebot=await (await b('/api/passkeys/vorbereiten',{},1)).json()
-  assert.equal((await b('/api/passkeys/einrichten',geraet.einrichten(angebot),1)).status,200)
+  assert.equal((await b('/api/passkeys/bestaetigen',{passwort: password,code:'123456'},1)).status,204)
+  const offer=await (await b('/api/passkeys/vorbereiten',{},1)).json()
+  assert.equal((await b('/api/passkeys/einrichten',device.einrichten(offer),1)).status,200)
 
-  // Das lokale Testgerät signiert die echte Abfrage des Dienstes. Der Browser
-  // läuft auf 127.0.0.1 und darf selbst keinen Passkey für mitte.de nutzen.
-  await oeffnen()
-  await p.exposeFunction('testPasskey',(rpId,challenge)=>geraet.verwenden({
+  // The local test device signs the service's real challenge. The browser
+  // runs on 127.0.0.1 and may not use a passkey for mitte.de itself.
+  await openEntry()
+  await p.exposeFunction('testPasskey',(rpId,challenge)=>device.verwenden({
     rpId,challenge:Buffer.from(challenge).toString('base64url')
   }))
   await p.evaluate(()=>{
-    const bytes=wert=>Uint8Array.fromBase64(wert,{alphabet:'base64url'}).buffer
+    const bytes=value=>Uint8Array.fromBase64(value,{alphabet:'base64url'}).buffer
     navigator.credentials.get=async({publicKey})=>{
       const a=await window.testPasskey(publicKey.rpId,Array.from(publicKey.challenge))
       return {...a,rawId:bytes(a.rawId),response:Object.fromEntries(
-        Object.entries(a.response).map(([name,wert])=>[name,bytes(wert)]))}
+        Object.entries(a.response).map(([name,value])=>[name,bytes(value)]))}
     }
   })
-  const header=await abschliessen(()=>knopf.click())
-  const profil=await anfrage(u.ort,'/api/v1/me',undefined,'GET',header)
-  assert.equal(profil.status,200)
-  assert.equal((await profil.json()).name,'Kim')
-  assert.deepEqual(fehler,[])
+  const header=await complete(()=>button.click())
+  const profile=await request(u.ort,'/api/v1/me',undefined,'GET',header)
+  assert.equal(profile.status,200)
+  assert.equal((await profile.json()).name,'Kim')
+  assert.deepEqual(error,[])
 })
 
-test('iPhone freigeben, Aufgabe im Web bearbeiten, Konflikt erkennen und Mindestversion zurücknehmen',async t=>{
-  const {u,p,mail,passwort,ios,fehler,knopf,oeffnen,abschliessen}=await vorbereiten(t)
+test('Approve the iPhone, edit a task on the web, detect the conflict and withdraw the minimum version',async t=>{
+  const {u,p,mail,passwort: password,ios,fehler: error,knopf: button,oeffnen: openEntry,abschliessen: complete}=await prepare(t)
   const passkey=[]
   p.on('request',r=>{if (r.url()===u.ort+'/api/passkeys/anmelden') passkey.push(r)})
-  await oeffnen()
-  await knopf.waitFor()
+  await openEntry()
+  await button.waitFor()
   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth))
   await p.fill('[name=mail]',mail)
-  await p.fill('[name=passwort]',passwort)
+  await p.fill('[name=passwort]',password)
   assert.equal(passkey.length,0,'Keine automatische Passkey-Abfrage mit Gerätefreigabe')
-  // Ein abgebrochener Passkey darf den anschließenden zweiten Faktor nicht stören.
+  // A canceled passkey must not disrupt the subsequent second factor.
   await p.evaluate(()=>{navigator.credentials.get=async()=>{throw new DOMException('Abbruch','NotAllowedError')}})
-  await knopf.click()
+  await button.click()
   await p.getByText('Es wurde kein Passkey verwendet.',{exact:false}).waitFor()
   assert.equal(passkey.length,1)
   assert.deepEqual(passkey[0].postDataJSON(),{iphone:new URL(p.url()).searchParams.get('weiter')})
   await p.click('form button.weiter[type=submit]')
   await p.fill('input[name=code]','123456')
-  const erlauben=p.getByRole('button',{name:'Anmelden',exact:true})
-  await erlauben.waitFor()
+  const allow=p.getByRole('button',{name:'Anmelden',exact:true})
+  await allow.waitFor()
   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth))
-  const header=await abschliessen(()=>erlauben.press('Enter'))
-  const aufgabe=(pfad='',body,method,key=randomUUID())=>anfrage(u.ort,'/api/v1/tasks'+pfad,body,method,
+  const header=await complete(()=>allow.press('Enter'))
+  const task=(path='',body,method,key=randomUUID())=>request(u.ort,'/api/v1/tasks'+path,body,method,
     {...header,'Idempotency-Key':key})
-  const titel='Die erste Aufgabe am iPhone'
-  const erstellt=await aufgabe('',{titel,person:'Kim'})
-  assert.equal(erstellt.status,200)
-  const {id,fassung}=await erstellt.json()
+  const title='Die erste Aufgabe am iPhone'
+  const created=await task('',{titel: title,person:'Kim'})
+  assert.equal(created.status,200)
+  const {id,fassung: revision}=await created.json()
   const status='/'+id+'/status',key=randomUUID()
-  const beginnen=()=>aufgabe(status,{fassung,status:'arbeit'},'PUT',key)
-  const begonnen=await (await beginnen()).json()
-  assert.deepEqual(begonnen,{id,fassung:2})
+  const begin=()=>task(status,{fassung: revision,status:'arbeit'},'PUT',key)
+  const begun=await (await begin()).json()
+  assert.deepEqual(begun,{id,fassung:2})
 
   await p.setViewportSize({width:1280,height:840})
   await p.goto(u.ort+'/os/aufgaben/alle')
-  await p.getByText(titel,{exact:true}).first().click()
-  const wahl=p.locator('.eigenschaften select[name=status]')
-  assert.equal(await wahl.inputValue(),'arbeit')
-  const gespeichert=p.waitForResponse(r=>r.request().method()==='PUT' && r.url()===u.ort+'/api/stand')
-  await wahl.selectOption('fertig')
-  assert.equal((await gespeichert).status(),200)
-  assert.equal((await aufgabe(status,{fassung:2,status:'offen'},'PUT')).status,409)
-  assert.deepEqual(await (await beginnen()).json(),begonnen)
-  const lesen=()=>aufgabe('/'+id)
-  const stand=await (await lesen()).json()
-  assert.equal(stand.status,'fertig')
-  assert.equal(stand.fassung,3)
+  await p.getByText(title,{exact:true}).first().click()
+  const choice=p.locator('.eigenschaften select[name=status]')
+  assert.equal(await choice.inputValue(),'arbeit')
+  const saved=p.waitForResponse(r=>r.request().method()==='PUT' && r.url()===u.ort+'/api/stand')
+  await choice.selectOption('fertig')
+  assert.equal((await saved).status(),200)
+  assert.equal((await task(status,{fassung:2,status:'offen'},'PUT')).status,409)
+  assert.deepEqual(await (await begin()).json(),begun)
+  const read=()=>task('/'+id)
+  const state=await (await read()).json()
+  assert.equal(state.status,'fertig')
+  assert.equal(state.fassung,3)
 
   ios.minimumBuild=2
-  assert.equal((await lesen()).status,403)
-  assert.equal((await beginnen()).status,403)
+  assert.equal((await read()).status,403)
+  assert.equal((await begin()).status,403)
   await p.reload()
-  assert.equal(await wahl.inputValue(),'fertig')
+  assert.equal(await choice.inputValue(),'fertig')
   ios.minimumBuild=1
-  assert.equal((await (await lesen()).json()).status,'fertig')
-  assert.deepEqual(fehler,[])
+  assert.equal((await (await read()).json()).status,'fertig')
+  assert.deepEqual(error,[])
 })

@@ -1,0 +1,21 @@
+name: Check daily backup
+on:
+  schedule:
+    - cron: '17 3,9 * * *'
+  workflow_dispatch:
+permissions: {}
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Verify the daily backup and wait for a cold start
+        run: |
+          for attempt in {1..8}; do
+            if curl --fail --silent --show-error --max-time 25 https://mitte.de/gesundheit/sicherung | grep -Fxq 'Gesichert'; then
+              exit 0
+            fi
+            sleep 25
+          done
+          echo 'No backup is available for today.'
+          exit 1

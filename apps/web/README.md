@@ -1,16 +1,13 @@
-# MITTE OS im Browser
+# Classic browser client
 
-Starte die Anwendung über die [Anleitung im Projektordner](../../README.md). Der Browser lädt die Oberfläche und alle benötigten Dateien vom lokalen Dienst.
+The [local service](../api/README.md) serves this client. The desktop shells still use it. For shared web and mobile work see [Expo](../expo/README.md).
 
-- Die [Befehlspalette](befehle.js) sammelt die Einträge aus dem geladenen Arbeitsbereich. Die [Wortsuche](wortsuche.js) vergleicht die Suchbegriffe, sortiert die Treffer und bestimmt die Auszüge.
-- [Navigation](navigation.js) merkt sich den Einstieg in eine Detailansicht im Link. Der Parameter `aus` enthält den Rückweg innerhalb der Anwendung.
-- „Mitte App laden“ verwendet [feste Browserlinks](../api/app-download.mjs) unter `/os/download/`. Die Versionsangaben stammen von `/os/download/stand`. Die vier Prozessorlinks funktionieren auch ohne diese Anzeige. Die Downloadseite startet die Übertragung direkt von GitHub und bietet einen erneuten Versuch an. Die Dateien werden nicht über den Webdienst übertragen.
-- [Bearbeitung](bearbeiten.js), [Beiträge](beitraege.js) und [Dokumentation](dokumentation.js) verwalten lokale Entwürfe. Der [Speicher](speicher.js) lädt und sichert bestätigte Änderungen.
-- [Anrufe](anrufe.js) zeigen eingehende direkte Anrufe und öffnen die [Raumseite](konferenz.js) in einem eigenen Tab. Die Desktop-App erkennt einen Anruf am Merkmal `data-anruf` der Seite.
-- [Verweise](verweise.js) enthalten die Suche nach `@` und zeigen zu jedem Verweis den aktuellen Namen oder Titel. Das Format im Text beschreibt die [Dokumentation zu Benachrichtigungen](../../dokumentation/staging.md#verweise-mit-).
-- Die [Seitensuche](seitensuche.js) durchsucht mit ⌘F oder Strg+F den aktuellen Seiteninhalt (`#seite`). Solange du suchst, erscheinen Listentitel vollständig. Die Treffer passen sich beim Filtern und Sortieren an. Eingabe- und Auswahlfelder sowie die formatierte Schreibansicht bleiben außen vor. Escape führt nach einem Datenabgleich zurück zum bearbeiteten Feld und stellt die Textauswahl wieder her. In offenen Dialogen übernimmt der Browser das Suchkürzel. Die Desktop-App verwendet die native Seitensuche und löscht den Suchbegriff beim Abmelden und bei Sitzungsablauf.
-- [Systemhinweise](systemhinweise.js) lassen sich unter **Mein Profil → Benachrichtigungen** für Nachrichten und Posteingang getrennt aktivieren. Solange ein Tab geöffnet ist, erscheinen Meldungen ohne Nachrichtentexte. Die Einstellung bleibt pro Konto im Browser gespeichert. Beim Abmelden oder Ausschalten beider Schalter löscht der Browser die zwischengespeicherten Kennungen und den letzten Abrufzeitpunkt. In der Desktop-App übernimmt das Menü „Mitte“ die Auswahl. Ältere Versionen bieten dort nur Hinweise für Nachrichten an.
-- Die [Glocke](glocke.js) in der Kopfzeile zählt dieselben ungelesenen Themen wie der Posteingang auf der [Startseite](start.js). Schalter und Menü bleiben beim Abgleich bestehen, damit Fokus und geöffnete Liste erhalten bleiben. Ungelesene Nachrichten zählt sie nicht mit.
-- [Beispiele](beispiele.js) liefern den ersten lokalen Datenbestand. [Zugang](zugang.js) verwendet das Profil der angemeldeten Person und enthält das Formular dafür. Das Profil eines Mitglieds liegt unter `/os/mitglieder/{Kontonummer}`. Der Link gilt auch nach einer Namensänderung. Alle Tabs desselben Browserprofils teilen die Sitzung. Lokal führen die [Kontoseiten](../api/website.mjs) von der Website in den Arbeitsbereich. [Staging](../staging/zugang.mjs) hat eine eigene Anmeldung und startet leer.
+| Area | Where to make changes |
+| --- | --- |
+| Search and routing | [Commands](commands.js) and [word search](word-search.js) query loaded content. [Navigation](navigation.js) keeps the return path in `aus`. [Page search](page-search.js) uses Cmd/Ctrl+F and restores focus on Escape. Desktop uses native find. |
+| Editing | [Editor](edit.js), [posts](posts.js) and [articles](documentation.js) retain drafts. [Storage](storage.js) synchronizes confirmed changes. [References](references.js) resolve current names for mentions. |
+| Notifications | The [bell](bell.js) and [home](start.js) share unread topic counts. Chat has its own count. [System alerts](system-notices.js) omit message bodies and keep per-account preferences. Desktop uses its own menu. |
+| Accounts | [Access](access.js) uses the current profile. Member links use stable account numbers. Browser tabs share a session. [Local examples](examples.js) contain fictional data. |
+| Desktop integration | [Calls](calls.js) open a [room](conference.js) in another tab. Desktop recognizes `data-anruf`. [Downloads](../api/app-download.mjs) use stable `/os/download/` addresses and transfer the release from GitHub. |
 
-Die Webversion enthält [Hugeicons](bildzeichen/LIZENZ.md), [Geist](medien/geist-lizenz.txt) und [markdown-it](markdown-it/LICENSE). Die verlinkten Originaltexte beschreiben die jeweiligen Nutzungsrechte.
+Third-party licenses cover [Hugeicons](icons/LICENSE.md), [Geist](media/geist-license.txt) and [markdown-it](markdown-it/LICENSE).

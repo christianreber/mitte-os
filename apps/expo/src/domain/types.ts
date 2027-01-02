@@ -1,0 +1,168 @@
+/**
+ * Shapes delivered by `/api/stand`. The German field names are the stored
+ * wire format shared with the web app, the MCP server and the database.
+ */
+export type Section = 'teams' | 'projekte' | 'aufgaben' | 'fragen' | 'dokumente' | 'nachrichten' | 'feedback'
+export const sections: Section[] = ['teams', 'projekte', 'aufgaben', 'fragen', 'dokumente', 'nachrichten', 'feedback']
+
+export type Poll = {
+  optionen: string[]
+  mehrfach: boolean
+  ohneNamen: boolean
+  frist: number | null
+  zentral?: boolean
+  titel?: string
+}
+
+export type Votes = { anzahl?: number; zustimmung?: string[]; ablehnung?: string[] }
+
+export type Comment = {
+  person: string
+  inhalt: string
+  zeit: number
+  bearbeitet?: true
+  geloescht?: true
+  umfrage?: Poll
+}
+
+export type Reply = Comment & Votes & { antwortAuf?: number }
+
+export type HistoryStep = {
+  person: string
+  zeit: number
+  abgeschlossen?: boolean
+  ergebnis?: string
+  grund?: string
+}
+
+export type Discussion = Votes & {
+  id: string
+  titel: string
+  grund: string
+  projekt: string
+  person: string
+  zeit: number
+  entwurf: ''
+  verlauf: HistoryStep[]
+  beitraege: Reply[]
+  bearbeitet?: true
+  vorstellung?: true
+  umfrage?: Poll
+}
+
+export type TaskStatus = 'offen' | 'arbeit' | 'fertig' | 'abgelehnt'
+export type TaskPriority = 'hoch' | 'normal' | 'niedrig'
+
+export type Task = {
+  id: string
+  nummer: number
+  titel: string
+  inhalt: string
+  person: string
+  erstelltVon: string
+  projekt: string
+  prioritaet: TaskPriority
+  status: TaskStatus
+  release?: string
+  fertig: boolean
+  hilfe?: { faehigkeiten: string; aufwand: string; kontakt: string; einstieg: boolean; zeit: number }
+  frage?: string
+  kommentare: Comment[]
+  umfrage?: Poll
+}
+
+export type Message = {
+  id: string
+  an: string | string[]
+  von: string
+  zeit: number
+  inhalt: string
+  gelesen: string[]
+  umfrage?: Poll
+  anruf?: 'verpasst'
+  /** Only written when the server supports chat replies. */
+  antwortAuf?: string
+}
+
+export type Release = { id: string; version: string; titel: string; ziel: string; status: string; datum: string }
+export type Project = {
+  id: string
+  titel: string
+  ziel: string
+  person: string
+  symbol?: string
+  team: string
+  phase: number
+  frage?: string
+  releases?: Release[]
+}
+export type Team = { id: string; name: string; mitglieder: string[] }
+export type Document = { kommentare?: Comment[]; id: string; fassungen: { id: string; titel: string; inhalt: string; person: string; zeit: number }[] }
+export type Feedback = { art: 'fehler' | 'wunsch'; kommentare: Comment[]; id: string; titel: string; person: string; zeit: number; inhalt: string; erledigt: boolean }
+
+export type Member = {
+  konto: number
+  name: string
+  status: string
+  ort?: string
+  beitrag?: string
+  foto?: string
+  kontakt?: Record<string, string>
+}
+
+export type Entries = {
+  teams: Team
+  projekte: Project
+  aufgaben: Task
+  fragen: Discussion
+  dokumente: Document
+  nachrichten: Message
+  feedback: Feedback
+}
+export type Entry = Entries[Section]
+export type WorkspaceData = { [S in Section]: Entries[S][] } & { konten: Member[] }
+
+export type Profile = {
+  id: number
+  name: string
+  mail: string
+  verwaltung: boolean
+  versand?: boolean
+  mailvorschau?: boolean
+  testbetrieb?: boolean
+  konferenz?: string
+  aufnahmen?: boolean
+  terminversand?: boolean
+  terminTestpost?: boolean
+  produktiverVersand?: boolean
+  sperren?: string[]
+  meldeprofile?: Record<number, [string, number]>
+  eigeneProjekte?: string[]
+  /** Set by servers that support replies, reactions and typing in the chat. */
+  chat?: boolean
+  staging?: boolean
+  hinweise?: { id: string | number; art: string; ziel: string; zeit?: number }[]
+  persoenlich?: {
+    mail?: Record<string, boolean>
+    gemerkt?: string[]
+    abos?: string[]
+    stumm?: string[]
+    post?: string[]
+    stand?: number
+    gruppen?: Record<string, number>
+    gelesen?: Record<string, number>
+    frueherGelesen?: Record<string, number>
+  }
+}
+
+export type Snapshot = {
+  daten: WorkspaceData
+  fassungen: Record<string, number>
+  version: number
+  profil: Profile
+}
+/** With `basis`, unchanged entries arrive as bare ids. */
+export type DeltaSnapshot = Omit<Snapshot, 'daten'> & {
+  basis?: number
+  daten: { [S in Section]: (Entries[S] | string)[] } & { konten: Member[] }
+}

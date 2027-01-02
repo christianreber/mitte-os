@@ -5,121 +5,121 @@ const {execFileSync} = require('node:child_process')
 const {mkdtempSync, mkdirSync, existsSync, writeFileSync, rmSync} = require('node:fs')
 const {tmpdir} = require('node:os')
 const {join} = require('node:path')
-const {merkmal, installation, neuInstalliert, profilordner} = require('../profil-mac.cjs')
-const {zuruecksetzen} = require('../profil.cjs')
-const {anmelden, antwort, gueltig} = require('../passkey-mac.cjs')
+const {merkmal: feature, installation, newlyInstalled, profileFolder} = require('../profile-mac.cjs')
+const {zuruecksetzen: reset} = require('../profile.cjs')
+const {anmelden: signIn, antwort: reply, gueltig: valid} = require('../passkey-mac.cjs')
 
-function testordner(t) {
-  const pfad = mkdtempSync(join(tmpdir(), 'mitte-mac-'))
-  t.after(() => rmSync(pfad, {recursive: true, force: true}))
-  return pfad
+function testFolder(t) {
+  const path = mkdtempSync(join(tmpdir(), 'mitte-mac-'))
+  t.after(() => rmSync(path, {recursive: true, force: true}))
+  return path
 }
 
-test('Installation, normaler Start, automatisches Update und erneute Kopie derselben Version', {
+test('Installation, normal start, automatic update, and another copy of the same version', {
   skip: process.platform !== 'darwin'
 }, t => {
-  const ordner = testordner(t)
-  const programm = join(ordner, 'MacOS', 'Mitte')
-  writeFileSync(join(ordner, 'Info.plist'), '')
-  const neu = installation(programm, '0.2.3')
-  const alt = {kennung: 'vorher', version: '0.2.2'}
-  assert.ok(neuInstalliert(neu))
-  assert.ok(neuInstalliert(neu, alt))
-  assert.equal(neuInstalliert(installation(programm, neu.version), neu), false)
-  execFileSync('/usr/bin/xattr', ['-w', merkmal, neu.version, neu.datei])
-  assert.equal(neuInstalliert(neu, alt), false)
-  assert.equal(neuInstalliert(neu), false, 'Update einer alten Fassung ohne Installationskennung')
-  assert.ok(neuInstalliert(neu, {...alt, version: neu.version}))
+  const folder = testFolder(t)
+  const program = join(folder, 'MacOS', 'Mitte')
+  writeFileSync(join(folder, 'Info.plist'), '')
+  const fresh = installation(program, '0.2.3')
+  const old = {kennung: 'vorher', version: '0.2.2'}
+  assert.ok(newlyInstalled(fresh))
+  assert.ok(newlyInstalled(fresh, old))
+  assert.equal(newlyInstalled(installation(program, fresh.version), fresh), false)
+  execFileSync('/usr/bin/xattr', ['-w', feature, fresh.version, fresh.datei])
+  assert.equal(newlyInstalled(fresh, old), false)
+  assert.equal(newlyInstalled(fresh), false, 'Update einer alten Fassung ohne Installationskennung')
+  assert.ok(newlyInstalled(fresh, {...old, version: fresh.version}))
 })
 
-test('Zurücksetzen bleibt auf das Testprofil oder die beiden eigenen Standardprofile beschränkt', async t => {
-  const basis = testordner(t)
-  const [profil, alt, probe] = ['Mitte', 'MITTE OS', 'Probe'].map(name => join(basis, name))
-  for (const ordner of [profil, alt, probe]) {
-    mkdirSync(join(ordner, 'Partitions', 'mitte-os'), {recursive: true})
-    writeFileSync(join(ordner, 'einstellungen.json'), '{}')
-    writeFileSync(join(ordner, 'symbol-auswaehlen'), '')
-    writeFileSync(join(ordner, 'behalten'), '')
+test('Reset stays limited to the test profile or the two own default profiles', async t => {
+  const base = testFolder(t)
+  const [profile, old, probe] = ['Mitte', 'MITTE OS', 'Probe'].map(name => join(base, name))
+  for (const folder of [profile, old, probe]) {
+    mkdirSync(join(folder, 'Partitions', 'mitte-os'), {recursive: true})
+    writeFileSync(join(folder, 'einstellungen.json'), '{}')
+    writeFileSync(join(folder, 'symbol-auswaehlen'), '')
+    writeFileSync(join(folder, 'behalten'), '')
   }
-  const leer = async () => {}
-  const sitzung = {closeAllConnections: leer, clearData: leer, clearAuthCache: leer, clearCache: leer, cookies: {flushStore: leer}}
-  await zuruecksetzen({sitzung, profil: probe, ordnerliste: profilordner(basis, probe), standardSymbol: leer})
-  assert.ok(existsSync(join(profil, 'einstellungen.json')))
-  assert.ok(existsSync(join(alt, 'symbol-auswaehlen')))
+  const empty = async () => {}
+  const session = {closeAllConnections: empty, clearData: empty, clearAuthCache: empty, clearCache: empty, cookies: {flushStore: empty}}
+  await reset({sitzung: session, profil: probe, ordnerliste: profileFolder(base, probe), defaultIcon: empty})
+  assert.ok(existsSync(join(profile, 'einstellungen.json')))
+  assert.ok(existsSync(join(old, 'symbol-auswaehlen')))
   assert.ok(!existsSync(join(probe, 'einstellungen.json')))
-  await zuruecksetzen({sitzung, profil, ordnerliste: profilordner(basis, profil), standardSymbol: leer})
-  for (const ordner of [profil, alt]) {
-    assert.ok(!existsSync(join(ordner, 'einstellungen.json')))
-    assert.ok(!existsSync(join(ordner, 'symbol-auswaehlen')))
-    assert.ok(existsSync(join(ordner, 'behalten')))
+  await reset({sitzung: session, profil: profile, ordnerliste: profileFolder(base, profile), defaultIcon: empty})
+  for (const folder of [profile, old]) {
+    assert.ok(!existsSync(join(folder, 'einstellungen.json')))
+    assert.ok(!existsSync(join(folder, 'symbol-auswaehlen')))
+    assert.ok(existsSync(join(folder, 'behalten')))
   }
-  assert.ok(!existsSync(join(alt, 'Partitions', 'mitte-os')))
-  assert.ok(existsSync(join(profil, 'Partitions', 'mitte-os')))
+  assert.ok(!existsSync(join(old, 'Partitions', 'mitte-os')))
+  assert.ok(existsSync(join(profile, 'Partitions', 'mitte-os')))
 })
 
-const ort = 'https://mitte.de'
+const place = 'https://mitte.de'
 const challenge = Buffer.alloc(32, 7).toString('base64url')
-const optionen = {challenge, rpId: 'mitte.de', userVerification: 'required'}
-const daten = (flags, extras = {}) => ({
-  clientDataJSON: Buffer.from(JSON.stringify({type: 'webauthn.get', origin: ort, challenge, ...extras})),
+const options = {challenge, rpId: 'mitte.de', userVerification: 'required'}
+const data = (flags, extras = {}) => ({
+  clientDataJSON: Buffer.from(JSON.stringify({type: 'webauthn.get', origin: place, challenge, ...extras})),
   authenticatorData: Buffer.from([...Buffer.alloc(32), flags, 0, 0, 0, 0]),
   id: Buffer.from([251]), signature: Buffer.from([255]), userHandle: Buffer.from([1])
 })
 
-test('macOS verlangt die Bestätigung bei Passwortmanagern und Sicherheitsschlüsseln', {
+test('macOS requires confirmation for password managers and security keys', {
   skip: process.platform !== 'darwin'
 }, t => {
-  const programm = join(testordner(t), 'Anfragen')
+  const program = join(testFolder(t), 'Anfragen')
   execFileSync('xcrun', ['clang', '-O2', '-Wall', '-Werror', '-fobjc-arc', '-Wl,-dead_strip',
     '-Wl,-undefined,dynamic_lookup', '-framework', 'AppKit', '-framework', 'AuthenticationServices',
-    '-I', require('node-api-headers').include_dir, join(__dirname, 'PasskeyAnfragen.m'), '-o', programm])
-  execFileSync(programm)
+    '-I', require('node-api-headers').include_dir, join(__dirname, 'PasskeyRequests.m'), '-o', program])
+  execFileSync(program)
 })
 
-test('Anmeldung verlangt die richtige Domain, die aktuelle Anfrage und die Benutzerbestätigung', () => {
-  assert.ok(gueltig(optionen))
-  for (const abweichung of [{challenge: 'kurz'}, {rpId: 'example.org'}, {userVerification: 'preferred'},
-    {allowCredentials: [{id: 'abc'}]}]) assert.ok(!gueltig({...optionen, ...abweichung}))
-  for (const flags of [0, 1, 4]) assert.ok(antwort(daten(flags), challenge).fehler)
-  for (const feld of [{origin: 'https://example.org'}, {type: 'webauthn.create'}, {crossOrigin: true}, {challenge: 'alt'}]) {
-    assert.ok(antwort(daten(5, feld), challenge).fehler)
+test('Login requires the correct domain, the current request, and user confirmation', () => {
+  assert.ok(valid(options))
+  for (const deviation of [{challenge: 'kurz'}, {rpId: 'example.org'}, {userVerification: 'preferred'},
+    {allowCredentials: [{id: 'abc'}]}]) assert.ok(!valid({...options, ...deviation}))
+  for (const flags of [0, 1, 4]) assert.ok(reply(data(flags), challenge).fehler)
+  for (const field of [{origin: 'https://example.org'}, {type: 'webauthn.create'}, {crossOrigin: true}, {challenge: 'alt'}]) {
+    assert.ok(reply(data(5, field), challenge).fehler)
   }
-  const {passkey} = antwort(daten(5), challenge)
+  const {passkey} = reply(data(5), challenge)
   assert.equal(passkey.id, '-w')
   assert.equal(passkey.rawId, passkey.id)
   assert.equal(passkey.response.signature, '_w')
   assert.equal(passkey.response.userHandle, 'AQ')
 })
 
-test('Nur eine sichtbare Anmeldung darf den Dialog öffnen. Wechsel und Abbruch erlauben einen neuen Versuch.', async () => {
-  const ipcMain = new EventEmitter(), web = new EventEmitter(), fenster = new EventEmitter()
-  let handler, liefern, abbrueche = 0, sichtbar = false
+test('Only a visible login may open the dialog. Switching and canceling allow a new attempt.', async () => {
+  const ipcMain = new EventEmitter(), web = new EventEmitter(), view = new EventEmitter()
+  let handler, deliver, aborts = 0, visible = false
   ipcMain.handle = (_, fn) => { handler = fn }
-  fenster.isFocused = () => true
+  view.isFocused = () => true
   web.isDestroyed = () => false
-  web.mainFrame = {url: ort + '/anmelden'}
+  web.mainFrame = {url: place + '/anmelden'}
   const e = {sender: web, senderFrame: web.mainFrame}
-  anmelden({ipcMain, web, fenster, ort, sichtbar: () => sichtbar, laden: () => ({
-    start(bytes, fertig) { assert.equal(bytes.toString('base64url'), challenge); liefern = fertig },
-    abbrechen() { abbrueche++ }
+  signIn({ipcMain, web, fenster: view, ort: place, sichtbar: () => visible, laden: () => ({
+    start(bytes, done) { assert.equal(bytes.toString('base64url'), challenge); deliver = done },
+    abbrechen() { aborts++ }
   })})
-  assert.ok((await handler(e, optionen)).fehler)
-  sichtbar = true
-  assert.ok((await handler({...e, senderFrame: {...web.mainFrame}}, optionen)).fehler)
-  web.mainFrame.url = ort + '/os/'
-  assert.ok((await handler(e, optionen)).fehler)
-  assert.equal(liefern, undefined)
-  web.mainFrame.url = ort + '/zweiter-faktor'
-  const erster = handler(e, optionen)
-  assert.ok((await handler(e, optionen)).fehler)
+  assert.ok((await handler(e, options)).fehler)
+  visible = true
+  assert.ok((await handler({...e, senderFrame: {...web.mainFrame}}, options)).fehler)
+  web.mainFrame.url = place + '/os/'
+  assert.ok((await handler(e, options)).fehler)
+  assert.equal(deliver, undefined)
+  web.mainFrame.url = place + '/zweiter-faktor'
+  const first = handler(e, options)
+  assert.ok((await handler(e, options)).fehler)
   web.emit('did-start-navigation', {isMainFrame: true, isSameDocument: false})
-  liefern(daten(5))
-  assert.equal((await erster).fehler, 'abbruch')
-  const zweiter = handler(e, optionen)
+  deliver(data(5))
+  assert.equal((await first).fehler, 'abbruch')
+  const second = handler(e, options)
   ipcMain.emit('passkey-abbrechen', e)
-  assert.equal((await zweiter).fehler, 'abbruch')
-  assert.equal(abbrueche, 2)
-  const dritter = handler(e, optionen)
-  liefern(daten(5))
-  assert.ok((await dritter).passkey)
+  assert.equal((await second).fehler, 'abbruch')
+  assert.equal(aborts, 2)
+  const third = handler(e, options)
+  deliver(data(5))
+  assert.ok((await third).passkey)
 })

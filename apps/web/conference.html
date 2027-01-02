@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <title>MITTE Video</title>
+  <link rel="icon" href="/os/media/favicon.png">
+  <link rel="stylesheet" href="/os/conference.css">
+  <script defer src="/os/livekit.js"></script>
+  <script defer src="/os/presence.js" data-nur-melden></script>
+  <script defer src="/os/ringtone.js"></script>
+  <script type="module" src="/os/conference.js"></script>
+</head>
+<body data-konto="">
+  <main>
+    <header>
+      <a id="zurueck" href="/os/termine">← Zum Termin</a>
+      <div id="marke"><img src="/os/media/logo.webp" alt="">Mitte <span>Video</span></div>
+      <h1 id="raumtitel" hidden></h1>
+      <button id="anruflink" aria-label="Anruflink kopieren" title="Anruflink kopieren" hidden></button>
+      <span id="aufnahme" role="status" aria-live="polite" title="Aufnahme läuft" hidden><span>Aufnahme läuft</span></span>
+      <button id="aufnahmestopp" hidden>Aufnahme stoppen</button>
+      <button id="ansicht" hidden></button>
+      <p id="status" role="status">Zugang wird geprüft …</p>
+    </header>
+    <section id="warten" hidden>
+      <h1>Privater Videoanruf</h1>
+      <p>Du stehst nicht auf der Gästeliste. Eingeladene im Anruf können dich für dieses Gespräch einlassen. Sie sehen dafür deinen Namen.</p>
+      <button id="anfragen" class="primaer">Einlass anfragen</button>
+      <p id="wartestatus" role="status"></p>
+      <section id="gastaufnahmen" class="aufnahmekarte" hidden></section>
+    </section>
+    <section id="aufnahmefrage" class="aufnahmekarte" role="region" aria-label="Aufnahme" aria-live="polite" hidden>
+      <h2>Möchtest du ein Recording starten?</h2>
+      <button id="aufnahmeausblenden" aria-label="Hinweis ausblenden" title="Ausblenden">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M6 18L18 6"/></svg>
+      </button>
+      <p>Die Aufnahme bleibt bis zum Löschen im Termin. Alle Eingeladenen können sie ansehen und herunterladen.</p>
+      <div><button id="aufnahmespaeter">Jetzt nicht</button><button id="aufnahmestart" class="primaer">Aufnahme starten</button></div>
+    </section>
+    <section id="anfragenliste" aria-label="Einlassanfragen" aria-live="polite" hidden></section>
+    <div id="einstieg" hidden>
+      <section aria-label="Deine Vorschau">
+        <div id="vorschau">
+          <video id="eigenbild" muted autoplay playsinline hidden></video>
+          <div class="name"><span id="stumm"></span><span id="eigenname"></span></div>
+        </div>
+        <div id="geraete">
+          <div>
+            <button id="tonprobe" aria-label="Mikrofon" aria-pressed="false"></button>
+            <label hidden><select id="mikrofone" aria-label="Mikrofon wählen"></select></label>
+          </div>
+          <div>
+            <button id="bildprobe" aria-label="Kamera" aria-pressed="false"></button>
+            <label hidden><select id="kameras" aria-label="Kamera wählen"></select></label>
+          </div>
+        </div>
+        <p id="hinweis" role="status"></p>
+      </section>
+      <section id="details">
+        <h1 id="titel"></h1>
+        <time id="zeit"></time>
+        <ul id="personen" aria-label="Eingeladene"></ul>
+        <button class="primaer" id="beitreten" aria-describedby="aufnahmeinfo" disabled>Beitreten</button>
+        <p id="aufnahmeinfo" hidden><span role="status"></span> Alle im Raum können starten. Eingeladene können das Video bis zur Löschung ansehen und herunterladen. <a href="/datenschutz/#aufnahmen" target="_blank" rel="noopener noreferrer">Umfang und Widerruf</a></p>
+        <p id="freigabe" role="status"></p>
+        <p id="einlass" role="status"></p>
+      </section>
+    </div>
+    <div id="bereich" hidden>
+      <div id="runde">
+        <div id="miniaturen"></div>
+      </div>
+      <aside id="raumchat" aria-labelledby="chattitel" hidden>
+        <div class="kopf">
+          <h2 id="chattitel">Chat</h2>
+          <button data-schliessen aria-label="Chat schließen"></button>
+        </div>
+        <p>Nur für die gerade Anwesenden. Beim Verlassen verschwindet dein Verlauf.</p>
+        <div id="verlauf" role="log" aria-label="Chatnachrichten" tabindex="0"></div>
+        <form id="schreiben">
+          <textarea id="nachricht" rows="2" maxlength="2000" placeholder="Nachricht an alle …" aria-label="Nachricht an alle"></textarea>
+          <button id="senden" title="Senden" aria-label="Senden" disabled></button>
+        </form>
+        <p id="chatfehler" role="status"></p>
+      </aside>
+      <aside id="auswahl" aria-labelledby="geraetetitel" hidden>
+        <div class="kopf">
+          <h2 id="geraetetitel">Geräte</h2>
+          <button data-schliessen aria-label="Geräteeinstellungen schließen"></button>
+        </div>
+        <video id="kontrolle" aria-label="Dein Kamerabild" muted autoplay playsinline hidden></video>
+        <label>Mikrofon<select id="audioinput" disabled></select></label>
+        <button id="tonzugriff" hidden>Mikrofone erkennen</button>
+        <label id="filter" hidden><input type="checkbox" id="rauschen"> Hintergrundgeräusche reduzieren</label>
+        <label>Lautsprecher<select id="audiooutput" disabled></select></label>
+        <label>Kamera<select id="videoinput" disabled></select></label>
+        <button id="bildzugriff" hidden>Kameras erkennen</button>
+        <label id="weich" hidden><input type="checkbox" id="unscharf"> Hintergrund weichzeichnen</label>
+        <p id="rechte"></p>
+        <p id="geraetefehler" role="status"></p>
+        <p id="kuerzel"></p>
+      </aside>
+    </div>
+    <nav id="seiten" aria-label="Weitere Teilnehmende" hidden>
+      <button id="vorher" aria-label="Vorherige Seite">←</button>
+      <span aria-live="polite"></span>
+      <button id="nachher" aria-label="Nächste Seite">→</button>
+    </nav>
+    <div id="audio" hidden></div>
+    <div id="werkzeuge" role="group" aria-label="Anruf steuern" hidden>
+      <button id="ton" hidden>Ton aktivieren</button>
+      <button id="mikrofon"></button>
+      <button id="kamera"></button>
+      <button id="teilen"></button>
+      <button id="chat" aria-label="Chat" title="Chat" aria-controls="raumchat" aria-expanded="false">
+        <span id="ungelesen" aria-live="polite" hidden></span>
+      </button>
+      <button id="aufzeichnen" aria-label="Aufzeichnen" title="Aufzeichnen" hidden></button>
+      <button id="einstellungen" aria-label="Geräteeinstellungen" title="Geräteeinstellungen" aria-controls="auswahl" aria-expanded="false"></button>
+      <button id="verlassen" aria-label="Auflegen" title="Auflegen"></button>
+    </div>
+    <section id="abschluss" hidden>
+      <div id="aufgelegt" aria-hidden="true"></div>
+      <h1 tabindex="-1">Das Gespräch ist beendet.</h1>
+      <p id="grund"></p>
+      <div>
+        <a class="primaer" id="termin" href="/os/termine">Zum Termin</a>
+        <a id="quelle" hidden></a>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

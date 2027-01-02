@@ -1,0 +1,58 @@
+{
+  "expo": {
+    "name": "MITTE OS",
+    "slug": "mitte-os",
+    "version": "0.1.0",
+    "orientation": "default",
+    "scheme": "mitte-expo",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "bundleIdentifier": "de.mitte.os.expo",
+      "supportsTablet": true,
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "package": "de.mitte.os.expo",
+      "adaptiveIcon": {
+        "backgroundColor": "#f4f1e9",
+        "foregroundImage": "./assets/icon-foreground.png"
+      }
+    },
+    "web": {
+      "output": "single",
+      "bundler": "metro",
+      "name": "MITTE OS",
+      "lang": "de"
+    },
+    "plugins": [
+      ["expo-router", { "asyncRoutes": { "web": false } }],
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#f4f1e9",
+          "image": "./assets/icon-foreground.png",
+          "imageWidth": 120
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "MITTE OS braucht Zugriff auf deine Fotos, damit du Bilder in Beiträgen und Nachrichten verschicken kannst.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ],
+      "expo-notifications",
+      "expo-secure-store",
+      "expo-video"
+    ],
+    "experiments": {
+      "typedRoutes": true,
+      "reactCompiler": true,
+      "baseUrl": "/os"
+    }
+  }
+}

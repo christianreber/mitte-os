@@ -1,145 +1,148 @@
-// Dieselbe Datei dient der Anmeldeseite und „Sicherheit“. Geprüft wird ausschließlich im Dienst.
-const passkeygeraet=(() => {
-  const verfuegbar=!!window.PublicKeyCredential && !!navigator.credentials
-  const bytes=wert=>Uint8Array.from(atob(wert.replace(/-/g,'+').replace(/_/g,'/')),z=>z.charCodeAt(0))
-  const kodieren=wert=>btoa(Array.from(new Uint8Array(wert),b=>String.fromCharCode(b)).join(''))
+// The same file serves the sign-in page and "Sicherheit". Verification happens only in the
+// service.
+const passkeyDevice=(() => {
+  const available=!!window.PublicKeyCredential && !!navigator.credentials
+  const bytes=value=>Uint8Array.from(atob(value.replace(/-/g,'+').replace(/_/g,'/')),z=>z.charCodeAt(0))
+  const encode=value=>btoa(Array.from(new Uint8Array(value),b=>String.fromCharCode(b)).join(''))
     .replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')
-  const kennungen=liste=>liste?.map(p=>({...p,id:bytes(p.id)}))
-  function antwort(p,felder) {
+  const identifiers=list=>list?.map(p=>({...p,id:bytes(p.id)}))
+  function reply(p,fields) {
     const response={}
-    for (const feld of felder) if (p.response[feld]) response[feld]=kodieren(p.response[feld])
-    return {id:p.id,rawId:kodieren(p.rawId),type:p.type,clientExtensionResults:{},response}
+    for (const field of fields) if (p.response[field]) response[field]=encode(p.response[field])
+    return {id:p.id,rawId:encode(p.rawId),type:p.type,clientExtensionResults:{},response}
   }
-  async function einrichten(optionen) {
-    const p=await navigator.credentials.create({publicKey:{...optionen,challenge:bytes(optionen.challenge),
-      user:{...optionen.user,id:bytes(optionen.user.id)},excludeCredentials:kennungen(optionen.excludeCredentials)}})
-    const ergebnis=antwort(p,['clientDataJSON','attestationObject'])
-    ergebnis.response.transports=p.response.getTransports?.()||[]
-    return ergebnis
+  async function setUp(options) {
+    const p=await navigator.credentials.create({publicKey:{...options,challenge:bytes(options.challenge),
+      user:{...options.user,id:bytes(options.user.id)},excludeCredentials:identifiers(options.excludeCredentials)}})
+    const result=reply(p,['clientDataJSON','attestationObject'])
+    result.response.transports=p.response.getTransports?.()||[]
+    return result
   }
-  async function verwenden(optionen,{signal,vorschlag=false}={}) {
-    const p=await navigator.credentials.get({signal,...(vorschlag?{mediation:'conditional'}:{}),publicKey:{...optionen,challenge:bytes(optionen.challenge),
-      allowCredentials:kennungen(optionen.allowCredentials)}})
-    return antwort(p,['clientDataJSON','authenticatorData','signature','userHandle'])
+  async function use(options,{signal,vorschlag: suggestion=false}={}) {
+    const p=await navigator.credentials.get({signal,...(suggestion?{mediation:'conditional'}:{}),publicKey:{...options,challenge:bytes(options.challenge),
+      allowCredentials:identifiers(options.allowCredentials)}})
+    return reply(p,['clientDataJSON','authenticatorData','signature','userHandle'])
   }
-  // Der Browser nennt Abbruch, Zeitüberschreitung und fehlende Passkeys absichtlich gleich.
-  const abgebrochen=e=>e?.name==='NotAllowedError' || e?.name==='AbortError'
-  return {verfuegbar,einrichten,verwenden,abgebrochen}
+  // The browser deliberately reports cancellation, timeout, and missing passkeys the same
+  // way.
+  const aborted=e=>e?.name==='NotAllowedError' || e?.name==='AbortError'
+  return {verfuegbar: available,einrichten: setUp,verwenden: use,abgebrochen: aborted}
 })()
 
 ;(() => {
-  const knopf=document.querySelector('#passkey-anmelden'),anmeldung=document.querySelector('#anmeldung')
-  if (!knopf || !anmeldung || !passkeygeraet.verfuegbar) return
-  const iphone=knopf.dataset.iphone==='ja'?anmeldung.elements.weiter.value:null
-  knopf.hidden=false
-  const meldung=document.createElement('p')
-  meldung.setAttribute('role','alert')
-  knopf.after(meldung)
-  let lauf,angebot,bis=0,auswahl=false,gesendet=false,ablauf
+  const button=document.querySelector('#passkey-anmelden'),signIn=document.querySelector('#anmeldung')
+  if (!button || !signIn || !passkeyDevice.verfuegbar) return
+  const iphone=button.dataset.iphone==='ja'?signIn.elements.weiter.value:null
+  button.hidden=false
+  const statusMessage=document.createElement('p')
+  statusMessage.setAttribute('role','alert')
+  button.after(statusMessage)
+  let run,offer,until=0,selection=false,sent=false,expiry
 
-  function stoppen() {
-    clearTimeout(ablauf)
-    lauf?.abort()
-    lauf=null
+  function stop() {
+    clearTimeout(expiry)
+    run?.abort()
+    run=null
   }
 
-  // Vorschlag und Knopf teilen dieselbe Anfrage, auch bei einem sofortigen Klick.
-  async function vorbereiten() {
+  // Suggestion and button share the same request, even on an immediate click.
+  async function prepare() {
     const r=await fetch('/api/passkeys/anmelden',{method:'PUT',...(iphone?{
       headers:{'Content-Type':'application/json'},body:JSON.stringify({iphone})}:{})})
     if (r.status===429) throw Object.assign(new Error(),{text:await r.text()})
     if (!r.ok) throw new Error()
     return r.json()
   }
-  function abschicken(passkey) {
+  function submit(passkey) {
     const form=document.createElement('form')
     form.method='post'
     form.action='/zweiter-faktor'
-    const felder=[['passkey',JSON.stringify(passkey)],['weiter',iphone||anmeldung.elements.weiter.value]]
-    if (iphone) felder.push(['iphone','verbinden'])
-    for (const [name,wert] of felder) {
-      const feld=document.createElement('input')
-      feld.type='hidden'
-      feld.name=name
-      feld.value=wert
-      form.append(feld)
+    const fields=[['passkey',JSON.stringify(passkey)],['weiter',iphone||signIn.elements.weiter.value]]
+    if (iphone) fields.push(['iphone','verbinden'])
+    for (const [name,value] of fields) {
+      const field=document.createElement('input')
+      field.type='hidden'
+      field.name=name
+      field.value=value
+      form.append(field)
     }
     document.body.append(form)
     form.submit()
   }
-  function mailfeldFokussieren() {
-    // Laufende Eingaben in Ruhe lassen und mobil keine Tastatur öffnen.
+  function focusMailField() {
+    // Leave ongoing input alone and do not open a keyboard on mobile.
     if (!document.hidden && document.activeElement===document.body &&
         matchMedia('(pointer: fine)').matches && !document.getElementById('fehler') &&
-        !anmeldung.elements.mail.value && !anmeldung.elements.passwort.value) {
-      anmeldung.elements.mail.focus({preventScroll:true})
+        !signIn.elements.mail.value && !signIn.elements.passwort.value) {
+      signIn.elements.mail.focus({preventScroll:true})
     }
   }
-  async function starten(anlass) {
-    const vorschlag=anlass!=='knopf'
-    if (gesendet || (vorschlag && (iphone || lauf || !auswahl || document.hidden))) return
-    stoppen()
-    const vorgang=lauf=new AbortController()
-    const {signal}=vorgang
-    knopf.disabled=!vorschlag
-    if (!vorschlag) meldung.textContent=''
+  async function launch(occasion) {
+    const suggestion=occasion!=='knopf'
+    if (sent || (suggestion && (iphone || run || !selection || document.hidden))) return
+    stop()
+    const operation=run=new AbortController()
+    const {signal}=operation
+    button.disabled=!suggestion
+    if (!suggestion) statusMessage.textContent=''
     try {
-      if (!angebot || Date.now()>=bis) {
-        bis=Date.now()+285000
-        angebot={anfrage:vorbereiten()}
+      if (!offer || Date.now()>=until) {
+        until=Date.now()+285000
+        offer={anfrage:prepare()}
       }
-      // Bei vorbereitetem Angebot die Auswahl noch im Klick auf den Knopf öffnen.
-      const optionen=angebot.optionen??await angebot.anfrage
+      // With a prepared offer, open the picker while still within the click on
+      // the button.
+      const options=offer.optionen??await offer.anfrage
       if (signal.aborted) return
-      angebot.optionen=optionen
-      // Browser dürfen den Vorschlag länger offenhalten als die fünf Minuten des Dienstes.
-      if (vorschlag) ablauf=setTimeout(stoppen,Math.max(0,bis-Date.now()))
-      const auswahlfenster=passkeygeraet.verwenden(optionen,{signal,vorschlag})
-      // Erst jetzt kann der Passwortmanager beim ersten Fokus auch Passkeys anbieten.
-      if (anlass==='laden') requestAnimationFrame(()=>{
-        if (lauf===vorgang) mailfeldFokussieren()
+      offer.optionen=options
+      // Browsers may keep the suggestion open longer than the five minutes of the service.
+      if (suggestion) expiry=setTimeout(stop,Math.max(0,until-Date.now()))
+      const selectionWindow=passkeyDevice.verwenden(options,{signal,vorschlag: suggestion})
+      // Only now can the password manager also offer passkeys on first focus.
+      if (occasion==='laden') requestAnimationFrame(()=>{
+        if (run===operation) focusMailField()
       })
-      const passkey=await auswahlfenster
-      if (signal.aborted || gesendet) return
-      gesendet=true
-      abschicken(passkey)
+      const passkey=await selectionWindow
+      if (signal.aborted || sent) return
+      sent=true
+      submit(passkey)
     } catch (e) {
       if (signal.aborted) return
-      angebot=null
-      if (!vorschlag) meldung.textContent=e.text||(passkeygeraet.abgebrochen(e)?
+      offer=null
+      if (!suggestion) statusMessage.textContent=e.text||(passkeyDevice.abgebrochen(e)?
         'Es wurde kein Passkey verwendet. Versuche es erneut oder melde dich mit Passwort und Code an.':
         'Die Anmeldung mit Passkey ist gerade nicht möglich. Melde dich mit Passwort und Code an.')
     } finally {
-      if (lauf===vorgang) {
-        clearTimeout(ablauf)
-        lauf=null
-        knopf.disabled=gesendet
+      if (run===operation) {
+        clearTimeout(expiry)
+        run=null
+        button.disabled=sent
       }
     }
   }
-  knopf.onclick=()=>starten('knopf')
-  anmeldung.addEventListener('submit',()=>{
-    gesendet=true
-    stoppen()
+  button.onclick=()=>launch('knopf')
+  signIn.addEventListener('submit',()=>{
+    sent=true
+    stop()
   })
-  addEventListener('pagehide',stoppen)
+  addEventListener('pagehide',stop)
   addEventListener('pageshow',e=>{
     if (!e.persisted) return
-    gesendet=knopf.disabled=false
-    angebot=null
-    void starten('vorschlag')
+    sent=button.disabled=false
+    offer=null
+    void launch('vorschlag')
   })
-  anmeldung.elements.mail.addEventListener('focus',()=>starten('vorschlag'))
-  document.addEventListener('visibilitychange',()=>starten('vorschlag'))
+  signIn.elements.mail.addEventListener('focus',()=>launch('vorschlag'))
+  document.addEventListener('visibilitychange',()=>launch('vorschlag'))
 
-  // Der Browser bietet gespeicherte Passkeys zusammen mit dem Login an.
+  // The browser offers saved passkeys together with the login.
   ;(async()=>{
-    // Eine Gerätefreigabe setzt die ausdrückliche Auswahl des Knopfs voraus.
+    // A device approval requires explicitly choosing the button.
     if (iphone) return
-    // In der Mac-App belegt schon der automatische Vorschlag den Systemdialog.
-    // Dort startet nur der ausdrückliche Klick die Passkey-Auswahl.
+    // In the Mac app, the automatic suggestion alone already occupies the
+    // system dialog. There, only the explicit click starts the passkey picker.
     if (navigator.userAgent.includes('Electron/') && navigator.userAgent.includes('Macintosh')) return
-    try { auswahl=await PublicKeyCredential.isConditionalMediationAvailable?.() } catch {}
-    if (auswahl) await starten('laden')
+    try { selection=await PublicKeyCredential.isConditionalMediationAvailable?.() } catch {}
+    if (selection) await launch('laden')
   })()
 })()

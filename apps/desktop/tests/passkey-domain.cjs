@@ -1,25 +1,25 @@
 const {resolve} = require('node:path')
-const {pruefen} = require('../apple-profil.cjs')
-const {pfade, browserpfade} = require('../webziele.mjs')
+const {pruefen: check} = require('../apple-profile.cjs')
+const {pfade: paths, browserpfade: browserPaths} = require('../web-targets.mjs')
 
-// Getrennt von den lokalen Anmeldetests. Nur die beiden öffentlichen Dateien abrufen.
-async function abgleichen() {
+// Separate from the local login tests. Only fetch the two public files.
+async function sync() {
   const chip = process.argv[2] || process.arch
-  const programm = resolve('ausgabe', chip, chip === 'arm64' ? 'mac-arm64' : 'mac', 'Mitte.app')
-  const kennung = pruefen(programm)
-  for (const adresse of ['https://mitte.de/.well-known/apple-app-site-association',
+  const program = resolve('ausgabe', chip, chip === 'arm64' ? 'mac-arm64' : 'mac', 'Mitte.app')
+  const identifier = check(program)
+  for (const address of ['https://mitte.de/.well-known/apple-app-site-association',
     'https://app-site-association.cdn-apple.com/a/v1/mitte.de']) {
-    const antwort = await fetch(adresse, {redirect: 'error', signal: AbortSignal.timeout(15000)})
-    const json = antwort.status === 200 && /^application\/json(?:;|$)/i.test(antwort.headers.get('content-type'))
-    const daten = json && await antwort.json()
-    const apps = daten?.webcredentials?.apps
-    const links = daten?.applinks?.details?.find(d => d.appIDs?.includes(kennung))
-    if (!Array.isArray(apps) || !apps.includes(kennung) ||
-        !browserpfade.every((pfad, i) => links?.components?.[i]?.['/'] === pfad && links.components[i].exclude === true) ||
-        !pfade.every(pfad => links?.components?.some(e => e['/'] === pfad && !e.exclude))) {
-      throw new Error('Die Zuordnung für Passkeys oder Weblinks fehlt auf ' + adresse + ' (HTTP ' + antwort.status + ').')
+    const reply = await fetch(address, {redirect: 'error', signal: AbortSignal.timeout(15000)})
+    const json = reply.status === 200 && /^application\/json(?:;|$)/i.test(reply.headers.get('content-type'))
+    const data = json && await reply.json()
+    const apps = data?.webcredentials?.apps
+    const links = data?.applinks?.details?.find(d => d.appIDs?.includes(identifier))
+    if (!Array.isArray(apps) || !apps.includes(identifier) ||
+        !browserPaths.every((path, i) => links?.components?.[i]?.['/'] === path && links.components[i].exclude === true) ||
+        !paths.every(path => links?.components?.some(e => e['/'] === path && !e.exclude))) {
+      throw new Error('Die Zuordnung für Passkeys oder Weblinks fehlt auf ' + address + ' (HTTP ' + reply.status + ').')
     }
-    console.log(new URL(adresse).host + ' bestätigt die Zuordnung der signierten App.')
+    console.log(new URL(address).host + ' bestätigt die Zuordnung der signierten App.')
   }
 }
-abgleichen().catch(fehler => { console.error(fehler.message); process.exitCode = 1 })
+sync().catch(error => { console.error(error.message); process.exitCode = 1 })

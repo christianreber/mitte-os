@@ -1,0 +1,38 @@
+import { randomUUID } from 'expo-crypto'
+
+import { voteOn } from '@/domain/discussions'
+import type { Choice } from '@/domain/discussions'
+import type { Conversation } from '@/domain/conversations'
+import type { Message, Poll } from '@/domain/types'
+
+import { getWorkspace, markDirectRead, save, savePersonal } from './workspace'
+import type { Upload } from './workspace'
+
+function ready() {
+  const workspace = getWorkspace()
+  if (workspace.phase !== 'ready') throw new Error('Not signed in.')
+  return workspace
+}
+
+export function sendMessage(to: string[], group: boolean, content: string, images: Upload[], replyTo?: string, poll?: Poll) {
+  const { profile } = ready()
+  const message: Message = {
+    id: randomUUID(), an: group ? to : to[0]!, von: profile.name, zeit: Date.now(), inhalt: content, gelesen: [],
+    ...(replyTo && { antwortAuf: replyTo }), ...(poll && { umfrage: poll })
+  }
+  return save('nachrichten', message.id, current => current ?? message, { images, keepFailed: true })
+}
+
+export async function markConversationRead(room: Conversation) {
+  if (!room.unread.length) return
+  if (room.groupStart) {
+    await savePersonal({ art: 'gruppe', start: room.groupStart, anzahl: room.received })
+    return
+  }
+  await markDirectRead(room.unread)
+}
+
+export const vote = (id: string, number: number, choice: Choice) => {
+  const { profile } = ready()
+  return save('fragen', id, current => (current ? voteOn(current, number, profile.name, choice) : null))
+}

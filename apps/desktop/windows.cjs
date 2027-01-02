@@ -1,177 +1,177 @@
 const {join, win32} = require('node:path')
 const {existsSync} = require('node:fs')
-const {direktlink, intern} = require('./adressen.cjs')
+const {directLink, intern: internal} = require('./addresses.cjs')
 
-const kennung = 'de.mitte.os'
-const mitteilungsId = '{7695C05D-A3DD-4CDC-82CE-F3667B670D62}'
-const symbole = () => process.resourcesPath && require('electron').app.isPackaged
+const identifier = 'de.mitte.os'
+const noticeId = '{7695C05D-A3DD-4CDC-82CE-F3667B670D62}'
+const icons = () => process.resourcesPath && require('electron').app.isPackaged
   ? join(process.resourcesPath, 'symbole') : join(__dirname, 'ausgabe/windows/symbole')
 
-function registrieren(app) {
-  // Windows wählt das Taskleistensymbol über die Startmenü-Verknüpfung zur Kennung.
-  // Electron kann bei der ersten Mitteilung eine eigene Verknüpfung anlegen.
-  app.setAppUserModelId(app.isPackaged ? kennung : kennung + '.entwicklung')
-  if (app.isPackaged) app.setToastActivatorCLSID(mitteilungsId)
+function register(app) {
+  // Windows chooses the taskbar icon via the Start menu shortcut for the ID.
+  // Electron may create its own shortcut on the first notification.
+  app.setAppUserModelId(app.isPackaged ? identifier : identifier + '.entwicklung')
+  if (app.isPackaged) app.setToastActivatorCLSID(noticeId)
 }
 
-// Erst beim Loslassen öffnen, damit Alt+Pfeil und AltGr verfügbar bleiben.
-function altTaste(inhalt, oeffnen) {
-  let einzeln = false
-  inhalt.on('blur', () => { einzeln = false })
-  inhalt.on('before-input-event', (ereignis, taste) => {
-    if (taste.code !== 'AltLeft' || taste.control || taste.meta || taste.shift || taste.isComposing) {
-      einzeln = false
+// Only open on release so that Alt+Arrow and AltGr remain available.
+function oldButton(content, openEntry) {
+  let single = false
+  content.on('blur', () => { single = false })
+  content.on('before-input-event', (event, button) => {
+    if (button.code !== 'AltLeft' || button.control || button.meta || button.shift || button.isComposing) {
+      single = false
       return
     }
-    if (taste.type === 'keyDown') {
-      if (!taste.isAutoRepeat) einzeln = true
-    } else if (taste.type === 'keyUp' && einzeln) {
-      einzeln = false
-      ereignis.preventDefault()
-      oeffnen()
+    if (button.type === 'keyDown') {
+      if (!button.isAutoRepeat) single = true
+    } else if (button.type === 'keyUp' && single) {
+      single = false
+      event.preventDefault()
+      openEntry()
     }
   })
 }
 
-// Nach der Gerätebestätigung wartet Electron auch bei nur einem Treffer auf die Auswahl.
-async function passkeyAuswahl(web, ort, {frame, relyingPartyId, accounts}, dialog) {
-  const aktuell = () => frame && !web.isDestroyed() && frame === web.mainFrame && intern(frame.url, ort)
-  if (!aktuell() || relyingPartyId !== new URL(ort).hostname || !accounts.length) return
+// After device confirmation, Electron waits for the selection even with only one match.
+async function passkeySelection(web, place, {frame, relyingPartyId, accounts}, dialog) {
+  const current = () => frame && !web.isDestroyed() && frame === web.mainFrame && internal(frame.url, place)
+  if (!current() || relyingPartyId !== new URL(place).hostname || !accounts.length) return
   if (accounts.length === 1) return accounts[0].credentialId
 
-  const namen = accounts.map((konto, i) => konto.name || konto.displayName || 'Konto ' + (i + 1))
+  const names = accounts.map((account, i) => account.name || account.displayName || 'Konto ' + (i + 1))
   const {response} = await dialog({
     title: 'Mitte', message: 'Mit welchem Konto möchtest du dich anmelden?',
-    buttons: [...namen, 'Abbrechen'], cancelId: namen.length, defaultId: namen.length
+    buttons: [...names, 'Abbrechen'], cancelId: names.length, defaultId: names.length
   })
-  if (aktuell()) return accounts[response]?.credentialId
+  if (current()) return accounts[response]?.credentialId
 }
 
-function startadresse(argumente, ort) {
-  for (const wert of argumente.slice(1)) {
-    if (typeof wert !== 'string' || wert.length > 4096 || !/^mitte:\/\//i.test(wert)) continue
-    const adresse = direktlink(wert, ort)
-    if (adresse) return adresse
+function startAddress(args, place) {
+  for (const value of args.slice(1)) {
+    if (typeof value !== 'string' || value.length > 4096 || !/^mitte:\/\//i.test(value)) continue
+    const address = directLink(value, place)
+    if (address) return address
   }
 }
 
-// Nur vorhandene Verknüpfungen dieser Installation ändern. Gelöschte Verknüpfungen
-// und gleichnamige Einträge anderer Programme bleiben unangetastet.
-function verknuepfungen(shell, orte, programm, icon, vorhanden = existsSync) {
-  for (const ort of orte) {
-    if (!vorhanden(ort)) continue
-    const aktuell = shell.readShortcutLink(ort)
-    if (win32.normalize(aktuell.target).toLowerCase() !== win32.normalize(programm).toLowerCase()) continue
-    if (aktuell.appUserModelId && aktuell.appUserModelId !== kennung) continue
-    if (aktuell.icon === icon && aktuell.appUserModelId === kennung &&
-        aktuell.toastActivatorClsid?.toUpperCase() === mitteilungsId) continue
-    if (!shell.writeShortcutLink(ort, 'update', {
-      icon, iconIndex: 0, appUserModelId: kennung, toastActivatorClsid: mitteilungsId
+// Only change existing shortcuts of this installation. Deleted shortcuts and
+// same-named entries of other programs stay untouched.
+function links(shell, places, program, icon, existing = existsSync) {
+  for (const place of places) {
+    if (!existing(place)) continue
+    const current = shell.readShortcutLink(place)
+    if (win32.normalize(current.target).toLowerCase() !== win32.normalize(program).toLowerCase()) continue
+    if (current.appUserModelId && current.appUserModelId !== identifier) continue
+    if (current.icon === icon && current.appUserModelId === identifier &&
+        current.toastActivatorClsid?.toUpperCase() === noticeId) continue
+    if (!shell.writeShortcutLink(place, 'update', {
+      icon, iconIndex: 0, appUserModelId: identifier, toastActivatorClsid: noticeId
     })) throw new Error('Das Symbol der Verknüpfung konnte nicht gespeichert werden.')
   }
 }
 
-function beschreibung(zahl) {
-  return zahl ? zahl === 1 ? 'Eine ungelesene Nachricht' : zahl + ' ungelesene Nachrichten' : ''
+function description(number) {
+  return number ? number === 1 ? 'Eine ungelesene Nachricht' : number + ' ungelesene Nachrichten' : ''
 }
 
-function fenstersymbol(fenster, appId) {
-  let aktuell, marke, beschriftung
+function windowIcon(view, appId) {
+  let current, marker, label
   return {
     setzen(icon) {
-      if (!appId) return fenster.setIcon(icon)
-      if (icon === aktuell) return
-      // Windows liest das Motiv beim Anlegen der Schaltfläche. Nur diesen Eintrag
-      // erneuern, damit das Fenster sichtbar und die App-Kennung gleich bleibt.
-      const erneuern = aktuell && fenster.isVisible() && !fenster.isMinimized()
-      if (erneuern) fenster.setSkipTaskbar(true)
+      if (!appId) return view.setIcon(icon)
+      if (icon === current) return
+      // Windows reads the artwork when creating the button. Only refresh this
+      // entry so that the window stays visible and the app ID stays the same.
+      const renew = current && view.isVisible() && !view.isMinimized()
+      if (renew) view.setSkipTaskbar(true)
       try {
-        fenster.setAppDetails({appId, appIconPath: icon, appIconIndex: 0,
+        view.setAppDetails({appId, appIconPath: icon, appIconIndex: 0,
           relaunchCommand: '"' + process.execPath + '"', relaunchDisplayName: 'Mitte'})
-        fenster.setIcon(icon)
-        aktuell = icon
+        view.setIcon(icon)
+        current = icon
       } finally {
-        if (erneuern) {
-          fenster.setSkipTaskbar(false)
-          if (marke) fenster.setOverlayIcon(marke, beschriftung)
+        if (renew) {
+          view.setSkipTaskbar(false)
+          if (marker) view.setOverlayIcon(marker, label)
         }
       }
     },
-    markieren(bild, text) {
-      marke = bild
-      beschriftung = text
-      fenster.setOverlayIcon(bild, text)
+    markieren(image, text) {
+      marker = image
+      label = text
+      view.setOverlayIcon(image, text)
     }
   }
 }
 
-function taskleiste(fenster, zeigen, melden) {
+function taskbar(view, show, report) {
   const {app, Menu, Tray, nativeImage, shell} = require('electron')
-  const ort = symbole()
-  const bild = nummer => join(ort, nummer + '.ico')
-  const anzeige = fenstersymbol(fenster, app.isPackaged ? kennung : null)
-  let fach
+  const place = icons()
+  const image = number => join(place, number + '.ico')
+  const display = windowIcon(view, app.isPackaged ? identifier : null)
+  let compartment
   try {
-    fach = new Tray(bild('6'))
-    fach.setToolTip('Mitte')
-    fach.on('click', zeigen)
-    fach.setContextMenu(Menu.buildFromTemplate([
-      {label: 'Mitte öffnen', click: zeigen},
+    compartment = new Tray(image('6'))
+    compartment.setToolTip('Mitte')
+    compartment.on('click', show)
+    compartment.setContextMenu(Menu.buildFromTemplate([
+      {label: 'Mitte öffnen', click: show},
       {type: 'separator'},
       {label: 'Mitte beenden', click: () => app.quit()}
     ]))
   } catch {
-    // Ohne Infobereich darf kein unsichtbares Fenster zurückbleiben.
-    fach?.destroy()
-    fach = undefined
+    // Without a notification area, no invisible window may remain.
+    compartment?.destroy()
+    compartment = undefined
   }
-  app.once('will-quit', () => fach?.destroy())
+  app.once('will-quit', () => compartment?.destroy())
   return {
-    imHintergrund: !!fach,
-    vorschau(nummer) {
+    imHintergrund: !!compartment,
+    vorschau(number) {
       try {
-        anzeige.setzen(bild(nummer))
+        display.setzen(image(number))
       } catch {
-        melden('Windows konnte die Symbolvorschau nicht aktualisieren.')
+        report('Windows konnte die Symbolvorschau nicht aktualisieren.')
       }
-      fach?.setImage(bild(nummer))
+      compartment?.setImage(image(number))
     },
-    dauerhaft(nummer, zuruecksetzen = false) {
+    dauerhaft(number, reset = false) {
       if (!app.isPackaged) return
-      const icon = bild(nummer)
+      const icon = image(number)
       try {
-        anzeige.setzen(icon)
-        verknuepfungen(shell, [
+        display.setzen(icon)
+        links(shell, [
           join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Mitte.lnk'),
           join(app.getPath('desktop'), 'Mitte.lnk')
         ], process.execPath, icon)
-      } catch (fehler) {
-        if (zuruecksetzen) throw fehler
-        melden('Windows konnte das App-Symbol nicht überall aktualisieren.')
+      } catch (error) {
+        if (reset) throw error
+        report('Windows konnte das App-Symbol nicht überall aktualisieren.')
       }
     },
-    zaehlen(zahl) {
-      const text = beschreibung(zahl)
-      const marke = zahl ? nativeImage.createFromPath(join(ort, 'neu-' + Math.min(10, zahl) + '.png')) : null
-      anzeige.markieren(marke, text)
-      fach?.setToolTip(text ? 'Mitte · ' + text : 'Mitte')
+    count(number) {
+      const text = description(number)
+      const marker = number ? nativeImage.createFromPath(join(place, 'neu-' + Math.min(10, number) + '.png')) : null
+      display.markieren(marker, text)
+      compartment?.setToolTip(text ? 'Mitte · ' + text : 'Mitte')
     }
   }
 }
 
-function updatedienst() {
+function updateService() {
   const {NsisUpdater, Provider} = require('electron-updater')
-  const {windowsUpdates, pruefschluessel} = require('./package.json')
-  const dienst = new NsisUpdater()
+  const {windowsUpdates, pruefschluessel: checkKey} = require('./package.json')
+  const service = new NsisUpdater()
   if (windowsUpdates === 'beta') {
-    return require('./windows-beta.cjs').betadienst(dienst, Provider, process.arch, pruefschluessel)
+    return require('./windows-beta.cjs').betaService(service, Provider, process.arch, checkKey)
   }
-  dienst.autoInstallOnAppQuit = false
-  dienst.disableWebInstaller = true
-  // Öffentliche Dateinamen und technische Versionsnummern sind verschieden.
-  // Der Dienst kann daraus keinen verlässlichen Pfad zum vorherigen Paket ableiten.
-  dienst.disableDifferentialDownload = true
-  return dienst
+  service.autoInstallOnAppQuit = false
+  service.disableWebInstaller = true
+  // Public file names and technical version numbers differ. The service cannot
+  // derive a reliable path to the previous package from them.
+  service.disableDifferentialDownload = true
+  return service
 }
 
-module.exports = {registrieren, altTaste, passkeyAuswahl, updatedienst, kennung, mitteilungsId, symbole, startadresse, verknuepfungen, beschreibung, fenstersymbol, taskleiste}
+module.exports = {registrieren: register, oldButton, passkeySelection, updateService, kennung: identifier, mitteilungsId: noticeId, symbole: icons, startAddress, links, beschreibung: description, windowIcon, taskbar}

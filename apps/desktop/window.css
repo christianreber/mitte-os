@@ -1,0 +1,115 @@
+* { box-sizing: border-box }
+[hidden] { display: none !important }
+:root {
+  color: #221e1e;
+  font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  letter-spacing: -.02em;
+  --auswahl: clamp(56px, 12vh, 68px);
+}
+body { margin: 0; height: 100vh; user-select: none; overflow: hidden }
+main {
+  position: relative;
+  isolation: isolate;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  padding: 34px 16px clamp(56px, 14vh, 116px);
+  background: radial-gradient(ellipse at 50% 65%, #fffef9 3%, #fffaf0a8 50%, transparent 85%),
+    linear-gradient(173deg, #d4d7e1 0, #f8efe6 30%, #fff4e3 54%, #ffdbab 84%, #fcc998);
+  app-region: drag;
+}
+main::before {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 29%;
+  background: url('media/valley.webp') center bottom / 100% 100% no-repeat;
+  z-index: -1;
+}
+main:has(form:not([hidden]))::before { height: 23% }
+h1 { margin: 18px 0 6px; font-size: 30px; font-weight: 640; line-height: 1.12; letter-spacing: -.05em }
+p { margin: 0 auto; color: #655b54; text-wrap: balance }
+.gross {
+  width: 90px;
+  aspect-ratio: 1;
+  display: block;
+  margin: 0 auto 20px;
+  filter: drop-shadow(0 13px 15px #75421f1c) drop-shadow(0 3px 4px #55230c0d);
+}
+.wortmarke { display: block; width: clamp(230px, 49vh, 300px); margin: 0 auto }
+form h1 { font-size: clamp(23px, 4.8vh, 28px); margin: 22px 0 9px; letter-spacing: -.042em; text-wrap: balance }
+form p { max-width: 470px; font-size: 15px; line-height: 1.45; color: #56514d }
+h2 { margin: clamp(26px, 6vh, 42px) 0 13px; font-size: 14px; letter-spacing: -.015em; font-weight: 560 }
+.motive { display: flex; justify-content: center; margin: 0 auto 25px; gap: 21px }
+label, button { app-region: no-drag; cursor: pointer }
+label {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  border-radius: 16px;
+}
+input { position: absolute; width: 1px; height: 1px; opacity: 0 }
+label:has(:focus-visible), button:focus-visible { outline: 2px solid #2874cd; outline-offset: 3px }
+.motive img {
+  width: var(--auswahl);
+  filter: drop-shadow(0 3px 4px #70270418);
+  transition: transform .18s ease;
+}
+label:has(:checked)::after {
+  content: "";
+  position: absolute;
+  top: calc(var(--auswahl) - 13px);
+  left: calc(50% + var(--auswahl) / 2 - 13px);
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: #201e1e url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='white' stroke-width='2.7' stroke-linejoin='round' stroke-linecap='round' d='m5 12 4 4 10-10'/%3E%3C/svg%3E") center/13px no-repeat;
+  box-shadow: 0 0 0 2px #fff9ee, 0 2px 4px #41231125;
+}
+@media (hover:hover) and (prefers-reduced-motion:no-preference) {
+  label:hover img { transform: translateY(-2px) }
+}
+button {
+  font: inherit;
+  font-weight: 550;
+  letter-spacing: -.02em;
+  border: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  border-radius: 30px;
+  padding: 10px 19px;
+  background: #211f1e;
+  color: #fff;
+  box-shadow: 0 3px 6px #3a241419;
+}
+button:hover { background: #413932 }
+svg { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.7; width: 16px; height: 16px }
+#fehler h1 { font-size: 25px }
+#fehler button { margin-top: 24px }
+#abbrechen { background: transparent; color: #403831; box-shadow: none }
+#abbrechen:hover { background: #37210909 }
+aside { position: absolute; top: 12px; right: 12px; display: flex; align-items: center; gap: 8px; app-region: no-drag }
+.meldung main { display: none }
+.meldung aside { inset: 0; justify-content: flex-end }
+#neustart { background: #0869df; font-size: 12px; font-weight: 600; padding: 6px 11px 6px 9px; gap: 5px; line-height: 16px; box-shadow: none }
+#neustart svg { width: 14px; height: 14px }
+#neustart:hover { background: #005ac4 }
+#neustart:active { background: #064da4 }
+#neustart:focus-visible { outline: 2px solid white; outline-offset: -4px }
+#status:not(:empty) { font-size: 12px; font-weight: 500; color: #494640; line-height: 16px; padding: 6px 12px; background: #f0ede6; border-radius: 16px }
+@media (max-height: 510px) {
+  form h1 { margin-top: 16px }
+  .motive { margin-bottom: 19px }
+}
+
+.windows:not(.meldung) aside { right: 152px }
+.windows { font-family: "Segoe UI Variable", "Segoe UI", sans-serif; letter-spacing: 0 }
+.windows label { border-radius: 6px }
+.windows .motive img { height: var(--auswahl) }
+.windows form p { max-width: 485px }
+@media (forced-colors: active) {
+  label:has(:checked) { outline: 2px solid Highlight; outline-offset: 3px }
+  button { border: 1px solid ButtonText }
+}

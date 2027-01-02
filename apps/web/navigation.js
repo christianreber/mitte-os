@@ -1,202 +1,208 @@
-// Der Rückweg steht im Link. Auch neue Tabs und neu geladene Seiten behalten ihn.
-// Die Zuordnung zu einem Projekt ist unabhängig vom Einstieg.
-const projektbereiche = {arbeit:'Aufgaben',fragen:'Fragen',entscheidungen:'Entscheidungen',ansicht:'Entwurf',entwuerfe:'Entwürfe'}
-const weg = () => location.pathname.slice('/os/'.length).replace(/\/$/,'')
-function adresseBereinigen() {
-  // Alte Lesezeichen behalten ihr Ziel, ohne einen zusätzlichen Schritt im Verlauf.
+// The return path is in the link. New tabs and reloaded pages keep it too. The
+// assignment to a project is independent of the entry point.
+const projectAreas = {arbeit:'Aufgaben',fragen:'Fragen',entscheidungen:'Entscheidungen',ansicht:'Entwurf',entwuerfe:'Entwürfe'}
+const route = () => location.pathname.slice('/os/'.length).replace(/\/$/,'')
+function purgeAddress() {
+  // Old bookmarks keep their target, without an extra step in the history.
   if (/^#[a-z][a-z-]*(?:[/?]|$)/.test(location.hash)) {
     history.replaceState(null,'','/os/'+location.hash.slice(1))
   } else if (location.pathname==='/os/index.html' || location.pathname.startsWith('/werkstatt/')) {
     history.replaceState(null,'','/os/'+location.search)
   }
   if (location.search==='?aus=suche') history.replaceState(null,'',location.pathname)
-  if (['posteingang','posteingang/ungelesen'].includes(weg())) history.replaceState(null,'','/os/start')
-  if (weg()==='konto/ort' || (weg()==='konto/sicherheit' && location.search==='?aus=mitglieder')) {
+  if (['posteingang','posteingang/ungelesen'].includes(route())) history.replaceState(null,'','/os/start')
+  if (route()==='konto/ort' || (route()==='konto/sicherheit' && location.search==='?aus=mitglieder')) {
     history.replaceState(null,'','/os/konto/profil'+location.search)
   }
-  if (weg()==='roadmap') history.replaceState(null,'','/os/aufgaben/roadmap')
-  if (weg()==='aufgaben/frei') history.replaceState(null,'','/os/aufgaben')
+  if (route()==='roadmap') history.replaceState(null,'','/os/aufgaben/roadmap')
+  if (route()==='aufgaben/frei') history.replaceState(null,'','/os/aufgaben')
 }
-// Beim Zurück- und Vorwärtsgehen zählt die Lesestelle dieses Besuchs.
-// Sie bleibt im Tab und gelangt weder in geteilte Links noch auf den Server.
-const lesestellen=new Map()
-let lesepfad
-function lesestelleWechseln(zurueck) {
-  const alt=lesepfad
-  lesepfad=location.pathname+location.search+(history.state?.antwort?'#von-'+history.state.antwort:'')
-  // Beim Desktop-Update hat die letzte Lesestelle Vorrang vor einem älteren Kommentarlink.
-  if (!alt && history.state?.nachAktualisierung) {
-    const {nachAktualisierung,...rest}=history.state
-    history.replaceState(rest,'')
-    return nachAktualisierung
+// When going back and forward, the reading place of this visit counts. It
+// stays in the tab and gets neither into shared links nor to the server.
+const readingPlaces=new Map()
+let readPath
+function switchReadingPlace(back) {
+  const old=readPath
+  readPath=location.pathname+location.search+(history.state?.antwort?'#von-'+history.state.antwort:'')
+  // On a desktop update, the last reading place takes precedence over an older comment
+  // link.
+  if (!old && history.state?.nachAktualisierung) {
+    const {nachAktualisierung: afterUpdate,...remainder}=history.state
+    history.replaceState(remainder,'')
+    return afterUpdate
   }
-  const stelle=leseposition()
-  if (alt && stelle) {
-    lesestellen.delete(alt)
-    lesestellen.set(alt,stelle)
-    if (lesestellen.size>50) lesestellen.delete(lesestellen.keys().next().value)
+  const place=readingPosition()
+  if (old && place) {
+    readingPlaces.delete(old)
+    readingPlaces.set(old,place)
+    if (readingPlaces.size>50) readingPlaces.delete(readingPlaces.keys().next().value)
   }
-  return zurueck && lesestellen.get(lesepfad)
+  return back && readingPlaces.get(readPath)
 }
 
-function navigieren(ziel,antwort=0) {
-  const zurListe=seite==='frage' && ziel===einstieg()
-  const pfad='/os/'+ziel
-  if (antwort || location.pathname+location.search!==pfad) history.pushState(antwort?{antwort}:null,'',pfad)
-  wechselSeite(zurListe)
+function navigate(target,reply=0) {
+  const toList=page==='frage' && target===onboarding()
+  const path='/os/'+target
+  if (reply || location.pathname+location.search!==path) history.pushState(reply?{antwort: reply}:null,'',path)
+  changePage(toList)
 }
-function ersetzeSeite(ziel) {
-  history.replaceState(null,'','/os/'+ziel)
-  wechselSeite()
+function replacePage(target) {
+  history.replaceState(null,'','/os/'+target)
+  changePage()
 }
-function internerLink(e) {
+function internalLink(e) {
   if (e.defaultPrevented || e.button!==0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return false
   const link=e.target.closest('a[href^="/os/"]')
   if (!link || link.target || link.hasAttribute('download') || link.hash) return false
+  // Let the service select the UI again on Dev when leaving a classic tool.
+  // Installed clients keep their own router for calls and badge state.
+  if (location.hostname==='dev.mitte.de' && !navigator.userAgent.includes('Electron/') &&
+      (!navigator.userAgent.includes('AppleWebKit/') || / (?:Safari|Chrome|CriOS|FxiOS|Mobile)\//.test(navigator.userAgent))) return false
   e.preventDefault()
-  if (link.pathname==='/os/mitglieder' && link.closest('#navigation')) gemeinsam.mitgliedersortierungZuruecksetzen()
-  const antwort=Number(link.dataset.antwort)||0
-  navigieren(link.pathname.slice('/os/'.length)+link.search,antwort)
+  if (link.pathname==='/os/mitglieder' && link.closest('#navigation')) shared.resetMemberSorting()
+  const reply=Number(link.dataset.antwort)||0
+  navigate(link.pathname.slice('/os/'.length)+link.search,reply)
   return true
 }
-adresseBereinigen()
+purgeAddress()
 window.addEventListener('popstate',()=>{
-  adresseBereinigen()
-  wechselSeite(true)
+  purgeAddress()
+  changePage(true)
 })
 
-function einstieg() {
-  const quelle=new URLSearchParams(location.search).get('aus') || ''
-  if (!/^[a-z0-9-]+(?:\/[a-z0-9-]+){0,2}$/.test(quelle)) return ''
-  const [bereich,nummer,teil]=quelle.split('/')
-  if (bereich==='projekt' && findeProjekt(nummer) && Object.hasOwn(projektbereiche,teil)) return quelle
-  if (!profil().staging && bereich==='entwurf' && /^[012]$/.test(nummer) && /^[0-3]$/.test(teil)) return quelle
-  if (bereich==='aufgaben' && nummer==='roadmap' && teil && findeProjekt(teil)) return quelle
-  if (['fragen','aufgaben'].includes(bereich) && nummer==='erstellt' && gemeinsam.mitglied(teil)) return quelle
-  if (teil) return ''
-  if (bereich==='aufgaben' && Object.hasOwn(aufgabenfilter,nummer)) return quelle
-  if (['fragen','abgeschlossen','entscheidungen','gespeichert'].includes(bereich) && (!nummer || nummer==='allgemein' || nummer==='vorstellungen' || findeProjekt(nummer))) return quelle
-  if (bereich==='frage' && findeFrage(nummer)) return quelle
-  if (bereich==='entscheidung' && findeFrage(nummer) && beschluss(findeFrage(nummer))) return quelle
-  if (bereich==='teams' && daten.teams.some(t=>t.id===nummer)) return quelle
-  if (quelle==='posteingang' || quelle==='posteingang/ungelesen') return 'start'
-  return ['start','abstimmungen','projekte','teams','mitglieder'].includes(quelle)?quelle:''
+function onboarding() {
+  const source=new URLSearchParams(location.search).get('aus') || ''
+  if (!/^[a-z0-9-]+(?:\/[a-z0-9-]+){0,2}$/.test(source)) return ''
+  const [area,number,part]=source.split('/')
+  if (area==='projekt' && findProject(number) && Object.hasOwn(projectAreas,part)) return source
+  if (!profile().staging && area==='entwurf' && /^[012]$/.test(number) && /^[0-3]$/.test(part)) return source
+  if (area==='aufgaben' && number==='roadmap' && part && findProject(part)) return source
+  if (['fragen','aufgaben'].includes(area) && number==='erstellt' && shared.mitglied(part)) return source
+  if (part) return ''
+  if (area==='aufgaben' && Object.hasOwn(taskFilter,number)) return source
+  if (['fragen','abgeschlossen','entscheidungen','gespeichert'].includes(area) && (!number || number==='allgemein' || number==='vorstellungen' || findProject(number))) return source
+  if (area==='frage' && findQuestion(number)) return source
+  if (area==='entscheidung' && findQuestion(number) && resolution(findQuestion(number))) return source
+  if (area==='teams' && data.teams.some(t=>t.id===number)) return source
+  if (source==='posteingang' || source==='posteingang/ungelesen') return 'start'
+  return ['start','abstimmungen','projekte','teams','mitglieder'].includes(source)?source:''
 }
-function mitEinstieg(ziel,quelle=einstieg()) {
-  return quelle?ziel+'?aus='+quelle:ziel
+function withOnboarding(target,source=onboarding()) {
+  return source?target+'?aus='+source:target
 }
-function ausListe(ziel) {
-  let quelle=seite==='start'?'start':weg()
-  if (seite==='projekt') quelle='projekt/'+id+'/'+(Object.hasOwn(projektbereiche,reiter)?reiter:'arbeit')
-  if (seite==='frage' || seite==='entscheidung') quelle=seite+'/'+id
-  return mitEinstieg(ziel,/^[a-z0-9/-]+$/.test(quelle) && quelle!=='aufgaben'?quelle:'')
+function fromList(target) {
+  let source=page==='start'?'start':route()
+  if (page==='projekt') source='projekt/'+id+'/'+(Object.hasOwn(projectAreas,tabBar)?tabBar:'arbeit')
+  if (page==='frage' || page==='entscheidung') source=page+'/'+id
+  return withOnboarding(target,/^[a-z0-9/-]+$/.test(source) && source!=='aufgaben'?source:'')
 }
-function rueckweg(quelle) {
-  const [bereich,nummer,teil]=quelle.split('/')
-  if (bereich==='projekt') {
-    const name=findeProjekt(nummer).titel
-    // Der Aufgabenreiter ist bereits die Startseite des Projekts.
-    if (teil==='arbeit') return [[name,quelle]]
-    return [[name,'projekt/'+nummer],[projektbereiche[teil],quelle]]
+function returnPath(source) {
+  const [area,number,part]=source.split('/')
+  if (area==='projekt') {
+    const name=findProject(number).titel
+    // The tasks tab is already the project's home page.
+    if (part==='arbeit') return [[name,source]]
+    return [[name,'projekt/'+number],[projectAreas[part],source]]
   }
-  if (bereich==='entwurf') return [['Entwürfe','projekt/agenten/entwuerfe'],[beispiele[nummer][teil][0],quelle]]
-  if (bereich==='frage') return [['Diskussionen','fragen'],[findeFrage(nummer).titel,quelle]]
-  if (bereich==='entscheidung') return [['Entscheidungen','entscheidungen'],[beschluss(findeFrage(nummer)).ergebnis,quelle]]
-  if (nummer==='erstellt' && teil) return [[bereiche[bereich][0],bereich],[gemeinsam.mitglied(teil).name,quelle]]
-  if (bereich==='aufgaben') return [[nummer==='alle'?'Aufgaben':aufgabenfilter[nummer],quelle]]
-  if (quelle==='fragen/vorstellungen') return [['Diskussionen','fragen'],['Vorstellungen',quelle]]
-  if (bereich==='gespeichert') return [['Diskussionen','fragen'+themenpfad(nummer)],['Gespeichert',quelle]]
-  if (bereich==='abgeschlossen') return [['Diskussionen','fragen'+themenpfad(nummer)],['Abgeschlossen',quelle]]
-  if (bereich==='teams' && nummer) return [[daten.teams.find(t=>t.id===nummer).name,quelle]]
-  if (Object.hasOwn(bereiche,bereich)) return [[bereiche[bereich][0],quelle]]
+  if (area==='entwurf') return [['Entwürfe','projekt/agenten/entwuerfe'],[examples[number][part][0],source]]
+  if (area==='frage') return [['Diskussionen','fragen'],[findQuestion(number).titel,source]]
+  if (area==='entscheidung') return [['Entscheidungen','entscheidungen'],[resolution(findQuestion(number)).ergebnis,source]]
+  if (number==='erstellt' && part) return [[areas[area][0],area],[shared.mitglied(part).name,source]]
+  if (area==='aufgaben') return [[number==='alle'?'Aufgaben':taskFilter[number],source]]
+  if (source==='fragen/vorstellungen') return [['Diskussionen','fragen'],['Vorstellungen',source]]
+  if (area==='gespeichert') return [['Diskussionen','fragen'+topicPath(number)],['Gespeichert',source]]
+  if (area==='abgeschlossen') return [['Diskussionen','fragen'+topicPath(number)],['Abgeschlossen',source]]
+  if (area==='teams' && number) return [[data.teams.find(t=>t.id===number).name,source]]
+  if (Object.hasOwn(areas,area)) return [[areas[area][0],source]]
   return []
 }
-function navigationspfad() {
-  if (id==='erstellt' && ['fragen','aufgaben'].includes(seite)) return rueckweg(weg())
-  if (seite==='feedback' && id && id!=='erledigt') {
-    const ticket=daten.feedback.find(t=>t.id===id)
-    const zurueck=einstieg()==='start'?['Start','start']:['Feedback',ticket?.erledigt?'feedback/erledigt':'feedback']
-    return [zurueck,[id==='neu'?'Neues Ticket':ticket?.titel||'Ticket']]
+function navigationPath() {
+  if (id==='erstellt' && ['fragen','aufgaben'].includes(page)) return returnPath(route())
+  if (page==='feedback' && id && id!=='erledigt') {
+    const ticket=data.feedback.find(t=>t.id===id)
+    const back=onboarding()==='start'?['Start','start']:['Feedback',ticket?.erledigt?'feedback/erledigt':'feedback']
+    return [back,[id==='neu'?'Neues Ticket':ticket?.titel||'Ticket']]
   }
-  if (seite==='mitglieder' && id==='einladen') return [['Mitglieder','mitglieder'],['Einladen']]
-  if (seite==='mitglieder' && id==='bewerbungen') return [['Mitglieder','mitglieder'],
-    ...(reiter?[['Bewerbungen','mitglieder/bewerbungen'],[bewerbungen.name(reiter)]]:[['Bewerbungen']])]
-  if (seite==='mitglieder' && gemeinsam.mitglied(id)) return [['Mitglieder','mitglieder'],[gemeinsam.mitglied(id).name]]
-  if (seite==='konto' && id==='profil' && einstieg()==='mitglieder') return [['Mitglieder','mitglieder'],['Mein Profil']]
-  const artikel = seite==='wissen' && dokumentation.titel(id)
-  const team = seite==='teams' && daten.teams.find(t=>t.id===id)
-  const raum = seite==='nachrichten' && gemeinsam.gespraeche().find(g=>g.ziel===weg())
-  const quelle=einstieg()
-  const pfad=rueckweg(quelle)
-  // Start ist der Rückweg. Der passende Menüpunkt führt direkt zur Liste.
-  if (quelle==='start' && (seite==='aufgabe' || seite==='frage')) {
-    const liste=menueZiel()
-    pfad.push([bereiche[liste][0],liste])
+  if (page==='mitglieder' && id==='einladen') return [['Mitglieder','mitglieder'],['Einladen']]
+  if (page==='mitglieder' && id==='bewerbungen') return [['Mitglieder','mitglieder'],
+    ...(tabBar?[['Bewerbungen','mitglieder/bewerbungen'],[applications.name(tabBar)]]:[['Bewerbungen']])]
+  if (page==='mitglieder' && shared.mitglied(id)) return [['Mitglieder','mitglieder'],[shared.mitglied(id).name]]
+  if (page==='konto' && id==='profil' && onboarding()==='mitglieder') return [['Mitglieder','mitglieder'],['Mein Profil']]
+  const article = page==='wissen' && documentation.titel(id)
+  const team = page==='teams' && data.teams.find(t=>t.id===id)
+  const room = page==='nachrichten' && shared.gespraeche().find(g=>g.ziel===route())
+  const source=onboarding()
+  const path=returnPath(source)
+  // Start is the way back. The matching menu item leads directly to the
+  // list.
+  if (source==='start' && (page==='aufgabe' || page==='frage')) {
+    const list=menuTarget()
+    path.push([areas[list][0],list])
   }
-  const von=(titel,ziel)=>pfad.length?pfad:[[titel,ziel]]
-  if (seite==='projekt') {
-    if (id==='neu') return pfad.length?[...pfad,['Neues Projekt']]:[]
-    if (reiter==='bearbeiten' && quelle.startsWith('projekt/'+id+'/')) return [...pfad,['Bearbeiten']]
-    const teil = reiter==='bearbeiten'?'Bearbeiten':Object.hasOwn(projektbereiche,reiter)?projektbereiche[reiter]:''
-    if (!pfad.length && (!teil || reiter==='arbeit')) return []
-    return [...pfad,[projekt.titel,mitEinstieg('projekt/'+id)],...(teil && reiter!=='arbeit'?[[teil]]:[])]
+  const from=(title,target)=>path.length?path:[[title,target]]
+  if (page==='projekt') {
+    if (id==='neu') return path.length?[...path,['Neues Projekt']]:[]
+    if (tabBar==='bearbeiten' && source.startsWith('projekt/'+id+'/')) return [...path,['Bearbeiten']]
+    const part = tabBar==='bearbeiten'?'Bearbeiten':Object.hasOwn(projectAreas,tabBar)?projectAreas[tabBar]:''
+    if (!path.length && (!part || tabBar==='arbeit')) return []
+    return [...path,[project.titel,withOnboarding('projekt/'+id)],...(part && tabBar!=='arbeit'?[[part]]:[])]
   }
-  if (seite==='aufgabe') {
-    const a=aufgaben.find(a=>a.id===id)
-    const basis=von('Aufgaben','aufgaben')
-    if (!a) return [...basis,['Neue Aufgabe']]
-    return [...basis,[kuerzel(a),mitEinstieg('aufgabe/'+id)],...(reiter==='bearbeiten'?[['Bearbeiten']]:[])]
+  if (page==='aufgabe') {
+    const a=tasks.find(a=>a.id===id)
+    const base=from('Aufgaben','aufgaben')
+    if (!a) return [...base,['Neue Aufgabe']]
+    return [...base,[shortcut(a),withOnboarding('aufgabe/'+id)],...(tabBar==='bearbeiten'?[['Bearbeiten']]:[])]
   }
-  if (seite==='entwurf') return [...(pfad.length?pfad:[[projekt.titel,'projekt/agenten'],['Entwürfe','projekt/agenten/entwuerfe']]),[beispiele[id][reiter][0]]]
-  if (seite==='entscheidung') return [...von('Entscheidungen','entscheidungen'),[beschluss(frage).ergebnis]]
-  if (seite==='frage' && id==='neu') return [...von('Diskussionen','fragen'),[reiter==='vorstellungen'?'Vorstellung':einstieg()==='abstimmungen'?'Neue Abstimmung':'Neue Frage']]
-  if (seite==='frage' && reiter==='bearbeiten') return [...von('Diskussionen','fragen'),[frage.titel,mitEinstieg('frage/'+id)],['Bearbeiten']]
-  if (seite==='beschluss') {
-    const b=beschluss(frage)
-    const basis=b?von('Entscheidungen','entscheidungen'):von('Diskussionen','fragen')
-    return [...basis,[b?b.ergebnis:frage.titel,mitEinstieg((b?'entscheidung/':'frage/')+frage.id)],[b?'Wieder öffnen':'Entscheidung festhalten']]
+  if (page==='entwurf') return [...(path.length?path:[[project.titel,'projekt/agenten'],['Entwürfe','projekt/agenten/entwuerfe']]),[examples[id][tabBar][0]]]
+  if (page==='entscheidung') return [...from('Entscheidungen','entscheidungen'),[resolution(question).ergebnis]]
+  if (page==='frage' && id==='neu') return [...from('Diskussionen','fragen'),[tabBar==='vorstellungen'?'Vorstellung':onboarding()==='abstimmungen'?'Neue Abstimmung':'Neue Frage']]
+  if (page==='frage' && tabBar==='bearbeiten') return [...from('Diskussionen','fragen'),[question.titel,withOnboarding('frage/'+id)],['Bearbeiten']]
+  if (page==='beschluss') {
+    const b=resolution(question)
+    const base=b?from('Entscheidungen','entscheidungen'):from('Diskussionen','fragen')
+    return [...base,[b?b.ergebnis:question.titel,withOnboarding((b?'entscheidung/':'frage/')+question.id)],[b?'Wieder öffnen':'Entscheidung festhalten']]
   }
-  if (frage) {
-    const filter=themenpfad(reiter)
-    const basis=pfad.length?pfad:rueckweg((istAbgeschlossen(frage)?'abgeschlossen':'fragen')+filter)
-    return [...basis,[frage.titel]]
+  if (question) {
+    const filter=topicPath(tabBar)
+    const base=path.length?path:returnPath((isCompleted(question)?'abgeschlossen':'fragen')+filter)
+    return [...base,[question.titel]]
   }
-  if (artikel && id) {
-    const teil = {historie:'Historie',bearbeiten:'Bearbeiten'}[reiter]
-    const pfad = [...von('Dokumentation','wissen'),[artikel,mitEinstieg('wissen/'+id)]]
-    if (/^v\d+$/.test(reiter)) return [...pfad,['Historie',mitEinstieg('wissen/'+id+'/historie')],['Version '+reiter.slice(1)]]
-    return teil?[...pfad,[teil]]:pfad
+  if (article && id) {
+    const part = {historie:'Historie',bearbeiten:'Bearbeiten'}[tabBar]
+    const path = [...from('Dokumentation','wissen'),[article,withOnboarding('wissen/'+id)]]
+    if (/^v\d+$/.test(tabBar)) return [...path,['Historie',withOnboarding('wissen/'+id+'/historie')],['Version '+tabBar.slice(1)]]
+    return part?[...path,[part]]:path
   }
-  if (seite==='teams' && id==='neu') return pfad.length?[...pfad,['Neues Team']]:[]
-  if (team && !pfad.length && reiter!=='bearbeiten') return []
-  if (team) return [...pfad,[team.name,mitEinstieg('teams/'+id)],...(reiter==='bearbeiten'?[['Bearbeiten']]:[])]
-  if (seite==='nachrichten' && id==='neu') return [['Nachrichten','nachrichten'],['Neue Nachricht']]
-  if (seite==='konto' && id==='pruefen') return [['Mitglieder','mitglieder'],['Verwaltung','konto/mitglieder'],['Anfrage prüfen']]
-  if (raum) return [['Nachrichten','nachrichten'],[raum.name]]
+  if (page==='teams' && id==='neu') return path.length?[...path,['Neues Team']]:[]
+  if (team && !path.length && tabBar!=='bearbeiten') return []
+  if (team) return [...path,[team.name,withOnboarding('teams/'+id)],...(tabBar==='bearbeiten'?[['Bearbeiten']]:[])]
+  if (page==='nachrichten' && id==='neu') return [['Nachrichten','nachrichten'],['Neue Nachricht']]
+  if (page==='konto' && id==='pruefen') return [['Mitglieder','mitglieder'],['Verwaltung','konto/mitglieder'],['Anfrage prüfen']]
+  if (room) return [['Nachrichten','nachrichten'],[room.name]]
   return []
 }
 
-function profilOeffnen() {
+function openProfile() {
   if (matchMedia('(max-width:760px)').matches) document.body.classList.add('offen')
   else document.body.classList.remove('schmal')
   $('#profilmenue').hidden=false
   $('#profilknopf').ariaExpanded='true'
   $('#profilmenue button').focus({preventScroll:true})
 }
-function profilSchliessen() {
+function closeProfile() {
   if (!$('#profilmenue')) return
   $('#profilmenue').hidden=true
   $('#profilknopf').ariaExpanded='false'
 }
 
 const inDesktopApp=()=>navigator.userAgent.includes('Electron/') || !!$('#mac-verlauf')
-// Frühere Desktop-Apps geben weder Kamera noch Mikrofon frei.
-const videoMoeglich=()=>!inDesktopApp() || 'video' in document.documentElement.dataset
-function appLaden() {
-  const bisher=$('#app-laden')
-  if (bisher?.open) return
-  bisher?.remove()
-  const link=(datei,titel)=>`<a href="/os/download/${datei}" target="_blank" rel="noopener noreferrer">${titel}${icon('herunterladen',18)}</a>`
+// Earlier desktop apps grant neither camera nor microphone.
+const videoPossible=()=>!inDesktopApp() || 'video' in document.documentElement.dataset
+function loadApp() {
+  const previous=$('#app-laden')
+  if (previous?.open) return
+  previous?.remove()
+  const link=(file,title)=>`<a href="/os/download/${file}" target="_blank" rel="noopener noreferrer">${title}${icon('herunterladen',18)}</a>`
   const dialog=document.createElement('dialog')
   dialog.id='app-laden'
   dialog.setAttribute('aria-labelledby','app-titel')
@@ -218,122 +224,123 @@ function appLaden() {
   dialog.addEventListener('click',e=>{
     if (e.target.closest('button,a')) dialog.close()
   })
-  const abfrage=new AbortController()
-  dialog.addEventListener('close',()=>{abfrage.abort();dialog.remove()},{once:true})
-  const zurueck=$('#profilknopf').offsetWidth ? $('#profilknopf') : $('header [data-aktion=menue]')
-  zurueck?.focus({preventScroll:true})
+  const query=new AbortController()
+  dialog.addEventListener('close',()=>{query.abort();dialog.remove()},{once:true})
+  const back=$('#profilknopf').offsetWidth ? $('#profilknopf') : $('header [data-aktion=menue]')
+  back?.focus({preventScroll:true})
   dialog.showModal()
-  // Auch ohne Versionsanzeige lösen die vier festen Links beim Aufruf die aktuelle Fassung auf.
-  fetch('/os/download/stand',{credentials:'omit',signal:abfrage.signal}).then(r=>r.ok?r.json():null).then(stand=>{
-    if (!stand || !dialog.open) return
-    if (stand.mac) dialog.querySelector('#mac-version').prepend('Version '+stand.mac+' · ')
-    if (!stand.windows) return
-    const {version,beta}=stand.windows
+  // Even without a version display, the four fixed links resolve the current revision when
+  // opened.
+  fetch('/os/download/stand',{credentials:'omit',signal:query.signal}).then(r=>r.ok?r.json():null).then(state=>{
+    if (!state || !dialog.open) return
+    if (state.mac) dialog.querySelector('#mac-version').prepend('Version '+state.mac+' · ')
+    if (!state.windows) return
+    const {version,beta}=state.windows
     dialog.querySelector('#windows-version').prepend('Version '+version+' · ')
-    const hinweis=dialog.querySelector('#windows-hinweis')
+    const notice=dialog.querySelector('#windows-hinweis')
     if (beta) {
       dialog.querySelector('#windows-titel').textContent='Windows · Beta'
-      hinweis.textContent='Diese Beta ist unsigniert. Windows kann vor einem unbekannten Herausgeber warnen.'
+      notice.textContent='Diese Beta ist unsigniert. Windows kann vor einem unbekannten Herausgeber warnen.'
     } else {
-      hinweis.textContent='Der Installer wählt die passende Version für deinen PC.'
-      hinweis.insertAdjacentHTML('afterend',link('windows','Windows automatisch erkennen'))
+      notice.textContent='Der Installer wählt die passende Version für deinen PC.'
+      notice.insertAdjacentHTML('afterend',link('windows','Windows automatisch erkennen'))
     }
-  }).catch(()=>{ /* Der Dialog bleibt ohne Versionsangaben bedienbar. */ })
+  }).catch(()=>{ /* The dialog remains usable without version details. */ })
 }
 
-function profilmenue(konto) {
-  const punkt = (aktion,symbol,titel)=>knopf(aktion,icon(symbol,16)+titel,'','menuepunkt')
+function profileMenu(account) {
+  const point = (action,symbolIcon,title)=>buttonElement(action,icon(symbolIcon,16)+title,'','menuepunkt')
   return `<div class="personenwahl">
-    <button id="profilknopf" data-aktion="profil" aria-label="${text(konto.name)} · Kontomenü" aria-expanded="false" aria-controls="profilmenue">
-      ${bild(konto.name)}<span class="kurz">${text(konto.name)}</span>${icon('obenunten',16)}
+    <button id="profilknopf" data-aktion="profil" aria-label="${text(account.name)} · Kontomenü" aria-expanded="false" aria-controls="profilmenue">
+      ${image(account.name)}<span class="kurz">${text(account.name)}</span>${icon('obenunten',16)}
     </button>
     <div id="profilmenue" aria-label="Profil" hidden>
-      ${punkt('konto-profil','person','Mein Profil')}
-      ${konto.staging?`<a class="menuepunkt" target="_self" href="/os/verbindungen">${icon('link',16)}MCP-Verbindungen</a>`:''}
-      ${meldestelle.zugang(konto)}
-      ${punkt('konto-sicherheit','schloss','Sicherheit')}
-      ${punkt('konto-benachrichtigungen','post','Benachrichtigungen')}
-      ${konto.verwaltung && !konto.testbetrieb?punkt('konto-verwaltung','einstellungen','Verwaltung'):''}
+      ${point('konto-profil','person','Mein Profil')}
+      ${account.staging?`<a class="menuepunkt" target="_self" href="/os/verbindungen">${icon('link',16)}MCP-Verbindungen</a>`:''}
+      ${toastRegion.zugang(account)}
+      ${point('konto-sicherheit','schloss','Sicherheit')}
+      ${point('konto-benachrichtigungen','post','Benachrichtigungen')}
+      ${account.verwaltung && !account.testbetrieb?point('konto-verwaltung','einstellungen','Verwaltung'):''}
       ${inDesktopApp() ? '' :
         `<button type="button" class="menuepunkt" data-aktion="app-laden" aria-haspopup="dialog">${icon('herunterladen',16)}Mitte App laden</button>`}
-      ${punkt('info','info','Über MITTE OS')}
-      ${punkt('konto-abmelden','aus','Abmelden')}
+      ${point('info','info','Über MITTE OS')}
+      ${point('konto-abmelden','aus','Abmelden')}
     </div>
   </div>`
 }
-// Geöffnete Bereiche bleiben pro Profil auch beim Seitenwechsel geöffnet.
-const offeneRubriken = new Set()
-function rubrikSchluessel(ziel) {
-  return JSON.stringify([profil().name,ziel])
+// Opened sections stay open per profile, also across page changes.
+const openCategories = new Set()
+function categoryKey(target) {
+  return JSON.stringify([profile().name,target])
 }
-function rubrik(ziel,aktion,titel) {
-  const name=bereiche[ziel][0]
-  const offen=offeneRubriken.has(rubrikSchluessel(ziel))
+function category(target,action,title) {
+  const name=areas[target][0]
+  const isOpen=openCategories.has(categoryKey(target))
   return `<div class="rubrik">
-    <button class="aufklappen" data-aktion="rubrik" aria-expanded="${offen}" aria-controls="liste-${ziel}" data-wert="${ziel}">${name}${icon('rechts',14)}</button>
-    <a class="symbol" href="/os/${ziel}" aria-label="Alle ${name}" title="Alle ${name}">${icon('liste',16)}</a>
-    ${taste(aktion,'plus',titel)}
+    <button class="aufklappen" data-aktion="rubrik" aria-expanded="${isOpen}" aria-controls="liste-${target}" data-wert="${target}">${name}${icon('rechts',14)}</button>
+    <a class="symbol" href="/os/${target}" aria-label="Alle ${name}" title="Alle ${name}">${icon('liste',16)}</a>
+    ${button(action,'plus',title)}
   </div>
-  <nav id="liste-${ziel}" aria-label="${name}" ${offen?'':'hidden'}></nav>`
+  <nav id="liste-${target}" aria-label="${name}" ${isOpen?'':'hidden'}></nav>`
 }
-function rubrikUmschalten(knopf) {
-  const key=rubrikSchluessel(knopf.dataset.wert)
-  const liste=document.getElementById(knopf.getAttribute('aria-controls'))
-  liste.hidden=!liste.hidden
-  knopf.setAttribute('aria-expanded',String(!liste.hidden))
-  if (liste.hidden) offeneRubriken.delete(key)
-  else offeneRubriken.add(key)
-  try { sessionStorage.setItem('mitte-navigation-offen',JSON.stringify([...offeneRubriken])) } catch {}
+function toggleCategory(button) {
+  const key=categoryKey(button.dataset.wert)
+  const list=document.getElementById(button.getAttribute('aria-controls'))
+  list.hidden=!list.hidden
+  button.setAttribute('aria-expanded',String(!list.hidden))
+  if (list.hidden) openCategories.delete(key)
+  else openCategories.add(key)
+  try { sessionStorage.setItem('mitte-navigation-offen',JSON.stringify([...openCategories])) } catch {}
 }
 try {
-  for (const key of JSON.parse(sessionStorage.getItem('mitte-navigation-offen') || '[]')) offeneRubriken.add(key)
+  for (const key of JSON.parse(sessionStorage.getItem('mitte-navigation-offen') || '[]')) openCategories.add(key)
 } catch {}
 
-function menueZiel() {
-  const [quelle,nummer]=einstieg().split('/')
-  if (seite==='projekt') return 'projekt/'+id
-  if (seite==='entwurf' || quelle==='entwurf') return 'projekt/agenten'
-  if (quelle==='projekt') return 'projekt/'+nummer
-  if (seite==='teams' && id) return 'teams/'+id
-  if (seite==='entscheidungen' || seite==='entscheidung' || quelle==='entscheidung' || quelle==='abstimmungen' || frage?.umfrage?.zentral) return 'abstimmungen'
-  if (quelle==='frage') return 'fragen'
-  const bereich = {
-    beschluss:frage && beschluss(frage)?'entscheidungen':'fragen',frage:'fragen',
+function menuTarget() {
+  const [source,number]=onboarding().split('/')
+  if (page==='projekt') return 'projekt/'+id
+  if (page==='entwurf' || source==='entwurf') return 'projekt/agenten'
+  if (source==='projekt') return 'projekt/'+number
+  if (page==='teams' && id) return 'teams/'+id
+  if (page==='entscheidungen' || page==='entscheidung' || source==='entscheidung' || source==='abstimmungen' || question?.umfrage?.zentral) return 'abstimmungen'
+  if (source==='frage') return 'fragen'
+  const area = {
+    beschluss:question && resolution(question)?'entscheidungen':'fragen',frage:'fragen',
     gespeichert:'fragen',abgeschlossen:'fragen',entscheidung:'entscheidungen',aufgabe:'aufgaben'
   }
-  return bereich[seite] || seite
+  return area[page] || page
 }
 
-const seitenleistenZiel=ziel=>ziel==='aufgaben'?'aufgaben/roadmap':ziel
-function leisteAufbauen(navigation,konto) {
-  function eintrag(ziel,titel) {
-    const [name,symbol]=bereiche[ziel]
-    const zaehler=['aufgaben','fragen','nachrichten'].includes(ziel)
-    return `<a href="/os/${seitenleistenZiel(ziel)}" ${zaehler && ziel!=='nachrichten'?`aria-label="${name}"`:''}>${icon(symbol,18)} ${titel||name}${ziel==='neuigkeiten'?'<span class="neu-punkt" aria-hidden="true"></span>':''}
-      ${zaehler?`<span class="zahl ${ziel}" hidden></span>`:''}</a>`
+const sidebarsTarget=target=>target==='aufgaben'?'aufgaben/roadmap':target
+function buildBar(navigation,account) {
+  function entry(target,title) {
+    const [name,symbolIcon]=areas[target]
+    const counter=['aufgaben','fragen','nachrichten'].includes(target)
+    return `<a href="/os/${sidebarsTarget(target)}" ${counter && target!=='nachrichten'?`aria-label="${name}"`:''}>${icon(symbolIcon,18)} ${title||name}${target==='neuigkeiten'?'<span class="neu-punkt" aria-hidden="true"></span>':''}
+      ${counter?`<span class="zahl ${target}" hidden></span>`:''}</a>`
   }
   navigation.innerHTML=`<div class="marke">
-    <a href="/#anfang" aria-label="Mitte, Startseite"><img src="/os/medien/zeichen.webp" alt="">Mitte</a>
+    <a href="/#anfang" aria-label="Mitte, Startseite"><img src="/os/media/logo.webp" alt="">Mitte</a>
     <button class="suche" data-aktion="suche" aria-haspopup="dialog" aria-keyshortcuts="Meta+k Control+k" title="Suchen und Befehle" aria-label="Suchen und Befehle · ⌘ K">${icon('suche',16)} <kbd>⌘ K</kbd></button>
-    ${taste('menue','seite','Seitenleiste schließen')}</div>
+    ${button('menue','seite','Seitenleiste schließen')}</div>
     <div class="gruppen">
-      <nav aria-label="Arbeitsbereich">${hauptbereiche(konto).map(ziel=>eintrag(ziel)).join('')}</nav>
-      ${rubrik('projekte','projekt','Neues Projekt')}
-      ${rubrik('teams','team-neu','Team erstellen')}
+      <nav aria-label="Arbeitsbereich">${mainAreas(account).map(target=>entry(target)).join('')}</nav>
+      ${category('projekte','projekt','Neues Projekt')}
+      ${category('teams','team-neu','Team erstellen')}
     </div>
-    <nav aria-label="Persönlich">${eintrag('neuigkeiten','Neu in MITTE OS')}${eintrag('nachrichten')}</nav>
-    ${profilmenue(konto)}`
+    <nav aria-label="Persönlich">${entry('neuigkeiten','Neu in MITTE OS')}${entry('nachrichten')}</nav>
+    ${profileMenu(account)}`
 }
 
-// Ein Seitenwechsel darf die Links und ihre externen SVG-Symbole nicht neu laden.
-function listeAbgleichen(liste,eintraege,pfad,motiv) {
-  const passt=(eintrag,i)=>liste.children[i].getAttribute('href')==='/os/'+pfad+eintrag.id
-  if (liste.children.length===eintraege.length && eintraege.every(passt)) {
-    eintraege.forEach((eintrag,i)=>{
-      const link=liste.children[i]
-      const symbol=link.firstElementChild?.dataset.projektsymbol
-      if (symbol && symbol!==projektmotiv(eintrag)) link.firstElementChild.outerHTML=motiv(eintrag)
-      const name=eintrag.titel ?? eintrag.name
+// A page change must not reload the links and their external SVG icons.
+function syncList(list,entries,path,motif) {
+  const matches=(entry,i)=>list.children[i].getAttribute('href')==='/os/'+path+entry.id
+  if (list.children.length===entries.length && entries.every(matches)) {
+    entries.forEach((entry,i)=>{
+      const link=list.children[i]
+      const icon=link.firstElementChild?.dataset.projektsymbol
+      if (icon && icon!==projectMotif(entry)) link.firstElementChild.outerHTML=motif(entry)
+      const name=entry.titel ?? entry.name
       if (link.title!==name) {
         link.title=name
         link.querySelector('.kurz').textContent=name
@@ -341,66 +348,66 @@ function listeAbgleichen(liste,eintraege,pfad,motiv) {
     })
     return
   }
-  liste.innerHTML=eintraege.map(eintrag=>{
-    const name=text(eintrag.titel ?? eintrag.name)
-    return `<a href="/os/${pfad}${eintrag.id}" title="${name}">${motiv(eintrag)}<span class="kurz">${name}</span></a>`
+  list.innerHTML=entries.map(entry=>{
+    const name=text(entry.titel ?? entry.name)
+    return `<a href="/os/${path}${entry.id}" title="${name}">${motif(entry)}<span class="kurz">${name}</span></a>`
   }).join('')
 }
 
-function markiereMenue(navigation,ziel) {
-  const bisher=navigation.querySelector('a[aria-current]')
-  if (bisher?.getAttribute('href')==='/os/'+ziel) return
-  bisher?.removeAttribute('aria-current')
-  const link=Array.from(navigation.querySelectorAll('a[href]')).find(a=>a.getAttribute('href')==='/os/'+ziel)
+function markMenu(navigation,target) {
+  const previous=navigation.querySelector('a[aria-current]')
+  if (previous?.getAttribute('href')==='/os/'+target) return
+  previous?.removeAttribute('aria-current')
+  const link=Array.from(navigation.querySelectorAll('a[href]')).find(a=>a.getAttribute('href')==='/os/'+target)
   link?.setAttribute('aria-current','page')
 }
 
-function zaehlerAktualisieren(feld,anzahl) {
-  const wert=anzahl>0?String(anzahl):''
-  if (feld.textContent===wert) return
-  feld.textContent=wert
-  feld.hidden=!wert
-  if (feld.hidden) {
-    feld.parentElement.removeAttribute('aria-description')
+function refreshCounter(field,count) {
+  const value=count>0?String(count):''
+  if (field.textContent===value) return
+  field.textContent=value
+  field.hidden=!value
+  if (field.hidden) {
+    field.parentElement.removeAttribute('aria-description')
     return
   }
-  if (feld.classList.contains('aufgaben')) {
-    feld.parentElement.setAttribute('aria-description',aufgabenHinweis(anzahl))
-  } else if (feld.classList.contains('fragen')) {
-    feld.parentElement.setAttribute('aria-description',anzahl===1?'1 offene Diskussion':`${anzahl} offene Diskussionen`)
+  if (field.classList.contains('aufgaben')) {
+    field.parentElement.setAttribute('aria-description',taskNotice(count))
+  } else if (field.classList.contains('fragen')) {
+    field.parentElement.setAttribute('aria-description',count===1?'1 offene Diskussion':`${count} offene Diskussionen`)
   }
 }
 
-let leistenProfil, leistenFoto
-function leiste() {
-  const konto=profil()
+let barProfile, barPhoto
+function bar() {
+  const account=profile()
   const navigation=$('#navigation')
-  const foto=daten.konten.find(k=>k.konto===konto.id)?.foto
-  if (!navigation.firstElementChild || leistenProfil?.name!==konto.name || leistenProfil?.verwaltung!==konto.verwaltung) {
-    leisteAufbauen(navigation,konto)
-    leistenProfil=konto
-  } else if (leistenFoto!==foto) {
-    $('#profilknopf .person').outerHTML=bild(konto.name)
+  const photo=data.konten.find(k=>k.konto===account.id)?.foto
+  if (!navigation.firstElementChild || barProfile?.name!==account.name || barProfile?.verwaltung!==account.verwaltung) {
+    buildBar(navigation,account)
+    barProfile=account
+  } else if (barPhoto!==photo) {
+    $('#profilknopf .person').outerHTML=image(account.name)
   }
-  leistenFoto=foto
-  listeAbgleichen($('#liste-projekte'),sortierteProjekte(),'projekt/',zeichen)
-  listeAbgleichen($('#liste-teams'),daten.teams,'teams/',teambild)
-  markiereMenue(navigation,seitenleistenZiel(menueZiel()))
-  zaehlerAktualisieren($('#navigation .zahl.aufgaben'),meineAufgaben().length)
-  zaehlerAktualisieren($('.zahl.fragen'),offene().filter(f=>!f.vorstellung).length)
-  navigation.querySelector('a[href="/os/neuigkeiten"]').hidden=persoenlich().neuigkeiten===aktuelleVersion
-  zaehlerAktualisieren($('.zahl.nachrichten'),gemeinsam.ungelesen())
-  const pfad = navigationspfad()
-  const glockenfokus=glocke.fokussiert()
+  barPhoto=photo
+  syncList($('#liste-projekte'),sortedProjects(),'projekt/',sign)
+  syncList($('#liste-teams'),data.teams,'teams/',teamImage)
+  markMenu(navigation,sidebarsTarget(menuTarget()))
+  refreshCounter($('#navigation .zahl.aufgaben'),myTasks().length)
+  refreshCounter($('.zahl.fragen'),openItems().filter(f=>!f.vorstellung).length)
+  navigation.querySelector('a[href="/os/neuigkeiten"]').hidden=personal().neuigkeiten===currentVersion
+  refreshCounter($('.zahl.nachrichten'),shared.ungelesen())
+  const path = navigationPath()
+  const bellFocus=bell.focused()
   $('header').innerHTML=`<div class="zeile pfad" role="navigation" aria-label="Seitenpfad">
-    ${taste('menue','seite','Seitenleiste öffnen')}
-    ${pfad.map(([titel,ziel],i)=>i<pfad.length-1?`<a class="kurz" href="/os/${text(ziel)}">${text(titel)}</a>`:`<span class="kurz" aria-current="page">${text(titel)}</span>`).join(icon('rechts',13))}
+    ${button('menue','seite','Seitenleiste öffnen')}
+    ${path.map(([title,target],i)=>i<path.length-1?`<a class="kurz" href="/os/${text(target)}">${text(title)}</a>`:`<span class="kurz" aria-current="page">${text(title)}</span>`).join(icon('rechts',13))}
   </div>
   <div class="zeile oben">
     <button type="button" id="anwesend" aria-haspopup="dialog" hidden></button>
-    ${profil().testbetrieb?'<span class="markierung testbetrieb" title="Änderungen sind auch auf mitte.de sichtbar und können E-Mails auslösen.">Staging · Echte Daten</span>':''}
-    ${taste('suche','suche','Suchen')}</div>`
-  glocke.aktualisieren(glockenfokus)
-  anwesenheit.aktualisieren()
-  anrufe.aktualisieren()
+    ${profile().testbetrieb?'<span class="markierung testbetrieb" title="Änderungen sind auch auf mitte.de sichtbar und können E-Mails auslösen.">Staging · Echte Daten</span>':''}
+    ${button('suche','suche','Suchen')}</div>`
+  bell.aktualisieren(bellFocus)
+  presence.aktualisieren()
+  calls.aktualisieren()
 }

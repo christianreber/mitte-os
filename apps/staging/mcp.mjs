@@ -1,96 +1,96 @@
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/server'
-import { mcpDienst } from '../mcp/dienst.mjs'
-import { Hinweis } from '../mcp/sitzung.mjs'
-import { umfrageOrt } from '../api/umfragen.mjs'
-import { umfrageErgebnis, laden, speichern, persoenlichSpeichern, bildLesen } from './daten.mjs'
-import { morgenueberblick } from './rueckblick.mjs'
-import { pruefe } from './regeln.mjs'
+import { mcpService } from '../mcp/service.mjs'
+import { Notice } from '../mcp/session.mjs'
+import { pollPlace } from '../api/polls.mjs'
+import { pollResult, load, save, savePersonal, readImage } from './data.mjs'
+import { morningOverview } from './recap.mjs'
+import { assertThat } from './rules.mjs'
 
-// Nur ausdrücklich freigegebene Werkzeuge. Neue lokale Funktionen, Dateipfade,
-// Einladungen und die Kontoverwaltung werden niemals automatisch veröffentlicht.
-const lesenErlaubt=['roadmap','ueberblick','auflisten','lesen','suchen','medium_lesen','bibliothek_suchen',
+// Only explicitly approved tools. New local functions, file paths, invitations,
+// and account management are never published automatically.
+const readAllowed=['roadmap','ueberblick','auflisten','lesen','suchen','medium_lesen','bibliothek_suchen',
   'quelle_vorschlagen','aufrufe_lesen','automationen','morgenueberblick']
-const schreibenErlaubt=['aufgabe_erstellen','aufgabe_bearbeiten','projekt_erstellen','projekt_bearbeiten',
+const writeAllowed=['aufgabe_erstellen','aufgabe_bearbeiten','projekt_erstellen','projekt_bearbeiten',
   'diskussion_starten','beitrag_schreiben','stimme_setzen','diskussion_verfolgen','diskussion_umschalten',
   'artikel_erstellen','artikel_bearbeiten','kommentieren','beitrag_korrigieren','team_erstellen','team_bearbeiten',
   'feedback_erstellen','feedback_abschliessen']
 
-function arbeitsbereich({pool,profil,bewerbung,versand,speicher,senden,ursprung}) {
-  const schreiben=profil.rechte.includes('mitte.schreiben')
-  const privat=profil.rechte.includes('mitte.nachrichten')
-  const umfragen=profil.rechte.includes('mitte.umfragen')
-  const releases=profil.rechte.includes('mitte.releases')
-  const erlaubt=new Set(lesenErlaubt)
-  const bewerbungen=bewerbung && profil.verwaltung && profil.rechte.includes('mitte.bewerbungen')
-    ? (id,daten)=>bewerbung.mcp(profil,id,daten) : null
-  if (bewerbungen) {
-    erlaubt.add('bewerbungen_auflisten')
-    erlaubt.add('bewerbung_lesen')
-    if (schreiben) erlaubt.add('bewerbung_vorbereiten')
+function workspace({pool,profil: profile,bewerbung: application,versand: delivery,speicher: storage,senden: send,ursprung: origin}) {
+  const write=profile.rechte.includes('mitte.schreiben')
+  const isPrivate=profile.rechte.includes('mitte.nachrichten')
+  const polls=profile.rechte.includes('mitte.umfragen')
+  const releases=profile.rechte.includes('mitte.releases')
+  const allowed=new Set(readAllowed)
+  const applications=application && profile.verwaltung && profile.rechte.includes('mitte.bewerbungen')
+    ? (id,data)=>application.mcp(profile,id,data) : null
+  if (applications) {
+    allowed.add('bewerbungen_auflisten')
+    allowed.add('bewerbung_lesen')
+    if (write) allowed.add('bewerbung_vorbereiten')
   }
-  if (umfragen) {
-    erlaubt.add('umfragen_auflisten')
-    erlaubt.add('umfrage_lesen')
+  if (polls) {
+    allowed.add('umfragen_auflisten')
+    allowed.add('umfrage_lesen')
   }
-  if (schreiben) {
-    for (const name of schreibenErlaubt) erlaubt.add(name)
-    if (releases) for (const name of ['release_erstellen','release_bearbeiten']) erlaubt.add(name)
-    if (privat) for (const name of ['nachricht_senden','nachrichten_gelesen']) erlaubt.add(name)
+  if (write) {
+    for (const name of writeAllowed) allowed.add(name)
+    if (releases) for (const name of ['release_erstellen','release_bearbeiten']) allowed.add(name)
+    if (isPrivate) for (const name of ['nachricht_senden','nachrichten_gelesen']) allowed.add(name)
   }
-  async function stand() {
-    const alles=await laden(pool,profil,null,versand)
-    if (!privat) {
-      alles.daten.nachrichten=[]
-      alles.profil.hinweise=alles.profil.hinweise.filter(h=>h.art!=='direkt')
+  async function state() {
+    const everything=await load(pool,profile,null,delivery)
+    if (!isPrivate) {
+      everything.daten.nachrichten=[]
+      everything.profil.hinweise=everything.profil.hinweise.filter(h=>h.art!=='direkt')
     }
-    return {...alles,ich:profil.name}
+    return {...everything,ich:profile.name}
   }
   const v={
-    ursprung,lesen:stand,vergessen(){},
-    async holen(pfad,{method='GET',body}={}) {
-      const ort=umfragen && method==='GET' && umfrageOrt(pfad)
-      if (ort) return Response.json(await umfrageErgebnis(pool,profil,ort.id,undefined,ort.bereich,ort.nr))
-      if (pfad==='/api/morgen' && method==='GET') return Response.json(await morgenueberblick(pool))
-      if (method==='GET' && /^\/api\/bilder\/[a-f0-9]{16}$/.test(pfad)) {
-        const bild=await bildLesen(pool,profil,pfad.split('/').at(-1),speicher,privat)
-        return new Response(bild.inhalt,{headers:{'Content-Type':bild.format}})
+    ursprung: origin,lesen:state,forget(){},
+    async holen(path,{method='GET',body}={}) {
+      const place=polls && method==='GET' && pollPlace(path)
+      if (place) return Response.json(await pollResult(pool,profile,place.id,undefined,place.bereich,place.nr))
+      if (path==='/api/morgen' && method==='GET') return Response.json(await morningOverview(pool))
+      if (method==='GET' && /^\/api\/bilder\/[a-f0-9]{16}$/.test(path)) {
+        const image=await readImage(pool,profile,path.split('/').at(-1),storage,isPrivate)
+        return new Response(image.inhalt,{headers:{'Content-Type':image.format}})
       }
-      if (schreiben && pfad==='/api/persoenlich' && method==='PUT') {
-        const befehl=JSON.parse(body)
-        pruefe(['abos','gemerkt'].includes(befehl.art) || (privat && befehl.art==='gruppe'),403)
-        return Response.json(await persoenlichSpeichern(pool,profil,befehl))
+      if (write && path==='/api/persoenlich' && method==='PUT') {
+        const command=JSON.parse(body)
+        assertThat(['abos','gemerkt'].includes(command.art) || (isPrivate && command.art==='gruppe'),403)
+        return Response.json(await savePersonal(pool,profile,command))
       }
-      throw new Hinweis('Dafür fehlt die Freigabe.')
+      throw new Notice('Dafür fehlt die Freigabe.')
     },
-    async schreiben(aendern,bilder=[]) {
-      pruefe(schreiben && !bilder.length,403)
-      const alles=await stand()
-      const {eintraege,ergebnis}=aendern(alles)
-      const aenderungen=eintraege.map(([bereich,wert])=>{
-        pruefe(privat || bereich!=='nachrichten',403)
-        if (!alles.daten[bereich].includes(wert)) alles.daten[bereich].push(wert)
-        return {bereich,wert,fassung:alles.fassungen[bereich+'/'+wert.id]||0}
+    async schreiben(change,images=[]) {
+      assertThat(write && !images.length,403)
+      const everything=await state()
+      const {eintraege: entries,ergebnis: result}=change(everything)
+      const changes=entries.map(([area,value])=>{
+        assertThat(isPrivate || area!=='nachrichten',403)
+        if (!everything.daten[area].includes(value)) everything.daten[area].push(value)
+        return {bereich: area,wert: value,fassung:everything.fassungen[area+'/'+value.id]||0}
       })
-      const {nummern}=aenderungen.length?await speichern(pool,profil,{aenderungen,bilder:[]},speicher,versand):{}
-      if (aenderungen.length) void senden?.()
-      return {...alles,ergebnis,nummern:nummern||{}}
+      const {nummern: numbers}=changes.length?await save(pool,profile,{aenderungen: changes,bilder:[]},storage,delivery):{}
+      if (changes.length) void send?.()
+      return {...everything,ergebnis: result,nummern:numbers||{}}
     }
   }
-  return {v,bewerbungen,nurLesen:!schreiben,erlaubt,privat,umfragen,releases,privateUmfragen:privat}
+  return {v,bewerbungen: applications,nurLesen:!write,erlaubt: allowed,privat: isPrivate,umfragen: polls,releases,privateUmfragen:isPrivate}
 }
 
-export async function mcpAnfrage(req,res,body,kontext) {
+export async function mcpRequest(req,res,body,context) {
   const headers=new Headers()
   for (const name of ['accept','content-type','mcp-protocol-version','mcp-method','mcp-name']) {
     if (req.headers[name]) headers.set(name,req.headers[name])
   }
-  const anfrage=new Request(kontext.ursprung+'/mcp',{method:'POST',headers,body})
-  // Pro Aufruf ein eigener Server ohne globale Benutzer- oder Sitzungsdaten.
-  const server=mcpDienst(arbeitsbereich(kontext))()
+  const request=new Request(context.ursprung+'/mcp',{method:'POST',headers,body})
+  // A separate server per call without global user or session data.
+  const server=mcpService(workspace(context))()
   const transport=new WebStandardStreamableHTTPServerTransport({sessionIdGenerator:undefined,enableJsonResponse:true})
   try {
     await server.connect(transport)
-    const result=await transport.handleRequest(anfrage)
+    const result=await transport.handleRequest(request)
     res.writeHead(result.status,Object.fromEntries(result.headers))
     res.end(Buffer.from(await result.arrayBuffer()))
   } finally { await server.close() }

@@ -1,115 +1,115 @@
-import { bekanntesPasswort } from './passwortschutz.mjs'
+import { knownPassword } from './password-protection.mjs'
 import { randomUUID } from 'node:crypto'
 import { createClient } from '@supabase/supabase-js'
-import { pruefe } from './regeln.mjs'
-import { medienformate } from '../api/medien.mjs'
+import { assertThat } from './rules.mjs'
+import { mediaFormats } from '../api/media.mjs'
 
-const optionen={auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}}
-function daten(antwort) {
-  if (antwort.error) throw antwort.error
-  return antwort.data
+const options={auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}}
+function payload(reply) {
+  if (reply.error) throw reply.error
+  return reply.data
 }
 
-export function anbieter(url,oeffentlich,geheim) {
-  // Der privilegierte Client erhält nie die Sitzung eines Mitglieds.
-  const dienst=createClient(url,geheim,optionen)
-  const admin=dienst.auth.admin
+export function provider(url,isPublic,secret) {
+  // The privileged client never receives a member's session.
+  const service=createClient(url,secret,options)
+  const admin=service.auth.admin
   return {
-    bekanntesPasswort,
+    bekanntesPasswort: knownPassword,
     async registrieren(email,password) {
-      return daten(await admin.createUser({email,password,email_confirm:true})).user.id
+      return payload(await admin.createUser({email,password,email_confirm:true})).user.id
     },
     async passwort(uid,password) {
-      daten(await admin.updateUserById(uid,{password}))
+      payload(await admin.updateUserById(uid,{password}))
     },
     async entfernen(uid) {
       const {error}=await admin.deleteUser(uid)
-      // Bei einer Wiederholung kann die Anmeldung schon entfernt sein.
+      // On a retry, the login may already be removed.
       if (error && error.status!==404) throw error
     },
-    async anmelden(konto,password) {
-      const {auth}=createClient(url,oeffentlich,optionen)
-      const {data,error}=await auth.signInWithPassword({email:konto.mail,password})
-      pruefe(!error && data.user.id===konto.uid && data.user.email_confirmed_at,401)
-      const faktoren=daten(await auth.mfa.listFactors())
-      const alt=faktoren.totp.filter(f=>f.status==='verified')
-      async function pruefen(id,code) {
+    async anmelden(account,password) {
+      const {auth}=createClient(url,isPublic,options)
+      const {data,error}=await auth.signInWithPassword({email:account.mail,password})
+      assertThat(!error && data.user.id===account.uid && data.user.email_confirmed_at,401)
+      const factors=payload(await auth.mfa.listFactors())
+      const old=factors.totp.filter(f=>f.status==='verified')
+      async function check(id,code) {
         const {error}=await auth.mfa.challengeAndVerify({factorId:id,code})
         if (error) return false
-        return daten(await auth.mfa.getAuthenticatorAssuranceLevel()).currentLevel==='aal2'
+        return payload(await auth.mfa.getAuthenticatorAssuranceLevel()).currentLevel==='aal2'
       }
-      async function einrichten(ersetzen=[]) {
-        const neu=daten(await auth.mfa.enroll({factorType:'totp',issuer:'MITTE OS',friendlyName:'MITTE '+randomUUID()}))
-        return {uri:neu.totp.uri,async bestaetigen(code) {
-          if (!await pruefen(neu.id,code)) return false
-          for (const f of ersetzen) daten(await auth.mfa.unenroll({factorId:f.id}))
+      async function setUp(replace=[]) {
+        const fresh=payload(await auth.mfa.enroll({factorType:'totp',issuer:'MITTE OS',friendlyName:'MITTE '+randomUUID()}))
+        return {uri:fresh.totp.uri,async bestaetigen(code) {
+          if (!await check(fresh.id,code)) return false
+          for (const f of replace) payload(await auth.mfa.unenroll({factorId:f.id}))
           await auth.signOut({scope:'local'})
           return true
         }}
       }
-      // Bei einem Verlust sperrt die Datenbank zuerst jede normale Anmeldung mit Passwort.
-      // Nur der eigens bestätigte Vorgang darf dann einen neuen Faktor registrieren.
-      async function wechsel(code) {
+      // On a loss, the database first blocks every normal sign-in with a password. Only
+      // the specifically confirmed operation may then register a new factor.
+      async function change(code) {
         if (code) {
-          pruefe(alt.length && await pruefen(alt[0].id,code),403)
-          for (const f of faktoren.all.filter(f=>f.factor_type==='totp' && f.status==='unverified')) {
-            daten(await auth.mfa.unenroll({factorId:f.id}))
+          assertThat(old.length && await check(old[0].id,code),403)
+          for (const f of factors.all.filter(f=>f.factor_type==='totp' && f.status==='unverified')) {
+            payload(await auth.mfa.unenroll({factorId:f.id}))
           }
-          return einrichten(alt)
+          return setUp(old)
         }
-        for (const f of faktoren.all.filter(f=>f.factor_type==='totp')) {
-          daten(await admin.mfa.deleteFactor({userId:konto.uid,id:f.id}))
+        for (const f of factors.all.filter(f=>f.factor_type==='totp')) {
+          payload(await admin.mfa.deleteFactor({userId:account.uid,id:f.id}))
         }
-        return einrichten()
+        return setUp()
       }
-      if (konto.wechsel) return {wechsel,bestaetigen:async()=>false}
-      if (!alt.length) {
-        for (const f of faktoren.all.filter(f=>f.status==='unverified')) daten(await auth.mfa.unenroll({factorId:f.id}))
-        return einrichten()
+      if (account.wechsel) return {wechsel: change,bestaetigen:async()=>false}
+      if (!old.length) {
+        for (const f of factors.all.filter(f=>f.status==='unverified')) payload(await auth.mfa.unenroll({factorId:f.id}))
+        return setUp()
       }
-      return {wechsel,async bestaetigen(code) {
-        if (!await pruefen(alt[0].id,code)) return false
+      return {wechsel: change,async bestaetigen(code) {
+        if (!await check(old[0].id,code)) return false
         await auth.signOut({scope:'local'})
         return true
       }}
     },
-    async speicher({einrichten=true,speicherStand}={}) {
+    async speicher({einrichten: setUp=true,speicherStand: storageState}={}) {
       const name='mitte-staging'
-      const vorhanden=daten(await dienst.storage.listBuckets()).find(b=>b.id===name)
-      const formate=medienformate, neu='text/markdown'
-      if (!vorhanden) {
-        pruefe(einrichten,503)
-        daten(await dienst.storage.createBucket(name,{public:false,fileSizeLimit:10485760,
-          allowedMimeTypes:formate}))
+      const existing=payload(await service.storage.listBuckets()).find(b=>b.id===name)
+      const formats=mediaFormats, fresh='text/markdown'
+      if (!existing) {
+        assertThat(setUp,503)
+        payload(await service.storage.createBucket(name,{public:false,fileSizeLimit:10485760,
+          allowedMimeTypes:formats}))
       }
-      const eimer=daten(await dienst.storage.getBucket(name))
-      pruefe(eimer.public===false,503)
-      if (!formate.every(typ=>eimer.allowed_mime_types?.includes(typ))) {
-        // Staging darf nur Markdown zum ausdrücklich geprüften Stand hinzufügen.
-        // Jede spätere Änderung des Speichers macht diese Freigabe ungültig.
-        if (!einrichten) {
-          const vorher=formate.filter(typ=>typ!==neu)
-          pruefe(speicherStand && Date.parse(speicherStand)===Date.parse(eimer.updated_at) &&
-            eimer.id===name && Number(eimer.file_size_limit)===10485760 &&
-            vorher.length===eimer.allowed_mime_types?.length &&
-            vorher.every(typ=>eimer.allowed_mime_types.includes(typ)),503)
+      const bucket=payload(await service.storage.getBucket(name))
+      assertThat(bucket.public===false,503)
+      if (!formats.every(type=>bucket.allowed_mime_types?.includes(type))) {
+        // Staging may only add Markdown to the explicitly checked state. Any
+        // later change to the storage makes this approval invalid.
+        if (!setUp) {
+          const before=formats.filter(type=>type!==fresh)
+          assertThat(storageState && Date.parse(storageState)===Date.parse(bucket.updated_at) &&
+            bucket.id===name && Number(bucket.file_size_limit)===10485760 &&
+            before.length===bucket.allowed_mime_types?.length &&
+            before.every(type=>bucket.allowed_mime_types.includes(type)),503)
         }
-        daten(await dienst.storage.updateBucket(name,{public:false,fileSizeLimit:eimer.file_size_limit??10485760,
-          allowedMimeTypes:[...new Set([...(eimer.allowed_mime_types||[]),...formate])]}))
-        const danach=daten(await dienst.storage.getBucket(name))
-        pruefe(danach.public===false && Number(danach.file_size_limit)===Number(eimer.file_size_limit??10485760) &&
-          formate.every(typ=>danach.allowed_mime_types?.includes(typ)),503)
+        payload(await service.storage.updateBucket(name,{public:false,fileSizeLimit:bucket.file_size_limit??10485760,
+          allowedMimeTypes:[...new Set([...(bucket.allowed_mime_types||[]),...formats])]}))
+        const after=payload(await service.storage.getBucket(name))
+        assertThat(after.public===false && Number(after.file_size_limit)===Number(bucket.file_size_limit??10485760) &&
+          formats.every(type=>after.allowed_mime_types?.includes(type)),503)
       }
-      const dateien=dienst.storage.from(name)
+      const files=service.storage.from(name)
       return {
-        async schreiben(b) { daten(await dateien.upload(b.pfad,b.puffer,{contentType:b.format,upsert:false})) },
-        async groesse(pfad) {
-          const {size}=daten(await dateien.info(pfad))
-          pruefe(Number.isSafeInteger(size) && size>=0,503)
+        async schreiben(b) { payload(await files.upload(b.pfad,b.puffer,{contentType:b.format,upsert:false})) },
+        async groesse(path) {
+          const {size}=payload(await files.info(path))
+          assertThat(Number.isSafeInteger(size) && size>=0,503)
           return size
         },
-        async lesen(pfad) { return Buffer.from(await daten(await dateien.download(pfad)).arrayBuffer()) },
-        async entfernen(pfad) { daten(await dateien.remove([pfad])) }
+        async lesen(path) { return Buffer.from(await payload(await files.download(path)).arrayBuffer()) },
+        async entfernen(path) { payload(await files.remove([path])) }
       }
     }
   }

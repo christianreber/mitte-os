@@ -8,235 +8,235 @@ const {join} = require('node:path')
 const {createRequire} = require('node:module')
 const {execFileSync} = require('node:child_process')
 const {createHash, generateKeyPairSync, sign} = require('node:crypto')
-const ausWindows = createRequire(require.resolve('../../windows/package.json'))
-const {NsisUpdater} = ausWindows('electron-updater')
-const {Provider} = ausWindows('electron-updater')
-const {angebot, kanal, liste, betadienst} = require('../windows-beta.cjs')
-const {aktualisierung} = require('../aktualisierung.cjs')
-const {ElectronHttpExecutor} = ausWindows('electron-updater/out/electronHttpExecutor')
-const {basis, signatur, kanalPruefen, updateDatei} = require('../windows-freigabe.cjs')
-const {einstellungen} = require('../windows-paket.cjs')
+const fromWindows = createRequire(require.resolve('../../windows/package.json'))
+const {NsisUpdater} = fromWindows('electron-updater')
+const {Provider} = fromWindows('electron-updater')
+const {offer, kanal: channel, liste: list, betaService} = require('../windows-beta.cjs')
+const {aktualisierung: update} = require('../update.cjs')
+const {ElectronHttpExecutor} = fromWindows('electron-updater/out/electronHttpExecutor')
+const {basis: base, signatur: signature, checkChannel, updateFile} = require('../windows-approval.cjs')
+const {einstellungen: settings} = require('../windows-package.cjs')
 const {version, mitteVersion} = require('../../windows/package.json')
 
-test('Lokale Tests, Beta und Windows mit Herausgeber verwenden getrennte Update-Einstellungen', () => {
+test('Local tests, beta, and Windows with publisher use separate update settings', () => {
   const name = 'Testverlag'
   const cloud = {MITTE_SIGNATUR_ENDPUNKT: 'https://weu.codesigning.azure.net',
     MITTE_SIGNATUR_KONTO: 'beispiel', MITTE_SIGNATUR_PROFIL: 'test'}
-  assert.throws(() => signatur({}), /Herausgeber/)
-  assert.throws(() => einstellungen('x64', name, {MITTE_SIGNATUR_KONTO: 'test'}), /Endpunkt/)
+  assert.throws(() => signature({}), /Herausgeber/)
+  assert.throws(() => settings('x64', name, {MITTE_SIGNATUR_KONTO: 'test'}), /Endpunkt/)
   for (const chip of ['x64', 'arm64']) {
-    const lokal = einstellungen(chip, undefined, cloud)
-    assert.equal(lokal.publish, 'never')
-    assert.equal(lokal.config.extraMetadata.windowsUpdates, false)
-    assert.equal(lokal.config.publish, null)
-    assert.equal(lokal.config.win.signExecutable, false)
-    const beta = einstellungen(chip, undefined, {}, true).config
+    const local = settings(chip, undefined, cloud)
+    assert.equal(local.publish, 'never')
+    assert.equal(local.config.extraMetadata.windowsUpdates, false)
+    assert.equal(local.config.publish, null)
+    assert.equal(local.config.win.signExecutable, false)
+    const beta = settings(chip, undefined, {}, true).config
     assert.equal(beta.extraMetadata.windowsUpdates, 'beta')
     assert.ok(beta.extraMetadata.pruefschluessel)
     assert.equal(beta.win.signExecutable, false)
-    assert.throws(() => einstellungen(chip, name, {}, true), /Updatekanäle/)
-    const auftrag = einstellungen(chip, name, cloud)
-    const {config} = auftrag
-    assert.equal(auftrag.publish, 'never')
+    assert.throws(() => settings(chip, name, {}, true), /Updatekanäle/)
+    const job = settings(chip, name, cloud)
+    const {config} = job
+    assert.equal(job.publish, 'never')
     assert.equal(config.forceCodeSigning, true)
     assert.equal(config.extraMetadata.windowsUpdates, true)
     assert.equal(config.win.azureSignOptions.publisherName, name)
-    assert.equal(einstellungen(chip, name, {}).config.win.signtoolOptions.certificateSubjectName, name)
-    const korrekt = {...config.publish, publisherName: [name]}
-    kanalPruefen(JSON.stringify(korrekt), chip, name)
-    for (const falsch of [{channel: 'latest'}, {url: 'https://example.org/'},
+    assert.equal(settings(chip, name, {}).config.win.signtoolOptions.certificateSubjectName, name)
+    const correct = {...config.publish, publisherName: [name]}
+    checkChannel(JSON.stringify(correct), chip, name)
+    for (const wrong of [{channel: 'latest'}, {url: 'https://example.org/'},
       {publisherName: null}, {publisherName: ['Fremd', name]}]) {
-      assert.throws(() => kanalPruefen(JSON.stringify({...korrekt, ...falsch}), chip, name))
+      assert.throws(() => checkChannel(JSON.stringify({...correct, ...wrong}), chip, name))
     }
   }
 })
 
-test('Beide Windows-Pakete verwenden genau das gewählte Zertifikat und signieren mit SHA-256', () => {
-  const abdruck = 'ab12'.repeat(10)
-  const umgebung = {MITTE_WINDOWS_HERAUSGEBER: 'Testverlag', MITTE_WINDOWS_ZERTIFIKAT: abdruck}
+test('Both Windows packages use exactly the selected certificate and sign with SHA-256', () => {
+  const imprint = 'ab12'.repeat(10)
+  const environment = {MITTE_WINDOWS_HERAUSGEBER: 'Testverlag', MITTE_WINDOWS_ZERTIFIKAT: imprint}
   for (const chip of ['x64', 'arm64']) {
-    const optionen = einstellungen(chip, 'Testverlag', umgebung).config.win.signtoolOptions
-    assert.deepEqual(optionen, {publisherName: 'Testverlag', certificateSha1: abdruck.toUpperCase(),
+    const options = settings(chip, 'Testverlag', environment).config.win.signtoolOptions
+    assert.deepEqual(options, {publisherName: 'Testverlag', certificateSha1: imprint.toUpperCase(),
       signingHashAlgorithms: ['sha256']})
     for (const beta of [false, true]) {
-      const {win} = einstellungen(chip, undefined, umgebung, beta).config
+      const {win} = settings(chip, undefined, environment, beta).config
       assert.equal(win.signExecutable, false)
       assert.equal(win.signtoolOptions, undefined)
     }
   }
-  for (const wert of ['', ' ', abdruck.slice(1), 'g'.repeat(40)]) {
-    assert.throws(() => signatur({...umgebung, MITTE_WINDOWS_ZERTIFIKAT: wert}), /Fingerabdruck/)
+  for (const value of ['', ' ', imprint.slice(1), 'g'.repeat(40)]) {
+    assert.throws(() => signature({...environment, MITTE_WINDOWS_ZERTIFIKAT: value}), /Fingerabdruck/)
   }
-  for (const quelle of ['MITTE_SIGNATUR_KONTO', 'MITTE_SIGNATUR_PROFIL', 'MITTE_SIGNATUR_ENDPUNKT', 'WIN_CSC_LINK']) {
-    assert.throws(() => signatur({...umgebung, [quelle]: 'weiteres Zertifikat'}), /Signaturquelle/)
+  for (const source of ['MITTE_SIGNATUR_KONTO', 'MITTE_SIGNATUR_PROFIL', 'MITTE_SIGNATUR_ENDPUNKT', 'WIN_CSC_LINK']) {
+    assert.throws(() => signature({...environment, [source]: 'weiteres Zertifikat'}), /Signaturquelle/)
   }
 })
 
-test('Windows wählt das Certum-Zertifikat eindeutig aus und prüft es bei allen fünf Dateien',
+test('Windows selects the Certum certificate unambiguously and checks it on all five files',
   {skip: process.platform !== 'win32'}, () => {
-    execFileSync('pwsh.exe', ['-NoProfile', '-NonInteractive', '-File', join(__dirname, 'windows-signatur.ps1')],
+    execFileSync('pwsh.exe', ['-NoProfile', '-NonInteractive', '-File', join(__dirname, 'windows-signature.ps1')],
       {windowsHide: true, env: {SystemRoot: process.env.SystemRoot, PATH: process.env.PATH}})
   })
 
-// Dieser einmalige Schlüssel gilt nur für die erfundenen Testpakete.
-const paar = generateKeyPairSync('ec', {namedCurve: 'prime256v1'})
-const offen = paar.publicKey.export({format: 'der', type: 'spki'}).toString('base64')
-const pakete = {x64: Buffer.from('Beispiel für Intel und AMD'), arm64: Buffer.from('Beispiel für ARM64')}
-function beispiel(felder = {}) {
-  const daten = {kanal, version: '0.2.4', mitteVersion: '0.2.0.4', beta: 3}
-  for (const [chip, paket] of Object.entries(pakete)) {
-    daten[chip] = {size: paket.length, sha512: createHash('sha512').update(paket).digest('base64')}
+// This one-time key is only valid for the made-up test packages.
+const pair = generateKeyPairSync('ec', {namedCurve: 'prime256v1'})
+const isOpen = pair.publicKey.export({format: 'der', type: 'spki'}).toString('base64')
+const packages = {x64: Buffer.from('Beispiel für Intel und AMD'), arm64: Buffer.from('Beispiel für ARM64')}
+function example(fields = {}) {
+  const data = {kanal: channel, version: '0.2.4', mitteVersion: '0.2.0.4', beta: 3}
+  for (const [chip, pkg] of Object.entries(packages)) {
+    data[chip] = {size: pkg.length, sha512: createHash('sha512').update(pkg).digest('base64')}
   }
-  const inhalt = JSON.stringify({...daten, ...felder})
-  const signatur = sign('sha256', Buffer.from(inhalt), paar.privateKey).toString('base64')
-  return JSON.stringify({inhalt, signatur})
+  const content = JSON.stringify({...data, ...fields})
+  const signature = sign('sha256', Buffer.from(content), pair.privateKey).toString('base64')
+  return JSON.stringify({inhalt: content, signatur: signature})
 }
 
-test('Die Beta akzeptiert nur ihre signierte Versionsliste und bildet die festen Downloadadressen selbst', () => {
-  const text = beispiel()
-  const echt = einstellungen('x64', undefined, {}, true).config.extraMetadata.pruefschluessel
-  assert.throws(() => angebot(text, 'x64', echt), /Signatur/)
-  assert.throws(() => angebot(text.replace('0.2.4', '9.9.9'), 'x64', offen), /Signatur/)
-  assert.throws(() => angebot(text, 'ia32', offen))
-  for (const falsch of [{kanal: 'fremd'}, {beta: -1}, {mitteVersion: '../'}, {version: '1'}, {x64: {size: 0}}]) {
-    assert.throws(() => angebot(beispiel(falsch), 'x64', offen))
+test('The beta accepts only its signed version list and builds the fixed download addresses itself', () => {
+  const text = example()
+  const real = settings('x64', undefined, {}, true).config.extraMetadata.pruefschluessel
+  assert.throws(() => offer(text, 'x64', real), /Signatur/)
+  assert.throws(() => offer(text.replace('0.2.4', '9.9.9'), 'x64', isOpen), /Signatur/)
+  assert.throws(() => offer(text, 'ia32', isOpen))
+  for (const wrong of [{kanal: 'fremd'}, {beta: -1}, {mitteVersion: '../'}, {version: '1'}, {x64: {size: 0}}]) {
+    assert.throws(() => offer(example(wrong), 'x64', isOpen))
   }
-  const info = angebot(beispiel({path: 'https://example.org/', files: [], packages: {}}), 'arm64', offen)
+  const info = offer(example({path: 'https://example.org/', files: [], packages: {}}), 'arm64', isOpen)
   assert.equal(info.path, 'https://github.com/christianreber/mitte-os/releases/download/windows-v0.2.0.4-beta.3/Mitte-0.2.0.4-arm64.exe')
   assert.equal(info.packages, undefined)
 })
 
-for (const chip of ['x64', 'arm64']) test('Beta für ' + chip + ' prüft Version, Download und Cache vor dem Neustart', async t => {
-  const ordner = await mkdtemp(join(tmpdir(), 'mitte-beta-'))
-  const appUpdateConfigPath = join(ordner, 'app-update.yml')
+for (const chip of ['x64', 'arm64']) test('Beta for ' + chip + ' checks version, download, and cache before the restart', async t => {
+  const folder = await mkdtemp(join(tmpdir(), 'mitte-beta-'))
+  const appUpdateConfigPath = join(folder, 'app-update.yml')
   await writeFile(appUpdateConfigPath, await readFile(join(__dirname, '../../windows/beta.yml')))
-  let text = beispiel({version: '0.2.2'}), versuch = 0, neustarts = 0, bereit = 0
-  const paket = pakete[chip]
-  const server = createServer((anfrage, antwort) => {
-    if (anfrage.url === '/liste') return antwort.end(text)
-    versuch++
-    if (versuch === 1) return antwort.destroy()
-    antwort.writeHead(200, {'Content-Length': paket.length})
-    antwort.end(versuch === 2 ? Buffer.alloc(paket.length) : paket)
+  let text = example({version: '0.2.2'}), attempt = 0, restarts = 0, ready = 0
+  const pkg = packages[chip]
+  const server = createServer((request, reply) => {
+    if (request.url === '/liste') return reply.end(text)
+    attempt++
+    if (attempt === 1) return reply.destroy()
+    reply.writeHead(200, {'Content-Length': pkg.length})
+    reply.end(attempt === 2 ? Buffer.alloc(pkg.length) : pkg)
   })
   t.after(async () => {
     server.closeAllConnections()
-    await new Promise(fertig => server.close(fertig))
-    await rm(ordner, {recursive: true, force: true, maxRetries: 5})
+    await new Promise(done => server.close(done))
+    await rm(folder, {recursive: true, force: true, maxRetries: 5})
   })
   server.listen(0, '127.0.0.1')
   await once(server, 'listening')
-  const dienst = new NsisUpdater(null, {isPackaged: true, version: '0.2.3', name: 'Test',
-    userDataPath: ordner, baseCachePath: ordner, appUpdateConfigPath, whenReady: async () => {}})
-  dienst.logger = null
-  dienst.httpExecutor = new ElectronHttpExecutor()
-  dienst.httpExecutor.createRequest = (optionen, antwort) => {
-    assert.equal(optionen.hostname, 'github.com')
-    const weg = optionen.path.split('?')[0]
-    const abfrage = weg === new URL(liste).pathname
-    if (!abfrage) assert.equal(weg, '/christianreber/mitte-os/releases/download/windows-v0.2.0.4-beta.3/Mitte-0.2.0.4-' + chip + '.exe')
-    return request({hostname: '127.0.0.1', port: server.address().port, path: abfrage ? '/liste' : '/paket'}, antwort)
+  const service = new NsisUpdater(null, {isPackaged: true, version: '0.2.3', name: 'Test',
+    userDataPath: folder, baseCachePath: folder, appUpdateConfigPath, whenReady: async () => {}})
+  service.logger = null
+  service.httpExecutor = new ElectronHttpExecutor()
+  service.httpExecutor.createRequest = (options, reply) => {
+    assert.equal(options.hostname, 'github.com')
+    const route = options.path.split('?')[0]
+    const query = route === new URL(list).pathname
+    if (!query) assert.equal(route, '/christianreber/mitte-os/releases/download/windows-v0.2.0.4-beta.3/Mitte-0.2.0.4-' + chip + '.exe')
+    return request({hostname: '127.0.0.1', port: server.address().port, path: query ? '/liste' : '/paket'}, reply)
   }
-  dienst.quitAndInstall = (...werte) => {
-    assert.deepEqual(werte, [true, true])
-    neustarts++
+  service.quitAndInstall = (...values) => {
+    assert.deepEqual(values, [true, true])
+    restarts++
   }
-  const beta = betadienst(dienst, Provider, chip, offen)
+  const beta = betaService(service, Provider, chip, isOpen)
   beta.on('error', () => {})
-  beta.on('update-downloaded', () => bereit++)
+  beta.on('update-downloaded', () => ready++)
   await beta.checkForUpdates()
-  text = beispiel({version: '0.2.3'})
+  text = example({version: '0.2.3'})
   await beta.checkForUpdates()
-  text = beispiel().replace('0.2.4', '0.2.9')
+  text = example().replace('0.2.4', '0.2.9')
   await assert.rejects(beta.checkForUpdates(), /Signatur/)
-  assert.equal(versuch, 0)
-  text = beispiel()
+  assert.equal(attempt, 0)
+  text = example()
   await assert.rejects(beta.checkForUpdates(), /socket hang up|ECONNRESET/)
   await assert.rejects(beta.checkForUpdates(), /checksum|sha512/i)
-  assert.equal(bereit, 0)
+  assert.equal(ready, 0)
   assert.throws(() => beta.quitAndInstall())
   await beta.checkForUpdates()
-  assert.equal(bereit, 1)
-  assert.equal(neustarts, 0)
-  assert.equal(dienst.autoInstallOnAppQuit, false)
-  await writeFile(dienst.installerPath, Buffer.alloc(paket.length))
+  assert.equal(ready, 1)
+  assert.equal(restarts, 0)
+  assert.equal(service.autoInstallOnAppQuit, false)
+  await writeFile(service.installerPath, Buffer.alloc(pkg.length))
   assert.throws(() => beta.quitAndInstall(), /Prüfsumme/)
-  assert.equal(neustarts, 0)
-  await writeFile(dienst.installerPath, paket)
-  let stand
-  const updates = aktualisierung(beta, wert => { stand = wert }, true, true)
-  const fertig = once(beta, 'update-downloaded')
+  assert.equal(restarts, 0)
+  await writeFile(service.installerPath, pkg)
+  let state
+  const updates = update(beta, value => { state = value }, true, true)
+  const done = once(beta, 'update-downloaded')
   updates.pruefen()
   updates.pruefen()
-  await fertig
-  assert.equal(stand.version, '0.2.0.4')
-  assert.equal(stand.bereit, true)
-  assert.equal(neustarts, 0)
+  await done
+  assert.equal(state.version, '0.2.0.4')
+  assert.equal(state.bereit, true)
+  assert.equal(restarts, 0)
   updates.installieren()
   updates.installieren()
-  assert.equal(neustarts, 1)
+  assert.equal(restarts, 1)
 })
 
-// Der echte NSIS-Updater bekommt nur lokale Testdaten. Keine EXE wird ausgeführt.
-for (const chip of ['x64', 'arm64']) test('Update für ' + chip + ' nach Abbruch erneut laden und prüfen', async t => {
-  const ordner = await mkdtemp(join(tmpdir(), 'mitte-update-'))
-  const paket = Buffer.from('Fiktives Paket für ' + chip)
-  const info = updateDatei(chip, paket)
-  const ziel = 'Mitte-' + mitteVersion + '-' + chip + '.exe'
-  assert.equal(info.files[0].url, basis.replace('windows-aktuell/', 'windows-v' + mitteVersion + '/') + ziel)
-  let versuch = 0, pruefungen = 0, bereit = 0
-  const server = createServer((anfrage, antwort) => {
-    const pfad = new URL(anfrage.url, ort).pathname
-    if (pfad === '/windows-' + chip + '.yml') return antwort.end(JSON.stringify(info))
-    if (pfad !== '/' + ziel) return antwort.writeHead(404).end()
-    versuch++
-    if (versuch === 1) return antwort.destroy()
-    antwort.writeHead(200, {'Content-Length': paket.length})
-    antwort.end(versuch === 2 ? Buffer.alloc(paket.length) : paket)
+// The real NSIS updater only gets local test data. No EXE is executed.
+for (const chip of ['x64', 'arm64']) test('Update for ' + chip + ' download and verify again after cancellation', async t => {
+  const folder = await mkdtemp(join(tmpdir(), 'mitte-update-'))
+  const pkg = Buffer.from('Fiktives Paket für ' + chip)
+  const info = updateFile(chip, pkg)
+  const target = 'Mitte-' + mitteVersion + '-' + chip + '.exe'
+  assert.equal(info.files[0].url, base.replace('windows-aktuell/', 'windows-v' + mitteVersion + '/') + target)
+  let attempt = 0, checks = 0, ready = 0
+  const server = createServer((request, reply) => {
+    const path = new URL(request.url, place).pathname
+    if (path === '/windows-' + chip + '.yml') return reply.end(JSON.stringify(info))
+    if (path !== '/' + target) return reply.writeHead(404).end()
+    attempt++
+    if (attempt === 1) return reply.destroy()
+    reply.writeHead(200, {'Content-Length': pkg.length})
+    reply.end(attempt === 2 ? Buffer.alloc(pkg.length) : pkg)
   })
   t.after(async () => {
     server.closeAllConnections()
-    await new Promise(fertig => server.close(fertig))
-    await rm(ordner, {recursive: true, force: true, maxRetries: 5})
+    await new Promise(done => server.close(done))
+    await rm(folder, {recursive: true, force: true, maxRetries: 5})
   })
   server.listen(0, '127.0.0.1')
   await once(server, 'listening')
-  const ort = 'http://127.0.0.1:' + server.address().port + '/'
-  info.path = info.files[0].url = ort + ziel
-  const appUpdateConfigPath = join(ordner, 'app-update.yml')
+  const place = 'http://127.0.0.1:' + server.address().port + '/'
+  info.path = info.files[0].url = place + target
+  const appUpdateConfigPath = join(folder, 'app-update.yml')
   await writeFile(appUpdateConfigPath, JSON.stringify({provider: 'generic', channel: 'windows-' + chip,
-    publisherName: ['Testverlag'], url: ort, updaterCacheDirName: 'test'}))
-  const dienst = new NsisUpdater(null, {isPackaged: true, version: '0.0.1', name: 'Test',
-    userDataPath: ordner, baseCachePath: ordner, appUpdateConfigPath, whenReady: async () => {}})
-  dienst.logger = null
-  dienst.autoDownload = false
-  dienst.autoInstallOnAppQuit = false
-  dienst.disableDifferentialDownload = true
-  dienst.disableWebInstaller = true
-  dienst._testOnlyOptions = {platform: 'win32'}
-  dienst.httpExecutor = new ElectronHttpExecutor()
-  dienst.httpExecutor.createRequest = (optionen, antwort) => {
-    assert.equal(optionen.hostname, '127.0.0.1')
-    assert.equal(Number(optionen.port), server.address().port)
-    return request(optionen, antwort)
+    publisherName: ['Testverlag'], url: place, updaterCacheDirName: 'test'}))
+  const service = new NsisUpdater(null, {isPackaged: true, version: '0.0.1', name: 'Test',
+    userDataPath: folder, baseCachePath: folder, appUpdateConfigPath, whenReady: async () => {}})
+  service.logger = null
+  service.autoDownload = false
+  service.autoInstallOnAppQuit = false
+  service.disableDifferentialDownload = true
+  service.disableWebInstaller = true
+  service._testOnlyOptions = {platform: 'win32'}
+  service.httpExecutor = new ElectronHttpExecutor()
+  service.httpExecutor.createRequest = (options, reply) => {
+    assert.equal(options.hostname, '127.0.0.1')
+    assert.equal(Number(options.port), server.address().port)
+    return request(options, reply)
   }
-  dienst.on('update-downloaded', () => bereit++)
-  // Ausschließlich die Windows-Zertifikatsprüfung ist hier simuliert.
-  dienst.verifyUpdateCodeSignature = async (namen, datei) => {
-    assert.deepEqual(namen, ['Testverlag'])
-    assert.deepEqual(await readFile(datei), paket)
-    return ++pruefungen === 1 ? 'Fremder Herausgeber' : null
+  service.on('update-downloaded', () => ready++)
+  // Only the Windows certificate check is simulated here.
+  service.verifyUpdateCodeSignature = async (names, file) => {
+    assert.deepEqual(names, ['Testverlag'])
+    assert.deepEqual(await readFile(file), pkg)
+    return ++checks === 1 ? 'Fremder Herausgeber' : null
   }
-  const ergebnis = await dienst.checkForUpdates()
-  assert.equal(ergebnis.updateInfo.version, version)
-  assert.equal(ergebnis.updateInfo.releaseName, mitteVersion)
-  await assert.rejects(dienst.downloadUpdate(), /socket hang up|ECONNRESET/)
-  await assert.rejects(dienst.downloadUpdate(), /checksum|sha512/i)
-  await assert.rejects(dienst.downloadUpdate(), /Fremder Herausgeber/)
-  assert.equal(bereit, 0)
-  const [datei] = await dienst.downloadUpdate()
-  assert.deepEqual(await readFile(datei), paket)
-  assert.equal(versuch, 4)
-  assert.equal(pruefungen, 2)
-  assert.equal(bereit, 1)
+  const result = await service.checkForUpdates()
+  assert.equal(result.updateInfo.version, version)
+  assert.equal(result.updateInfo.releaseName, mitteVersion)
+  await assert.rejects(service.downloadUpdate(), /socket hang up|ECONNRESET/)
+  await assert.rejects(service.downloadUpdate(), /checksum|sha512/i)
+  await assert.rejects(service.downloadUpdate(), /Fremder Herausgeber/)
+  assert.equal(ready, 0)
+  const [file] = await service.downloadUpdate()
+  assert.deepEqual(await readFile(file), pkg)
+  assert.equal(attempt, 4)
+  assert.equal(checks, 2)
+  assert.equal(ready, 1)
 })

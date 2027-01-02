@@ -1,4 +1,4 @@
--- Diese Tabellen sind allein über den MITTE-Dienst erreichbar.
+-- These tables are reachable only through the MITTE service.
 CREATE SCHEMA IF NOT EXISTS mitte;
 REVOKE ALL ON SCHEMA mitte FROM PUBLIC;
 CREATE TABLE IF NOT EXISTS mitte.stand (
@@ -17,14 +17,14 @@ CREATE TABLE IF NOT EXISTS mitte.konto (
   CHECK ((name IS NULL) = (uid IS NULL))
 );
 CREATE UNIQUE INDEX IF NOT EXISTS anzeigename ON mitte.konto(lower(name));
--- Einmal geprüfte Zuordnung für das öffentliche Beitragsbild, unabhängig von frei bearbeitbaren Profillinks.
+-- Once-verified mapping for the public post image, independent of freely editable profile links.
 ALTER TABLE mitte.konto ADD COLUMN IF NOT EXISTS beitragskonto text
   CHECK (beitragskonto ~ '^[a-z0-9-]{1,39}$');
 CREATE UNIQUE INDEX IF NOT EXISTS beitragskonto_eindeutig ON mitte.konto(beitragskonto) WHERE beitragskonto IS NOT NULL;
 CREATE TABLE IF NOT EXISTS mitte.sitzung (
   kennung text PRIMARY KEY, konto integer NOT NULL REFERENCES mitte.konto, bis timestamptz NOT NULL
 );
--- Für die Geräteübersicht wird nur die unabhängige Nummer veröffentlicht.
+-- Only the independent number is published for the device overview.
 ALTER TABLE mitte.sitzung
   ADD COLUMN IF NOT EXISTS nummer uuid NOT NULL DEFAULT gen_random_uuid(),
   ADD COLUMN IF NOT EXISTS geraet text,
@@ -49,16 +49,18 @@ ALTER TABLE mitte.eintrag
   DROP CONSTRAINT IF EXISTS eintrag_bereich_check,
   ADD CONSTRAINT eintrag_bereich_check CHECK (bereich IN
     ('projekte','aufgaben','fragen','teams','dokumente','nachrichten','feedback','profil'));
--- Die erste Zielperson bleibt in empfang. Nur Gruppen haben weitere Empfänger.
+-- The first target person stays in empfang. Only groups have additional
+-- recipients.
 ALTER TABLE mitte.eintrag ADD COLUMN IF NOT EXISTS weitere integer[];
--- v0.1 kann den bisherigen Inhalt weiter bearbeiten, ohne neue Merkmale zu überschreiben.
+-- v0.1 can keep editing the previous content without overwriting new features.
 ALTER TABLE mitte.eintrag ADD COLUMN IF NOT EXISTS zusatz jsonb;
--- v0.2 ersetzt sowohl inhalt als auch zusatz. Die Gegenstimmen stehen separat,
--- mit 0 für die Frage und der stabilen Antwortnummer für jeden Kommentar.
+-- v0.2 replaces both inhalt and zusatz. The votes against are stored
+-- separately, with 0 for the question and the stable answer number for each
+-- comment.
 ALTER TABLE mitte.eintrag ADD COLUMN IF NOT EXISTS gegenstimmen jsonb;
 
--- Ein Like aus v0.2 ersetzt die Gegenstimme derselben Person dauerhaft.
--- Auch nach dem Zurücknehmen des Likes darf sie nicht wieder erscheinen.
+-- A like from v0.2 permanently replaces the same person's vote against.
+-- Even after the like is withdrawn, it must not reappear.
 CREATE OR REPLACE FUNCTION mitte.alte_zustimmung() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog AS $$
 DECLARE
@@ -87,7 +89,7 @@ ALTER TABLE mitte.konto ADD COLUMN IF NOT EXISTS eingeladen_am timestamptz;
 ALTER TABLE mitte.konto ADD COLUMN IF NOT EXISTS eingeladen_von integer REFERENCES mitte.konto(id);
 CREATE INDEX IF NOT EXISTS einladende ON mitte.konto(eingeladen_von);
 
--- Persönliche Links und noch nicht bestätigte Adressen bleiben außerhalb der Datensicherung.
+-- Personal links and not yet confirmed addresses stay out of the data backup.
 CREATE TABLE IF NOT EXISTS mitte.einladungslink (
   konto integer PRIMARY KEY REFERENCES mitte.konto(id),
   schluessel text NOT NULL UNIQUE
@@ -119,7 +121,7 @@ CREATE TABLE IF NOT EXISTS mitte.protokoll (
   zeit timestamptz NOT NULL DEFAULT now(), konto integer REFERENCES mitte.konto,
   aktion text NOT NULL, ziel text NOT NULL
 );
--- Nur öffentliche Schlüssel. Der geheime Teil verlässt das Gerät des Mitglieds nie.
+-- Only public keys. The secret part never leaves the member's device.
 CREATE TABLE IF NOT EXISTS mitte.passkey (
   kennung text PRIMARY KEY, nummer uuid NOT NULL UNIQUE DEFAULT gen_random_uuid(),
   konto integer NOT NULL REFERENCES mitte.konto, schluessel bytea NOT NULL, zaehler bigint NOT NULL,
@@ -145,13 +147,13 @@ CREATE INDEX IF NOT EXISTS sitzung_konto ON mitte.sitzung(konto);
 CREATE INDEX IF NOT EXISTS passkey_konto ON mitte.passkey(konto);
 ALTER TABLE mitte.protokoll ADD COLUMN IF NOT EXISTS id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY;
 
--- Persönliche Einstellungen werden ausschließlich an das eigene Konto ausgeliefert.
--- Bei älteren Einträgen ist der Entstehungszeitpunkt unbekannt.
+-- Personal settings are delivered only to one's own account. For older entries, the
+-- creation time is unknown.
 ALTER TABLE mitte.konto
   ADD COLUMN IF NOT EXISTS persoenlich jsonb,
   ADD COLUMN IF NOT EXISTS beigetreten timestamptz;
--- Beim Umstieg lösen bestehende Beiträge und Hinweise keine neuen Zähler aus.
--- Der separate Lesestatus von Direktnachrichten bleibt unverändert.
+-- During the migration, existing posts and notices do not trigger new
+-- counters. The separate read status of direct messages remains unchanged.
 ALTER TABLE mitte.konto ALTER COLUMN persoenlich SET DEFAULT '{}'::jsonb;
 UPDATE mitte.konto k SET persoenlich=jsonb_build_object(
   'gelesen',COALESCE((SELECT jsonb_object_agg(id::text,jsonb_array_length(inhalt->'beitraege'))
@@ -166,7 +168,7 @@ ALTER TABLE mitte.eintrag ADD COLUMN IF NOT EXISTS erledigt_am timestamptz;
 CREATE UNIQUE INDEX IF NOT EXISTS ein_rueckblick ON mitte.hinweis(konto,art,zeit)
   WHERE art IN ('tagesrueckblick','wochenrueckblick');
 
--- Bewerbungen liegen außerhalb des gemeinsamen Stands. Nur die Verwaltung erhält sie.
+-- Applications lie outside the shared state. Only the admins receive them.
 CREATE TABLE IF NOT EXISTS mitte.bewerbung (
   id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   name text NOT NULL, mail text NOT NULL, inhalt text NOT NULL, eingang date NOT NULL,
@@ -180,7 +182,7 @@ CREATE TABLE IF NOT EXISTS mitte.bewerbungsverlauf (
   konto integer NOT NULL REFERENCES mitte.konto, zeit timestamptz NOT NULL DEFAULT now(),
   aktion text NOT NULL, notiz text NOT NULL DEFAULT ''
 );
--- Pro Adresse ist höchstens eine Bewerbung offen. Nach der Entscheidung ist eine neue möglich.
+-- At most one application is open per address. After the decision, a new one is possible.
 CREATE UNIQUE INDEX IF NOT EXISTS offene_bewerbung ON mitte.bewerbung(mail)
   WHERE zustand IN ('eingegangen','pruefung','rueckfrage');
 CREATE INDEX IF NOT EXISTS bewerbung_konto ON mitte.bewerbung(konto);
@@ -191,7 +193,7 @@ ALTER TABLE mitte.bewerbungsverlauf ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON mitte.bewerbung, mitte.bewerbungsverlauf FROM PUBLIC;
 REVOKE ALL ON SEQUENCE mitte.bewerbung_id_seq, mitte.bewerbungsverlauf_id_seq FROM PUBLIC;
 
--- Nur Prüfsummen für einmalige Ersatzcodes, getrennt von den Inhaltssicherungen.
+-- Only hashes of one-time recovery codes, separate from the content backups.
 CREATE TABLE IF NOT EXISTS mitte.rueckweg (
   konto integer PRIMARY KEY REFERENCES mitte.konto,
   codes text[] NOT NULL DEFAULT '{}', wechsel uuid,
@@ -205,15 +207,15 @@ ALTER TABLE mitte.bewerbung ADD COLUMN IF NOT EXISTS profil jsonb;
 ALTER TABLE mitte.bewerbungsverlauf ALTER COLUMN konto DROP NOT NULL;
 ALTER TABLE mitte.bewerbungsverlauf ADD COLUMN IF NOT EXISTS referenz text;
 CREATE UNIQUE INDEX IF NOT EXISTS eindeutige_nachricht ON mitte.bewerbungsverlauf(bewerbung,referenz);
--- Die Antwortadressen gehören weder in den sichtbaren Verlauf noch in Sicherungen.
+-- The reply addresses belong neither in the visible history nor in backups.
 CREATE TABLE IF NOT EXISTS mitte.antwortweg (
   wert text PRIMARY KEY, bewerbung integer NOT NULL REFERENCES mitte.bewerbung ON DELETE CASCADE,
   bis timestamptz NOT NULL DEFAULT now()+interval '30 days'
 );
 ALTER TABLE mitte.antwortweg ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON mitte.antwortweg FROM PUBLIC;
--- MCP-Verbindungen gehören zur freigebenden Sitzung. Bei Abmeldung oder
--- Kontosperre entfernt die Datenbank auch die zugehörigen Freigaben.
+-- MCP connections belong to the approving session. On sign-out or
+-- account block, the database also removes the associated approvals.
 CREATE TABLE IF NOT EXISTS mitte.mcp_programm (
   id text PRIMARY KEY, ursprung text NOT NULL, ziele text[] NOT NULL,
   verfahren text NOT NULL, geheimnis text, umfang text[] NOT NULL,

@@ -1,71 +1,73 @@
-const {intern} = require('./adressen.cjs')
+const {intern: internal} = require('./addresses.cjs')
 
-function anmeldeseite(url, ort) {
-  return intern(url, ort) && ['/anmelden', '/zweiter-faktor'].includes(new URL(url).pathname)
+function signInPage(url, place) {
+  return internal(url, place) && ['/anmelden', '/zweiter-faktor'].includes(new URL(url).pathname)
 }
 
-// Die Abfrage ist immer für mitte.de, ohne eingeschränkte Liste von Konten.
-function gueltig(optionen) {
-  const wert = optionen?.challenge
-  return optionen?.rpId === 'mitte.de' && optionen.userVerification === 'required' &&
-    (optionen.allowCredentials === undefined || (Array.isArray(optionen.allowCredentials) && !optionen.allowCredentials.length)) &&
-    typeof wert === 'string' && /^[\w-]{43}$/.test(wert) && Buffer.from(wert, 'base64url').toString('base64url') === wert
+// The request is always for mitte.de, without a restricted list of
+// accounts.
+function valid(options) {
+  const value = options?.challenge
+  return options?.rpId === 'mitte.de' && options.userVerification === 'required' &&
+    (options.allowCredentials === undefined || (Array.isArray(options.allowCredentials) && !options.allowCredentials.length)) &&
+    typeof value === 'string' && /^[\w-]{43}$/.test(value) && Buffer.from(value, 'base64url').toString('base64url') === value
 }
 
-// Den Nachweis unverändert kodieren. Die eigentliche Prüfung bleibt im Dienst.
-function antwort(daten, challenge) {
-  if (!daten) return {fehler: 'abbruch'}
-  const {clientDataJSON, authenticatorData, signature, userHandle} = daten
-  if (![daten.id, clientDataJSON, authenticatorData, signature, userHandle].every(wert =>
-    Buffer.isBuffer(wert) && wert.length)) return {fehler: 'bestaetigung'}
-  const quelle = JSON.parse(clientDataJSON.toString('utf8'))
-  // Im ersten Flag-Byte müssen Anwesenheit (1) und Benutzerprüfung (4) gesetzt sein.
-  if (quelle.type !== 'webauthn.get' || quelle.origin !== 'https://mitte.de' ||
-      quelle.challenge !== challenge || quelle.crossOrigin || authenticatorData.length < 37 ||
+// Encode the assertion unchanged. The actual verification stays in the
+// service.
+function reply(data, challenge) {
+  if (!data) return {fehler: 'abbruch'}
+  const {clientDataJSON, authenticatorData, signature, userHandle} = data
+  if (![data.id, clientDataJSON, authenticatorData, signature, userHandle].every(value =>
+    Buffer.isBuffer(value) && value.length)) return {fehler: 'bestaetigung'}
+  const source = JSON.parse(clientDataJSON.toString('utf8'))
+  // User presence (1) and user verification (4) must be set in the first flag byte.
+  if (source.type !== 'webauthn.get' || source.origin !== 'https://mitte.de' ||
+      source.challenge !== challenge || source.crossOrigin || authenticatorData.length < 37 ||
       (authenticatorData[32] & 5) !== 5) return {fehler: 'bestaetigung'}
-  const id = daten.id.toString('base64url')
+  const id = data.id.toString('base64url')
   const response = {}
-  for (const [name, wert] of Object.entries({clientDataJSON, authenticatorData, signature, userHandle})) {
-    response[name] = wert.toString('base64url')
+  for (const [name, value] of Object.entries({clientDataJSON, authenticatorData, signature, userHandle})) {
+    response[name] = value.toString('base64url')
   }
   return {passkey: {id, rawId: id, type: 'public-key', clientExtensionResults: {}, response}}
 }
 
-function anmelden({ipcMain, web, fenster, laden, sichtbar, ort}) {
-  let abbrechen
-  function stoppen() {
-    abbrechen?.()
+function signIn({ipcMain, web, fenster: view, laden: load, sichtbar: visible, ort: place}) {
+  let cancel
+  function stop() {
+    cancel?.()
   }
-  const erlaubt = e => !web.isDestroyed() && e.sender === web && e.senderFrame &&
-    e.senderFrame === web.mainFrame && anmeldeseite(e.senderFrame.url, ort)
+  const allowed = e => !web.isDestroyed() && e.sender === web && e.senderFrame &&
+    e.senderFrame === web.mainFrame && signInPage(e.senderFrame.url, place)
   web.on('did-start-navigation', details => {
-    if (details.isMainFrame && !details.isSameDocument) stoppen()
+    if (details.isMainFrame && !details.isSameDocument) stop()
   })
-  web.on('render-process-gone', stoppen)
-  web.on('destroyed', stoppen)
-  fenster.on('hide', stoppen)
-  ipcMain.on('passkey-abbrechen', e => { if (erlaubt(e)) stoppen() })
-  ipcMain.handle('passkey', async (e, optionen) => {
-    if (abbrechen || !erlaubt(e) || !sichtbar() || !fenster.isFocused() || !gueltig(optionen)) return {fehler: 'anfrage'}
+  web.on('render-process-gone', stop)
+  web.on('destroyed', stop)
+  view.on('hide', stop)
+  ipcMain.on('passkey-abbrechen', e => { if (allowed(e)) stop() })
+  ipcMain.handle('passkey', async (e, options) => {
+    if (cancel || !allowed(e) || !visible() || !view.isFocused() || !valid(options)) return {fehler: 'anfrage'}
     const frame = e.senderFrame
-    let frist
+    let deadline
     try {
-      const mac = laden()
-      const daten = await new Promise(fertig => {
-        abbrechen = () => { fertig(null); mac.abbrechen() }
-        frist = setTimeout(stoppen, 90000)
-        mac.start(Buffer.from(optionen.challenge, 'base64url'), fertig)
+      const mac = load()
+      const data = await new Promise(done => {
+        cancel = () => { done(null); mac.abbrechen() }
+        deadline = setTimeout(stop, 90000)
+        mac.start(Buffer.from(options.challenge, 'base64url'), done)
       })
-      if (!erlaubt(e) || web.mainFrame !== frame || !sichtbar()) return {fehler: 'abbruch'}
-      return antwort(daten, optionen.challenge)
+      if (!allowed(e) || web.mainFrame !== frame || !visible()) return {fehler: 'abbruch'}
+      return reply(data, options.challenge)
     } catch {
       return {fehler: 'anfrage'}
     } finally {
-      clearTimeout(frist)
-      abbrechen = undefined
+      clearTimeout(deadline)
+      cancel = undefined
     }
   })
-  return stoppen
+  return stop
 }
 
-module.exports = {anmelden, antwort, gueltig}
+module.exports = {anmelden: signIn, antwort: reply, gueltig: valid}

@@ -1,530 +1,532 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { arbeitsbereich } from './arbeitsbereich.mjs'
+import { workspace } from './workspace.mjs'
 
-test('Direktlinks bleiben unabhängig von der Projektzuordnung',()=>{
-  const {oeffnen,ausfuehren}=arbeitsbereich()
-  assert.deepEqual(oeffnen('aufgabe/a1').map(t=>t[0]),['Aufgaben','MIT-01'])
-  ausfuehren('aufgaben[0].projekt=""')
-  assert.deepEqual(oeffnen('aufgabe/a1')[0],['Aufgaben','aufgaben'])
-  assert.deepEqual(oeffnen('aufgabe/a1?aus=projekt/fremd/arbeit')[0],['Aufgaben','aufgaben'])
-  assert.deepEqual(oeffnen('aufgabe/a1?aus=//fremd')[0],['Aufgaben','aufgaben'])
+test('Direct links stay independent of the project assignment',()=>{
+  const {oeffnen: openEntry,run}=workspace()
+  assert.deepEqual(openEntry('aufgabe/a1').map(t=>t[0]),['Aufgaben','MIT-01'])
+  run('tasks[0].projekt=""')
+  assert.deepEqual(openEntry('aufgabe/a1')[0],['Aufgaben','aufgaben'])
+  assert.deepEqual(openEntry('aufgabe/a1?aus=projekt/fremd/arbeit')[0],['Aufgaben','aufgaben'])
+  assert.deepEqual(openEntry('aufgabe/a1?aus=//fremd')[0],['Aufgaben','aufgaben'])
 })
 
-test('Von Start bleiben die Liste und der Eintrag im Seitenpfad erreichbar',()=>{
-  const {oeffnen,ausfuehren}=arbeitsbereich()
-  const start=['Start','start'],aufgaben=['Aufgaben','aufgaben'],diskussionen=['Diskussionen','fragen']
-  oeffnen('start')
-  const link=ausfuehren("ausListe('aufgabe/a1')")
-  assert.deepEqual(oeffnen(link),[start,aufgaben,['MIT-01',link]])
-  assert.deepEqual(oeffnen('aufgabe/a1/bearbeiten?aus=start'),[start,aufgaben,['MIT-01',link],['Bearbeiten']])
-  const titel=ausfuehren("findeFrage('modelle').titel")
-  assert.deepEqual(oeffnen('frage/modelle?kommentar=2&aus=start'),[start,diskussionen,[titel]])
-  assert.deepEqual(oeffnen('frage/neu?aus=start'),[start,diskussionen,['Neue Frage']])
-  ausfuehren("findeFrage('modelle').umfrage={zentral:true}")
-  assert.deepEqual(oeffnen('frage/modelle?aus=start'),[start,['Abstimmungen','abstimmungen'],[titel]])
+test('From Start, the list and the entry stay reachable in the breadcrumb',()=>{
+  const {oeffnen: openEntry,run}=workspace()
+  const start=['Start','start'],tasks=['Aufgaben','aufgaben'],discussions=['Diskussionen','fragen']
+  openEntry('start')
+  const link=run("fromList('aufgabe/a1')")
+  assert.deepEqual(openEntry(link),[start,tasks,['MIT-01',link]])
+  assert.deepEqual(openEntry('aufgabe/a1/bearbeiten?aus=start'),[start,tasks,['MIT-01',link],['Bearbeiten']])
+  const title=run("findQuestion('modelle').titel")
+  assert.deepEqual(openEntry('frage/modelle?kommentar=2&aus=start'),[start,discussions,[title]])
+  assert.deepEqual(openEntry('frage/neu?aus=start'),[start,discussions,['Neue Frage']])
+  run("findQuestion('modelle').umfrage={zentral:true}")
+  assert.deepEqual(openEntry('frage/modelle?aus=start'),[start,['Abstimmungen','abstimmungen'],[title]])
 })
 
-test('Die Roadmap zählt keine abgelehnten Aufgaben und behält die gewählte Projektansicht',()=>{
-  const {oeffnen,ausfuehren}=arbeitsbereich()
-  oeffnen('roadmap')
-  assert.equal(ausfuehren('location.pathname'),'/os/aufgaben/roadmap')
-  ausfuehren(`
-    projekte[0].releases=[{id:'beispiel',titel:'Plan',version:'v0.4',status:'geplant',ziel:''}]
-    aufgaben[0].release='beispiel'
-    Object.assign(aufgaben[1],{release:'beispiel',projekt:projekte[0].id,status:'abgelehnt',person:profil().name,hilfe:{}})
+test('The roadmap does not count rejected tasks and keeps the selected project view',()=>{
+  const {oeffnen: openEntry,run}=workspace()
+  openEntry('roadmap')
+  assert.equal(run('location.pathname'),'/os/aufgaben/roadmap')
+  run(`
+    projects[0].releases=[{id:'beispiel',titel:'Plan',version:'v0.4',status:'geplant',ziel:''}]
+    tasks[0].release='beispiel'
+    Object.assign(tasks[1],{release:'beispiel',projekt:projects[0].id,status:'abgelehnt',person:profile().name,hilfe:{}})
   `)
-  const liste='aufgaben/roadmap/agenten'
-  oeffnen(liste)
-  assert.match(ausfuehren('aufgabenSeite()'),/1 von 1 erledigt/)
-  assert.deepEqual(oeffnen(ausfuehren("ausListe('aufgabe/a1')"))[0],['Roadmap',liste])
-  for (const ziel of ['aufgaben','aufgaben/meine','aufgaben/mithelfen']) {
-    oeffnen(ziel)
-    assert.doesNotMatch(ausfuehren('aufgabenSeite()'),/MIT-02/)
+  const list='aufgaben/roadmap/agenten'
+  openEntry(list)
+  assert.match(run('taskListPage()'),/1 von 1 erledigt/)
+  assert.deepEqual(openEntry(run("fromList('aufgabe/a1')"))[0],['Roadmap',list])
+  for (const target of ['aufgaben','aufgaben/meine','aufgaben/mithelfen']) {
+    openEntry(target)
+    assert.doesNotMatch(run('taskListPage()'),/MIT-02/)
   }
-  oeffnen('aufgaben/abgelehnt')
-  assert.match(ausfuehren('aufgabenSeite()'),/MIT-02/)
+  openEntry('aufgaben/abgelehnt')
+  assert.match(run('taskListPage()'),/MIT-02/)
 })
 
-test('Filter bleiben beim Öffnen, Bearbeiten und Speichern erhalten',()=>{
-  const {oeffnen,ausfuehren}=arbeitsbereich()
+test('Filters are preserved when opening, editing and saving',()=>{
+  const {oeffnen: openEntry,run}=workspace()
   for (const [filter,name] of Object.entries({meine:'Meine Aufgaben',arbeit:'In Arbeit',fertig:'Erledigt',offen:'Offen',abgelehnt:'Abgelehnt',roadmap:'Roadmap',alle:'Aufgaben'})) {
-    const liste='aufgaben/'+filter
-    oeffnen(liste)
-    const link=ausfuehren("ausListe('aufgabe/a2')")
-    assert.deepEqual(oeffnen(link)[0],[name,liste])
-    const bearbeiten=ausfuehren("mitEinstieg('aufgabe/a2/bearbeiten')")
-    assert.deepEqual(oeffnen(bearbeiten),[[name,liste],['MIT-02',link],['Bearbeiten']])
-    assert.equal(ausfuehren("speichereAufgabe(aufgaben[1])"),link)
+    const list='aufgaben/'+filter
+    openEntry(list)
+    const link=run("fromList('aufgabe/a2')")
+    assert.deepEqual(openEntry(link)[0],[name,list])
+    const edit=run("withOnboarding('aufgabe/a2/bearbeiten')")
+    assert.deepEqual(openEntry(edit),[[name,list],['MIT-02',link],['Bearbeiten']])
+    assert.equal(run("saveTask(tasks[1])"),link)
   }
 })
 
-test('Die Projektübersicht erscheint nur nach dem Einstieg über die Liste',()=>{
-  const {oeffnen,ausfuehren}=arbeitsbereich()
-  assert.deepEqual(oeffnen('projekt/agenten?aus=projekte')[0],['Projekte','projekte'])
-  assert.deepEqual(oeffnen('projekt/agenten'),[])
-  const link=ausfuehren("ausListe('aufgabe/a1')")
-  assert.deepEqual(oeffnen(link)[0],['Modellvergleich','projekt/agenten/arbeit'])
-  ausfuehren("aufgaben[0].projekt='finanzen'")
-  assert.deepEqual(oeffnen(link)[0],['Modellvergleich','projekt/agenten/arbeit'])
-  assert.equal(oeffnen('aufgabe/a1?aus=suche')[0][1],'aufgaben')
+test('The project overview appears only after entering via the list',()=>{
+  const {oeffnen: openEntry,run}=workspace()
+  assert.deepEqual(openEntry('projekt/agenten?aus=projekte')[0],['Projekte','projekte'])
+  assert.deepEqual(openEntry('projekt/agenten'),[])
+  const link=run("fromList('aufgabe/a1')")
+  assert.deepEqual(openEntry(link)[0],['Modellvergleich','projekt/agenten/arbeit'])
+  run("tasks[0].projekt='finanzen'")
+  assert.deepEqual(openEntry(link)[0],['Modellvergleich','projekt/agenten/arbeit'])
+  assert.equal(openEntry('aufgabe/a1?aus=suche')[0][1],'aufgaben')
 })
 
-test('Eine Frage hat je nach Einstieg einen anderen Rückweg',()=>{
-  const {oeffnen,ausfuehren}=arbeitsbereich()
-  assert.equal(oeffnen('frage/modelle').length,2)
-  for (const liste of ['fragen/agenten','projekt/agenten/fragen','entwurf/0/2','abgeschlossen/agenten']) {
-    oeffnen(liste)
-    const link=ausfuehren("ausListe('frage/modelle')")
-    assert.equal(oeffnen(link).at(-2)[1],liste)
+test('A question has a different way back depending on the entry point',()=>{
+  const {oeffnen: openEntry,run}=workspace()
+  assert.equal(openEntry('frage/modelle').length,2)
+  for (const list of ['fragen/agenten','projekt/agenten/fragen','entwurf/0/2','abgeschlossen/agenten']) {
+    openEntry(list)
+    const link=run("fromList('frage/modelle')")
+    assert.equal(openEntry(link).at(-2)[1],list)
   }
-  assert.equal(oeffnen('aufgabe/a2?aus=entscheidung/freigabe').at(-2)[1],'entscheidung/freigabe')
+  assert.equal(openEntry('aufgabe/a2?aus=entscheidung/freigabe').at(-2)[1],'entscheidung/freigabe')
 })
 
-test('Team und Dokumenthistorie haben erreichbare Zwischenziele',()=>{
-  const {oeffnen}=arbeitsbereich()
-  assert.deepEqual(oeffnen('teams/technik'),[])
-  assert.equal(oeffnen('projekt/agenten?aus=teams/technik')[0][1],'teams/technik')
-  assert.equal(oeffnen('wissen/aufgaben/v1?aus=suche').at(-2)[1],'wissen/aufgaben/historie')
+test('Team and document history have reachable intermediate destinations',()=>{
+  const {oeffnen: openEntry}=workspace()
+  assert.deepEqual(openEntry('teams/technik'),[])
+  assert.equal(openEntry('projekt/agenten?aus=teams/technik')[0][1],'teams/technik')
+  assert.equal(openEntry('wissen/aufgaben/v1?aus=suche').at(-2)[1],'wissen/aufgaben/historie')
 })
 
-test('Projekt bearbeiten führt zum bisherigen Reiter zurück',()=>{
-  const {oeffnen,ausfuehren}=arbeitsbereich()
-  const quelle='projekt/agenten/fragen'
-  oeffnen(quelle)
-  const ziel=ausfuehren("ausListe('projekt/agenten/bearbeiten')")
-  assert.deepEqual(oeffnen(ziel).map(t=>t[0]),['Modellvergleich','Fragen','Bearbeiten'])
-  assert.equal(ausfuehren("projektRueckweg('agenten')"),quelle)
+test('Editing a project returns to the previous tab',()=>{
+  const {oeffnen: openEntry,run}=workspace()
+  const source='projekt/agenten/fragen'
+  openEntry(source)
+  const target=run("fromList('projekt/agenten/bearbeiten')")
+  assert.deepEqual(openEntry(target).map(t=>t[0]),['Modellvergleich','Fragen','Bearbeiten'])
+  assert.equal(run("projectReturnPath('agenten')"),source)
 })
 
-test('Unbekannte oder veraltete Links führen zu einer gültigen Ansicht',()=>{
-  const {oeffnen,ausfuehren}=arbeitsbereich()
-  for (const [link,ansicht] of [
+test('Unknown or outdated links lead to a valid view',()=>{
+  const {oeffnen: openEntry,run}=workspace()
+  for (const [link,view] of [
     ['aufgabe/fehlend','aufgaben'],['aufgaben/unbekannt','aufgaben'],['projekt/weg','projekte'],
     ['entscheidung/weg','fragen'],['entscheidung/modelle','frage'],['entwurf/7/8','projekte']
   ]) {
-    oeffnen(link)
-    assert.equal(ausfuehren('seite'),ansicht)
+    openEntry(link)
+    assert.equal(run('page'),view)
   }
-  assert.equal(oeffnen('wissen/aufgaben/v123').at(-1)[0],'Historie')
+  assert.equal(openEntry('wissen/aufgaben/v123').at(-1)[0],'Historie')
 })
 
-test('Beim Projektwechsel bleiben die Menüeinträge samt Symbolen erhalten',()=>{
-  const {oeffnen,ausfuehren,daten}=arbeitsbereich()
-  const projekte=daten.projekte.sort((a,b)=>a.phase-b.phase)
-  const links=projekte.map(projekt=>{
-    const attribute=new Map([['href','/os/projekt/'+projekt.id]])
+test('Menu entries and their icons are preserved when switching projects',()=>{
+  const {oeffnen: openEntry,run,daten: data}=workspace()
+  const projects=data.projekte.sort((a,b)=>a.phase-b.phase)
+  const links=projects.map(project=>{
+    const attribute=new Map([['href','/os/projekt/'+project.id]])
     return {
-      title:projekt.titel,
+      title:project.titel,
       getAttribute:name=>attribute.get(name),
-      setAttribute:(name,wert)=>attribute.set(name,wert),
+      setAttribute:(name,value)=>attribute.set(name,value),
       removeAttribute:name=>attribute.delete(name)
     }
   })
-  const markiert=link=>link.getAttribute('aria-current')==='page'
-  const navigation={querySelector:()=>links.find(markiert),querySelectorAll:()=>links}
-  const liste={children:links,set innerHTML(_) {assert.fail('Die Projektliste wurde neu aufgebaut.')}}
-  for (const [ziel,erwartet] of [
+  const marked=link=>link.getAttribute('aria-current')==='page'
+  const navigation={querySelector:()=>links.find(marked),querySelectorAll:()=>links}
+  const list={children:links,set innerHTML(_) {assert.fail('Die Projektliste wurde neu aufgebaut.')}}
+  for (const [target,expected] of [
     ['projekt/werkstatt',['/os/projekt/werkstatt']],
     ['projekt/agenten',['/os/projekt/agenten']],
     ['aufgabe/a1?aus=projekt/agenten/arbeit',['/os/projekt/agenten']],
     ['projekt/zugang',['/os/projekt/zugang']],
     ['aufgabe/a1',[]]
   ]) {
-    oeffnen(ziel)
-    ausfuehren('listeAbgleichen')(liste,projekte,'projekt/',()=>assert.fail('Ein Symbol wurde neu erstellt.'))
-    ausfuehren('markiereMenue')(navigation,ausfuehren('menueZiel()'))
-    assert.deepEqual(links.filter(markiert).map(link=>link.getAttribute('href')),erwartet)
+    openEntry(target)
+    run('syncList')(list,projects,'projekt/',()=>assert.fail('Ein Symbol wurde neu erstellt.'))
+    run('markMenu')(navigation,run('menuTarget()'))
+    assert.deepEqual(links.filter(marked).map(link=>link.getAttribute('href')),expected)
   }
 })
 
-test('Alte Lesezeichen wechseln zum Seitenpfad und behalten den Rückweg',()=>{
-  const {oeffnen,ausfuehren}=arbeitsbereich()
-  assert.deepEqual(oeffnen('#aufgabe/a1?aus=projekt/agenten/arbeit')[0],['Modellvergleich','projekt/agenten/arbeit'])
-  assert.equal(ausfuehren('location.pathname+location.search+location.hash'),'/os/aufgabe/a1?aus=projekt/agenten/arbeit')
-  assert.deepEqual(oeffnen('fragen/'),[])
-  assert.equal(ausfuehren('menueZiel()'),'fragen')
-  assert.match(ausfuehren('diskussionen()'),/href="\/os\/frage\//)
-  assert.doesNotMatch(ausfuehren('diskussionen()'),/href="#/)
+test('Old bookmarks switch to the page path and keep the way back',()=>{
+  const {oeffnen: openEntry,run}=workspace()
+  assert.deepEqual(openEntry('#aufgabe/a1?aus=projekt/agenten/arbeit')[0],['Modellvergleich','projekt/agenten/arbeit'])
+  assert.equal(run('location.pathname+location.search+location.hash'),'/os/aufgabe/a1?aus=projekt/agenten/arbeit')
+  assert.deepEqual(openEntry('fragen/'),[])
+  assert.equal(run('menuTarget()'),'fragen')
+  assert.match(run('discussions()'),/href="\/os\/frage\//)
+  assert.doesNotMatch(run('discussions()'),/href="#/)
 })
 
-test('Aufgabenlisten zeigen laufende vor offenen und erledigten Aufgaben, ohne die Daten umzusortieren',()=>{
-  const {oeffnen,ausfuehren}=arbeitsbereich()
-  ausfuehren(`
-    aufgaben.length=4
-    aufgaben.forEach((a,i)=>{
+test('Task lists show in-progress tasks before open and completed ones without reordering the data',()=>{
+  const {oeffnen: openEntry,run}=workspace()
+  run(`
+    tasks.length=4
+    tasks.forEach((a,i)=>{
       a.status=['offen','offen','fertig','arbeit'][i]
       a.fertig=a.status==='fertig'
       a.nummer=4-i
-      a.person=profil().name
+      a.person=profile().name
       a.projekt='agenten'
     })
   `)
-  function nummern(ziel) {
-    oeffnen(ziel)
-    return ausfuehren('seiteBestimmen()()').match(/MIT-\d+/g)
+  function numbers(target) {
+    openEntry(target)
+    return run('determinePage()()').match(/MIT-\d+/g)
   }
-  const alle=['MIT-01','MIT-04','MIT-03','MIT-02']
-  assert.deepEqual(nummern('aufgaben'),alle)
-  assert.deepEqual(nummern('projekt/agenten/arbeit'),alle)
-  assert.deepEqual(nummern('aufgaben/meine'),alle.slice(0,3))
-  assert.deepEqual(nummern('aufgaben/offen'),['MIT-04','MIT-03'])
-  assert.equal(ausfuehren('aufgaben.map(kuerzel).join()'),'MIT-04,MIT-03,MIT-02,MIT-01')
+  const all=['MIT-01','MIT-04','MIT-03','MIT-02']
+  assert.deepEqual(numbers('aufgaben'),all)
+  assert.deepEqual(numbers('projekt/agenten/arbeit'),all)
+  assert.deepEqual(numbers('aufgaben/meine'),all.slice(0,3))
+  assert.deepEqual(numbers('aufgaben/offen'),['MIT-04','MIT-03'])
+  assert.equal(run('tasks.map(shortcut).join()'),'MIT-04,MIT-03,MIT-02,MIT-01')
 })
 
-test('Meine Aufgaben zählt eigene unerledigte Aufgaben mit und ohne Projekt',()=>{
-  const {oeffnen,ausfuehren}=arbeitsbereich()
-  oeffnen('aufgaben/meine')
-  const liste=()=>ausfuehren('aufgabenSeite()')
-  assert.doesNotMatch(liste(),/class="zahl aufgaben"/)
-  ausfuehren(`
-    aufgaben[0].person=profil().name
-    aufgaben[0].status='arbeit'
-    aufgaben[1].person=profil().name
-    aufgaben[1].projekt=''
-    aufgaben[1].status='offen'
-    aufgaben[2].person=profil().name
-    aufgaben[2].status='fertig'
+test('Meine Aufgaben counts your own unfinished tasks with and without a project',()=>{
+  const {oeffnen: openEntry,run}=workspace()
+  openEntry('aufgaben/meine')
+  const list=()=>run('taskListPage()')
+  assert.doesNotMatch(list(),/class="zahl aufgaben"/)
+  run(`
+    tasks[0].person=profile().name
+    tasks[0].status='arbeit'
+    tasks[1].person=profile().name
+    tasks[1].projekt=''
+    tasks[1].status='offen'
+    tasks[2].person=profile().name
+    tasks[2].status='fertig'
   `)
-  assert.match(liste(),/class="zahl aufgaben">2</)
-  assert.match(liste(),/MIT-01/)
-  assert.match(liste(),/MIT-02/)
-  assert.doesNotMatch(liste(),/MIT-03|\/aufgaben\/frei/)
-  ausfuehren("aufgaben[0].status='fertig'")
-  assert.match(liste(),/class="zahl aufgaben">1</)
-  ausfuehren("aufgaben[1].person=''")
-  assert.doesNotMatch(liste(),/class="zahl aufgaben"/)
-  oeffnen('aufgaben/frei')
-  assert.equal(ausfuehren('location.pathname'),'/os/aufgaben')
-  assert.match(liste(),/MIT-02/)
+  assert.match(list(),/class="zahl aufgaben">2</)
+  assert.match(list(),/MIT-01/)
+  assert.match(list(),/MIT-02/)
+  assert.doesNotMatch(list(),/MIT-03|\/aufgaben\/frei/)
+  run("tasks[0].status='fertig'")
+  assert.match(list(),/class="zahl aufgaben">1</)
+  run("tasks[1].person=''")
+  assert.doesNotMatch(list(),/class="zahl aufgaben"/)
+  openEntry('aufgaben/frei')
+  assert.equal(run('location.pathname'),'/os/aufgaben')
+  assert.match(list(),/MIT-02/)
 })
 
-test('Die Befehlspalette findet Aktionen, Bereiche und Inhalte ohne Seitenwechsel',()=>{
-  const {oeffnen,ausfuehren}=arbeitsbereich()
-  oeffnen('projekt/agenten/fragen')
-  const vorher=ausfuehren('location.href')
-  const suche=ausfuehren('palettenEintraege')
-  assert.equal(suche('Neue Aufgabe')[0].ziel,'aufgabe/neu')
-  assert.equal(suche('Einladen')[0].ziel,'mitglieder/einladen')
-  assert.equal(suche('Einladungslink')[0].ziel,'mitglieder/einladen')
-  assert.equal(suche(' meine AUFGABEN ')[0].ziel,'aufgaben/meine')
-  assert.equal(suche('Diskussionen')[0].ziel,'fragen')
-  assert.equal(suche('mit-01')[0].ziel,'aufgabe/a1')
-  assert.equal(suche('Modellvergleich')[0].ziel,'projekt/agenten')
-  assert.ok(suche('Lea Wagner').some(e=>e.ziel.startsWith('nachrichten/')))
-  assert.ok(suche('Status').some(e=>e.ziel.startsWith('wissen/')))
-  assert.equal(suche('OhneTreffer123456').length,0)
-  assert.equal(ausfuehren('location.href'),vorher)
+test('The command palette finds actions, areas and content without changing pages',()=>{
+  const {oeffnen: openEntry,run}=workspace()
+  openEntry('projekt/agenten/fragen')
+  const before=run('location.href')
+  const search=run('paletteEntries')
+  assert.equal(search('Neue Aufgabe')[0].ziel,'aufgabe/neu')
+  assert.equal(search('Einladen')[0].ziel,'mitglieder/einladen')
+  assert.equal(search('Einladungslink')[0].ziel,'mitglieder/einladen')
+  assert.equal(search(' meine AUFGABEN ')[0].ziel,'aufgaben/meine')
+  assert.equal(search('Diskussionen')[0].ziel,'fragen')
+  assert.equal(search('mit-01')[0].ziel,'aufgabe/a1')
+  assert.equal(search('Modellvergleich')[0].ziel,'projekt/agenten')
+  assert.ok(search('Lea Wagner').some(e=>e.ziel.startsWith('nachrichten/')))
+  assert.ok(search('Status').some(e=>e.ziel.startsWith('wissen/')))
+  assert.equal(search('OhneTreffer123456').length,0)
+  assert.equal(run('location.href'),before)
 })
 
-test('Lange eingefügte Wörter bleiben ohne übergroßes Suchmuster auffindbar',()=>{
-  const {ausfuehren}=arbeitsbereich()
-  const suche=ausfuehren('palettenEintraege')
-  assert.equal(suche('a'.repeat(100000)).length,0)
-  ausfuehren("aufgaben[0].inhalt='a'.repeat(120)")
-  const treffer=suche('a'.repeat(120))[0]
-  assert.equal(treffer.ziel,'aufgabe/a1')
-  assert.ok(ausfuehren('fundstelle')(treffer).includes('a'.repeat(120)))
+test('Long pasted words remain findable without an oversized search pattern',()=>{
+  const {run}=workspace()
+  const search=run('paletteEntries')
+  assert.equal(search('a'.repeat(100000)).length,0)
+  run("tasks[0].inhalt='a'.repeat(120)")
+  const match=search('a'.repeat(120))[0]
+  assert.equal(match.ziel,'aufgabe/a1')
+  assert.ok(run('matchPosition')(match).includes('a'.repeat(120)))
 })
 
-test('Die Suche findet Wörter in beliebiger Reihenfolge und Umlaute in jeder Schreibweise',()=>{
-  const {ausfuehren}=arbeitsbereich()
-  const suche=ausfuehren('palettenEintraege')
-  const ziele=wert=>suche(wert).map(e=>e.ziel)
-  for (const wert of ['finanzieren','mitte finanzieren','  Jahr   FINANZIEREN ']) assert.equal(ziele(wert)[0],'frage/kosten',wert)
-  // Jedes Wort muss vorkommen.
-  assert.equal(ziele('finanzieren OhneTreffer123456').length,0)
-  for (const wert of ['Sara König','sara koenig','KOENIG sara','Sara Ko\u0308nig']) {
-    assert.equal(suche(wert)[0].titel,'Sara König',wert)
+test('Search finds words in any order and umlauts in any spelling',()=>{
+  const {run}=workspace()
+  const search=run('paletteEntries')
+  const targets=value=>search(value).map(e=>e.ziel)
+  for (const value of ['finanzieren','mitte finanzieren','  Jahr   FINANZIEREN ']) assert.equal(targets(value)[0],'frage/kosten',value)
+  // Every word must occur.
+  assert.equal(targets('finanzieren OhneTreffer123456').length,0)
+  for (const value of ['Sara König','sara koenig','KOENIG sara','Sara Ko\u0308nig']) {
+    assert.equal(search(value)[0].titel,'Sara König',value)
   }
-  ausfuehren("aufgaben[0].titel='Straße für René prüfen'")
-  for (const wert of ['strasse','pruefen straße','rene']) assert.ok(ziele(wert).includes('aufgabe/a1'),wert)
-  // Titel stehen vor Text und zusammenhängende Wörter vor verstreuten oder getrennten Feldern.
-  ausfuehren(`Object.assign(aufgaben[0],{titel:'Apfel',inhalt:'Birne',kommentare:[]})
-    Object.assign(aufgaben[1],{titel:'Zweite',inhalt:'Apfel Birne',kommentare:[]})
-    Object.assign(aufgaben[2],{titel:'Birne mit Apfel',inhalt:'',kommentare:[]})
-    Object.assign(aufgaben[3],{titel:'Vierte',inhalt:'Birne und später Apfel',kommentare:[]})`)
-  assert.deepEqual([...ziele('Apfel Birne')],['aufgabe/a3','aufgabe/a2','aufgabe/a1','aufgabe/a4'])
+  run("tasks[0].titel='Straße für René prüfen'")
+  for (const value of ['strasse','pruefen straße','rene']) assert.ok(targets(value).includes('aufgabe/a1'),value)
+  // Titles rank before text, and contiguous words before scattered ones or separate fields.
+  run(`Object.assign(tasks[0],{titel:'Apfel',inhalt:'Birne',kommentare:[]})
+    Object.assign(tasks[1],{titel:'Zweite',inhalt:'Apfel Birne',kommentare:[]})
+    Object.assign(tasks[2],{titel:'Birne mit Apfel',inhalt:'',kommentare:[]})
+    Object.assign(tasks[3],{titel:'Vierte',inhalt:'Birne und später Apfel',kommentare:[]})`)
+  assert.deepEqual([...targets('Apfel Birne')],['aufgabe/a3','aufgabe/a2','aufgabe/a1','aufgabe/a4'])
 })
 
-test('Suchtreffer zeigen die Textstelle nur, wenn der Titel sie nicht erklärt',()=>{
-  const {ausfuehren}=arbeitsbereich()
-  const stelle=wert=>ausfuehren(`fundstelle(palettenEintraege(${JSON.stringify(wert)}).find(e=>e.ziel==='aufgabe/a1'))`)
-  ausfuehren(`Object.assign(aufgaben[0],{titel:'Bericht',inhalt:'Eine lange Einleitung steht vor dem **Müllerweg** & <img src=x onerror=alert(1)>',
+test('Search results show the text passage only if the title does not explain it',()=>{
+  const {run}=workspace()
+  const place=value=>run(`matchPosition(paletteEntries(${JSON.stringify(value)}).find(e=>e.ziel==='aufgabe/a1'))`)
+  run(`Object.assign(tasks[0],{titel:'Bericht',inhalt:'Eine lange Einleitung steht vor dem **Müllerweg** & <img src=x onerror=alert(1)>',
     kommentare:[{inhalt:'![Plan](bild:0123456789abcdef) Siehe [Kalender](https://example.org/geheim)'}]})`)
-  assert.equal(stelle('bericht'),'')
-  assert.equal(stelle('mit-01'),'')
-  // Der Text erscheint ohne Markdown und kann kein HTML einschleusen.
-  assert.equal(stelle('bericht muellerweg'),'… <span class="vorlauf">steht vor dem </span><mark>Müllerweg</mark> &amp; &lt;img src=x onerror=alert(1)&gt;')
-  assert.match(stelle('kalender'),/Siehe <\/span><mark>Kalender<\/mark>$/)
-  // Eine Linkadresse wird gefunden, verdeckt aber keine sichtbare Textstelle in einem Kommentar.
-  assert.equal(stelle('geheim'),'')
-  assert.equal(stelle('bild'),'')
-  // Bilder und Videos entfallen im Auszug. Der Name eines PDFs erklärt den Treffer.
-  ausfuehren(`Object.assign(aufgaben[0],{inhalt:'',kommentare:[{inhalt:'Anbei ![Satzung Entwurf.pdf](pdf:0123456789abcdef) und ![Clip](video:0123456789abcdef)'}]})`)
-  assert.equal(stelle('satzung'),'<span class="vorlauf">Anbei </span><mark>Satzung</mark> Entwurf.pdf und')
-  assert.equal(stelle('video'),'')
-  assert.equal(ausfuehren('beitraege.kurz(aufgaben[0].kommentare[0].inhalt)'),'Anbei Satzung Entwurf.pdf und Video')
-  ausfuehren(`Object.assign(aufgaben[0],{inhalt:'Siehe [Plan](https://example.org/kosten)',kommentare:[{inhalt:'Die Kosten sind noch offen.'}]})`)
-  assert.equal(stelle('kosten'),'<span class="vorlauf">Die </span><mark>Kosten</mark> sind noch offen.')
-  assert.equal(ausfuehren("fundstelle(palettenEintraege('Einladungslink')[0])"),'')
+  assert.equal(place('bericht'),'')
+  assert.equal(place('mit-01'),'')
+  // The text appears without Markdown and cannot inject HTML.
+  assert.equal(place('bericht muellerweg'),'… <span class="vorlauf">steht vor dem </span><mark>Müllerweg</mark> &amp; &lt;img src=x onerror=alert(1)&gt;')
+  assert.match(place('kalender'),/Siehe <\/span><mark>Kalender<\/mark>$/)
+  // A link address is found but does not obscure a visible text passage in a comment.
+  assert.equal(place('geheim'),'')
+  assert.equal(place('bild'),'')
+  // Images and videos are omitted from the excerpt. The name of a PDF explains the
+  // match.
+  run(`Object.assign(tasks[0],{inhalt:'',kommentare:[{inhalt:'Anbei ![Satzung Entwurf.pdf](pdf:0123456789abcdef) und ![Clip](video:0123456789abcdef)'}]})`)
+  assert.equal(place('satzung'),'<span class="vorlauf">Anbei </span><mark>Satzung</mark> Entwurf.pdf und')
+  assert.equal(place('video'),'')
+  assert.equal(run('posts.kurz(tasks[0].kommentare[0].inhalt)'),'Anbei Satzung Entwurf.pdf und Video')
+  run(`Object.assign(tasks[0],{inhalt:'Siehe [Plan](https://example.org/kosten)',kommentare:[{inhalt:'Die Kosten sind noch offen.'}]})`)
+  assert.equal(place('kosten'),'<span class="vorlauf">Die </span><mark>Kosten</mark> sind noch offen.')
+  assert.equal(run("matchPosition(paletteEntries('Einladungslink')[0])"),'')
 })
 
-test('Einzelne Kombinationszeichen verschieben die Markierung der Suche nicht',()=>{
-  const {ausfuehren}=arbeitsbereich()
-  for (const inhalt of ['Schritt 1 \uFE0F Prüfbegriff lesen','Prüfbegriff und \u0301 weiter']) {
-    ausfuehren(`aufgaben[0].inhalt=${JSON.stringify(inhalt)}`)
-    const treffer=ausfuehren('palettenEintraege("pruefbegriff")[0]')
-    assert.equal(treffer.ziel,'aufgabe/a1')
-    assert.match(ausfuehren('fundstelle')(treffer),/<mark>Prüfbegriff<\/mark>/)
+test('Individual combining characters do not shift the search highlight',()=>{
+  const {run}=workspace()
+  for (const content of ['Schritt 1 \uFE0F Prüfbegriff lesen','Prüfbegriff und \u0301 weiter']) {
+    run(`tasks[0].inhalt=${JSON.stringify(content)}`)
+    const match=run('paletteEntries("pruefbegriff")[0]')
+    assert.equal(match.ziel,'aufgabe/a1')
+    assert.match(run('matchPosition')(match),/<mark>Prüfbegriff<\/mark>/)
   }
 })
 
-test('Die sichtbare Wortfolge bestimmt Reihenfolge und Ausschnitt',()=>{
-  const {ausfuehren}=arbeitsbereich()
-  ausfuehren(`
-    aufgaben[0].inhalt='Apfel mit Birne'
-    aufgaben[1].inhalt='Apfel '+ 'später '.repeat(30)+'**Apfel** Birne'
-    aufgaben[2].inhalt='Apfel  Birne'
-    aufgaben[3].inhalt='Apfel und Birne'
-    aufgaben[3].kommentare=[{inhalt:'[Apfel](https://example.org) Birne'}]
+test('The visible word sequence determines ranking and excerpt',()=>{
+  const {run}=workspace()
+  run(`
+    tasks[0].inhalt='Apfel mit Birne'
+    tasks[1].inhalt='Apfel '+ 'später '.repeat(30)+'**Apfel** Birne'
+    tasks[2].inhalt='Apfel  Birne'
+    tasks[3].inhalt='Apfel und Birne'
+    tasks[3].kommentare=[{inhalt:'[Apfel](https://example.org) Birne'}]
   `)
-  const liste=ausfuehren('palettenEintraege("Apfel Birne")')
-  assert.deepEqual([...liste.map(e=>e.ziel)],['aufgabe/a2','aufgabe/a3','aufgabe/a4','aufgabe/a1'])
-  for (const eintrag of liste.slice(0,3)) {
-    assert.match(ausfuehren('fundstelle')(eintrag),/<mark>Apfel<\/mark> <mark>Birne<\/mark>/)
+  const list=run('paletteEntries("Apfel Birne")')
+  assert.deepEqual([...list.map(e=>e.ziel)],['aufgabe/a2','aufgabe/a3','aufgabe/a4','aufgabe/a1'])
+  for (const entry of list.slice(0,3)) {
+    assert.match(run('matchPosition')(entry),/<mark>Apfel<\/mark> <mark>Birne<\/mark>/)
   }
 })
 
-test('Die Suche erkennt deutsche Wortformen, Umlautwechsel und Bindestriche nachrangig zu direkten Treffern',()=>{
-  const {ausfuehren}=arbeitsbereich()
-  const suche=ausfuehren('palettenEintraege')
-  const ziele=wert=>suche(wert).map(e=>e.ziel)
-  // Direkte Treffer bleiben vor gebeugten Formen.
-  const finanz=ziele('Finanzierung')
-  assert.equal(finanz[0],'projekt/finanzen')
-  assert.ok(finanz.includes('frage/kosten'))
-  assert.equal(ausfuehren("fundstelle(palettenEintraege('Finanzierung').find(e=>e.ziel==='frage/kosten'))"),'')
-  assert.ok(ziele('finanziert').includes('frage/kosten'))
-  assert.ok(ziele('Passwort').includes('frage/passwoerter'))
-  assert.ok(ziele('Aufgaben').includes('aufgabe/neu'))
-  // Bindestriche und Schrägstriche trennen Wörter wie Leerzeichen.
-  assert.equal(ziele('MIT 01')[0],'aufgabe/a1')
-  assert.ok(ziele('KI Modelle').includes('frage/modelle'))
-  assert.ok(ziele('E Mail').includes('mitglieder/einladen'))
-  // Umlautwechsel, gebeugte Wörter und Auszüge mit Bindestrichen davor.
-  ausfuehren(`
-    Object.assign(aufgaben[0],{titel:'Rückblick',inhalt:'Wir testen KI-Modelle und besprechen den Vorschlag zum Passwort.',kommentare:[{inhalt:'Die Änderungen betreffen zwei Entwürfe.'}]})
-    Object.assign(aufgaben[1],{titel:'Zugang',inhalt:'Prüfungen und Abstimmungen werden dokumentiert.',kommentare:[]})
+test('Search recognizes German word forms, umlaut changes and hyphens with lower priority than direct matches',()=>{
+  const {run}=workspace()
+  const search=run('paletteEntries')
+  const targets=value=>search(value).map(e=>e.ziel)
+  // Direct matches stay ahead of inflected forms.
+  const finance=targets('Finanzierung')
+  assert.equal(finance[0],'projekt/finanzen')
+  assert.ok(finance.includes('frage/kosten'))
+  assert.equal(run("matchPosition(paletteEntries('Finanzierung').find(e=>e.ziel==='frage/kosten'))"),'')
+  assert.ok(targets('finanziert').includes('frage/kosten'))
+  assert.ok(targets('Passwort').includes('frage/passwoerter'))
+  assert.ok(targets('Aufgaben').includes('aufgabe/neu'))
+  // Hyphens and slashes separate words like spaces.
+  assert.equal(targets('MIT 01')[0],'aufgabe/a1')
+  assert.ok(targets('KI Modelle').includes('frage/modelle'))
+  assert.ok(targets('E Mail').includes('mitglieder/einladen'))
+  // Umlaut changes, inflected words and excerpts with hyphens before
+  // them.
+  run(`
+    Object.assign(tasks[0],{titel:'Rückblick',inhalt:'Wir testen KI-Modelle und besprechen den Vorschlag zum Passwort.',kommentare:[{inhalt:'Die Änderungen betreffen zwei Entwürfe.'}]})
+    Object.assign(tasks[1],{titel:'Zugang',inhalt:'Prüfungen und Abstimmungen werden dokumentiert.',kommentare:[]})
   `)
-  for (const [wert,ziel,mark] of [
+  for (const [value,target,mark] of [
     ['Vorschläge','aufgabe/a1',/<mark>Vorschlag<\/mark>/],
     ['Passwoerter','aufgabe/a1',/<mark>Passwort\.<\/mark>/],
     ['ändern entwurf','aufgabe/a1',/<mark>Änderungen<\/mark>/],
     ['KI Modelle','aufgabe/a1',/<mark>KI-Modelle<\/mark>/],
     ['prüfen abstimmen','aufgabe/a2',/<mark>Prüfungen<\/mark>/]
   ]) {
-    const eintrag=suche(wert).find(e=>e.ziel===ziel)
-    assert.ok(eintrag,wert)
-    assert.match(ausfuehren('fundstelle')(eintrag),mark,wert)
+    const entry=search(value).find(e=>e.ziel===target)
+    assert.ok(entry,value)
+    assert.match(run('matchPosition')(entry),mark,value)
   }
-  assert.ok(ziele('Zugänge').includes('aufgabe/a2'))
-  // Kurze Wörter und feste Substantive dürfen keine fremden Wörter treffen.
-  ausfuehren(`
-    Object.assign(aufgaben[0],{titel:'Notiz',inhalt:'Das zeigt sich öffentlich beim Rechnen mit neun starken Punkten.',kommentare:[]})
+  assert.ok(targets('Zugänge').includes('aufgabe/a2'))
+  // Short words and fixed nouns must not match unrelated words.
+  run(`
+    Object.assign(tasks[0],{titel:'Notiz',inhalt:'Das zeigt sich öffentlich beim Rechnen mit neun starken Punkten.',kommentare:[]})
   `)
-  for (const falsch of ['sichern','Licht','Recht','Start','neuen']) {
-    assert.ok(!ziele(falsch).includes('aufgabe/a1'),falsch)
+  for (const wrong of ['sichern','Licht','Recht','Start','neuen']) {
+    assert.ok(!targets(wrong).includes('aufgabe/a1'),wrong)
   }
-  assert.ok(suche('---').some(e=>e.gruppe==='Erstellen'))
+  assert.ok(search('---').some(e=>e.gruppe==='Erstellen'))
 })
 
-test('Wortformen gelten für ganze Wörter und treffen keine fremden Wörter',()=>{
-  const {ausfuehren}=arbeitsbereich()
-  const treffer=(wert,inhalt)=>{
-    ausfuehren(`Object.assign(aufgaben[0],{titel:'Zzz',inhalt:${JSON.stringify(inhalt)},kommentare:[]})`)
-    return ausfuehren('palettenEintraege')(wert).some(e=>e.ziel==='aufgabe/a1')
+test('Word forms apply to whole words and do not match unrelated words',()=>{
+  const {run}=workspace()
+  const match=(value,content)=>{
+    run(`Object.assign(tasks[0],{titel:'Zzz',inhalt:${JSON.stringify(content)},kommentare:[]})`)
+    return run('paletteEntries')(value).some(e=>e.ziel==='aufgabe/a1')
   }
-  for (const [wert,inhalt] of [
+  for (const [value,content] of [
     ['Meinung','allgemein und gemeinsam meine ich'],['Meinung','für meinen Vorschlag'],['Haltung','Inhalt anhalten enthalten'],
     ['Zeitung','zu allen Zeiten viel Zeit'],['Richtung','Nachrichten und Berichte'],['Bildung','ein Bild und mehrere Bilder'],
     ['Runde','Entscheidungen begründen'],['zählen','bezahlen und zahlen'],['schön','das ist schon fertig'],['schöne','schon'],
     ['Seite','seit gestern'],['ändern','mit anderen und andere'],['ändern','alle Länder'],['fördern','fordern'],['Internet','nur intern'],['Vereine','wir vereinbaren']
-  ]) assert.equal(treffer(wert,inhalt),false,wert+' trifft '+inhalt)
-  for (const [wert,inhalt] of [
+  ]) assert.equal(match(value,content),false,value+' trifft '+content)
+  for (const [value,content] of [
     ['Meinungen','eine Meinung'],['Haltung','wir halten das so'],['Prüfung','bitte prüfen'],['Übung','wir üben'],['Änderung','etwas ändern'],
     ['Ämter','das Amt'],['Räte','der Rat'],['Länder','ein Land'],['Ländern','ein Land'],['Themen','ein Thema'],['Rückschläge','ein Rückschlag'],
     ['Sitzungen','die Teamsitzung'],['Modelle','ein Sprachmodell'],['Passwörter','kein Passwort.'],['finanziert','die Finanzierung'],
     ['Email','per E-Mail'],['E-Mail','per Email'],['E-Mail','per E Mail'],['Email','E-Mail-Adresse'],['KI-Modelle','ein KI-Modell']
-  ]) assert.equal(treffer(wert,inhalt),true,wert+' findet '+inhalt)
+  ]) assert.equal(match(value,content),true,value+' findet '+content)
 })
 
-test('Begriffe mit Bindestrich bleiben zusammen und heben nur sich selbst hervor',()=>{
-  const {ausfuehren}=arbeitsbereich()
-  const markiert=(wert,inhalt)=>{
-    ausfuehren(`Object.assign(aufgaben[0],{titel:'Zzz',inhalt:${JSON.stringify(inhalt)},kommentare:[]})`)
-    const eintrag=ausfuehren('palettenEintraege')(wert).find(e=>e.ziel==='aufgabe/a1')
-    return eintrag && [...ausfuehren('fundstelle')(eintrag).matchAll(/<mark>(.*?)<\/mark>/g)].map(m=>m[1]).join('|')
+test('Hyphenated terms stay together and highlight only themselves',()=>{
+  const {run}=workspace()
+  const marked=(value,content)=>{
+    run(`Object.assign(tasks[0],{titel:'Zzz',inhalt:${JSON.stringify(content)},kommentare:[]})`)
+    const entry=run('paletteEntries')(value).find(e=>e.ziel==='aufgabe/a1')
+    return entry && [...run('matchPosition')(entry).matchAll(/<mark>(.*?)<\/mark>/g)].map(m=>m[1]).join('|')
   }
-  const satz='Bitte sende eine kurze E-Mail an alle Mitglieder der Gruppe, wenn der Termin steht.'
-  for (const wert of ['E-Mail','e-mail','E Mail','Email']) assert.equal(markiert(wert,satz),'E-Mail',wert)
-  assert.equal(markiert('E-Mail','Schreib per E Mail an eine Person'),'E|Mail')
-  assert.equal(markiert('MIT-02','Siehe MIT-02 und sprich mit Lea über die Mitte'),'MIT-02')
-  assert.equal(markiert('KI-Modelle','Die Kirche prüft ein KI-Modell'),'KI-Modell')
-  // Verstreute Bestandteile und Wortenden sind kein Treffer.
-  assert.equal(markiert('MIT-02','Treffen mit Lea am 2026-02-15'),undefined)
-  assert.equal(markiert('E-Mail','eine Mail'),undefined)
-  assert.equal(ausfuehren('palettenEintraege')('MIT-01').length,1)
+  const sentence='Bitte sende eine kurze E-Mail an alle Mitglieder der Gruppe, wenn der Termin steht.'
+  for (const value of ['E-Mail','e-mail','E Mail','Email']) assert.equal(marked(value,sentence),'E-Mail',value)
+  assert.equal(marked('E-Mail','Schreib per E Mail an eine Person'),'E|Mail')
+  assert.equal(marked('MIT-02','Siehe MIT-02 und sprich mit Lea über die Mitte'),'MIT-02')
+  assert.equal(marked('KI-Modelle','Die Kirche prüft ein KI-Modell'),'KI-Modell')
+  // Scattered parts and word endings are not a match.
+  assert.equal(marked('MIT-02','Treffen mit Lea am 2026-02-15'),undefined)
+  assert.equal(marked('E-Mail','eine Mail'),undefined)
+  assert.equal(run('paletteEntries')('MIT-01').length,1)
 })
 
-test('Aufgabenkürzel unterscheiden ganze Nummern von Beträgen, Datumsangaben und längeren Nummern',()=>{
-  const {ausfuehren}=arbeitsbereich()
-  const suche=ausfuehren('palettenEintraege')
-  const ziele=q=>[...suche(q).map(e=>e.ziel)]
-  assert.deepEqual(ziele('MIT 100'),[])
-  ausfuehren(`
-    Object.assign(aufgaben[0],{nummer:1000,inhalt:'Treffen mit 01.01.2027 und mit 100 Euro'})
-    Object.assign(aufgaben[1],{nummer:100,status:'abgelehnt',titel:'Budget'})
-    aufgaben[2].inhalt='Siehe **MIT**-100.'
+test('Task codes distinguish whole numbers from amounts, dates and longer numbers',()=>{
+  const {run}=workspace()
+  const search=run('paletteEntries')
+  const targets=q=>[...search(q).map(e=>e.ziel)]
+  assert.deepEqual(targets('MIT 100'),[])
+  run(`
+    Object.assign(tasks[0],{nummer:1000,inhalt:'Treffen mit 01.01.2027 und mit 100 Euro'})
+    Object.assign(tasks[1],{nummer:100,status:'abgelehnt',titel:'Budget'})
+    tasks[2].inhalt='Siehe **MIT**-100.'
   `)
   for (const q of ['MIT-100','mit 100','MIT100','MIT‑100']) {
-    assert.deepEqual(ziele(q),['aufgabe/a2','aufgabe/a3'],q)
-    assert.match(ausfuehren('fundstelle')(suche(q)[1]),/<mark>MIT-100\.<\/mark>/)
+    assert.deepEqual(targets(q),['aufgabe/a2','aufgabe/a3'],q)
+    assert.match(run('matchPosition')(search(q)[1]),/<mark>MIT-100\.<\/mark>/)
   }
-  assert.deepEqual(ziele('budget MIT 100'),['aufgabe/a2'])
-  assert.deepEqual(ziele('MIT-01'),[])
-  assert.deepEqual(ziele('MIT-10'),ziele('MIT 10'))
-  assert.equal(ziele('MIT-10').length,1)
+  assert.deepEqual(targets('budget MIT 100'),['aufgabe/a2'])
+  assert.deepEqual(targets('MIT-01'),[])
+  assert.deepEqual(targets('MIT-10'),targets('MIT 10'))
+  assert.equal(targets('MIT-10').length,1)
 })
 
-test('Kurze Stämme verdrängen keine direkten Treffer im Text',()=>{
-  const {ausfuehren}=arbeitsbereich()
-  const suche=ausfuehren('palettenEintraege')
-  ausfuehren(`Object.assign(aufgaben[0],{titel:'Müll entsorgen',inhalt:'Frau Müller organisiert die Abholung.'})
-    Object.assign(aufgaben[1],{titel:'Notiz',inhalt:'Müll, Burg und Reis.'})`)
+test('Short stems do not displace direct matches in the text',()=>{
+  const {run}=workspace()
+  const search=run('paletteEntries')
+  run(`Object.assign(tasks[0],{titel:'Müll entsorgen',inhalt:'Frau Müller organisiert die Abholung.'})
+    Object.assign(tasks[1],{titel:'Notiz',inhalt:'Müll, Burg und Reis.'})`)
   for (const q of ['Müller','Bürger','Reise','Reisen']) {
-    assert.ok(!suche(q).some(e=>e.ziel==='aufgabe/a2'),q)
+    assert.ok(!search(q).some(e=>e.ziel==='aufgabe/a2'),q)
   }
-  assert.match(ausfuehren('fundstelle')(suche('Mueller')[0]),/<mark>Müller<\/mark>/)
-  ausfuehren("aufgaben[0].inhalt='Das Passwort bleibt privat.';aufgaben[0].titel='Passwörter'")
-  assert.match(ausfuehren('fundstelle')(suche('Passwort').find(e=>e.ziel==='aufgabe/a1')),/<mark>Passwort<\/mark>/)
+  assert.match(run('matchPosition')(search('Mueller')[0]),/<mark>Müller<\/mark>/)
+  run("tasks[0].inhalt='Das Passwort bleibt privat.';tasks[0].titel='Passwörter'")
+  assert.match(run('matchPosition')(search('Passwort').find(e=>e.ziel==='aufgabe/a1')),/<mark>Passwort<\/mark>/)
 })
 
-test('Auch bei Wortformen führt die vollständige Wortfolge in der Liste und im Auszug',()=>{
-  const {ausfuehren}=arbeitsbereich()
-  ausfuehren(`
-    aufgaben[0].inhalt='Prüfung gemeinsam planen'
-    aufgaben[1].inhalt='Heute planen wir. '+'später '.repeat(30)+'Prüfung planen'
-    aufgaben[2].inhalt='Prüfungen gemeinsam planen'
-    aufgaben[3].titel='Prüfung gemeinsam planen'
-    aufgaben[4].titel='Prüfung planen'
+test('With word forms too, the complete word sequence leads in the list and in the excerpt',()=>{
+  const {run}=workspace()
+  run(`
+    tasks[0].inhalt='Prüfung gemeinsam planen'
+    tasks[1].inhalt='Heute planen wir. '+'später '.repeat(30)+'Prüfung planen'
+    tasks[2].inhalt='Prüfungen gemeinsam planen'
+    tasks[3].titel='Prüfung gemeinsam planen'
+    tasks[4].titel='Prüfung planen'
   `)
-  const liste=ausfuehren('palettenEintraege("Prüfungen planen")')
-  assert.deepEqual([...liste.map(e=>e.titel)].slice(1,3),['Prüfung planen','Prüfung gemeinsam planen'])
-  assert.deepEqual([...liste.map(e=>e.ziel)].filter(z=>['aufgabe/a1','aufgabe/a2','aufgabe/a3'].includes(z)),['aufgabe/a3','aufgabe/a2','aufgabe/a1'])
-  assert.match(ausfuehren('fundstelle')(liste.find(e=>e.ziel==='aufgabe/a2')),/<mark>Prüfung<\/mark> <mark>planen<\/mark>/)
+  const list=run('paletteEntries("Prüfungen planen")')
+  assert.deepEqual([...list.map(e=>e.titel)].slice(1,3),['Prüfung planen','Prüfung gemeinsam planen'])
+  assert.deepEqual([...list.map(e=>e.ziel)].filter(z=>['aufgabe/a1','aufgabe/a2','aufgabe/a3'].includes(z)),['aufgabe/a3','aufgabe/a2','aufgabe/a1'])
+  assert.match(run('matchPosition')(list.find(e=>e.ziel==='aufgabe/a2')),/<mark>Prüfung<\/mark> <mark>planen<\/mark>/)
 })
 
-test('Die Suche liest sichtbare Begriffe über Formatierung und geschützte Bindestriche hinweg',()=>{
-  const {ausfuehren}=arbeitsbereich()
-  ausfuehren(`Object.assign(aufgaben[0],{titel:'Hinweise',inhalt:'**KI**-Modelle per E-**Mail**'})
-    aufgaben[1].inhalt='KI‑Modelle per E‑Mail'`)
+test('Search reads visible terms across formatting and non-breaking hyphens',()=>{
+  const {run}=workspace()
+  run(`Object.assign(tasks[0],{titel:'Hinweise',inhalt:'**KI**-Modelle per E-**Mail**'})
+    tasks[1].inhalt='KI‑Modelle per E‑Mail'`)
   for (const q of ['KI-Modelle','Email','E Mail','E-Mail','E‑Mail']) {
-    const liste=ausfuehren('palettenEintraege')(q)
-    for (const ziel of ['aufgabe/a1','aufgabe/a2']) {
-      const e=liste.find(e=>e.ziel===ziel)
-      assert.ok(e,q+' in '+ziel)
-      assert.match(ausfuehren('fundstelle')(e),q.startsWith('KI')?/<mark>KI[-‑]Modelle<\/mark>/:/<mark>E[-‑]Mail<\/mark>/)
+    const list=run('paletteEntries')(q)
+    for (const target of ['aufgabe/a1','aufgabe/a2']) {
+      const e=list.find(e=>e.ziel===target)
+      assert.ok(e,q+' in '+target)
+      assert.match(run('matchPosition')(e),q.startsWith('KI')?/<mark>KI[-‑]Modelle<\/mark>/:/<mark>E[-‑]Mail<\/mark>/)
     }
   }
 })
 
-test('Diskussionslisten zeigen nur die Punkte des Ausgangsbeitrags neben der Antwortzahl',()=>{
-  const {oeffnen,ausfuehren}=arbeitsbereich()
-  oeffnen('projekt/agenten/fragen')
-  const zeile=()=>ausfuehren("fragenliste([findeFrage('modelle')])")
-  const gewaehlt=()=>zeile().match(/aria-pressed="\w+"/g).join()
-  ausfuehren("findeFrage('modelle').beitraege=[{anzahl:4,zustimmung:['Kim Beispiel']}]")
-  assert.match(zeile(),/^<div class="liste"><div class="fragenzeile"><a data-leseziel="frage-modelle"/)
-  // Knöpfe stehen neben dem Link und nie darin.
-  assert.match(zeile(),/<\/a>\s*<div class="fragenleiste"><span class="stimmen pille" role="group" aria-label="Bewertung des Ausgangsbeitrags">/)
-  assert.doesNotMatch(zeile().slice(0,zeile().indexOf('</a>')),/<button/)
-  assert.match(zeile(),/data-aktion="zustimmen" data-wert="" data-frage="modelle".*aria-label="0 Punkte">0<.*data-aktion="dagegen" data-wert="" data-frage="modelle".*<a class="pille" href="\/os\/frage\/modelle[^"]*" aria-label="1 Antwort">/s)
-  ausfuehren("findeFrage('modelle').zustimmung=['Kai']")
-  assert.match(zeile(),/aria-label="1 Punkt">1</)
-  assert.equal(gewaehlt(),'aria-pressed="false",aria-pressed="false"')
-  ausfuehren("findeFrage('modelle').zustimmung.push('Kim Beispiel')")
-  assert.match(zeile(),/aria-label="2 Punkte">2</)
-  assert.equal(gewaehlt(),'aria-pressed="true",aria-pressed="false"')
-  // Stimmen dagegen ziehen Punkte ab.
-  ausfuehren("findeFrage('modelle').ablehnung=['Lea','Mira']")
-  assert.match(zeile(),/aria-label="0 Punkte">0</)
-  ausfuehren("Object.assign(findeFrage('modelle'),{zustimmung:[],ablehnung:['Lea','Kim Beispiel']})")
-  assert.match(zeile(),/aria-label="−2 Punkte">−2</)
-  assert.equal(gewaehlt(),'aria-pressed="false",aria-pressed="true"')
-  ausfuehren("findeFrage('modelle').verlauf.push({zeit:1,person:'Kai',abgeschlossen:true})")
-  assert.equal(zeile().match(/ disabled>/g).length,2)
+test('Discussion lists show only the opening post\'s points next to the reply count',()=>{
+  const {oeffnen: openEntry,run}=workspace()
+  openEntry('projekt/agenten/fragen')
+  const line=()=>run("questionList([findQuestion('modelle')])")
+  const chosen=()=>line().match(/aria-pressed="\w+"/g).join()
+  run("findQuestion('modelle').beitraege=[{anzahl:4,zustimmung:['Kim Beispiel']}]")
+  assert.match(line(),/^<div class="liste"><div class="fragenzeile"><a data-leseziel="frage-modelle"/)
+  // Buttons sit next to the link and never inside it.
+  assert.match(line(),/<\/a>\s*<div class="fragenleiste"><span class="stimmen pille" role="group" aria-label="Bewertung des Ausgangsbeitrags">/)
+  assert.doesNotMatch(line().slice(0,line().indexOf('</a>')),/<button/)
+  assert.match(line(),/data-aktion="zustimmen" data-wert="" data-frage="modelle".*aria-label="0 Punkte">0<.*data-aktion="dagegen" data-wert="" data-frage="modelle".*<a class="pille" href="\/os\/frage\/modelle[^"]*" aria-label="1 Antwort">/s)
+  run("findQuestion('modelle').zustimmung=['Kai']")
+  assert.match(line(),/aria-label="1 Punkt">1</)
+  assert.equal(chosen(),'aria-pressed="false",aria-pressed="false"')
+  run("findQuestion('modelle').zustimmung.push('Kim Beispiel')")
+  assert.match(line(),/aria-label="2 Punkte">2</)
+  assert.equal(chosen(),'aria-pressed="true",aria-pressed="false"')
+  // Votes against subtract points.
+  run("findQuestion('modelle').ablehnung=['Lea','Mira']")
+  assert.match(line(),/aria-label="0 Punkte">0</)
+  run("Object.assign(findQuestion('modelle'),{zustimmung:[],ablehnung:['Lea','Kim Beispiel']})")
+  assert.match(line(),/aria-label="−2 Punkte">−2</)
+  assert.equal(chosen(),'aria-pressed="false",aria-pressed="true"')
+  run("findQuestion('modelle').verlauf.push({zeit:1,person:'Kai',abgeschlossen:true})")
+  assert.equal(line().match(/ disabled>/g).length,2)
 })
 
-test('Kompakte Diskussionszeilen zeigen den Titel und die letzte Aktivität ohne Textauszug',()=>{
-  const {oeffnen,ausfuehren}=arbeitsbereich()
-  oeffnen('fragen')
-  const zeile=()=>ausfuehren("fragenliste([findeFrage('modelle')])")
-  ausfuehren("Object.assign(findeFrage('modelle'),{grund:'Der **Anfang** <b>',beitraege:[]})")
-  assert.doesNotMatch(zeile(),/Der Anfang|class="vorschau"/)
-  ausfuehren("findeFrage('modelle').beitraege=[{person:'Kai',inhalt:'Alt',zeit:1,anzahl:0,zustimmung:[]},{person:'Lea',inhalt:'Neu '+'x'.repeat(400),zeit:2,anzahl:0,zustimmung:[]}]")
-  assert.match(zeile(),/class="fragentitel".*class="frageninfo".*Antwort von Lea/s)
-  assert.doesNotMatch(zeile(),/Neu x|class="vorschau"/)
+test('Compact discussion rows show the title and last activity without a text excerpt',()=>{
+  const {oeffnen: openEntry,run}=workspace()
+  openEntry('fragen')
+  const line=()=>run("questionList([findQuestion('modelle')])")
+  run("Object.assign(findQuestion('modelle'),{grund:'Der **Anfang** <b>',beitraege:[]})")
+  assert.doesNotMatch(line(),/Der Anfang|class="vorschau"/)
+  run("findQuestion('modelle').beitraege=[{person:'Kai',inhalt:'Alt',zeit:1,anzahl:0,zustimmung:[]},{person:'Lea',inhalt:'Neu '+'x'.repeat(400),zeit:2,anzahl:0,zustimmung:[]}]")
+  assert.match(line(),/class="fragentitel".*class="frageninfo".*Antwort von Lea/s)
+  assert.doesNotMatch(line(),/Neu x|class="vorschau"/)
 })
 
-test('Karma zählt die Punkte auf eigenen Beiträgen ohne die eigene Stimme',()=>{
-  const {ausfuehren}=arbeitsbereich()
-  ausfuehren(`fragen.length=0
-    fragen.push({id:'a',person:'Kai',zustimmung:['Kai','Lea'],ablehnung:['Mira'],beitraege:[
+test('Karma counts the points on your own posts without your own vote',()=>{
+  const {run}=workspace()
+  run(`questions.length=0
+    questions.push({id:'a',person:'Kai',zustimmung:['Kai','Lea'],ablehnung:['Mira'],beitraege:[
       {person:'Lea',anzahl:3,zustimmung:['Kai'],ablehnung:[]},
       {person:'Kai',anzahl:0,zustimmung:[],ablehnung:['Lea','Mira']},
       {person:'Mira',anzahl:0,zustimmung:['Mira']}]})`)
-  assert.equal(ausfuehren("karma('Kai')"),-2)
-  assert.equal(ausfuehren("karma('Lea')"),4)
-  assert.equal(ausfuehren("karma('Mira')"),0)
-  assert.equal(ausfuehren("karma('Unbekannt')"),0)
+  assert.equal(run("karma('Kai')"),-2)
+  assert.equal(run("karma('Lea')"),4)
+  assert.equal(run("karma('Mira')"),0)
+  assert.equal(run("karma('Unbekannt')"),0)
 })
 
-test('Ausgangsbeitrag und Antworten einer Diskussion haben dieselben Knöpfe für Stimmen dafür und dagegen',()=>{
-  const {oeffnen,ausfuehren,daten}=arbeitsbereich()
-  const {id,beitraege}=daten.fragen.find(f=>!f.verlauf.length && f.beitraege.length)
-  const knoepfe=()=>{
-    oeffnen('frage/'+id)
-    return ausfuehren('gespraech()').match(/<span class="stimmen".*?<\/button>\s*<\/span>/gs)
+test('The opening post and replies of a discussion have the same buttons for votes for and against',()=>{
+  const {oeffnen: openEntry,run,daten: data}=workspace()
+  const {id,beitraege: posts}=data.fragen.find(f=>!f.verlauf.length && f.beitraege.length)
+  const buttons=()=>{
+    openEntry('frage/'+id)
+    return run('conversation()').match(/<span class="stimmen".*?<\/button>\s*<\/span>/gs)
   }
-  // Die Beispiele haben wie ältere Diskussionen noch keine Zustimmung zum Ausgangsbeitrag.
-  const vorher=knoepfe()
-  assert.equal(vorher.length,1+beitraege.length)
-  const gewaehlt=k=>k.match(/aria-pressed="\w+"/g).join()
-  assert.match(vorher[0],/data-aktion="zustimmen" data-wert="" aria-label="Dafür stimmen".*aria-label="0 Punkte">0<.*data-aktion="dagegen" data-wert="" aria-label="Dagegen stimmen"/s)
-  assert.equal(gewaehlt(vorher[0]),'aria-pressed="false",aria-pressed="false"')
-  ausfuehren(`fragen.find(f=>f.id==='${id}').zustimmung=['Kim Beispiel','Kai']`)
-  assert.match(knoepfe()[0],/aria-label="2 Punkte">2</)
-  assert.equal(gewaehlt(knoepfe()[0]),'aria-pressed="true",aria-pressed="false"')
-  ausfuehren(`Object.assign(fragen.find(f=>f.id==='${id}'),{zustimmung:[],ablehnung:['Kim Beispiel']})`)
-  assert.match(knoepfe()[0],/aria-label="−1 Punkt">−1</)
-  assert.equal(gewaehlt(knoepfe()[0]),'aria-pressed="false",aria-pressed="true"')
-  ausfuehren(`fragen.find(f=>f.id==='${id}').verlauf.push({zeit:1,person:'Kai',abgeschlossen:true})`)
-  assert.ok(knoepfe().every(k=>k.match(/ disabled>/g).length===2))
+  // Like older discussions, the examples have no approval of the opening post yet.
+  const before=buttons()
+  assert.equal(before.length,1+posts.length)
+  const chosen=k=>k.match(/aria-pressed="\w+"/g).join()
+  assert.match(before[0],/data-aktion="zustimmen" data-wert="" aria-label="Dafür stimmen".*aria-label="0 Punkte">0<.*data-aktion="dagegen" data-wert="" aria-label="Dagegen stimmen"/s)
+  assert.equal(chosen(before[0]),'aria-pressed="false",aria-pressed="false"')
+  run(`questions.find(f=>f.id==='${id}').zustimmung=['Kim Beispiel','Kai']`)
+  assert.match(buttons()[0],/aria-label="2 Punkte">2</)
+  assert.equal(chosen(buttons()[0]),'aria-pressed="true",aria-pressed="false"')
+  run(`Object.assign(questions.find(f=>f.id==='${id}'),{zustimmung:[],ablehnung:['Kim Beispiel']})`)
+  assert.match(buttons()[0],/aria-label="−1 Punkt">−1</)
+  assert.equal(chosen(buttons()[0]),'aria-pressed="false",aria-pressed="true"')
+  run(`questions.find(f=>f.id==='${id}').verlauf.push({zeit:1,person:'Kai',abgeschlossen:true})`)
+  assert.ok(buttons().every(k=>k.match(/ disabled>/g).length===2))
 })
 
-test('Bewerbungen erscheinen nur für die Verwaltung im Staging-Dienst',()=>{
-  const {oeffnen,ausfuehren}=arbeitsbereich()
-  const pruefen=(werte,sichtbar,seite)=>{
-    ausfuehren('Object.assign(profil(),'+JSON.stringify(werte)+')')
-    oeffnen('mitglieder')
-    assert.equal(ausfuehren('gemeinsam.mitglieder()').includes('href="/os/mitglieder/bewerbungen"'),sichtbar)
-    assert.equal(ausfuehren("palettenEintraege('Bewerbung eintragen')").some(e=>e.ziel==='mitglieder/bewerbungen/neu'),sichtbar)
-    oeffnen('mitglieder/bewerbungen')
-    assert.match(ausfuehren('gemeinsam.mitglieder()'),seite)
+test('Applications appear only for admins in the staging service',()=>{
+  const {oeffnen: openEntry,run}=workspace()
+  const check=(values,visible,page)=>{
+    run('Object.assign(profile(),'+JSON.stringify(values)+')')
+    openEntry('mitglieder')
+    assert.equal(run('shared.mitglieder()').includes('href="/os/mitglieder/bewerbungen"'),visible)
+    assert.equal(run("paletteEntries('Bewerbung eintragen')").some(e=>e.ziel==='mitglieder/bewerbungen/neu'),visible)
+    openEntry('mitglieder/bewerbungen')
+    assert.match(run('shared.mitglieder()'),page)
   }
-  pruefen({},false,/In der lokalen Version gibt es keine Bewerbungen/)
-  pruefen({staging:true},true,/Wird geladen/)
-  pruefen({testbetrieb:true},false,/Die Testversion zeigt keine Bewerbungen/)
-  pruefen({testbetrieb:false,verwaltung:false},false,/Nur die Verwaltung kann Bewerbungen sehen/)
+  check({},false,/In der lokalen Version gibt es keine Bewerbungen/)
+  check({staging:true},true,/Wird geladen/)
+  check({testbetrieb:true},false,/Die Testversion zeigt keine Bewerbungen/)
+  check({testbetrieb:false,verwaltung:false},false,/Nur die Verwaltung kann Bewerbungen sehen/)
 })

@@ -1,4 +1,4 @@
-/* Persönliche Übersicht und Diskussionen übernehmen die Typografie der Listen. */
+/* Personal overview and discussions adopt the typography of the lists. */
 body:is([data-seite=start],[data-seite=neuigkeiten]) #seite {
   max-width:calc(760px + var(--rand)*2)
 }
@@ -7,7 +7,7 @@ body:is([data-seite=start],[data-seite=neuigkeiten]) #seite {
 .startinhalt h2,.mailwahl h2 {font-size:16px}
 .startinhalt .weiter,.merkaktionen .weiter {font-size:12px}
 .eingang h2 span {font-size:14px;color:var(--leise);font-weight:420;margin-left:5px}
-/* Punkt und Symbol teilen sich den Platz des Profilbilds in der Diskussionsliste. */
+/* Dot and icon share the place of the profile picture in the discussion list. */
 .startinhalt {--bildbreite:27px}
 .postthema {
   display:grid;grid-template-columns:var(--bildbreite) minmax(0,1fr) max-content;column-gap:13px;
@@ -15,7 +15,7 @@ body:is([data-seite=start],[data-seite=neuigkeiten]) #seite {
 }
 .postthema:before {content:"";grid-area:1/1/3/2;width:7px;height:7px;border-radius:50%;background:var(--mitteilung)}
 .postthema>svg {grid-area:1/1/3/2;justify-self:end;width:16px;height:16px;color:var(--leise)}
-/* Der Titellink umfasst die ganze Zeile. Die Erwähnung bleibt ein eigenes Sprungziel. */
+/* The title link covers the whole row. The mention remains its own jump target. */
 :is(.eingang,#glockenmenue) .postthema .reihe {
   grid-area:1/2;display:block;position:static;isolation:auto;padding:0;
   overflow-wrap:anywhere;font-size:1rem;line-height:1.38
@@ -28,7 +28,7 @@ body:is([data-seite=start],[data-seite=neuigkeiten]) #seite {
 .postmarke {position:relative;z-index:1;white-space:nowrap;background:#daeae1;color:#15664d;font-weight:550;font-size:11px;line-height:19px;border-radius:10px;padding:0 7px}
 .postmarke:after {content:"";position:absolute;inset:-5px -3px}
 .postmarke:hover {background:#c2dfd0}
-/* Die Glocke steht auf jeder Seite in der Kopfzeile. */
+/* The bell is in the header on every page. */
 #glocke {position:relative;margin-right:8px}
 #glocke[aria-expanded=true] {background:var(--aktiv);color:var(--schrift)}
 .glockenzahl {
