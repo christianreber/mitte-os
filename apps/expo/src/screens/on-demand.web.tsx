@@ -67,8 +67,9 @@ export const SecurityScreen = deferred(async () => (await import('./account')).S
 export const NotificationScreen = deferred(async () => (await import('./account')).NotificationScreen)
 export const UpdatesScreen = deferred(async () => (await import('./about')).UpdatesScreen)
 export const AboutScreen = deferred(async () => (await import('./about')).AboutScreen)
+export const AppDownloads = deferred(async () => (await import('@/components/app-downloads')).AppDownloads)
 
 /** Called when the settings open, so choosing an entry paints without a loading state. */
 export function preloadSettings() {
-  for (const screen of [ProfileScreen, SecurityScreen, NotificationScreen, UpdatesScreen, AboutScreen]) void screen.preload().catch(() => undefined)
+  for (const screen of [ProfileScreen, SecurityScreen, NotificationScreen, UpdatesScreen, AboutScreen, AppDownloads]) void screen.preload().catch(() => undefined)
 }

@@ -14,7 +14,7 @@ The photo picker works across platforms. Document and video uploads use the brow
 
 ## Writing and recovery
 
-The shared editor keeps Markdown as the source. Web authors can work directly with styled text or switch to Markdown. Native authors get the same formatting tools and a preview. Use **Aa** to expand the tools when replying. Enter inserts a line break in discussions and comments. Ctrl/Cmd + Enter submits. In chat, Enter sends and Shift + Enter starts a new line.
+The web editor displays formatted text and keeps Markdown as the storage format. Type `@` to mention members or link to a workspace page. The **+** menu offers files, polls and scheduling where supported. Images, videos and PDF previews appear at the cursor. Published PDFs over 1 MB load on request. Enter inserts a line break in discussions and comments. Ctrl/Cmd + Enter submits. In chat, Enter sends and Shift + Enter starts a new line.
 
 Edits survive navigation and failed saves in memory. An account-scoped checkpoint covers composer text, articles, discussion drafts, introductions and new tasks. It excludes attachments, account settings, applications, invitation and report forms. A checkpoint expires after eight hours. A session interruption shortens recovery to 30 minutes. Explicit sign-out clears the drafts. Recovery requires the same authenticated member and never submits automatically.
 
@@ -24,7 +24,7 @@ See the [rollout and test boundaries](../../docs/expo-rollout.md).
 
 ## Home and navigation
 
-The wordmark opens the public site on the current host. Use the magnifier next to the sidebar toggle for workspace search. On unfolded displays, conversations and discussions can use the sidebar for the current section. The member's name opens the settings as a popup above it, or as a sheet on phones. Applications belong to the members screen. Documentation always keeps the normal navigation. Use workspace search to find articles, and the breadcrumb to return to the index. The menu button always opens the main navigation.
+The wordmark opens the public site on the current host. Use the magnifier next to the sidebar toggle for workspace search. On unfolded displays, conversations and discussions can use the sidebar for the current section. The member's name opens the settings as a popup above it, or as a sheet on phones. In browsers it also offers the desktop downloads. Applications belong to the members screen. Documentation always keeps the normal navigation. Use workspace search to find articles, and the breadcrumb to return to the index. The menu button always opens the main navigation.
 
 Lists, forms and detail screens share the Morgenlicht palette, Geist weights and Georgia headings. In the browser, less frequent screens such as editors, applications and documentation load on first use. Native stacks include them synchronously. Keep the web and native exports in `src/screens/on-demand` aligned.
 

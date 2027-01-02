@@ -8,37 +8,32 @@ import { Choice } from '@/components/choice'
 import { DiscussionTitle, DiscussionBody } from '@/components/discussion-editor-fields'
 import { Field } from '@/components/form'
 import { successFeedback } from '@/components/haptics'
-import { Chips } from '@/components/list'
 import { showError } from '@/components/notice'
 import { Page } from '@/components/page'
 import { PlanningActions } from '@/components/planning'
 import { PollEditor } from '@/components/poll-editor'
+import { taskPeople, TaskProperties } from '@/components/task-properties'
 import { T } from '@/components/text'
 import { Toggle } from '@/components/toggle'
 import { toUploads, withAttachments } from '@/data/attachments'
 import { setDraft, useDraft, useFormDraft } from '@/data/drafts'
 import { save, useWorkspace } from '@/data/workspace'
-import { buildPoll, pollProblem } from '@/domain/polls'
+import { buildPoll, pollProblem, startPoll } from '@/domain/polls'
 import type { PollDraft } from '@/domain/polls'
-import { orderedReleases } from '@/domain/roadmap'
 import { applyTaskDraft, reviewTaskDraft, taskProblem } from '@/domain/task-editor'
 import { newTask, priorityNames, statusNames } from '@/domain/tasks'
-import type { Task, TaskPriority, TaskStatus } from '@/domain/types'
-import { useMorning } from '@/theme/morning'
+import type { Task } from '@/domain/types'
 import { colors, spacing } from '@/theme/tokens'
 
 import { MissingScreen } from './missing'
 
 type Draft = { base?: Task; fields: Task; poll?: PollDraft }
 type Props = { id?: string; project?: string; release?: string; discussion?: string; mine?: boolean; help?: boolean }
-const priorities = Object.entries(priorityNames).map(([value, label]) => ({ value, label }))
-const statuses = Object.entries(statusNames).map(([value, label]) => ({ value, label }))
 const emptyHelp = () => ({ faehigkeiten: '', aufwand: '', kontakt: '', einstieg: false, zeit: Date.now() })
 
 export function TaskEditor({ id, project, release, discussion, mine, help }: Props) {
   const { data, profile, pending } = useWorkspace()
   const navigation = useNavigation()
-  const { desktop, duo } = useMorning()
   const [newId] = useState(() => id ?? randomUUID())
   const [busy, setBusy] = useState(false)
   const [picking, setPicking] = useState(false)
@@ -62,16 +57,6 @@ export function TaskEditor({ id, project, release, discussion, mine, help }: Pro
   if (discussion && !source) return <MissingScreen text="Die zugehörige Diskussion ist nicht verfügbar." />
 
   const saving = busy || pending.has('aufgaben/' + fields.id)
-  const projectOptions = [{ value: '', label: 'Kein Projekt' }, ...data.projekte.map(entry => ({ value: entry.id, label: entry.titel }))]
-  const releases = orderedReleases(data.projekte.find(entry => entry.id === fields.projekt))
-  const people = data.konten.filter(member => member.status === 'aktiv').map(member => ({ label: member.name, value: member.name }))
-  function choices(selected = '') {
-    return [
-      { value: '', label: 'Noch niemand' },
-      ...(selected && !people.some(item => item.value === selected) ? [{ label: selected + ' (inaktiv)', value: selected }] : []),
-      ...people
-    ]
-  }
   const problem = pollProblem(poll)
   const submission: Task = {
     ...fields,
@@ -88,9 +73,6 @@ export function TaskEditor({ id, project, release, discussion, mine, help }: Pro
   }
   function updateHelp(patch: Partial<Task['hilfe']>) {
     if (fields.hilfe) update({ hilfe: { ...fields.hilfe, ...patch } })
-  }
-  function changeProject(value: string) {
-    if (value !== fields.projekt) update({ projekt: value, release: '' })
   }
   async function submit() {
     if (!next || issue || saving || picking) return
@@ -111,31 +93,10 @@ export function TaskEditor({ id, project, release, discussion, mine, help }: Pro
     <Page title={id ? 'Aufgabe bearbeiten' : 'Neue Aufgabe'}>
       <DiscussionTitle label="Titel" value={fields.titel} disabled={saving} change={title => update({ titel: title })} />
       {source && <T muted>Aus „{source.titel}“</T>}
-      <View style={[styles.groups, desktop && styles.columns]}>
-        <View style={[styles.groups, desktop && styles.description]}>
-          <DiscussionBody label="Beschreibung" value={fields.inhalt} disabled={saving} draftKey={key}
-            change={description => update({ inhalt: description })} onPicking={setPicking} />
-        </View>
-        <View style={[styles.groups, desktop && styles.sidePanel, duo && styles.columns]}>
-          <View style={[styles.groups, duo && styles.column]}>
-            <Choice label="Verantwortlich" options={choices(fields.person)} value={fields.person} onChange={person => update({ person })} />
-            <Choice label="Status" options={statuses} value={fields.status} onChange={value => update({ status: value as TaskStatus })} />
-            <Choice label="Priorität" options={priorities} value={fields.prioritaet} onChange={value => update({ prioritaet: value as TaskPriority })} />
-          </View>
-          <View style={[styles.groups, duo && styles.column]}>
-            {projectOptions.length > 10
-              ? <Choice label="Projekt" options={projectOptions} value={fields.projekt} onChange={changeProject} />
-              : <View>
-                  <T variant="label">Projekt</T>
-                  <Chips label="Projekt" options={projectOptions} value={fields.projekt} onChange={changeProject} />
-                </View>}
-            {!!(releases.length || fields.release) && (
-              <Choice label="Release" options={[{ value: '', label: 'Ohne Release' }, ...releases.map(entry => ({ value: entry.id, label: entry.version + ' · ' + entry.titel }))]}
-                value={fields.release ?? ''} onChange={release => update({ release })} />
-            )}
-          </View>
-        </View>
-      </View>
+      <TaskProperties task={fields} data={data} disabled={saving} onChange={update} />
+      <DiscussionBody label="Beschreibung" value={fields.inhalt} disabled={saving} draftKey={key}
+        actions={base?.umfrage || poll ? undefined : { addPoll: () => setForm(previous => ({ ...previous, poll: startPoll() })) }}
+        change={description => update({ inhalt: description })} onPicking={setPicking} />
       <View style={styles.toggle}>
         <T style={styles.name}>Hier wird Unterstützung gesucht</T>
         <Toggle accessibilityLabel="Hier wird Unterstützung gesucht" value={!!fields.hilfe} disabled={saving}
@@ -145,7 +106,7 @@ export function TaskEditor({ id, project, release, discussion, mine, help }: Pro
         <>
           <Field label="Gesuchte Fähigkeiten" maxLength={120} value={fields.hilfe.faehigkeiten} editable={!saving} onChangeText={skills => updateHelp({ faehigkeiten: skills })} />
           <Field label="Aufwand" maxLength={60} value={fields.hilfe.aufwand} editable={!saving} onChangeText={effort => updateHelp({ aufwand: effort })} />
-          <Choice label="Kontakt" options={choices(fields.hilfe.kontakt)} value={fields.hilfe.kontakt} onChange={contact => updateHelp({ kontakt: contact })} />
+          <Choice label="Kontakt" options={taskPeople(data.konten, fields.hilfe.kontakt)} value={fields.hilfe.kontakt} onChange={contact => updateHelp({ kontakt: contact })} />
           <View style={styles.toggle}>
             <T style={styles.name}>Für den Einstieg geeignet</T>
             <Toggle accessibilityLabel="Für den Einstieg geeignet" value={fields.hilfe.einstieg} disabled={saving} onValueChange={beginnerFriendly => updateHelp({ einstieg: beginnerFriendly })} />
@@ -154,7 +115,7 @@ export function TaskEditor({ id, project, release, discussion, mine, help }: Pro
       )}
       {base?.umfrage
         ? <T muted>Die Umfrage „{base.umfrage.titel}“ bleibt unverändert.</T>
-        : <PollEditor value={poll} onChange={value => { if (!saving) setForm({ ...draft, poll: value }) }} />}
+        : poll && <PollEditor value={poll} onChange={value => { if (!saving) setForm({ ...draft, poll: value }) }} />}
       {!next && current && (
         <View style={styles.review}>
           <T role="alert">Diese Aufgabe wurde inzwischen geändert. Prüfe den neuen Stand, bevor du speicherst.</T>
@@ -178,11 +139,6 @@ export function TaskEditor({ id, project, release, discussion, mine, help }: Pro
   )
 }
 const styles = StyleSheet.create({
-  groups: { gap: spacing.md, minWidth: 0 },
-  columns: { flexDirection: 'row', gap: spacing.xl },
-  column: { flex: 1 },
-  sidePanel: { width: '39%' },
-  description: { flex: 1 },
   toggle: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   name: { flex: 1 },
   review: { gap: spacing.sm, backgroundColor: colors.muted, padding: spacing.md }

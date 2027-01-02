@@ -17,3 +17,21 @@
 .writing-input .heading { font-size: 1.16em; font-weight: 615; }
 .writing-input .link { color: var(--mitte-accent); text-decoration: underline; text-underline-offset: 3px; }
 .writing-input .quote { color: var(--mitte-textMuted); font-style: italic; }
+.writing-input:empty::before { content: attr(data-placeholder); color: var(--mitte-textMuted); pointer-events: none; }
+.writing-input[data-testid="composer"]:empty::before { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.writing-input .inline-media {
+  display: block; width: fit-content; max-width: 100%; margin: 6px 0; position: relative; user-select: none;
+  white-space: normal; border-radius: 10px;
+}
+.inline-media > img, .inline-media > video { display: block; max-width: 100%; max-height: 36vh; border-radius: inherit; }
+[data-testid="composer"] .inline-media :is(img, video, canvas) { max-height: 140px; width: auto; max-width: 100%; object-fit: contain; }
+.inline-media > a { display: block; padding: 6px 34px 6px 8px; color: var(--mitte-accent); }
+.inline-media .remove-media {
+  position: absolute; top: 4px; right: 4px; display: grid; place-items: center; cursor: pointer;
+  width: 26px; height: 26px; border-radius: 50%; border: 1px solid #342a161f; background: var(--mitte-card);
+}
+.reference-list { width: min(335px, 100vw - 16px); }
+.reference-group, .reference-list small { font-size: 12px; color: var(--mitte-textMuted); }
+.reference-group { padding: 5px 9px; font-weight: 550; }
+.reference-name { flex: 1; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
+[data-testid="composer"] .inline-media { --pdf-height: 120px; }

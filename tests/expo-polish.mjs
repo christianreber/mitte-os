@@ -60,6 +60,36 @@ export async function runPolish({origin,signedIn,step,shot}) {
       await lea.getByRole('textbox',{name:'Telefon',exact:true}).waitFor()
     })
 
+    await step('The desktop apps can be downloaded from the settings',async()=>{
+      await lea.route('**/os/download/stand',route=>route.fulfill({json:{mac:'1.2.3',windows:{version:'1.2.4',beta:false}}}))
+      await settings(lea).click()
+      await button(lea,'Mitte App laden').click()
+      const dialog=lea.getByRole('dialog',{name:'Mitte App laden'})
+      await dialog.getByText(/Version 1\.2\.3/).waitFor()
+      await dialog.getByText(/Version 1\.2\.4/).waitFor()
+      const links=dialog.getByRole('link')
+      assert.deepEqual(await links.evaluateAll(nodes=>nodes.map(node=>[node.getAttribute('href'),node.target,node.rel])),
+        ['windows','windows-x64','windows-arm64','mac-arm64','mac-x64'].map(file=>['/os/download/'+file,'_blank','noopener noreferrer']))
+      await shot(lea,'download')
+      await lea.keyboard.press('Escape')
+      await dialog.waitFor({state:'hidden'})
+      await settings(lea).and(lea.locator(':focus')).waitFor()
+      // Without version details, the fixed links still lead to the current files.
+      await lea.unroute('**/os/download/stand')
+      await lea.route('**/os/download/stand',route=>route.fulfill({json:{mac:null,windows:null}}))
+      await lea.setViewportSize({width:390,height:844})
+      await button(lea,'Menü öffnen').click()
+      await settings(lea).click()
+      await button(lea,'Mitte App laden').click()
+      await dialog.getByText(/unsignierten Beta/).waitFor()
+      assert.equal(await links.count(),4)
+      await shot(lea,'download-narrow')
+      await button(dialog,'Schließen').last().click()
+      await dialog.waitFor({state:'hidden'})
+      await lea.setViewportSize({width:1280,height:820})
+      await lea.unroute('**/os/download/stand')
+    })
+
     await step('Changing one notification leaves the others untouched and keeps the last choice',async()=>{
       await open(lea,'Benachrichtigungen')
       const first=lea.getByRole('switch').first()

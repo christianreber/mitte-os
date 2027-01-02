@@ -167,7 +167,6 @@ export function NotificationScreen() {
     (key !== 'feedback' || profile.verwaltung) && (key !== 'termin' || profile.terminversand) && (key !== 'morgen' || profile.staging))
   if (profile.staging) options.push(['preview', 'E-Mail-Vorschau'])
   return <Page title="Benachrichtigungen">
-    <Row title="Posteingang" href="/inbox" />
     {profile.testbetrieb && !profile.terminversand ? <T>In der Testumgebung werden keine E-Mails verschickt.</T> : <>
       {!profile.versand && <T muted>Vorschau mit Testpostfach. Es werden keine externen E-Mails verschickt.</T>}
       {['Sofort per E-Mail', 'Rückblicke', 'Vorschau'].map((title, index) => {

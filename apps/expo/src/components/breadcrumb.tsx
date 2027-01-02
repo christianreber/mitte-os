@@ -1,11 +1,12 @@
 import { Link, usePathname, type Href } from 'expo-router'
-import { Fragment } from 'react'
+import { Fragment, useContext } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 
 import { useSelection } from '@/data/workspace'
 import { isClosed } from '@/domain/discussions'
 import { geist, morning, useMorning } from '@/theme/morning'
 
+import { PageScroll } from './anchor'
 import { MorningIcon } from './morning-icon'
 
 // Reuse the screen's visible title. The path never needs to look up private
@@ -36,12 +37,14 @@ function useParent(): [string, Href] | undefined {
 
 export function Breadcrumb({ title, native = false }: { title?: string; native?: boolean }) {
   const parent = useParent()
+  const scroll = useContext(PageScroll)
   const { phone, compact, type, target } = useMorning()
   const labelSize = compact ? type.nav : phone && !parent ? 14 : 13
   if (native && !parent) return <Text numberOfLines={1} style={styles.nativeTitle}>{title}</Text>
   // Only the home screen omits its title. A detail title can itself be “Start”.
   const ancestors: [string, Href][] = []
-  if (!native && title !== undefined) ancestors.push(['Start', '/home'])
+  const home = !native && title === undefined
+  if (!native) ancestors.push(['Start', '/home'])
   if (parent) ancestors.push(parent)
   const sameTitle = parent && title === parent[0]
   return (
@@ -49,19 +52,21 @@ export function Breadcrumb({ title, native = false }: { title?: string; native?:
       style={[styles.trail, phone && styles.narrow]}>
       {ancestors.map(([label, href], i) => (
         <Fragment key={label}>
-          <Link href={href} asChild replace>
-            <Pressable accessibilityRole="link" accessibilityLabel={label} style={{ ...styles.link, minHeight: target, minWidth: target }}>
+          <Link href={href} asChild replace={native || home}>
+            <Pressable accessibilityRole="link" accessibilityLabel={label} aria-current={home ? 'page' : undefined}
+              onPress={home ? () => scroll?.current?.scrollTo({ y: 0, animated: false }) : undefined}
+              style={{ ...styles.link, minHeight: target, minWidth: target }}>
               {native && sameTitle && <MorningIcon name="previous" size={16} color={morning.muted} />}
-              <Text numberOfLines={1} style={[styles.label, { fontSize: labelSize }]}>{label}</Text>
+              <Text numberOfLines={1} style={[home ? styles.current : styles.label, { fontSize: labelSize }]}>{label}</Text>
             </Pressable>
           </Link>
           {i < ancestors.length - 1 && <MorningIcon name="next" size={phone ? 10 : 13} color={morning.muted} />}
         </Fragment>
       ))}
-      {!sameTitle && <View style={[styles.trail, phone && styles.narrow, !native && styles.rest]}>
+      {!home && !sameTitle && <View style={[styles.trail, phone && styles.narrow, !native && styles.rest]}>
         {!!ancestors.length && <MorningIcon name="next" size={phone ? 10 : 13} color={morning.muted} />}
         <Text numberOfLines={1} aria-current="page" style={[styles.current, { fontSize: labelSize }, native && styles.nativeCurrent]}>
-          {title ?? 'Start'}
+          {title}
         </Text>
       </View>}
     </View>

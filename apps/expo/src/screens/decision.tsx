@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native'
 
 import { Avatar } from '@/components/avatar'
 import { Button } from '@/components/button'
-import { EditorImages } from '@/components/editor-images'
+import { WritingField } from '@/components/writing-field'
 import { Field } from '@/components/form'
 import { successFeedback } from '@/components/haptics'
 import { Row, Section } from '@/components/list'
@@ -133,9 +133,9 @@ function ResolutionForm({ id }: { id: string }) {
       </> : <>
         <Field label="Was wurde entschieden?" value={draft.result} editable={!busy} maxLength={500}
           onChangeText={result => set(previous => ({ ...previous, result }))} multiline />
-        <Field label="Warum? Welche Einwände bleiben?" value={draft.reason} editable={!busy} maxLength={100000}
-          onChangeText={reason => set(previous => ({ ...previous, reason }))} multiline />
-        <EditorImages draftKey={key} disabled={busy} onPicking={setPicking} />
+        <T variant="label">Warum? Welche Einwände bleiben?</T>
+        <WritingField label="Warum? Welche Einwände bleiben?" value={draft.reason} disabled={busy} draftKey={key}
+          change={reason => set(previous => ({ ...previous, reason }))} onPicking={setPicking} />
         <Field label="Entschieden von" value={draft.by} editable={!busy} maxLength={100} onChangeText={by => set(previous => ({ ...previous, by }))} />
         <T muted>Alle Mitglieder sehen die Entscheidung und ihre Begründung. Die Diskussion wird abgeschlossen.</T>
       </>}

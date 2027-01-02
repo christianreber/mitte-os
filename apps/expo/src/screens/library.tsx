@@ -159,7 +159,8 @@ function Thread({ section, entry }: { section: Area; entry: Feedback | Document 
           <Comment comment={item} report={{ section, id: entry.id, index: index + 1 }} />}
       </Anchor>
     ))}
-    <Composer draftKey={key} placeholder="Kommentar schreiben" sendLabel="Kommentieren" busy={busy} onSend={send} />
+    <Composer draftKey={key} placeholder="Kommentar schreiben" sendLabel="Kommentieren" busy={busy} onSend={send}
+      source={section === 'dokumente' ? { art: 'wissen', id: entry.id } : undefined} />
   </>
 }
 

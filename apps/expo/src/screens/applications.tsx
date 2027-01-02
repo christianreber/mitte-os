@@ -37,7 +37,6 @@ export function ApplicationsScreen() {
           trailing={<PhaseBadge label={applicationStatus(entry)} active={entry.zustand === 'zugesagt'} />} />
       ))}
       {entries?.length === 0 && <Empty icon="members" text={filter === 'open' ? 'Keine offenen Bewerbungen.' : 'Noch keine Entscheidungen.'} />}
-      <Button label="Aktualisieren" variant="plain" onPress={reload} />
     </Page>
   )
 }

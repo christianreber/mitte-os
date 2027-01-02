@@ -7,7 +7,7 @@ import { desktopLayout } from '@/theme/tokens'
 
 import { MorningIcon } from './morning-icon'
 
-export const panelLabels = { search: 'Suche', inbox: 'Posteingang', online: 'Gerade online', account: 'Einstellungen', menu: 'Hauptnavigation' }
+export const panelLabels = { search: 'Suche', inbox: 'Posteingang', online: 'Gerade online', account: 'Einstellungen', download: 'Mitte App laden', menu: 'Hauptnavigation' }
 export type Panel = keyof typeof panelLabels
 type OnlineHover = ReturnType<typeof useOnlineHover>
 export const Panels = createContext<{ open: (name: Panel) => void; active?: Panel; hover: OnlineHover } | null>(null)
@@ -85,15 +85,16 @@ export function MorningPanel({ name, close, children, hover, rail }: {
   const closable = name === 'online' || account
   const start = useRef(0)
   const bottomSheet = phone && !hover
+  const download = name === 'download'
   const gap = account && !bottomSheet ? 8 : bottomSheet ? (inbox || search ? 0 : 10) : 14
   const placement = bottomSheet ? (search ? styles.full : inbox ? styles.sheet : styles.round)
     : search ? { width: duo ? 566 : 636, height: duo ? 436 : 460 }
-      : { width: account ? 232 : inbox ? (duo ? 436 : 424) : (compact ? 284 : 318) }
+      : { width: account ? 232 : download ? 400 : inbox ? (duo ? 436 : 424) : (compact ? 284 : 318) }
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' && search ? 'padding' : undefined}
       role={hover ? 'dialog' : undefined} accessibilityLabel={hover ? panelLabels[name] : undefined}
-      style={[styles.layer, hover && styles.preview, search ? styles.center : bottomSheet ? styles.lower : styles.floating, phone && search && styles.opaque, account && !bottomSheet && styles.account,
-        { paddingTop: top + (search ? gap : header), paddingLeft: left + gap + (account && rail ? desktopLayout.rail : 0), paddingRight: right + gap,
+      style={[styles.layer, hover && styles.preview, search || (download && !bottomSheet) ? styles.center : bottomSheet ? styles.lower : styles.floating, phone && search && styles.opaque, account && !bottomSheet && styles.account,
+        { paddingTop: top + (search || download ? gap : header), paddingLeft: left + gap + (account && rail ? desktopLayout.rail : 0), paddingRight: right + gap,
           paddingBottom: phone && inbox ? 0 : bottom + gap + (account && !rail && !bottomSheet ? header : 0) }]}>
       {!hover && <Pressable accessible={closable} aria-hidden={!closable}
         accessibilityRole="button" accessibilityLabel="Schließen" tabIndex={-1} style={StyleSheet.absoluteFill} onPress={close} />}

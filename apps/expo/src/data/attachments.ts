@@ -5,7 +5,7 @@ import { attachmentText, base64Size, imageFormats } from '@/domain/attachments'
 
 import type { Upload } from './workspace'
 
-export type PickedImage = Upload & { position?: number; name: string; preview: string }
+export type PickedImage = Upload & { position?: number; name: string; preview: string; localFile?: Blob }
 export type PickResult = { images: PickedImage[]; error?: string }
 
 const maxBytes = 10 * 1024 * 1024

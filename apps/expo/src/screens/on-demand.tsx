@@ -11,6 +11,7 @@ export { DiscussionEditor } from './discussion-editor'
 export { RoadmapScreen } from './roadmap'
 export { ProfileScreen, SecurityScreen, NotificationScreen } from './account'
 export { UpdatesScreen, AboutScreen } from './about'
+export { AppDownloads } from '@/components/app-downloads'
 
 /** Native builds contain every screen. */
 export function preloadSettings() {}

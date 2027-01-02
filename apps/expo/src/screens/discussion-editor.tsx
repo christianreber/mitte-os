@@ -75,8 +75,9 @@ export function DiscussionEditor({ edit = false }: { edit?: boolean }) {
       {introduction ? <T>Was führt dich zu MITTE? Erzähl uns, was dich bewegt, was du gern verändern und wie du dich einbringen möchtest.</T>
         : edit ? <T>{options.find(item => item.value === draft.project)?.label}</T>
           : options.length > 6 ? <Choice {...select} /> : <Chips {...select} />}
-      {!edit && !introduction && <PollEditor opening central={central} value={draft.poll} onChange={value => update({ poll: value })} />}
+      {!edit && !introduction && draft.poll && <PollEditor opening central={central} value={draft.poll} onChange={value => update({ poll: value })} />}
       <DiscussionBody label={introduction ? 'Deine Vorstellung' : 'Hintergrund'} draftKey={draftKey} onPicking={setPicking}
+        actions={edit || introduction || draft.poll ? undefined : { addPoll: () => update({ poll: startPoll(true, central) }) }}
         value={draft.body} change={body => update({ body })} disabled={busy} />
       {changed && current && <>
         <T role="alert">Dieser Beitrag wurde inzwischen geändert. Vergleiche deinen Entwurf mit dem aktuellen Stand.</T>

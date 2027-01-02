@@ -54,8 +54,14 @@ function useValue<T>(key: string, read: () => T) {
   return useSyncExternalStore(subscribe, read, read)
 }
 
+// Keep the in-flight comment for retry, but start the next edit in a clean composer.
+function editableDraft(key: string) {
+  const current = getDraft(key)
+  return current === sending.get(key) ? empty : current
+}
+
 export function setDraft(key: string, change: Partial<Draft>) {
-  const next = { ...(drafts.get(key) ?? empty), ...change }
+  const next = { ...editableDraft(key), ...change }
   delete next.offset
   if (!next.text && !next.images.length && next.replyTo === undefined && !next.poll && !next.project) drafts.delete(key)
   else drafts.set(key, next)
@@ -105,9 +111,9 @@ function resetDrafts() {
   for (const key of listeners.keys()) notify(key)
 }
 
-export const useDraft = (key: string) => useValue(key, () => getDraft(key))
+export const useDraft = (key: string) => useValue(key, () => editableDraft(key))
 export const useSending = (key: string) => useValue(key, () => sending.has(key))
-export const useDraftField = <K extends keyof Draft>(key: string, field: K) => useValue(key, () => getDraft(key)[field])
+export const useDraftField = <K extends keyof Draft>(key: string, field: K) => useValue(key, () => editableDraft(key)[field])
 
 /** The lock follows the draft across navigation. A late response cannot clear a new draft or session. */
 export async function submitDraft(key: string, send: (draft: Draft) => Promise<SaveResult>, offset?: number) {
@@ -119,10 +125,12 @@ export async function submitDraft(key: string, send: (draft: Draft) => Promise<S
   }
   sending.set(key, draft)
   notify(key)
+  let delivered = false
   try {
     const result = await send(draft)
     if (sending.get(key) !== draft) return
     if (result.ok) {
+      delivered = true
       const current = drafts.get(key)
       if (current === draft) drafts.delete(key)
       else if (current) {
@@ -139,6 +147,12 @@ export async function submitDraft(key: string, send: (draft: Draft) => Promise<S
     return result
   } finally {
     if (sending.get(key) === draft) {
+      const current = drafts.get(key)
+      if (!delivered && current !== draft) {
+        // The composer cannot attach a second upload or poll during a send.
+        // Preserve any follow-up typing after the original on failure.
+        drafts.set(key, current?.text ? { ...draft, text: [draft.text, current.text].filter(Boolean).join('\n\n') } : draft)
+      }
       sending.delete(key)
       notify(key)
       if (!drafts.has(key)) flush()

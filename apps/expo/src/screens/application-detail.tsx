@@ -47,7 +47,6 @@ export function ApplicationDetailScreen({ id }: { id: string }) {
   if (restriction) return <Page title="Bewerbungen"><T muted>{restriction}</T></Page>
   return (
     <Page title={value?.name ?? 'Bewerbung'}>
-      <View style={styles.actions}><Button variant="plain" label="Alle Bewerbungen" onPress={() => router.navigate('/applications')} /></View>
       {(!value || error) && <LoadingState error={error} reload={reload} />}
       {value && <ApplicationBody key={profile.id} entry={value} reload={reload} />}
     </Page>
@@ -206,10 +205,7 @@ function ApplicationBody({ entry, reload }: { entry: Application; reload: () => 
           {(!!draft.note || !!draft.text) && <Button label="Eigene Eingaben verwerfen" variant="plain" onPress={clear} />}
         </>
       )}
-      <View style={styles.actions}>
-        <T variant="heading" role="heading">Verlauf</T>
-        <Button label="Aktualisieren" variant="plain" onPress={reload} disabled={busy} />
-      </View>
+      <T variant="heading" role="heading">Verlauf</T>
       {entry.verlauf.map((step, index) => (
         <View key={index} style={styles.group}>
           <T variant="label">{historyLabels[step.aktion] ?? step.aktion}</T>

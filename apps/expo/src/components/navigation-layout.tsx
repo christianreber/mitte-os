@@ -4,6 +4,7 @@ import { Modal, Pressable, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { useSelection } from '@/data/workspace'
+import { AppDownloads } from '@/screens/on-demand'
 import { geist, morning, useMorning } from '@/theme/morning'
 import { colors, isWeb } from '@/theme/tokens'
 
@@ -17,6 +18,9 @@ import { NoticeHost } from './notice'
 import { WorkspaceInbox } from './workspace-inbox'
 import { WorkspaceSearch } from './workspace-search'
 import { NavigationMenu } from './navigation-menu'
+
+// The desktop apps need no download, and native phones have their own store.
+const downloadable = isWeb && !navigator.userAgent.includes('Electron/')
 
 export function NavigationLayout({ children }: { children: ReactNode }) {
   const { left, right, top, bottom } = useSafeAreaInsets()
@@ -113,7 +117,8 @@ export function NavigationLayout({ children }: { children: ReactNode }) {
                 {active === 'search' && <WorkspaceSearch close={close} dismiss={dismiss} />}
                 {active === 'inbox' && <WorkspaceInbox close={close} dismiss={dismiss} />}
                 {active === 'online' && <OnlineList close={close} />}
-                {active === 'account' && <AccountMenu close={close} />}
+                {active === 'account' && <AccountMenu close={close} download={downloadable ? () => open('download') : undefined} />}
+                {active === 'download' && <AppDownloads close={close} dismiss={dismiss} />}
               </MorningPanel>
             )}
             <NoticeHost />

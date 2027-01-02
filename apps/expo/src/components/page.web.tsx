@@ -7,14 +7,15 @@ import { colors, spacing } from '@/theme/tokens'
 
 import { PageScroll } from './anchor'
 import { Button } from './button'
-import type { PageAction } from './page'
+import type { PageAction, PageProps } from './page'
 import { T } from './text'
 import { WorkspaceHeader } from './workspace-header'
 
-type HeaderProps = { title: string; large?: boolean; actions?: PageAction[] }
+type HeaderProps = { title: string; large?: boolean; actions?: PageAction[]; heading?: ReactNode }
 
-export function PageHeader({ title, actions = [] }: HeaderProps) {
+export function PageHeader({ title, actions = [], heading }: HeaderProps) {
   useEffect(() => { document.title = `${title} · MITTE OS` }, [title])
+  if (heading) return heading
   return (
     <View style={styles.header}>
       <T variant="title" role="heading" aria-level={1} style={styles.title}>{title}</T>
@@ -23,14 +24,14 @@ export function PageHeader({ title, actions = [] }: HeaderProps) {
   )
 }
 
-export function Page({ children, footer, ...header }: HeaderProps & { children: ReactNode; footer?: ReactNode }) {
+export function Page({ children, footer, fitFooter, ...header }: PageProps) {
   const column = useColumn()
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null)
   return (
     <View style={styles.page}>
       <WorkspaceHeader title={header.title} />
       <PageScroll.Provider value={scroll}>
-        <ScrollView ref={scroll} contentContainerStyle={[styles.content, column]}>
+        <ScrollView ref={scroll} style={fitFooter && styles.fit} contentContainerStyle={[styles.content, column, fitFooter && styles.tight]}>
           <PageHeader {...header} />
           {children}
         </ScrollView>
@@ -72,6 +73,8 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.md, paddingTop: spacing.lg, paddingBottom: spacing.md },
   title: { flexGrow: 1, flexShrink: 1, minWidth: 132, letterSpacing: -0.75 },
   content: { ...column, gap: spacing.lg, paddingBottom: spacing.xxl },
+  fit: { flexGrow: 0 },
+  tight: { paddingBottom: spacing.md },
   list: { ...column, paddingBottom: spacing.xxl },
   footer: { ...column, paddingTop: spacing.sm, paddingBottom: spacing.md }
 })

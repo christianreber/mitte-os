@@ -4,39 +4,33 @@ import { StyleSheet, View } from 'react-native'
 
 import { Anchor } from '@/components/anchor'
 import { Avatar } from '@/components/avatar'
-import { Button } from '@/components/button'
+import { Button, IconButton } from '@/components/button'
 import { Comment } from '@/components/comment'
 import { Composer } from '@/components/composer'
 import { ComposerDock } from '@/components/composer-dock'
-import { Field } from '@/components/form'
 import { successFeedback } from '@/components/haptics'
-import { Chips } from '@/components/list'
 import { Markdown } from '@/components/markdown'
 import { showError } from '@/components/notice'
 import { Page } from '@/components/page'
 import { PollCard } from '@/components/poll'
-import { PollEditor } from '@/components/poll-editor'
-import { ProjectSymbol } from '@/components/project-symbol'
-import { PriorityMark, StatusMark } from '@/components/task-row'
-import { ReportButton } from '@/components/report-button'
+import { ReportableHeader } from '@/components/report-button'
+import { TaskProperties } from '@/components/task-properties'
 import { T } from '@/components/text'
-import { setTaskStatus } from '@/data/actions'
+import { WritingField } from '@/components/writing-field'
 import { useFormDraft } from '@/data/drafts'
 import { useComment } from '@/data/use-comment'
 import { save, useWorkspace } from '@/data/workspace'
 import { decisionOf } from '@/domain/discussions'
 import { buildPoll } from '@/domain/polls'
-import { reviseTaskComment } from '@/domain/task-editor'
+import { applyTaskDraft, reviseTaskComment, taskProblem } from '@/domain/task-editor'
 import { addComment } from '@/domain/submissions'
-import { isDone, priorityNames, statusNames, taskLabel } from '@/domain/tasks'
-import type { Comment as Entry, TaskStatus } from '@/domain/types'
-import { georgia, morning, useMorning } from '@/theme/morning'
+import { isDone, taskLabel } from '@/domain/tasks'
+import type { Comment as Entry, Task } from '@/domain/types'
+import { geist, morning, useMorning } from '@/theme/morning'
 import { colors, spacing } from '@/theme/tokens'
 
 import { EventSourcePanel } from './events'
 import { MissingScreen } from './missing'
-
-const statusOptions = (Object.keys(statusNames) as TaskStatus[]).map(value => ({ value, label: statusNames[value] }))
 
 function TaskComment({ id, entry, index }: { id: string; entry: Entry; index: number }) {
   const { profile } = useWorkspace()
@@ -59,8 +53,8 @@ function TaskComment({ id, entry, index }: { id: string; entry: Entry; index: nu
       {entry.umfrage && <PollCard poll={entry.umfrage} path={`aufgaben/${id}/${index}`} closed={false} />}
       {draft && own ? (
         <>
-          <Field label="Kommentar bearbeiten" value={draft.text} multiline editable={!busy} maxLength={100000}
-            onChangeText={text => setForm({ ...draft, text })} />
+          <WritingField label="Kommentar bearbeiten" value={draft.text} disabled={busy}
+            change={text => setForm({ ...draft, text })} />
           <View style={styles.actions}>
             <Button label="Abbrechen" variant="plain" disabled={busy} onPress={clear} />
             <Button label="Speichern" busy={busy} disabled={!draft.text.trim() || draft.text === entry.inhalt} onPress={() => { void submit(draft.base, draft.text) }} />
@@ -85,8 +79,8 @@ function TaskComment({ id, entry, index }: { id: string; entry: Entry; index: nu
 }
 
 export function TaskDetailScreen({ id }: { id: string }) {
-  const { data, profile } = useWorkspace()
-  const { desktop, duo, type } = useMorning()
+  const { data, profile, pending } = useWorkspace()
+  const { compact } = useMorning()
   const comment = Number(useLocalSearchParams().comment)
   const draftKey = `task/${profile.id}/${id}`
   const task = data.aufgaben.find(entry => entry.id === id)
@@ -95,85 +89,46 @@ export function TaskDetailScreen({ id }: { id: string }) {
     return save('aufgaben', id, latest => addComment(latest, entry, offset), { images })
   })
   if (!task) return <MissingScreen text="Diese Aufgabe gibt es nicht mehr oder du kannst sie nicht sehen." />
-  const project = data.projekte.find(entry => entry.id === task.projekt)
-  const release = project?.releases?.find(entry => entry.id === task.release)
   const source = data.fragen.find(entry => entry.id === task.frage)
   const contact = data.konten.find(member => member.name === task.hilfe?.kontakt && member.status === 'aktiv')
   const locked = profile.sperren?.includes(`aufgaben/${id}/0`)
 
-  async function changeStatus(status: TaskStatus) {
-    if (status === 'arbeit' && task?.person && !data.konten.some(member => member.name === task.person && member.status === 'aktiv')) {
-      showError('Bitte wähle eine aktive verantwortliche Person aus.')
-      router.push(`/task/${id}/edit`)
-      return
-    }
-    const result = await setTaskStatus(id, status)
+  async function change(patch: Partial<Task>) {
+    if (!task || locked) return
+    const next = { ...task, ...patch }
+    if (patch.status === 'arbeit' && !task.person) next.person = profile.name
+    const problem = taskProblem(next, task, data)
+    if (problem) return showError(problem)
+    const result = await save('aufgaben', id, latest => applyTaskDraft(task, next, latest))
     if (!result.ok) showError(result.message)
-    else if (status === 'fertig') successFeedback()
+    else if (patch.status === 'fertig') successFeedback()
   }
 
   return (
     <Page
-      title={taskLabel(task)}
-      footer={<ComposerDock><Composer draftKey={draftKey} placeholder="Kommentar schreiben" sendLabel="Kommentar senden" busy={busy} onSend={send} /></ComposerDock>}
+      title={taskLabel(task)} fitFooter
+      heading={
+        <View style={styles.heading}>
+          <T selectable role="heading" aria-level={1} style={[styles.title, !compact && styles.touchTitle]}>{task.titel}</T>
+          {!locked && <IconButton label="Aufgabe bearbeiten" icon="edit" color={colors.text} onPress={() => router.push(`/task/${id}/edit`)} />}
+        </View>
+      }
+      footer={
+        <ComposerDock>
+          <Composer draftKey={draftKey} placeholder="Kommentar schreiben" sendLabel="Kommentar senden" busy={busy} onSend={send}
+            source={{ art: 'aufgabe', id }} poll={{ value: poll, onChange: setPoll }} />
+        </ComposerDock>
+      }
     >
-      <T selectable role="heading" aria-level={2} style={[georgia(), { fontSize: type.title, lineHeight: type.titleLine }]}>{task.titel}</T>
-      <View style={styles.fact}>
-        <Avatar morning name={task.erstelltVon} size={22} />
-        <T variant="small" muted style={styles.value}>Erstellt von {task.erstelltVon}</T>
-      </View>
-      <View style={styles.status}>
-        <View style={styles.fact}>
-          <StatusMark status={task.status} />
-          <T variant="small" muted>Status</T>
+      <ReportableHeader label="Aufgabenoptionen" report={{ section: 'aufgaben', id, author: task.erstelltVon }}>
+        <View style={styles.author}>
+          <Avatar name={task.erstelltVon} size={24} />
+          <T variant="small" muted style={styles.value}>Erstellt von <T variant="small" style={styles.name}>{task.erstelltVon}</T></T>
         </View>
-        <View style={styles.statusOptions}>
-          <Chips label="Status" options={statusOptions} value={task.status} onChange={status => { void changeStatus(status) }} />
-        </View>
-      </View>
-      {!task.person && task.status === 'offen' && <T variant="small" muted>Mit „In Arbeit“ übernimmst du diese Aufgabe.</T>}
-      <View style={[styles.overview, desktop && styles.sideBySide]}>
-        <View style={[styles.facts, desktop && !locked && !!task.inhalt.trim() && styles.sidePanel, duo && styles.columns]}>
-          <View style={[styles.group, duo && styles.value]}>
-            <View style={styles.fact}>
-              <T variant="small" muted style={styles.name}>Priorität</T>
-              <PriorityMark priority={task.prioritaet} />
-              <T style={styles.value}>{priorityNames[task.prioritaet]}</T>
-            </View>
-            <View style={styles.fact}>
-              <T variant="small" muted style={styles.name}>Verantwortlich</T>
-              {task.person ? <><Avatar morning name={task.person} size={22} /><T style={styles.value}>{task.person}</T></> : <T muted style={styles.value}>Noch niemand</T>}
-            </View>
-          </View>
-          <View style={[styles.group, duo && styles.value]}>
-            <View style={styles.fact}>
-              <T variant="small" muted style={styles.name}>Projekt</T>
-              {project ? (
-                <>
-                  <ProjectSymbol value={project.symbol} size={18} />
-                  <Link href={`/project/${project.id}`} style={styles.value}><T>{project.titel}</T></Link>
-                </>
-              ) : <T style={styles.value}>Kein Projekt</T>}
-            </View>
-            {project && release && (
-              <View style={styles.fact}>
-                <T variant="small" muted style={styles.name}>Release</T>
-                <Link href={`/tasks/roadmap/${project.id}`} style={styles.value}><T>{release.version} · {release.titel}</T></Link>
-              </View>
-            )}
-          </View>
-        </View>
-        {!locked && !!task.inhalt.trim() && (
-          <View style={[styles.group, desktop && styles.value]}>
-            <T variant="heading" role="heading" aria-level={2}>Beschreibung</T>
-            <Markdown content={task.inhalt} />
-          </View>
-        )}
-      </View>
-      <View style={styles.actions}>
-        {!locked && <Button label="Aufgabe bearbeiten" variant="secondary" onPress={() => router.push(`/task/${id}/edit`)} />}
-        <ReportButton section="aufgaben" id={id} author={task.erstelltVon} />
-      </View>
+      </ReportableHeader>
+      <TaskProperties task={task} data={data} links disabled={!!locked || pending.has('aufgaben/' + id)} onChange={change} />
+      {!locked && !task.person && task.status === 'offen' && <T variant="small" muted>Mit „In Arbeit“ übernimmst du diese Aufgabe.</T>}
+      {!locked && !!task.inhalt.trim() && <Markdown content={task.inhalt} />}
       {!locked && task.hilfe && !isDone(task) && (
         <View style={styles.facts}>
           <T variant="heading">Hier wird Unterstützung gesucht</T>
@@ -186,7 +141,7 @@ export function TaskDetailScreen({ id }: { id: string }) {
       <EventSourcePanel source={{ art: 'aufgabe', id }} />
       <View>
         <T variant="heading" role="heading" aria-level={2} style={styles.comments}>
-          {task.kommentare.length ? `Kommentare (${task.kommentare.filter(entry => !entry.geloescht).length})` : 'Noch keine Kommentare'}
+          {task.kommentare.length ? `Kommentare (${task.kommentare.filter(entry => !entry.geloescht).length})` : 'Kommentare'}
         </T>
         {task.kommentare.map((entry, index) => (
           <Anchor key={index} active={comment === index + 1}>
@@ -194,22 +149,17 @@ export function TaskDetailScreen({ id }: { id: string }) {
           </Anchor>
         ))}
       </View>
-      <PollEditor value={poll} onChange={value => { if (!busy) setPoll(value) }} />
     </Page>
   )
 }
 const styles = StyleSheet.create({
-  status: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, flexWrap: 'wrap' },
-  statusOptions: { flex: 1, minWidth: 200 },
-  overview: { gap: spacing.lg },
-  sideBySide: { flexDirection: 'row-reverse', justifyContent: 'flex-end' },
-  sidePanel: { width: '43%', borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: morning.line, paddingLeft: spacing.lg },
-  columns: { flexDirection: 'row', gap: spacing.lg },
+  heading: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md, paddingTop: spacing.lg },
+  title: { ...geist(525), flex: 1, fontSize: 25, lineHeight: 31, letterSpacing: -0.55 },
+  touchTitle: { ...geist(615), fontSize: 24, lineHeight: 30 },
+  author: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  name: { ...geist('list') },
   facts: { gap: spacing.sm },
-  group: { gap: spacing.sm, minWidth: 0 },
-  fact: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 28 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  name: { width: 100 },
   value: { flex: 1, minWidth: 0 },
-  comments: { paddingVertical: spacing.lg, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: morning.line }
+  comments: { marginTop: spacing.sm, paddingTop: spacing.lg, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: morning.line }
 })

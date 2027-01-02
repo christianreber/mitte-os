@@ -5,7 +5,7 @@ import { StyleSheet, View } from 'react-native'
 
 import { Button } from '@/components/button'
 import { Choice } from '@/components/choice'
-import { EditorImages } from '@/components/editor-images'
+import { WritingField } from '@/components/writing-field'
 import { Field } from '@/components/form'
 import { successFeedback } from '@/components/haptics'
 import { showError } from '@/components/notice'
@@ -91,8 +91,9 @@ export function ProjectEditor({ id, decision, team }: { id?: string; decision?: 
               <Choice label="Projektsymbol" value={fields.symbol ?? 'projekte'} options={projectSymbols} onChange={symbol => update({ symbol })} />
             </View>
           </View>
-          <Field label="Projektbeschreibung" value={fields.ziel} multiline editable={!saving} onChangeText={description => update({ ziel: description })} />
-          <EditorImages draftKey={key} disabled={saving} onPicking={setPicking} />
+          <T variant="label">Projektbeschreibung</T>
+          <WritingField label="Projektbeschreibung" value={fields.ziel} disabled={saving} draftKey={key}
+            change={description => update({ ziel: description })} onPicking={setPicking} />
         </View>
       </View>
       {!next && current && (

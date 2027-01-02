@@ -43,7 +43,7 @@ function Item({ label, icon, href, selected, onPress }: ItemProps) {
 }
 
 /** Opens from the sidebar. On native phones the same entries are part of the account tab. */
-export function AccountMenu({ close }: { close?: () => void }) {
+export function AccountMenu({ close, download }: { close?: () => void; download?: () => void }) {
   const path = usePathname()
   useEffect(preloadSettings, [])
   const connections = useSelection(({ profile }) => profile.staging && !profile.testbetrieb && !profile.terminTestpost)
@@ -55,6 +55,7 @@ export function AccountMenu({ close }: { close?: () => void }) {
       {connections && <Item label="Verbundene KI-Apps" icon="link" onPress={() => { close?.(); void openLink('/os/verbindungen') }} />}
       <Item label="Feedback" icon="chat" href="/support" selected={path.startsWith('/support')} onPress={close} />
       <Item label="Neuigkeiten" icon="document" href="/updates" selected={path === '/updates'} onPress={close} />
+      {download && <Item label="Mitte App laden" icon="download" onPress={download} />}
       <Item label="Über MITTE OS" icon="warning" href="/about" selected={path === '/about'} onPress={close} />
       <Item label="Abmelden" icon="signOut" onPress={() => { close?.(); confirmLeave() }} />
     </View>
