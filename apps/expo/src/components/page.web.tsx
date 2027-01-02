@@ -12,17 +12,18 @@ import type { PageAction, PageProps } from './page'
 import { T } from './text'
 import { WorkspaceHeader } from './workspace-header'
 
-type HeaderProps = { title: string; large?: boolean; actions?: PageAction[]; heading?: ReactNode }
+type HeaderProps = { title: string; large?: boolean; actions?: PageAction[]; heading?: ReactNode; leading?: ReactNode }
 
 /** Editing is always the pencil beside the title. The filled button is for creating an entry. */
-export function PageHeader({ title, actions = [], heading }: HeaderProps) {
-  const { type, target } = useMorning()
+export function PageHeader({ title, actions = [], heading, leading }: HeaderProps) {
+  const { type, target, phone } = useMorning()
   useEffect(() => { document.title = `${title} · MITTE OS` }, [title])
   if (heading) return heading
   const edit = actions.find(action => action.icon === 'edit')
   return (
     <View style={styles.header}>
-      <View style={styles.line}>
+      <View style={[styles.line, !phone && styles.fill]}>
+        {leading && <View style={[styles.leading, { height: type.titleLine }]}>{leading}</View>}
         <T variant="title" role="heading" aria-level={1} style={styles.title}>{title}</T>
         {edit && <View style={{ marginVertical: (type.titleLine - target) / 2 }}>
           <IconButton label={edit.label} icon={edit.icon} color={colors.text} onPress={edit.onPress} />
@@ -123,6 +124,9 @@ const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.background },
   header: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.md, paddingTop: spacing.lg, paddingBottom: spacing.md },
   line: { flexDirection: 'row', alignItems: 'flex-start', flexGrow: 1, flexShrink: 1, minWidth: 132, gap: spacing.md },
+  // A long title wraps beside the button. On a phone the button moves below it.
+  fill: { flexBasis: 0 },
+  leading: { justifyContent: 'center' },
   title: { flex: 1, minWidth: 0, letterSpacing: -0.75 },
   content: { ...column, gap: spacing.lg, paddingBottom: spacing.xxl },
   fit: { flexGrow: 0 },
