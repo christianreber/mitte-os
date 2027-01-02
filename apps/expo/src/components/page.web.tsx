@@ -49,7 +49,7 @@ type ListPageProps<Item> = HeaderProps & {
   top?: ReactElement
   empty: ReactElement
 }
-export type ListPlace = { row: string; top: number; scroll: number }
+export type ListPlace = { row: string; top: number }
 export const ListPlaces = createContext<Map<string, ListPlace> | null>(null)
 
 export function ListPage<Item>({ data, keyOf, renderItem, top, empty, ...header }: ListPageProps<Item>) {
@@ -57,8 +57,8 @@ export function ListPage<Item>({ data, keyOf, renderItem, top, empty, ...header 
   const { key } = useRoute()
   const places = useContext(ListPlaces)
   const list = useRef<FlatList<Item>>(null)
-  // FlatList measures rows in batches. Move towards the old offset until the
-  // link mounts, then align the row itself (nearby rows can change height).
+  // FlatList measures rows in batches. Move to the next batch until the row
+  // mounts. Resizing can change all row heights while a detail is open.
   const [initial] = useState(() => {
     const place = places?.get(key)
     if (!place) return
@@ -70,10 +70,11 @@ export function ListPage<Item>({ data, keyOf, renderItem, top, empty, ...header 
     const place = pending.current
     const view: HTMLElement = list.current?.getScrollableNode()
     if (!place || !view) return
-    const link = view.querySelector<HTMLElement>('[data-row="' + CSS.escape(place.row) + '"] a')
+    const row = view.querySelector('[data-row="' + CSS.escape(place.row) + '"]')
+    const link = row?.querySelector('a')
     if (!link) {
-      view.scrollTop = place.scroll
-      if (view.scrollTop >= place.scroll) pending.current = undefined
+      if (row || view.querySelector('[data-last]')) pending.current = undefined
+      else view.scrollTop = view.scrollHeight
       return
     }
     const target = view.scrollTop + link.getBoundingClientRect().top - view.getBoundingClientRect().top - place.top
@@ -94,7 +95,7 @@ export function ListPage<Item>({ data, keyOf, renderItem, top, empty, ...header 
           const view: HTMLElement = list.current?.getScrollableNode()
           if (!places || !link || !view || event.ctrlKey || event.metaKey || event.shiftKey) return
           if (places.size >= 32) places.delete(places.keys().next().value!)
-          places.set(key, { row: keyOf(info.item), scroll: view.scrollTop, top: link.getBoundingClientRect().top - view.getBoundingClientRect().top })
+          places.set(key, { row: keyOf(info.item), top: link.getBoundingClientRect().top - view.getBoundingClientRect().top })
         }}>{renderItem(info)}</div>}
         ListHeaderComponent={<><PageHeader {...header} />{top}</>} contentContainerStyle={[styles.list, column]}
       />

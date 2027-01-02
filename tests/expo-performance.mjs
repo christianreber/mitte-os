@@ -5,22 +5,32 @@ import {gzipSync} from 'node:zlib'
 async function checkHistory(page,section) {
   const list=page.url()
   const [detail,tab,next]=section==='fragen'?['question','Abgeschlossen','/os/closed']:['task','Meine Aufgaben','/os/tasks/mine']
-  const link=page.locator('a[href="/os/'+detail+'/row-37"]')
-  await link.waitFor()
-  const position=await link.evaluate(el=>{
-    let view=el.parentElement
-    while (view && getComputedStyle(view).overflowY!=='auto') view=view.parentElement
-    view.scrollTop=el.getBoundingClientRect().top-200
-    return el.getBoundingClientRect().top
+  const index=section==='fragen'?37:166
+  const path='/os/'+detail+'/row-'+index
+  const link=page.locator('a[href="'+path+'"]')
+  // Reach a row outside the initial render window, then fold while its detail is open.
+  const viewport=page.viewportSize()
+  const view=await page.locator('[data-row]').first().evaluateHandle(el=>{
+    while(el && getComputedStyle(el).overflowY!=='auto')el=el.parentElement
+    return el
   })
+  await page.waitForFunction(({view,path})=>{
+    const row=document.querySelector('a[href="'+path+'"]')
+    if(!row) {view.scrollTop=view.scrollHeight;return false}
+    view.scrollTop+=row.getBoundingClientRect().top-215
+    return Math.abs(row.getBoundingClientRect().top-215)<1
+  },{view,path})
+  const position=await link.evaluate(el=>el.getBoundingClientRect().top)
   await link.focus()
   await page.keyboard.press('Enter')
-  await page.getByRole('heading',{name:'Testzeile 37',level:1}).waitFor()
+  await page.getByRole('heading',{name:'Testzeile '+index,level:1}).waitFor()
+  if(index>64)await page.setViewportSize({width:390,height:800})
   await page.goBack()
   await page.waitForURL(list)
   await link.waitFor()
   await page.waitForFunction(({path,position})=>document.activeElement?.pathname===path &&
-    Math.abs(document.activeElement.getBoundingClientRect().top-position)<2,{path:'/os/'+detail+'/row-37',position})
+    Math.abs(document.activeElement.getBoundingClientRect().top-position)<2,{path,position})
+  if(index>64)await page.setViewportSize(viewport)
   const filter=page.getByRole('tab',{name:tab,exact:true})
   await filter.click()
   await page.waitForURL('**'+next)
