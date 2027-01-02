@@ -1,5 +1,15 @@
 name: Check Expo
 on:
+  pull_request:
+    branches: [dev]
+    paths:
+      - 'apps/expo/**'
+      - 'apps/staging/**'
+      - 'preview/**'
+      - 'sources/mitte.de'
+      - 'tests/**'
+      - 'package*.json'
+      - '.github/workflows/expo.yml'
   push:
     branches: [dev]
   workflow_call:
@@ -62,6 +72,7 @@ jobs:
           node --test tests/expo-web.test.mjs
           if git rev-parse --verify -q HEAD^ >/dev/null && ! git diff --quiet HEAD^ HEAD -- \
             apps/expo/src/components/chat apps/expo/src/components/conversation-row.tsx \
+            apps/expo/src/components/writing* apps/expo/src/components/composer* \
             apps/expo/src/screens/conversation*.tsx tests/expo-chat-history.mjs; then
             node node_modules/playwright-core/cli.js install --with-deps webkit
             export MITTE_EXPO_WEBKIT=1
