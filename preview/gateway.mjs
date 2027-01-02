@@ -10,7 +10,7 @@ const options='; Secure; HttpOnly; SameSite=Lax; Path=/'
 // Serve the pinned public site from the same isolated service as MITTE OS.
 // Public pages never unlock private API reads or unauthenticated writes.
 const publicFiles=new Set(['/','/robots.txt','/favicon.ico','/apple-touch-icon.png',
-  '/konto.css','/konto.js','/api/sitzung','/api/bewerben','/os/apply.js','/os/inputs.js',
+  '/konto.css','/konto.js','/api/sitzung','/api/bewerben','/os/apply.js','/os/inputs.js','/os/profile-image.js',
   '/os/media/logo.webp','/os/media/wordmark.png','/os/media/favicon.png','/os/media/geist.woff2'])
 const website=path=>publicFiles.has(path) ||
   /^\/(?:registrieren|bibliothek|updates|datenschutz|impressum|teilnahme|statistik)\/?$/.test(path) ||
@@ -141,7 +141,7 @@ export function createGateway(sso,renderHost='',port=4328,screens=new Map()) {
       if (read && screens.has(req.url)) {
         const nonce=randomBytes(24).toString('base64url')
         res.setHeader('Content-Type','text/html; charset=utf-8')
-        res.setHeader('Content-Security-Policy',`default-src 'none'; script-src 'nonce-${nonce}'; style-src 'self'; img-src 'self'; font-src 'self'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'`)
+        res.setHeader('Content-Security-Policy',`default-src 'none'; script-src 'nonce-${nonce}'; style-src 'self'; img-src 'self' blob:; font-src 'self'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'`)
         return finish(200,gallery.replaceAll('<!-- nonce -->',nonce).replace('<!-- screen -->',()=>screens.get(req.url)))
       }
       if (path.startsWith('/__preview/')) return finish(404)
