@@ -41,6 +41,9 @@ const concealed=(name,value)=>`<input type="hidden" name="${name}" value="${text
 const next=route=>/^\/os\/[a-zA-Z0-9%_/-]*(?:\?[\w=&%/-]*)?$/.test(route)?route:'/os/'
 const accountStep=(title,content)=>page(title,content,undefined,true)
 
+// The Dev preview uses the same forms with fixed, fictional inputs.
+export {logIn as signInPage, appcode as factorPage, request as requestPage, mailCode as mailCodePage, credentials as credentialsPage}
+
 function deviceNotice(iphone) {
   return `<p>Du meldest dich in der MITTE-App für iPhone an. Sie kann dann Inhalte und private Nachrichten
     bei ${text(iphone.ursprung)} lesen und schreiben. Fahre nur fort, wenn du die App selbst geöffnet hast.</p>`

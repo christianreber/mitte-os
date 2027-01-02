@@ -7,7 +7,7 @@ import {createGateway} from './gateway.mjs'
 import {appSignIn} from './app-sign-in.mjs'
 
 const host='dev.mitte.de', origin='https://'+host
-async function fixture(t,sso,configure) {
+async function fixture(t,sso,configure,screens) {
   const calls=[]
   const upstream=createServer((req,res)=>{
     calls.push({path:req.url,headers:req.headers})
@@ -26,7 +26,7 @@ async function fixture(t,sso,configure) {
     t.after(()=>server.close())
     return server.address().port
   }
-  const proxy=await port(createGateway(sso,'preview.onrender.com',await port(upstream)))
+  const proxy=await port(createGateway(sso,'preview.onrender.com',await port(upstream),screens))
   const send=(path,headers={},body)=>new Promise((resolve,reject)=>{
     const req=request({host:'127.0.0.1',port:proxy,path,headers:{host,...headers},method:body?'POST':'GET'},res=>{
       let html=''
@@ -60,7 +60,7 @@ test('Dev serves the public site and starts the official sign-in only on request
   assert.throws(()=>createGateway(),/Missing MITTE/)
   const {calls,send}=await fixture(t,provider())
   for (const path of ['/','/bibliothek/','/medien/zeichen.webp','/gestaltung.css','/datenschutz/',
-    '/impressum/','/updates/','/registrieren','/teilnahme/','/api/bewerben','/os/apply.js','/api/sitzung']) {
+    '/impressum/','/updates/','/registrieren','/teilnahme/','/api/bewerben','/os/apply.js','/os/media/wordmark.png','/api/sitzung']) {
     const site=await send(path,{cookie:'__Host-mitte-sitzung=foreign',authorization:'foreign'})
     assert.equal(site.status,200)
     assert.equal(site['set-cookie'],undefined)
@@ -89,6 +89,30 @@ test('Dev serves the public site and starts the official sign-in only on request
     assert.equal((await send(path,{origin},'account=kim&code=obsolete')).status,404)
   }
   assert.equal(calls.length,1)
+})
+
+test('Dev login previews cannot post credentials, open a session or start SSO',async t=>{
+  const path='/__preview/sign-in'
+  const screens=new Map([[path,'<main>Example</main>']])
+  const sso={...provider(),begin(){throw new Error('Unexpected SSO')}}
+  const {send,calls}=await fixture(t,sso,undefined,screens)
+  const page=await send(path,{cookie:'__Host-preview=example'})
+  assert.equal(page.status,200)
+  assert.equal(page['set-cookie'],undefined)
+  assert.match(page['cache-control'],/no-store/)
+  assert.match(page.html,/<template><main>Example<\/main><\/template>/)
+  const policy=page['content-security-policy']
+  assert.match(policy,/default-src 'none'/)
+  assert.match(policy,/form-action 'none'/)
+  assert.match(policy,/frame-ancestors 'none'/)
+  const nonce=policy.match(/script-src 'nonce-([^']+)'/)[1]
+  assert.ok(page.html.includes('nonce="'+nonce+'"'))
+  assert.notEqual((await send(path))['content-security-policy'],policy)
+  assert.equal((await send(path+'?mail=x')).status,404)
+  assert.equal((await send(path,{origin},'example=1')).status,404)
+  assert.equal((await send('/anmelden',{origin},'example=1')).status,401)
+  assert.equal((await send('/api/passkeys/anmelden',{origin},'example=1')).status,401)
+  assert.deepEqual(calls,[])
 })
 
 test('Only a verified single MITTE proof creates a session on the requested dev page',async t=>{

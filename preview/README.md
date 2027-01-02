@@ -6,6 +6,10 @@ The public pages come from the existing pinned website submodule. No request is 
 
 Open [Projects](https://dev.mitte.de/os/projects) directly or follow an existing German project link. Both use Expo in the browser. Older comparison links no longer select a client. Pages outside the [Expo route map](../apps/expo/src/domain/routes.ts) and desktop shells still use the existing web client.
 
+## Sign-in design preview
+
+Open [the sign-in preview](https://dev.mitte.de/__preview/sign-in) to inspect the shared account forms without signing in. Use **Weiter** to see the second factor, **Passwort vergessen?** for recovery or **Konto erstellen** for the [registration form](https://dev.mitte.de/__preview/register). The preview uses fixed fictional details. It never requests a passkey, submits a form, issues a session or sends mail. Use the normal **Anmelden** link on the Dev homepage to sign in through mitte.de.
+
 ## Login and privacy
 
 The persistent preview adds a one-time set of fictional members, project work, discussions, introductions and articles. Each test profile gets seven assigned tasks and five sample conversations once. Sample authors have no sign-in credentials. Existing edits and deletions survive subsequent logins and restarts. Never restore a production backup into this service.
