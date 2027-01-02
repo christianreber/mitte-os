@@ -13,7 +13,8 @@ import { PageActions } from './page-actions'
 import { TitleLine } from './title-line'
 
 export type PageAction = { label: string; icon: IconName; onPress: () => void }
-type HeaderProps = { title: string; large?: boolean; actions?: PageAction[]; heading?: string }
+/** `leading` stands before the title. Native lists repeat the title beside it above their content. */
+type HeaderProps = { title: string; large?: boolean; actions?: PageAction[]; heading?: string; leading?: ReactNode }
 
 /** The title and actions live in the native header of the surrounding stack. A heading is the full title in the page. */
 export function PageHeader({ title, large, actions = [] }: HeaderProps) {
@@ -53,12 +54,18 @@ type ListPageProps<Item> = HeaderProps & {
   top?: ReactElement
   empty: ReactElement
 }
-export function ListPage<Item>({ data, keyOf, renderItem, top, empty, ...header }: ListPageProps<Item>) {
+export function ListPage<Item>({ data, keyOf, renderItem, top, empty, leading, ...header }: ListPageProps<Item>) {
   return (
     <View style={styles.page}>
       <PageHeader {...header} />
       <FlatList
-        data={data} keyExtractor={keyOf} renderItem={renderItem} ListHeaderComponent={top} ListEmptyComponent={empty}
+        data={data} keyExtractor={keyOf} renderItem={renderItem} ListEmptyComponent={empty}
+        ListHeaderComponent={leading ? (
+          <>
+            <View style={styles.heading}><TitleLine title={header.title} leading={leading} /></View>
+            {top}
+          </>
+        ) : top}
         contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.list} keyboardShouldPersistTaps="handled"
       />
     </View>
@@ -68,5 +75,6 @@ export function ListPage<Item>({ data, keyOf, renderItem, top, empty, ...header 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.background },
   content: { padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xxl },
-  list: { paddingBottom: spacing.xxl }
+  list: { paddingBottom: spacing.xxl },
+  heading: { paddingHorizontal: spacing.lg, paddingVertical: spacing.md }
 })

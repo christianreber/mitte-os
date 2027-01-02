@@ -1,5 +1,5 @@
 import { useRoute } from 'expo-router'
-import { createContext, useContext, useEffect, useRef, useState, type ComponentRef, type ReactElement } from 'react'
+import { createContext, useContext, useEffect, useRef, useState, type ComponentRef, type ReactElement, type ReactNode } from 'react'
 import { FlatList, ScrollView, StyleSheet, View } from 'react-native'
 import type { ListRenderItem } from 'react-native'
 
@@ -12,15 +12,18 @@ import type { PageAction, PageProps } from './page'
 import { TitleLine } from './title-line'
 import { WorkspaceHeader } from './workspace-header'
 
-type HeaderProps = { title: string; large?: boolean; actions?: PageAction[]; heading?: string }
+type HeaderProps = { title: string; large?: boolean; actions?: PageAction[]; heading?: string; leading?: ReactNode }
 
 /** An edit action becomes the pencil beside the title. The filled button is for creating an entry. */
-export function PageHeader({ title, actions = [], heading }: HeaderProps) {
+export function PageHeader({ title, actions = [], heading, leading }: HeaderProps) {
+  const { phone } = useMorning()
   useEffect(() => { document.title = `${title} · MITTE OS` }, [title])
   const edit = actions.find(action => action.icon === 'edit')
   return (
     <View style={styles.header}>
-      <TitleLine title={heading ?? title} edit={edit} />
+      <View style={[styles.title, !phone && styles.fill]}>
+        <TitleLine title={heading ?? title} edit={edit} leading={leading} />
+      </View>
       {actions.filter(action => action !== edit).map(action =>
         <Button key={action.label} label={action.label} icon={action.icon} onPress={action.onPress} />)}
     </View>
@@ -115,6 +118,9 @@ const column = { width: '100%', marginHorizontal: 'auto' } as const
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.background },
   header: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.md, paddingTop: spacing.lg, paddingBottom: spacing.md },
+  title: { flexGrow: 1, flexShrink: 1, minWidth: 132 },
+  // A long title wraps beside the button. On a phone the button moves below it.
+  fill: { flexBasis: 0 },
   content: { ...column, gap: spacing.lg, paddingBottom: spacing.xxl },
   fit: { flexGrow: 0 },
   tight: { paddingBottom: spacing.md },
