@@ -14,6 +14,12 @@ export type EventDraft = {
   place: Place['art']; location: string; guests: number[]; all: boolean
 }
 
+export function deliveryNotice(profile: Profile) {
+  if (profile.terminTestpost) return 'Lokaler Test. Alle E-Mails bleiben im Testpostfach.'
+  if (!profile.terminversand) return 'Es wird keine E-Mail verschickt.'
+  return 'Je nach Einstellung erhalten du und die betroffenen Gäste eine E-Mail oder Kalendereinladung.'
+}
+
 export const answerNames: Record<Answer, string> = { ja: 'Ja', vielleicht: 'Vielleicht', nein: 'Nein' }
 export const attendanceNames: Record<Answer, string> = { ja: 'Zugesagt', vielleicht: 'Vielleicht', nein: 'Abgelehnt' }
 export const placeName = (place: Place) => place.art === 'livekit' ? 'MITTE Video · LiveKit' : place.wert

@@ -52,3 +52,4 @@ export const ProjectEditor = deferred(async () => (await import('./project-edito
 export const TeamEditor = deferred(async () => (await import('./team-editor')).TeamEditor)
 export const DiscussionEditor = deferred(async () => (await import('./discussion-editor')).DiscussionEditor)
 export const RoadmapScreen = deferred(async () => (await import('./roadmap')).RoadmapScreen)
+export const EventEditor = deferred(async () => (await import('./event-editor.tsx')).EventEditor)

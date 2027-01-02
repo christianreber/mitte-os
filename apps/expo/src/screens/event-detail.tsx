@@ -16,12 +16,12 @@ import { useMeetingResource, useMeetingWrite } from '@/data/use-meetings'
 import { useConversations } from '@/data/use-conversations'
 import { useNow } from '@/data/use-now'
 import { useWorkspace } from '@/data/workspace'
-import { admission, answerCommand, answerNames, attendanceNames, eventStatus, eventTime, expired, joinTarget, placeName } from '@/domain/events'
+import { admission, answerCommand, answerNames, attendanceNames, deliveryNotice, eventStatus, eventTime, expired, joinTarget, placeName } from '@/domain/events'
 import type { Answer, EventSource, Meeting } from '@/domain/events'
 import { geist, morning, useMorning } from '@/theme/morning'
 import { desktopLayout, spacing } from '@/theme/tokens'
 
-import { deliveryNotice, EventEditor } from './event-editor'
+import { EventEditor } from './event-editor'
 import { EventRecordings } from './event-recordings'
 
 function SourceLink({ source }: { source: EventSource }) {
