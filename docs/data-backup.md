@@ -12,6 +12,7 @@
 | Attachments | Images including current profile photos, PDFs, Markdown files and videos. [Supabase database backups](https://supabase.com/docs/guides/platform/backups) alone omit the files. |
 | Meetings | `mitte.termin` covers both services, invitees, proposals, responses, attendance and pending mail. The `live` flag is true for production, false or absent for staging. |
 | Moderation and consent | From migration 010, `mitte.meldung` includes cases and temporarily hidden originals, including reported profile photos. `konto.teilnahme` holds consent records and pending withdrawals. |
+| Chat | From migration 013, reactions in `mitte.reaktion` and reply references in `eintrag.antwort_auf`. |
 | Applications | Applications and their history. Deleted applications persist in earlier snapshots until expiry. |
 | Notifications | Restore blocks pending rows in `mitte.hinweis`. Check [calendar mail](#calendar-mail) separately. |
 
@@ -20,7 +21,7 @@ The next successful daily backup removes cases decided more than six months ago 
 ### Exclusions
 
 - **Authentication.** No passwords, second factors, [passkeys](passkeys.md), one-time codes, sessions, invitation links or MCP grants. Verify identity before replacing lost sign-in mappings and second factors. Members must reconnect AI apps and set up passkeys again.
-- **Temporary data.** No presence, admission requests, direct call sessions, conference audio, video or chat, short-lived AI application drafts, original calendar reply emails or [scan copies](virus-scan.md). Missed calls remain in messages. Processed calendar responses remain in meetings.
+- **Temporary data.** No presence, typing indicators, admission requests, direct call sessions, conference audio, video or chat, short-lived AI application drafts, original calendar reply emails or [scan copies](virus-scan.md). Missed calls remain in messages. Processed calendar responses remain in meetings.
 - **[Recordings](staging.md#recordings).** Neither videos nor `mitte.aufnahme` mappings are included. Completed files stay in a private bucket until deletion. Keep access blocked until you reconcile remaining files with available records. Obtain approval before removing orphans. MITTE cannot control downloaded copies.
 - **Operations.** Store configuration and credentials in the approved password manager. Source code lives in the two Git repositories. Exports exclude operational logs, mailboxes and public traffic statistics.
 

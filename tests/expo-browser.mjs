@@ -291,10 +291,7 @@ try {
     await shot(kim,'messages')
   })
 
-  // Replies, reactions and typing need the chat service of pull request 112.
-  const chat=await kim.evaluate(async()=>(await (await fetch('/api/stand?abgleich=1')).json()).profil.chat===true)
-  if (!chat) console.log('– Replies, reactions and typing skipped, the service does not support them yet')
-  else await step('Replies, reactions and typing reach the other person',async()=>{
+  await step('Replies, reactions and typing reach the other person',async()=>{
     const history=max.getByRole('log')
     await kim.getByRole('textbox',{name:/^Nachricht an/}).pressSequentially('Moment')
     await history.getByText('Kim schreibt …').waitFor()

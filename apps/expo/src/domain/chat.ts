@@ -55,7 +55,8 @@ export function typingText(names: string[]): string {
 
 export type ChatLive = {
   stand: string
-  verlauf: string[]
+  /** Changes with every new or edited message and every read receipt. */
+  verlauf: string
   reaktionen: Record<string, [string, number[]][]>
   schreiben: number[]
 }

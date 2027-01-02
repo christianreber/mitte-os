@@ -33,7 +33,7 @@ const visible='(empfang IS NULL OR autor=$1 OR empfang=$1 OR $1=ANY(weitere))'
 // Both services share the database. The older version only accepts known fields
 // in "inhalt". Posts can be added, but not reordered.
 function split(e) {
-  const {hilfe: help,vorstellung: introduction,umfrage: poll,anruf: call,...content}=e
+  const {hilfe: help,vorstellung: introduction,umfrage: poll,anruf: call,antwortAuf: replyTo,...content}=e
   const extra={}
   const votesAgainst={}
   if (e.beitraege) {
@@ -112,12 +112,13 @@ async function readData(db,profile,selection) {
   for (const area of areas) data[area]=[]
   const {rows}=await db.query(`SELECT bereich,inhalt,zusatz,gegenstimmen,fassung,autor=$1 AS eigen,to_jsonb(e)->'bezuege' AS bezuege,
     to_jsonb(e)#>'{umfrage,vorgabe}' AS vorgabe,to_jsonb(e)#>'{umfrage,antworten}' AS antworten,
-    to_jsonb(e)->'geloescht' AS geloescht
+    to_jsonb(e)->'geloescht' AS geloescht,to_jsonb(e)->>'antwort_auf' AS antwort
     FROM mitte.eintrag e WHERE bereich<>'profil'
     AND ($2 OR bereich<>'nachrichten') AND ${visible}
     AND ($3::text[] IS NULL OR bereich=ANY($3)) AND ($4::uuid IS NULL OR id=$4)
     ORDER BY erstellt`,[profile.id,withMessages(profile),selection?.bereiche,selection?.id])
-  for (const {bereich: area,inhalt: content,zusatz: extra,gegenstimmen: votesAgainst,fassung: revision,eigen: own,bezuege: references,vorgabe: preset,antworten: replies,geloescht: deleted} of rows) {
+  for (const {bereich: area,inhalt: content,zusatz: extra,gegenstimmen: votesAgainst,fassung: revision,eigen: own,bezuege: references,vorgabe: preset,antworten: replies,geloescht: deleted,antwort: replyTo} of rows) {
+    if (replyTo) content.antwortAuf=replyTo
     if (preset) content.umfrage=preset
     for (const [nr,u] of Object.entries(replies??{})) (content.beitraege??content.kommentare)[nr-1].umfrage=u
     if (area==='projekte' && own) ownProjects.push(content.id)
@@ -167,7 +168,8 @@ export async function load(pool,profile,since,delivery,onlyMail=false,live=false
       ORDER BY id DESC`,[profile.id,withMessages(profile)])
     const notices=rows.map(({id,art: kind,ziel: target,zeit: time})=>({id,art: kind,ziel: target,zeit:time.getTime(),betreff:subject[kind]}))
     const {id,name,mail,verwaltung: administration}=profile
-    const {rows:[account]}=await db.query("SELECT mailvorschau,persoenlich,to_regclass('mitte.meldung') AS bereit FROM mitte.konto WHERE id=$1",[id])
+    const {rows:[account]}=await db.query(`SELECT mailvorschau,persoenlich,to_regclass('mitte.meldung') AS bereit,
+      to_regclass('mitte.reaktion') IS NOT NULL AS chat FROM mitte.konto WHERE id=$1`,[id])
     const guard={}
     if (account.bereit && !profile.freigabe) {
       // No report texts or other people's private targets in the
@@ -195,7 +197,7 @@ export async function load(pool,profile,since,delivery,onlyMail=false,live=false
           WHERE teilnahme ? 'offen' ORDER BY id`)).rows
       }
     }
-    return {daten: data,fassungen: revisions,version,profil:{id,name,mail,verwaltung: administration,...guard,eigeneProjekte: ownProjects,staging:true,persoenlich:account.persoenlich||{},mailvorschau:account.mailvorschau!==false,produktiverVersand:delivery.productive?.()||false,versand:delivery.erlaubt(mail),hinweise: notices}}
+    return {daten: data,fassungen: revisions,version,profil:{id,name,mail,verwaltung: administration,...guard,eigeneProjekte: ownProjects,staging:true,...account.chat && !profile.freigabe && {chat:true},persoenlich:account.persoenlich||{},mailvorschau:account.mailvorschau!==false,produktiverVersand:delivery.productive?.()||false,versand:delivery.erlaubt(mail),hinweise: notices}}
   })
 }
 
@@ -308,6 +310,10 @@ async function register(db,profile,change,now,state,reply) {
       VALUES ($1,$2,$3,$4,$5,1,CASE WHEN $6 THEN now() END,$7,$8) ON CONFLICT DO NOTHING`,
       [area,e.id,profile.id,to,content,area==='aufgaben' && e.fertig,further.length?further:null,extra])
     assertThat(r.rowCount,409)
+    // A separate column, so an older version does not remove the reference when it marks the message as read.
+    if (area==='nachrichten' && e.antwortAuf) {
+      await db.query("UPDATE mitte.eintrag SET antwort_auf=$2 WHERE bereich='nachrichten' AND id=$1",[e.id,e.antwortAuf])
+    }
   }
   // Only add new defaults. Concurrent votes stay in their own fields.
   const fresh={}

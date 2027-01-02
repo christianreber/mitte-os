@@ -56,6 +56,7 @@ Retain additive columns and tables on rollback. Restore a compatible service fir
 | [009](../apps/staging/migrations/009_recordings.sql) | Apply before provisioning [recording storage](staging.md#recordings). Only the service can access the table. Without storage credentials the service can run without it. [Test consent, access and deletion](../tests/recording.staging.mjs). Older services ignore deletions. Reconcile pending work before rollback and after restart. Never expire finished recordings automatically. |
 | [010](../apps/staging/migrations/010_reports.sql) | Protected reports and optional `konto.teilnahme`. Never backfill consent. See the checks below. |
 | [011](../apps/staging/migrations/011_mobile.sql) and [012](../apps/staging/migrations/012_mobile_operations.sql) | Apply both in order before enabling [iPhone access](iphone-access.md). They add device authorizations and repeated-write detection. |
+| [013](../apps/staging/migrations/013_chat.sql) | Adds `eintrag.antwort_auf` and `mitte.reaktion` for chat replies and reactions. Existing data stays unchanged and only the service gets access. Without it, the updated service keeps working and hides replies, reactions and typing. On rollback keep the column and table. Older services show replies as normal messages but do not remove a person's reactions when that account is deleted. Check access, rollback and deletion with [synthetic data](../tests/chat.staging.mjs). |
 
 ### Consent and reports
 

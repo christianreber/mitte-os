@@ -256,6 +256,17 @@ Suppress self-notifications, read receipts and agreements. For multiple reasons 
 
 For private messages store only sender and message IDs in the job context. Check recipient access and preview settings on every attempt. Shared items use a short excerpt. Clear context after completion. Reply in MITTE OS. Activity mail sets `nicht-antworten@mitte.de` as Reply-To without inbound processing.
 
+### Chat replies, reactions and typing
+
+Requires [migration 013](approval.md). Until then the service hides these functions. The [Expo app](../apps/expo/README.md) provides the interface. The classic web client shows replies as normal messages.
+
+- **Updates.** An open conversation holds a request to `/api/chat` for up to 25 seconds. New messages, reactions and typing answer it at once. Reactions do not change a message revision or send mail.
+- **Typing.** Kept in memory only and expires after six seconds. The app never transmits the text being typed.
+- **Two services.** Staging and production share the database but not memory. Typing is not visible between them. Reactions arrive with the next request.
+- **Access.** Only participants see reactions and typing. AI apps cannot use `/api/chat`.
+
+Staging conversations are real. Test sending, reacting and deleting [locally](local-test.md#chat-with-two-accounts) only.
+
 ### Scheduling and retries
 
 [The outbox](../apps/staging/outbox.mjs) runs on save, at startup and every 30 seconds. Five failed attempts set `fehlgeschlagen`. `versandt` means SES accepted the message. Losing the response after acceptance can cause duplicate mail on retry.

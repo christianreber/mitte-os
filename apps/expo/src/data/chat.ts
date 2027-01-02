@@ -30,6 +30,7 @@ export function useChatLive(anchor: string | undefined, account: number, enabled
     const { signal } = controller
     async function follow(message: string) {
       let known = ''
+      let history = ''
       let failures = 0
       while (!signal.aborted) {
         try {
@@ -42,9 +43,10 @@ export function useChatLive(anchor: string | undefined, account: number, enabled
           if (signal.aborted) return
           failures = 0
           if (value.stand === known) continue
-          // A changed history means a new message or a new read receipt.
-          if (known) void synchronize()
+          // Only a changed history means a new message or read receipt. Typing and reactions need no sync.
+          if (known && value.verlauf !== history) void synchronize()
           known = value.stand
+          history = value.verlauf
           setLive({ anchor: message, value })
         } catch {
           if (signal.aborted) return

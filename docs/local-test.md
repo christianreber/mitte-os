@@ -46,6 +46,17 @@ Submit `Ablehnung.pdf` in a discussion. The full draft must remain and the other
 
 <a id="abstimmungen-terminfindung-und-video-lokal-testen"></a>
 
+## Chat with two accounts
+
+Start the [Expo app](../apps/expo/README.md), sign in to two browsers with different test accounts and open the same conversation.
+
+1. Type on one side. The other side shows the typing indicator, which disappears a few seconds after the last key.
+2. Reply to a message. **Antwort abbrechen** clears the reference. The sent message shows the quote on both sides.
+3. Add a reaction and select it again to remove it. Hover over the counter to see names.
+4. Disconnect and send. The message offers **Erneut senden** and appears only once after the retry.
+
+`npm run test:expo` covers replies, reactions and typing with two synthetic accounts.
+
 ## Ballots, scheduling and video
 
 Use port 4328 or 4319. Central **Abstimmungen** require deadlines and remain advisory. Compare a short poll in **Diskussionen** and verify decisions remain separate.
