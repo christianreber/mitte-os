@@ -1,7 +1,19 @@
+import { usePathname } from 'expo-router'
 import { lazy, Suspense, type ComponentType } from 'react'
 import { ActivityIndicator } from 'react-native'
 
+import { WorkspaceHeader } from '@/components/workspace-header'
 import { morning } from '@/theme/morning'
+
+// A cold library navigation must retain the inbox and presence controls
+// while its code is in flight, including on direct links to articles.
+function LoadingScreen() {
+  const section = usePathname().split('/')[1]
+  return <>
+    {section === 'library' && <WorkspaceHeader title="Dokumentation" />}
+    <ActivityIndicator style={{ flex: 1 }} color={morning.accent} accessibilityLabel="Ansicht laden" />
+  </>
+}
 
 // Split less frequent screens at their existing module boundaries. A rejected
 // download must also be retryable through the normal route error boundary.
@@ -18,7 +30,7 @@ function deferred<Props extends object>(load: () => Promise<ComponentType<Props>
   let Screen = create()
   return function DeferredScreen(props: Props) {
     return (
-      <Suspense fallback={<ActivityIndicator style={{ flex: 1 }} color={morning.accent} accessibilityLabel="Ansicht laden" />}>
+      <Suspense fallback={<LoadingScreen />}>
         <Screen {...props} />
       </Suspense>
     )

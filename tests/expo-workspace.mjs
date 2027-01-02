@@ -8,6 +8,26 @@ export async function runWorkspace({kim,max,origin,step,shot}) {
   const title=(page,name)=>page.getByRole('heading',{name,level:1,exact:true}).waitFor()
   const link=(page,name)=>page.getByRole('link',{name,exact:true})
   const value=field=>field.evaluate(node=>node.value??node.textContent)
+  await step('A cold documentation load keeps the header icons while the article bundle is pending',async()=>{
+    const page=await kim.context().newPage()
+    const paused=Promise.withResolvers()
+    try {
+      await page.route('**/library-*.js',async route=>{
+        await paused.promise
+        await route.continue()
+      })
+      await page.goto(origin+'/os/home')
+      const nav=page.getByRole('navigation',{name:'Hauptnavigation'})
+      await link(nav,'Dokumentation').click()
+      await page.locator('[aria-label="Ansicht laden"]').waitFor()
+      for (const control of [link(nav,'Suche'),button(nav,'Seitenleiste einklappen'),button(page,'Posteingang')]) {
+        assert.ok(await control.locator('svg').evaluate(node=>node.getBBox().width>0))
+      }
+      paused.resolve()
+      await title(page,'Dokumentation')
+      await button(page,'Posteingang').waitFor()
+    } finally { paused.resolve(); await page.close() }
+  })
   await step('Project icons are available in the first frame and pointer focus has no outline',async()=>{
     await kim.goto(origin+'/os/library')
     await title(kim,'Dokumentation')
