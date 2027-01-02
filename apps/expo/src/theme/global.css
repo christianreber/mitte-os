@@ -22,8 +22,12 @@ body { margin: 0; overflow: hidden; background: var(--mitte-background, #F9F7F0)
 #workspace-icons { position: absolute; }
 .icon { display: block; flex-shrink: 0; }
 
+@media (hover: hover) and (pointer: fine) {
+  :is(a, button):not(:disabled, [aria-disabled=true]):hover > [data-primary] { opacity: .8; }
+}
 #morning-panel :focus-visible { outline-offset: -2px; }
 @media (prefers-reduced-motion: no-preference) {
+  [data-primary] { transition: opacity 160ms ease-out; }
   @keyframes reveal-panel { from { opacity: 0; transform: translateY(4px); } }
   #morning-panel { animation: reveal-panel 130ms ease-out; }
 }

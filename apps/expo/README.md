@@ -54,6 +54,8 @@ Use `split` for secondary panes starting at 820 px with a pointer, or 633 effect
 | Task and discussion rows | At least 40 and 52 respectively |
 | Buttons | At least 32 on desktop and 44 on touch |
 
+Use `Button` for primary actions. When the entire row is a link, render its `PrimaryLabel` inside the link to keep a single focus target. Both share the Home poll gradient and a 160 ms hover fade that respects reduced motion.
+
 Use the shared cream surfaces, a neutral active row and restrained secondary actions. Keep the bell unframed. Provide a label and a hover and keyboard hint for each icon-only destination. Group actions appear on hover, keyboard focus or expansion and remain visible on touch. Keep focus visible for keyboard users and avoid an extra focus ring on pointer taps. The service embeds the existing SVG symbols in the web document so newly opened groups can paint icons immediately. Align the chat composer with the message column. When text wraps, preserve the current reading position or follow the latest message if the reader is at the bottom.
 
 The [desktop screenshots](screenshots/desktop/) show the same fictional workspace across window sizes. Files starting with `before-` show the previous layout. The number in each filename is the viewport width in CSS pixels.

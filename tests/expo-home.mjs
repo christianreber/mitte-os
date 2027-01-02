@@ -152,6 +152,39 @@ export async function runHome({kim,step,shot}) {
     await kim.setViewportSize(original)
     await link('Start').waitFor()
   })
+  await step('Primary actions match the Home vote link and respect reduced motion',async()=>{
+    const appearance=control=>control.locator('[data-primary]').evaluate(node=>{
+      const face=getComputedStyle(node)
+      const text=getComputedStyle(node.lastElementChild)
+      return [face.backgroundImage,face.height,face.paddingInlineStart,face.borderRadius,
+        text.fontFamily,text.fontWeight,text.fontSize,text.letterSpacing,face.transition]
+    })
+    const vote=kim.getByRole('link',{name:/Abstimmen/})
+    const reference=await appearance(vote)
+    assert.match(reference[0],/^linear-gradient/)
+    assert.equal(reference[1],'32px')
+    assert.equal(await vote.getByRole('button').count(),0)
+    const page=await kim.context().newPage()
+    try {
+      await page.goto(new URL('/os/tasks/all',kim.url()).href)
+      const create=page.getByRole('button',{name:'Neue Aufgabe',exact:true})
+      const face=create.locator('[data-primary]')
+      assert.deepEqual(await appearance(create),reference)
+      await create.hover()
+      assert.equal(await face.evaluate(async node=>{
+        await Promise.all(node.getAnimations().map(animation=>animation.finished))
+        return getComputedStyle(node).opacity
+      }),'0.8')
+      assert.equal(await face.evaluate(node=>getComputedStyle(node).transitionDuration),'0.16s')
+      await page.emulateMedia({reducedMotion:'reduce'})
+      await page.mouse.move(1,1)
+      assert.deepEqual(await face.evaluate(node=>{
+        const style=getComputedStyle(node)
+        return [style.transitionDuration,style.opacity]
+      }),['0s','1'])
+    } finally { await page.close() }
+  })
+
   await step('The wordmark opens the current public site even with an active session',async()=>{
     const page=await kim.context().newPage()
     try {
