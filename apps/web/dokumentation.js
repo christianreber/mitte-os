@@ -181,7 +181,7 @@ const dokumentation = (() => {
   function aktion(name,id) {
     if (name !== 'artikel-abbrechen') return false
     entwuerfe.delete(schluessel(id))
-    ersetzeSeite(id === 'neu' ? einstieg() || 'wissen' : mitEinstieg('wissen/'+id))
+    ersetzeSeite(id === 'neu' ? einstieg() || 'wissen' : mitEinstieg('wissen/'+id), true)
     return true
   }
   function seite(id,reiter) {

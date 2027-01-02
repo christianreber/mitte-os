@@ -658,12 +658,12 @@ const gemeinsam = (() => {
       case 'team-bearbeiten': navigieren(mitEinstieg('teams/' + wert + '/bearbeiten')); break
       case 'team-abbrechen':
         teamentwuerfe.delete(schluessel(wert))
-        ersetzeSeite(wert === 'neu' ? einstieg() || 'teams' : mitEinstieg('teams/' + wert))
+        ersetzeSeite(wert === 'neu' ? einstieg() || 'teams' : mitEinstieg('teams/' + wert), true)
         break
       case 'nachricht-abbrechen':
         umfrageanhaenge.entfernen($('#direktnachricht'))
         nachrichtentwuerfe.delete(schluessel('nachrichten/neu'))
-        ersetzeSeite('nachrichten')
+        ersetzeSeite('nachrichten', true)
         break
       default: return false
     }

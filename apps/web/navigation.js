@@ -21,9 +21,16 @@ function adresseBereinigen() {
 // Sie bleibt im Tab und gelangt weder in geteilte Links noch auf den Server.
 const lesestellen=new Map()
 let lesepfad
+function kanonischerPfad(ziel) {
+  const pfad=ziel.split('?')[0].replace(/\/$/,'')
+  if (!pfad) return 'start'
+  if (pfad==='aufgaben/alle') return 'aufgaben'
+  if (/^projekt\/[^/]+\/arbeit$/.test(pfad)) return pfad.slice(0,-'/arbeit'.length)
+  return pfad
+}
 function lesestelleWechseln(zurueck) {
   const alt=lesepfad
-  lesepfad=location.pathname+location.search+(history.state?.antwort?'#von-'+history.state.antwort:'')
+  lesepfad=kanonischerPfad(weg())+(history.state?.antwort?'#von-'+history.state.antwort:'')
   // Beim Desktop-Update hat die letzte Lesestelle Vorrang vor einem älteren Kommentarlink.
   if (!alt && history.state?.nachAktualisierung) {
     const {nachAktualisierung,...rest}=history.state
@@ -39,15 +46,17 @@ function lesestelleWechseln(zurueck) {
   return zurueck && lesestellen.get(lesepfad)
 }
 
-function navigieren(ziel,antwort=0) {
-  const zurListe=seite==='frage' && ziel===einstieg()
+function navigieren(ziel,antwort=0,zurueck=false) {
+  const quelle=einstieg()
+  const zurListe=zurueck || (!!quelle && kanonischerPfad(ziel)===kanonischerPfad(quelle)) ||
+    (seite==='termine' && id && id!=='archiv' && kanonischerPfad(ziel)==='termine')
   const pfad='/os/'+ziel
   if (antwort || location.pathname+location.search!==pfad) history.pushState(antwort?{antwort}:null,'',pfad)
   wechselSeite(zurListe)
 }
-function ersetzeSeite(ziel) {
+function ersetzeSeite(ziel,zurueck=false) {
   history.replaceState(null,'','/os/'+ziel)
-  wechselSeite()
+  wechselSeite(zurueck)
 }
 function internerLink(e) {
   if (e.defaultPrevented || e.button!==0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return false
@@ -56,7 +65,8 @@ function internerLink(e) {
   e.preventDefault()
   if (link.pathname==='/os/mitglieder' && link.closest('#navigation')) gemeinsam.mitgliedersortierungZuruecksetzen()
   const antwort=Number(link.dataset.antwort)||0
-  navigieren(link.pathname.slice('/os/'.length)+link.search,antwort)
+  const zurueck=!!link.closest('header .pfad')
+  navigieren(link.pathname.slice('/os/'.length)+link.search,antwort,zurueck)
   return true
 }
 adresseBereinigen()

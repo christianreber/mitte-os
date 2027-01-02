@@ -528,3 +528,56 @@ test('Bewerbungen erscheinen nur für die Verwaltung im Staging-Dienst',()=>{
   pruefen({testbetrieb:true},false,/Die Testversion zeigt keine Bewerbungen/)
   pruefen({testbetrieb:false,verwaltung:false},false,/Nur die Verwaltung kann Bewerbungen sehen/)
 })
+
+test('Lesestellen gelten für alle Bereiche, Seitenpfade und gleichwertige Adressen',()=>{
+  const {ausfuehren}=arbeitsbereich()
+  ausfuehren(`
+    hauptteil.getBoundingClientRect=()=>({top:0,bottom:800})
+    document.querySelectorAll=()=>[]
+    history.pushState=(state,titel,ziel)=>{ history.state=state; location.href=location.origin+ziel }
+    history.replaceState=(state,titel,ziel)=>{ history.state=state; if (ziel) location.href=location.origin+ziel }
+    wechselSeite=(zurueck=false)=>{
+      const stelle=lesestelleWechseln(zurueck)
+      seiteBestimmen()
+      hauptteil.scrollTop=stelle?stelle.oben:0
+    }
+  `)
+  // Startseite über /os/ laden, scrollen, Aufgabe öffnen und über den Seitenpfad /os/start zurückkehren.
+  ausfuehren(`location.href=location.origin+'/os/'; wechselSeite()`)
+  ausfuehren(`hauptteil.scrollTop=420; navigieren('aufgabe/a1?aus=start')`)
+  assert.equal(ausfuehren('hauptteil.scrollTop'),0)
+  ausfuehren(`navigieren('start',0,true)`)
+  assert.equal(ausfuehren('hauptteil.scrollTop'),420)
+  // Projektseite ohne /arbeit-Suffix speichert dieselbe Lesestelle wie der Rückweg /arbeit.
+  ausfuehren(`navigieren('projekt/agenten')`)
+  ausfuehren(`hauptteil.scrollTop=310; navigieren('aufgabe/a1?aus=projekt/agenten/arbeit')`)
+  ausfuehren(`navigieren('projekt/agenten/arbeit',0,true)`)
+  assert.equal(ausfuehren('hauptteil.scrollTop'),310)
+  // Auch der Klick in der Seitenleiste auf den Ursprungsbereich stellt die Lesestelle wieder her.
+  ausfuehren(`navigieren('aufgabe/a1?aus=projekt/agenten/arbeit')`)
+  ausfuehren(`navigieren('projekt/agenten')`)
+  assert.equal(ausfuehren('hauptteil.scrollTop'),310)
+  // Aufgaben und /aufgaben/alle teilen sich eine Lesestelle; erneuter Klick auf den eigenen Bereich springt nach oben.
+  ausfuehren(`navigieren('aufgaben')`)
+  ausfuehren(`hauptteil.scrollTop=540; navigieren('aufgabe/a1')`)
+  ausfuehren(`navigieren('aufgaben/alle',0,true)`)
+  assert.equal(ausfuehren('hauptteil.scrollTop'),540)
+  ausfuehren(`navigieren('aufgaben')`)
+  assert.equal(ausfuehren('hauptteil.scrollTop'),0)
+  // Abbrechen im Editor stellt die Position der Ursprungsseite wieder her.
+  ausfuehren(`navigieren('wissen')`)
+  ausfuehren(`hauptteil.scrollTop=260; navigieren('wissen/neu')`)
+  ausfuehren(`ersetzeSeite('wissen',true)`)
+  assert.equal(ausfuehren('hauptteil.scrollTop'),260)
+  // Termine-Detail behält die Position der Terminliste beim Rückweg.
+  ausfuehren(`navigieren('termine')`)
+  ausfuehren(`hauptteil.scrollTop=380; navigieren('termine/t1')`)
+  ausfuehren(`navigieren('termine')`)
+  assert.equal(ausfuehren('hauptteil.scrollTop'),380)
+  // Ein Zitatsprung in einer Diskussion behält eine getrennte Lesestelle.
+  ausfuehren(`navigieren('frage/modelle?aus=fragen')`)
+  ausfuehren(`hauptteil.scrollTop=900; navigieren('frage/modelle?aus=fragen&kommentar=1',12)`)
+  assert.equal(ausfuehren('hauptteil.scrollTop'),0)
+  ausfuehren(`history.state=null; location.href=location.origin+'/os/frage/modelle?aus=fragen'; wechselSeite(true)`)
+  assert.equal(ausfuehren('hauptteil.scrollTop'),900)
+})

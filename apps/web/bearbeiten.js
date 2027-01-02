@@ -109,7 +109,7 @@ function verwerfen() {
   umfrageanhaenge.entfernen(form)
   beitraege.bestaetigen(form.entwurfsbilder)
   objektEntwuerfe.delete(entwurfSchluessel())
-  ersetzeSeite(zurueck)
+  ersetzeSeite(zurueck,true)
 }
 
 function projektRueckweg(kennung) {

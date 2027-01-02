@@ -563,6 +563,20 @@ async function lesestellePruefen(p) {
       grund:'Wie können wir helfen?',verlauf:[],entwurf:'',beitraege:i?[]:beitraege}
     await u.pool.query("INSERT INTO mitte.eintrag(bereich,id,fassung,autor,inhalt) VALUES ('fragen',$1,1,2,$2)",[f.id,f])
   }
+  const projektId=randomUUID(), aufgabeId=randomUUID()
+  const projektEintrag={id:projektId,titel:'Scroll-Projekt',ziel:'Prüft Rückwege',phase:0,person:'Mira',team:''}
+  await u.pool.query("INSERT INTO mitte.eintrag(bereich,id,fassung,autor,inhalt) VALUES ('projekte',$1,1,2,$2)",[projektId,projektEintrag])
+  for (let i=0;i<28;i++) {
+    const a={id:i?randomUUID():aufgabeId,nummer:500+i,projekt:projektId,titel:'Aufgabe '+i,
+      ...(i?{}:{frage:id}),
+      inhalt:'Beschreibung '.repeat(i?2:80),person:'Mira',status:'offen',prioritaet:'normal',fertig:false,
+      kommentare:i?[]:Array.from({length:12},(_,j)=>({person:'Mira',zeit:jetzt+j,inhalt:'Kommentar '+(j+1)+' · '+'Details zur Aufgabe. '.repeat(8)}))}
+    await u.pool.query("INSERT INTO mitte.eintrag(bereich,id,fassung,autor,inhalt) VALUES ('aufgaben',$1,1,2,$2)",[a.id,a])
+  }
+  for (let i=0;i<20;i++) {
+    const d={id:randomUUID(),fassungen:[{id:randomUUID(),titel:'Artikel '+i,inhalt:'Inhalt '+i,person:'Mira',zeit:jetzt-i}],kommentare:[]}
+    await u.pool.query("INSERT INTO mitte.eintrag(bereich,id,fassung,autor,inhalt) VALUES ('dokumente',$1,1,2,$2)",[d.id,d])
+  }
   await u.pool.query('UPDATE mitte.stand SET version=version+1')
   for (const width of [1280,390]) {
     await p.setViewportSize({width,height:800})
@@ -582,6 +596,71 @@ async function lesestellePruefen(p) {
     await p.goBack()
     await p.locator('.liste a.reihe').first().waitFor()
     assert.equal(await p.locator('main').evaluate(el=>el.scrollTop),oben)
+    // Auch der Rückweg über den Seitenpfad behält die Position in Diskussionen.
+    await p.locator('.liste a.reihe').nth(ganzSichtbar).click()
+    await p.locator('header .pfad a').last().click()
+    await p.locator('.liste a.reihe').first().waitFor()
+    assert.equal(await p.locator('main').evaluate(el=>el.scrollTop),oben)
+    // Aufgaben, Projektansicht, Startseite und Dokumentation behalten beim Zurückgehen ebenfalls ihre Scrollposition.
+    for (const [pfad,selektor] of [
+      ['aufgaben','.vorgaenge .vorgang a'],
+      ['projekt/'+projektId,'.vorgaenge .vorgang a'],
+      ['wissen','.liste a.doku-titel'],
+      ['start','.startinhalt a[href^="/os/frage/"], .startinhalt .vorgang a']
+    ]) {
+      await oeffnen(p,pfad)
+      const zielOben=await p.evaluate(()=>{
+        hauptteil.scrollTop=Math.min(500,Math.max(0,hauptteil.scrollHeight-hauptteil.clientHeight))
+        return hauptteil.scrollTop
+      })
+      assert.ok(zielOben>0,pfad)
+      const sichtbarIndex=await p.evaluate(sel=>{
+        const rand=hauptteil.getBoundingClientRect()
+        return [...document.querySelectorAll(sel)].findIndex(el=>{
+          const r=el.getBoundingClientRect()
+          return r.top>=rand.top+10 && r.bottom<=rand.bottom-10
+        })
+      },selektor)
+      assert.ok(sichtbarIndex>=0,pfad)
+      await p.locator(selektor).nth(sichtbarIndex).click()
+      await p.locator('header .pfad a').last().waitFor()
+      await p.goBack()
+      await p.locator(selektor).first().waitFor()
+      assert.ok(Math.abs(await p.locator('main').evaluate(el=>el.scrollTop)-zielOben)<=2,pfad+' (Zurück)')
+      const zurueckPfad=pfad.startsWith('projekt/')?pfad+'/arbeit':pfad
+      await p.locator(selektor).nth(sichtbarIndex).click()
+      const pfadLink=p.locator(`header .pfad a[href="/os/${zurueckPfad}"]`)
+      if (await pfadLink.isVisible()) {
+        await pfadLink.click()
+        await p.locator(selektor).first().waitFor()
+        assert.ok(Math.abs(await p.locator('main').evaluate(el=>el.scrollTop)-zielOben)<=2,pfad+' (Seitenpfad)')
+      } else {
+        await p.goBack()
+        await p.locator(selektor).first().waitFor()
+      }
+    }
+    // Auch beim Verlassen einer gescrollten Aufgabenseite und beim Abbrechen eines Editors bleibt die Position erhalten.
+    await oeffnen(p,'aufgabe/'+aufgabeId)
+    const aufgabeOben=await p.evaluate(()=>{
+      const ziel=$('.ursprung')
+      hauptteil.scrollTop=Math.max(0,ziel.getBoundingClientRect().top-hauptteil.getBoundingClientRect().top-200)
+      return hauptteil.scrollTop
+    })
+    assert.ok(aufgabeOben>0)
+    await p.locator('.ursprung').click()
+    await p.locator('header .pfad a').first().waitFor()
+    await p.goBack()
+    await p.locator('.austausch').waitFor()
+    assert.ok(Math.abs(await p.locator('main').evaluate(el=>el.scrollTop)-aufgabeOben)<=2)
+    await oeffnen(p,'aufgaben')
+    const listenOben=await p.evaluate(()=>{ hauptteil.scrollTop=500; return hauptteil.scrollTop })
+    assert.ok(listenOben>0)
+    await p.evaluate(()=>navigieren(ausListe('aufgabe/neu')))
+    await p.locator('[data-aktion="verwerfen"]').click()
+    await p.locator('.vorgaenge .vorgang a').first().waitFor()
+    assert.ok(Math.abs(await p.locator('main').evaluate(el=>el.scrollTop)-listenOben)<=2)
+    await oeffnen(p,'fragen')
+    await p.evaluate(y=>{ hauptteil.scrollTop=y },oben)
     // Die oberste sichtbare Frage wandert nach oben, der Rest der Liste bleibt stehen.
     const erste=await p.evaluate(()=>{
       const oben=hauptteil.getBoundingClientRect().top
