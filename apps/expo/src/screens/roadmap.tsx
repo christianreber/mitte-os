@@ -7,6 +7,7 @@ import { Button } from '@/components/button'
 import { Choice, type ChoiceProps } from '@/components/choice'
 import { DateField } from '@/components/date-field'
 import { Field } from '@/components/form'
+import { changeFilter } from '@/components/list'
 import { MorningIcon } from '@/components/morning-icon'
 import { PhaseBadge, PlanningToolbar } from '@/components/planning'
 import { FilterChoice } from '@/components/filter-choice'
@@ -135,7 +136,7 @@ export function RoadmapScreen({ id }: { id?: string }) {
       <TaskTabs active="roadmap" />
       <PlanningToolbar>
         <FilterChoice label="Projekt für die Roadmap" options={data.projekte.map(entry => ({ label: entry.titel, value: entry.id }))}
-          value={project.id} onChange={value => router.replace(`/tasks/roadmap/${value}`)} />
+          value={project.id} onChange={value => changeFilter(`/tasks/roadmap/${value}`)} />
         <TaskStatusFilter value={status} onChange={setStatus} />
         <Link href={`/project/${project.id}`}><T variant="small" color={colors.accent}>Zum Projekt</T></Link>
         {planning && !editing && <Button variant="secondary" label="Neues Release" icon="add" onPress={() => setEditing('new')} />}

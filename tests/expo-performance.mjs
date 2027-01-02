@@ -2,6 +2,33 @@ import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {gzipSync} from 'node:zlib'
 
+async function checkHistory(page,section) {
+  const list=page.url()
+  const [detail,tab,next]=section==='fragen'?['question','Abgeschlossen','/os/closed']:['task','Meine Aufgaben','/os/tasks/mine']
+  const link=page.locator('a[href="/os/'+detail+'/row-37"]')
+  await link.waitFor()
+  const position=await link.evaluate(el=>{
+    let view=el.parentElement
+    while (view && getComputedStyle(view).overflowY!=='auto') view=view.parentElement
+    view.scrollTop=el.getBoundingClientRect().top-200
+    return el.getBoundingClientRect().top
+  })
+  await link.focus()
+  await page.keyboard.press('Enter')
+  await page.getByRole('heading',{name:'Testzeile 37',level:1}).waitFor()
+  await page.goBack()
+  await page.waitForURL(list)
+  await link.waitFor()
+  await page.waitForFunction(({path,position})=>document.activeElement?.pathname===path &&
+    Math.abs(document.activeElement.getBoundingClientRect().top-position)<2,{path:'/os/'+detail+'/row-37',position})
+  const filter=page.getByRole('tab',{name:tab,exact:true})
+  await filter.click()
+  await page.waitForURL('**'+next)
+  await page.goBack()
+  await page.waitForURL(list)
+  await link.waitFor()
+}
+
 // CI runs these checks against the production export, not the development server.
 export async function runPerformance({kim,origin,step}) {
   assert.match(origin,/^http:\/\/127\.0\.0\.1:\d+$/)
@@ -16,7 +43,7 @@ export async function runPerformance({kim,origin,step}) {
     assert.ok(bytes<=540*1024,'Initial web scripts exceed 540 KiB gzip')
   })
   for(const [path,section] of [['questions','fragen'],['tasks/all','aufgaben']]) {
-    await step('Updating one of 1,000 entries leaves unchanged rows alone in '+path,async()=>{
+    await step('1,000 entries in '+path+' keep unchanged rows stable and restore focus and position on Back',async()=>{
       // Playwright's clock affects the whole context. Keep it away from the two live sessions.
       const page=await kim.context().browser().newPage({storageState:await kim.context().storageState()})
       const now=Date.now()
@@ -74,6 +101,12 @@ export async function runPerformance({kim,origin,step}) {
         }
         assert.ok(await row.evaluate(node=>node.isConnected))
         assert.equal(await page.evaluate(()=>window.titleReads),reads,'The unchanged title was recomputed')
+        await checkHistory(page,section)
+        if (section==='fragen') {
+          await page.goto(origin+'/os/gibtesnicht')
+          await page.getByRole('heading',{name:'Nicht gefunden',level:1}).waitFor()
+          await page.getByText('Diese Seite gibt es nicht.').waitFor()
+        }
       } finally { await page.close() }
     })
   }

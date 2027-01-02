@@ -11,7 +11,7 @@ export const morning = {
   scrim: '#29201824',
   line: '#E6E2DB',
   text: '#262420',
-  muted: isWeb ? '#6C6861' : '#716C65',
+  muted: '#68645D',
   accent: '#BC4828',
   green: '#207052',
   orange: '#C96919',

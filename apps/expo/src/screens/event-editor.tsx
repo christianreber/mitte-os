@@ -8,7 +8,7 @@ import { Button, IconButton } from '@/components/button'
 import { Choice } from '@/components/choice'
 import { DateField } from '@/components/date-field'
 import { Field } from '@/components/form'
-import { Row } from '@/components/list'
+import { Row, tabProps } from '@/components/list'
 import { PrivateBadge } from '@/components/meeting'
 import { MorningIcon } from '@/components/morning-icon'
 import { showError } from '@/components/notice'
@@ -122,7 +122,7 @@ export function EventEditor({ meeting, source = meeting?.quelle, fixed, close, s
             {modeOptions.map(mode => {
               const active = draft.fixed === (mode.value === 'fixed')
               return (
-                <Pressable key={mode.value} role="tab" aria-selected={active} disabled={busy}
+                <Pressable key={mode.value} {...tabProps(active, busy)} disabled={busy}
                   onPress={() => update({ fixed: mode.value === 'fixed' })}
                   style={[styles.mode, { minHeight: target }, active && styles.active, active && !compact && styles.shadow]}>
                   <Text style={[styles.option, { fontSize: type.action }, active && styles.chosen]}>{mode.label}</Text>

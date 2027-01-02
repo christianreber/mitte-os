@@ -6,7 +6,7 @@ import { useSelection } from '@/data/workspace'
 import { isClosed, latestActivity } from '@/domain/discussions'
 import type { Discussion } from '@/domain/types'
 import { geist, morning, useMorning } from '@/theme/morning'
-import { desktopLayout, radius, spacing, useDensity } from '@/theme/tokens'
+import { desktopLayout, isWeb, radius, spacing, useDensity } from '@/theme/tokens'
 
 import { IconButton } from './button'
 import { FilterChoice } from './filter-choice'
@@ -18,7 +18,7 @@ function Entry({ item, selected, topic }: { item: Discussion; selected: boolean;
   const when = useRelativeTime(latestActivity(item))
   const href = topic ? `/question/${item.id}/${topic}` as const : `/question/${item.id}` as const
   return (
-    <Link href={href} asChild replace>
+    <Link href={href} asChild replace={!isWeb}>
       <Pressable accessibilityRole="link" aria-current={selected ? 'page' : undefined}
         style={StyleSheet.flatten([selected ? styles.selected : styles.row, compact && styles.compactRow])}>
         <T numberOfLines={2} style={selected ? styles.current : styles.title}>{item.titel}</T>
@@ -46,7 +46,7 @@ export function DiscussionRail({ id, topic = '', picked, pick }: {
   return (
     <View role="navigation" aria-label="Diskussionen" style={[styles.rail, compact && { width: desktopLayout.sidebar }]}>
       <View style={[styles.top, { minHeight: header }]}>
-        <Link href={questionsPath(filter, account, scope) as Href} replace>
+        <Link href={questionsPath(filter, account, scope) as Href} replace={!isWeb}>
           <T style={styles.current}>‹  {filter === 'open' ? 'Diskussionen' : filters.find(item => item.value === filter)?.label}</T>
         </Link>
         <IconButton label={filter === 'introductions' ? 'Dich vorstellen' : 'Neue Frage'} icon="add"

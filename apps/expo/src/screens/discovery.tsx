@@ -50,7 +50,7 @@ export function InboxScreen() {
 export function SearchScreen() {
   return (
     <DiscoveryPage title="Suche">
-      <WorkspaceSearch close={keepPage} dismiss={dismiss} />
+      <WorkspaceSearch standalone close={keepPage} dismiss={dismiss} />
     </DiscoveryPage>
   )
 }
