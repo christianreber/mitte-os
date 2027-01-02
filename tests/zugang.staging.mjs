@@ -557,6 +557,41 @@ test('Virenprüfung vor dem Speichern der ganzen Nachricht, auch für bisherige 
   assert.equal(dateien.size,anzahl+2)
 })
 
+test('Größenabfrage überträgt keinen Dateiinhalt und prüft vor jedem Zugriff die Beteiligung',async t=>{
+  const {a,b,c,browser,speicher}=await starten(t)
+  const pdf={id:'aa11223344556677',format:'application/pdf',inhalt:beispielPdf().toString('base64')}
+  const md={id:'aa11223344556688',format:'text/markdown',inhalt:Buffer.from('# Entwürfe').toString('base64')}
+  const inhalt='![Plan.pdf](pdf:'+pdf.id+') ![Plan.md](md:'+md.id+')'
+  const m={id:randomUUID(),von:'Kai',an:'Lea',inhalt,zeit:Date.now(),gelesen:[]}
+  assert.equal((await schreiben(b,2,'nachrichten',m,0,[pdf,md])).status,200)
+  const lesen=t.mock.method(speicher,'lesen'),groesse=t.mock.method(speicher,'groesse')
+  for (const datei of [pdf,md]) {
+    const weg='/api/bilder/'+datei.id
+    const abfragen=groesse.mock.callCount()
+    assert.equal((await browser()(weg,'HEAD')).status,401)
+    assert.equal((await a(weg,'HEAD')).status,404)
+    assert.equal(groesse.mock.callCount(),abfragen)
+    const kopf=await Promise.all([b(weg,'HEAD'),c(weg,'HEAD'),c(weg,'HEAD')])
+    for (const r of kopf) {
+      assert.equal(r.status,200)
+      assert.equal(r.body,null)
+      assert.equal(r.headers.get('content-length'),String(Buffer.from(datei.inhalt,'base64').length))
+    }
+    const [pfad]=groesse.mock.calls[abfragen].arguments
+    const downloads=()=>lesen.mock.calls.filter(aufruf=>aufruf.arguments[0]===pfad).length
+    assert.equal(downloads(),0)
+    groesse.mock.mockImplementationOnce(async()=>{throw new Error('Verbindung unterbrochen')})
+    assert.equal((await c(weg,'HEAD')).status,503)
+    assert.equal(downloads(),0)
+    const antwort=await c(weg)
+    for (const feld of ['content-length','content-type','content-disposition','content-security-policy','cache-control']) {
+      assert.equal(kopf[0].headers.get(feld),antwort.headers.get(feld))
+    }
+    assert.deepEqual(Buffer.from(await antwort.arrayBuffer()),Buffer.from(datei.inhalt,'base64'))
+    assert.equal(downloads(),1)
+  }
+})
+
 test('PDF in einer Nachricht nur für Beteiligte, kein fremdes oder unvollständiges Format',async t=>{
   const {a,b,c}=await starten(t)
   const id='aa11223344556677'

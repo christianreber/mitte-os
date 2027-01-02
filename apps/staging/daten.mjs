@@ -237,7 +237,7 @@ async function bildPruefen(bild,aenderungen) {
   return {id,format,puffer:art==='bild'?await bereinigen(puffer,format):puffer,pfad:randomUUID(),bereich:treffer[0].bereich,eintrag:treffer[0].wert.id}
 }
 
-export async function bildLesen(pool,profil,id,speicher,privat=true) {
+export async function bildVerweis(pool,profil,id,privat=true) {
   // Nach dem Löschen eines Kommentars ist sein Anhang nur noch erreichbar, wenn ihn ein sichtbarer Eintrag verwendet.
   const {rows}=await pool.query(`SELECT b.format,b.pfad FROM mitte.bild b JOIN mitte.eintrag e
     ON e.bereich=b.bereich AND e.id=b.eintrag WHERE ${sichtbar} AND b.id=$2 AND ($3 OR e.bereich<>'nachrichten')
@@ -249,7 +249,12 @@ export async function bildLesen(pool,profil,id,speicher,privat=true) {
       AND (e.bereich<>'profil' OR (b.id=e.inhalt->>'foto' AND
         EXISTS (SELECT 1 FROM mitte.konto k WHERE k.id=e.autor AND k.aktiv)))`,[profil.id,id,privat])
   pruefe(rows.length,404)
-  return {format:rows[0].format,inhalt:await speicher.lesen(rows[0].pfad)}
+  return rows[0]
+}
+
+export async function bildLesen(pool,profil,id,speicher,privat=true) {
+  const {format,pfad}=await bildVerweis(pool,profil,id,privat)
+  return {format,inhalt:await speicher.lesen(pfad)}
 }
 
 async function eintragen(db,profil,aenderung,jetzt,stand,antwort) {

@@ -19,13 +19,13 @@ import { beitragsbilder } from './beitragsbilder.mjs'
 import { sicherheitskopf, mailvorschau, videoseite } from '../api/sicherheitskopf.mjs'
 import { profilAenderung, profilFormular } from '../api/profil.mjs'
 import { anwesenheit } from '../api/anwesenheit.mjs'
-import { medienart, mediumSenden } from '../api/medien.mjs'
+import { medienart, mediumKopf, mediumSenden } from '../api/medien.mjs'
 import { Prueffehler } from './virenpruefung.mjs'
 import { createServer } from 'node:http'
 import { ZodError } from 'zod'
 import { dateiLesen, integrieren, stagingseite } from '../api/website.mjs'
 import { umfrageOrt } from '../api/umfragen.mjs'
-import { umfrageErgebnis, abgleichErstellen, anrufVermerken, bildLesen, laden, persoenlichSpeichern, profilSpeichern, speichern, vorschauSpeichern } from './daten.mjs'
+import { umfrageErgebnis, abgleichErstellen, anrufVermerken, bildVerweis, laden, persoenlichSpeichern, profilSpeichern, speichern, vorschauSpeichern } from './daten.mjs'
 import { bewerbungspost } from './bewerbungspost.mjs'
 import { bewerbungsseite } from './bewerbungsseite.mjs'
 import { bewerbungen } from './bewerbungen.mjs'
@@ -75,6 +75,15 @@ export async function meldeschutzBereit(abruf=fetch) {
     })
     return r.status===200 && r.headers.get('X-Mitte-Meldeschutz')==='aktiv'
   } catch { return false }
+}
+
+// Die Größenanzeige vor dem Öffnen braucht nur Metadaten des freigegebenen Anhangs.
+async function anhangSenden(req,res,{format,pfad},speicher) {
+  if (req.method==='HEAD') {
+    mediumKopf(req,res,format,await speicher.groesse(pfad))
+    return res.end()
+  }
+  return mediumSenden(req,res,format,await speicher.lesen(pfad))
 }
 
 export function dienst({pool,weiterleitung,postschluessel,terminschluessel,anbieter,speicher,versand,anschrift,ursprung,links=ursprung,testbetrieb=false,testversand=false,video,lokaleVorschau=false,liveTermine=false,aufnahme,
@@ -325,7 +334,7 @@ export function dienst({pool,weiterleitung,postschluessel,terminschluessel,anbie
             pruefe(aufzeichnung,404)
             return await aufzeichnung.pruefen(datei.aufnahme,req,res)
           }
-          return mediumSenden(req,res,datei.format,await speicher.lesen(datei.pfad))
+          return await anhangSenden(req,res,datei,speicher)
         }
         if (pfad==='/api/meldungen') {
           pruefe(headers['x-mitte-profil']===String(profil.id),401)
@@ -620,8 +629,8 @@ export function dienst({pool,weiterleitung,postschluessel,terminschluessel,anbie
           return json(stand)
         }
         if (lesenAnfrage && /^\/api\/bilder\/[a-f0-9]{16}$/.test(pfad)) {
-          const bild=await bildLesen(pool,profil,pfad.split('/').at(-1),speicher)
-          return mediumSenden(req,res,bild.format,bild.inhalt)
+          const bild=await bildVerweis(pool,profil,pfad.split('/').at(-1))
+          return await anhangSenden(req,res,bild,speicher)
         }
         pruefe(false,404)
       }

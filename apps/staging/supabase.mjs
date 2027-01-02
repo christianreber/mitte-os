@@ -103,6 +103,11 @@ export function anbieter(url,oeffentlich,geheim) {
       const dateien=dienst.storage.from(name)
       return {
         async schreiben(b) { daten(await dateien.upload(b.pfad,b.puffer,{contentType:b.format,upsert:false})) },
+        async groesse(pfad) {
+          const {size}=daten(await dateien.info(pfad))
+          pruefe(Number.isSafeInteger(size) && size>=0,503)
+          return size
+        },
         async lesen(pfad) { return Buffer.from(await daten(await dateien.download(pfad)).arrayBuffer()) },
         async entfernen(pfad) { daten(await dateien.remove([pfad])) }
       }
