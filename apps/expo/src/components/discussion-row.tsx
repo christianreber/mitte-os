@@ -6,7 +6,6 @@ import { useRelativeTime } from '@/data/use-now'
 import { useSelection } from '@/data/workspace'
 import { restricted } from '@/domain/discussion-workflow'
 import { decisionOf, existingReplies, isClosed, latestActivity } from '@/domain/discussions'
-import { plainText } from '@/domain/markdown'
 import { projectById } from '@/domain/project-index'
 import type { Discussion } from '@/domain/types'
 import { geist, morning, useMorning } from '@/theme/morning'
@@ -55,25 +54,6 @@ export const DiscussionRow = memo(function DiscussionRow({ discussion, topicPath
       {discussion.titel}
     </T>
   )
-  if (discussion.vorstellung) return (
-    <Link href={href} asChild>
-      <Pressable accessibilityRole="link" style={StyleSheet.flatten([styles.introduction, compact && styles.compactIntro])}>
-        <View style={styles.meta}>
-          {avatar}
-          <T variant="label" style={styles.flex}>{discussion.person}</T>
-          <T variant="small" muted>{when}</T>
-        </View>
-        <View style={compact ? styles.compactSummary : phone ? styles.preview : styles.summary}>
-          {heading}
-          {!suppressed && <T muted numberOfLines={3}>{plainText(discussion.grund)}</T>}
-          <View style={styles.meta}>
-            <MorningIcon name="discussions" size={14} color={morning.accent} />
-            <T variant="small" color={morning.accent}>{count}</T>
-          </View>
-        </View>
-      </Pressable>
-    </Link>
-  )
   return (
     <View style={[styles.row, stacked && styles.phone, compact && styles.compact, hover && styles.hover]}>
       <Link href={href} asChild>
@@ -116,11 +96,6 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, borderBottomWidth: 1, borderBottomColor: morning.line },
   compact: { flexWrap: 'wrap', minHeight: desktopLayout.discussionHeight, rowGap: spacing.xs, paddingVertical: 6 },
   phone: { flexDirection: 'column', alignItems: 'stretch', paddingVertical: spacing.lg, gap: spacing.sm },
-  introduction: { paddingVertical: spacing.lg, borderBottomWidth: 1, borderBottomColor: morning.line, gap: spacing.sm },
-  compactIntro: { paddingVertical: spacing.sm },
-  compactSummary: { paddingLeft: desktopLayout.avatar + spacing.sm, gap: spacing.xs },
-  preview: { gap: 6 },
-  summary: { paddingLeft: 42, gap: spacing.xs },
   hover: { backgroundColor: morning.sidebar },
   link: { ...link, flex: 1, paddingVertical: 14 },
   compactLink: { ...link, flexGrow: 1, flexShrink: 1, flexBasis: 280 },

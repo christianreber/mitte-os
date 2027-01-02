@@ -1,7 +1,7 @@
 import { randomUUID } from 'expo-crypto'
-import { router, useLocalSearchParams } from 'expo-router'
-import { useRef, useState } from 'react'
-import { Platform, StyleSheet, View } from 'react-native'
+import { Link, router, useLocalSearchParams } from 'expo-router'
+import { useMemo, useRef, useState } from 'react'
+import { Platform, Pressable, StyleSheet, View } from 'react-native'
 
 import { AccountLayout, AccountPage } from '@/components/account-layout'
 import { Anchor } from '@/components/anchor'
@@ -10,8 +10,6 @@ import { Button } from '@/components/button'
 import { Comment } from '@/components/comment'
 import { Composer } from '@/components/composer'
 import { DiscussionTitle, DiscussionBody } from '@/components/discussion-editor-fields'
-import { DocumentLayout, useDocuments } from '@/components/document-rail'
-import { EditorImages } from '@/components/editor-images'
 import { Field } from '@/components/form'
 import { Chips, Empty, Row, Section } from '@/components/list'
 import { Markdown } from '@/components/markdown'
@@ -23,13 +21,13 @@ import { T } from '@/components/text'
 import { toUploads, withAttachments } from '@/data/attachments'
 import { setDraft, useDraft, useFormDraft } from '@/data/drafts'
 import { useComment } from '@/data/use-comment'
-import { save, useWorkspace } from '@/data/workspace'
+import { save, useSelection, useWorkspace } from '@/data/workspace'
 import { addComment } from '@/domain/submissions'
 import { appendEdition, canCloseTicket, createTicket } from '@/domain/library'
 import { fullDate, relativeTime } from '@/domain/time'
 import type { Document, Feedback } from '@/domain/types'
 
-import { morning } from '@/theme/morning'
+import { morning, useMorning } from '@/theme/morning'
 import { spacing } from '@/theme/tokens'
 
 import { EventSourcePanel } from './events'
@@ -39,12 +37,16 @@ type Area = 'dokumente' | 'feedback'
 const missing = <MissingScreen text="Dieser Eintrag ist nicht mehr verfügbar." />
 
 export function LibraryScreen() {
-  const [query, setQuery] = useState('')
-  const entries = useDocuments(query)
+  const documents = useSelection(state => state.data.dokumente)
+  const hidden = useSelection(state => state.profile.sperren)
+  const entries = useMemo(() => (documents ?? []).flatMap(article => {
+    const current = article.fassungen.at(-1)
+    if (!current || hidden?.includes(['dokumente', article.id, -article.fassungen.length].join('/'))) return []
+    return [{ ...current, article: article.id, comments: article.kommentare?.filter(item => !item.geloescht).length ?? 0 }]
+  }).sort((a, b) => b.zeit - a.zeit), [documents, hidden])
   return <ListPage title="Dokumentation" data={entries} keyOf={item => item.article}
     actions={[{ label: 'Neuer Artikel', icon: 'add', onPress: () => router.push('/library/new') }]}
-    top={<Field label="Artikel suchen" value={query} onChangeText={setQuery} />}
-    empty={<Empty icon="knowledge" text={query ? 'Keine passenden Artikel.' : 'Noch keine Artikel.'} />}
+    empty={<Empty icon="knowledge" text="Noch keine Artikel." />}
     renderItem={({ item }) => <Row title={item.titel} subtitle={item.person + ' · ' + relativeTime(item.zeit)} href={'/library/' + item.article}
       leading={<MorningIcon name="book" color={morning.muted} />} trailing={<View style={styles.line}>
         {item.comments > 0 && <><MorningIcon name="discussions" size={15} color={morning.muted} /><T variant="small" muted>{item.comments}</T></>}
@@ -131,11 +133,8 @@ export function EntryEditor({ ticket = false, id }: { ticket?: boolean; id?: str
       <Field label="Titel" value={draft.title} maxLength={160} editable={!busy} onChangeText={title => set({ ...draft, title })} />
     </> : <DiscussionTitle label="Titel" value={draft.title} disabled={busy} change={title => set({ ...draft, title })} />}
     {reporting && <T muted>Was hast du vor dem Fehler gemacht? Bitte lass persönliche Daten und private Inhalte weg.</T>}
-    {ticket ? <>
-      <Field label="Beschreibung" value={draft.body} maxLength={100000} multiline editable={!busy} onChangeText={body => set({ ...draft, body })} />
-      <EditorImages draftKey={key} disabled={busy} onPicking={setPicking} />
-    </> : <DiscussionBody label="Artikeltext" value={draft.body} disabled={busy} draftKey={key}
-      change={body => set({ ...draft, body })} onPicking={setPicking} />}
+    <DiscussionBody label={ticket ? 'Beschreibung' : 'Artikeltext'} value={draft.body} disabled={busy} draftKey={key}
+      change={body => set({ ...draft, body })} onPicking={setPicking} />
     <T muted>Für alle Mitglieder sichtbar</T>
     <View style={ticket && styles.ticketActions}>
       <Button label={ticket ? 'Ticket erstellen' : conflict ? 'Als Kopie speichern' : 'Speichern'} icon={ticket ? 'send' : undefined}
@@ -168,14 +167,18 @@ function Thread({ section, entry }: { section: Area; entry: Feedback | Document 
   </>
 }
 
-export function ArticleScreen() {
-  const { id, view, comment } = useLocalSearchParams<{ id: string; view?: string; comment?: string }>()
-  return <DocumentLayout id={id}>
-    <ArticleContent id={id} view={view} comment={comment} />
-  </DocumentLayout>
+function ArticleAction({ href, label, icon }: { href: string; label: string; icon: 'history' | 'document' | 'discussions' }) {
+  const { target } = useMorning()
+  return <Link href={href} asChild>
+    <Pressable accessibilityRole="link" style={StyleSheet.flatten([styles.line, { minHeight: target, flexWrap: 'nowrap' }])}>
+      <MorningIcon name={icon} size={16} color={morning.muted} />
+      <T variant="small" muted>{label}</T>
+    </Pressable>
+  </Link>
 }
 
-function ArticleContent({ id, view, comment }: { id: string; view?: string; comment?: string }) {
+export function ArticleScreen() {
+  const { id, view, comment } = useLocalSearchParams<{ id: string; view?: string; comment?: string }>()
   const { data, profile } = useWorkspace()
   const article = data.dokumente.find(doc => doc.id === id)
   if (!article) return missing
@@ -194,10 +197,14 @@ function ArticleContent({ id, view, comment }: { id: string; view?: string; comm
         <Avatar morning name={edition.person} size={28} />
         <T variant="small">{edition.person}</T>
         <T muted variant="small">{fullDate(edition.zeit)} · Version {number}</T>
+        <View style={styles.bylineActions}>
+          {!view && <ArticleAction label="Versionsverlauf" icon="history" href={base + '/history'} />}
+          {latest && <ArticleAction label="Bearbeiten" icon="document" href={base + '/edit'} />}
+        </View>
       </View>
     </ReportableHeader>
     {view && <Row title="Aktuelle Version" leading={<MorningIcon name="document" color={morning.accent} />} href={base} />}
-    {view === 'history' || version ? (
+    {(view === 'history' || version) && (
       <Section title="Versionsverlauf">
         {revisions.map((revision, index) => <Row key={revision.id} selected={number === index + 1} title={'Version ' + (index + 1)}
           leading={<Avatar morning name={revision.person} size={26} />}
@@ -206,12 +213,14 @@ function ArticleContent({ id, view, comment }: { id: string; view?: string; comm
             : <MorningIcon name={number === index + 1 ? 'check' : 'next'} color={morning.muted} size={15} />}
           href={base + '/v' + (index + 1)} />).reverse()}
       </Section>
-    ) : <Row title="Versionsverlauf" leading={<MorningIcon name="history" size={16} color={morning.muted} />} href={base + '/history'} />}
+    )}
     <Markdown content={edition.inhalt} />
-    {latest && <Row title="Bearbeiten" leading={<MorningIcon name="document" size={16} color={morning.muted} />} href={base + '/edit'} />}
-    {latest && <EventSourcePanel source={{ art: 'wissen', id }} />}
-    {view === 'comments' || comment ? <Thread section="dokumente" entry={article} />
-      : latest && <Row leading={<MorningIcon name="discussions" size={16} color={morning.muted} />} title={'Kommentare (' + (article.kommentare ?? []).filter(item => !item.geloescht).length + ')'} href={base + '/comments'} />}
+    {latest && <View style={styles.articleActions}>
+      {!comment && view !== 'comments' && <ArticleAction icon="discussions"
+        label={'Kommentare (' + (article.kommentare ?? []).filter(item => !item.geloescht).length + ')'} href={base + '/comments'} />}
+      <EventSourcePanel source={{ art: 'wissen', id }} />
+    </View>}
+    {(view === 'comments' || !!comment) && <Thread section="dokumente" entry={article} />}
   </Page>
 }
 
@@ -239,6 +248,9 @@ export function TicketScreen() {
 }
 
 const styles = StyleSheet.create({
+  bylineActions: { marginLeft: 'auto', flexDirection: 'row', flexWrap: 'wrap', gap: spacing.lg, alignItems: 'center' },
+  articleActions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: spacing.sm,
+    marginTop: spacing.sm, paddingTop: spacing.md, borderTopColor: morning.line, borderTopWidth: 1 },
   ticketActions: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: spacing.sm, alignItems: 'center', justifyContent: 'space-between' },
   line: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm }
 })

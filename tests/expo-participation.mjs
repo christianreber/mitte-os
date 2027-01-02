@@ -104,6 +104,12 @@ export async function runParticipation({kim, max, origin, step, shot, discussion
       await field(kim,'Was sollen wir prüfen?').waitFor()
       await button(kim,'Abbrechen').click()
       await shot(compact,'introduction')
+      await navigate(kim,'fragen/vorstellungen')
+      const row=kim.getByRole('link',{name:/Meine überarbeitete Vorstellung/}).locator('..')
+      await row.getByRole('group',{name:'Bewertung'}).waitFor()
+      await row.locator('[aria-label="0 Antworten"] svg').waitFor()
+      assert.equal(await row.getByText('Ich möchte in der Stadt mitarbeiten.').count(),0)
+      await shot(kim,'introductions')
       await noOverflow()
     })
 

@@ -21,7 +21,7 @@ test('Only exported files are delivered',async t=>{
   const folder=await mkdtemp(join(tmpdir(),'mitte-expo-'))
   t.after(()=>rm(folder,{recursive:true}))
   await mkdir(join(folder,'_expo','js'),{recursive:true})
-  await writeFile(join(folder,'index.html'),'<div id="root"></div>')
+  await writeFile(join(folder,'index.html'),'<body><div id="root"></div></body>')
   await writeFile(join(folder,'metadata.json'),'{}')
   await writeFile(join(folder,'_expo','js','[id]-abc.js'),'1')
   const web=expoWeb({MITTE_WEB:'expo'},folder)
@@ -31,6 +31,9 @@ test('Only exported files are delivered',async t=>{
     assert.equal(web.file(path),null,path)
   }
   assert.match(web.document,/root/)
+  assert.match(web.document,/<svg id="workspace-icons" width="0" height="0" aria-hidden="true"/)
+  assert.ok(web.document.indexOf('workspace-icon-code')<web.document.indexOf('id="root"'))
+  assert.match(web.document,/<symbol id="workspace-icon-code"/)
 })
 
 const id='04abcde0-1234-41bc-beef-001122334456'
