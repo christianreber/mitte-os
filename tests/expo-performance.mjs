@@ -2,6 +2,43 @@ import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {gzipSync} from 'node:zlib'
 
+async function checkHistory(page,section) {
+  const list=page.url()
+  const [detail,tab,next]=section==='fragen'?['question','Abgeschlossen','/os/closed']:['task','Meine Aufgaben','/os/tasks/mine']
+  const index=section==='fragen'?37:166
+  const path='/os/'+detail+'/row-'+index
+  const link=page.locator('a[href="'+path+'"]')
+  // Reach a row outside the initial render window, then fold while its detail is open.
+  const viewport=page.viewportSize()
+  const view=await page.locator('[data-row]').first().evaluateHandle(el=>{
+    while(el && getComputedStyle(el).overflowY!=='auto')el=el.parentElement
+    return el
+  })
+  await page.waitForFunction(({view,path})=>{
+    const row=document.querySelector('a[href="'+path+'"]')
+    if(!row) {view.scrollTop=view.scrollHeight;return false}
+    view.scrollTop+=row.getBoundingClientRect().top-215
+    return Math.abs(row.getBoundingClientRect().top-215)<1
+  },{view,path})
+  const position=await link.evaluate(el=>el.getBoundingClientRect().top)
+  await link.focus()
+  await page.keyboard.press('Enter')
+  await page.getByRole('heading',{name:'Testzeile '+index,level:1}).waitFor()
+  if(index>64)await page.setViewportSize({width:390,height:800})
+  await page.goBack()
+  await page.waitForURL(list)
+  await link.waitFor()
+  await page.waitForFunction(({path,position})=>document.activeElement?.pathname===path &&
+    Math.abs(document.activeElement.getBoundingClientRect().top-position)<2,{path,position})
+  if(index>64)await page.setViewportSize(viewport)
+  const filter=page.getByRole('tab',{name:tab,exact:true})
+  await filter.click()
+  await page.waitForURL('**'+next)
+  await page.goBack()
+  await page.waitForURL(list)
+  await link.waitFor()
+}
+
 // CI runs these checks against the production export, not the development server.
 export async function runPerformance({kim,origin,step}) {
   assert.match(origin,/^http:\/\/127\.0\.0\.1:\d+$/)
@@ -16,7 +53,7 @@ export async function runPerformance({kim,origin,step}) {
     assert.ok(bytes<=540*1024,'Initial web scripts exceed 540 KiB gzip')
   })
   for(const [path,section] of [['questions','fragen'],['tasks/all','aufgaben']]) {
-    await step('Updating one of 1,000 entries leaves unchanged rows alone in '+path,async()=>{
+    await step('1,000 entries in '+path+' keep unchanged rows stable and restore focus and position on Back',async()=>{
       // Playwright's clock affects the whole context. Keep it away from the two live sessions.
       const page=await kim.context().browser().newPage({storageState:await kim.context().storageState()})
       const now=Date.now()
@@ -74,6 +111,12 @@ export async function runPerformance({kim,origin,step}) {
         }
         assert.ok(await row.evaluate(node=>node.isConnected))
         assert.equal(await page.evaluate(()=>window.titleReads),reads,'The unchanged title was recomputed')
+        await checkHistory(page,section)
+        if (section==='fragen') {
+          await page.goto(origin+'/os/gibtesnicht')
+          await page.getByRole('heading',{name:'Nicht gefunden',level:1}).waitFor()
+          await page.getByText('Diese Seite gibt es nicht.').waitFor()
+        }
       } finally { await page.close() }
     })
   }

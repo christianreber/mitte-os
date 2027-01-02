@@ -75,6 +75,7 @@ if (process.isMainFrame && process.platform === 'darwin' && process.argv.include
 // No interface for the web page. The fixed read access only returns IDs and
 // conversation targets, no texts, photos, or contact details from the profile.
 function readState() {
+  if (window.mitteDesktop) return window.mitteDesktop.state
   // The web version before the rename knows the same access as "gemeinsam".
   return (typeof shared === 'undefined' ? gemeinsam : shared).lesestand()
 }
@@ -84,6 +85,7 @@ if (process.isMainFrame && location.pathname.startsWith('/os/')) {
   ipcRenderer.on('mitteilung-oeffnen', (_e, path, account, version) => {
     contextBridge.executeInMainWorld({
       func: (target, recipient, state) => {
+        if (window.mitteDesktop) return void window.mitteDesktop.open(target, recipient)
         // The web version before the rename uses the German names.
         const notices = typeof systemNotices !== 'undefined' ? systemNotices :
           typeof systemhinweise !== 'undefined' ? systemhinweise : undefined
@@ -100,7 +102,8 @@ if (process.isMainFrame && location.pathname.startsWith('/os/')) {
   })
   window.addEventListener('DOMContentLoaded', () => {
     const navigation = document.getElementById('navigation')
-    if (!navigation) return
+    const expo = !navigation && window.navigator?.userAgent.split(' ').includes('MitteExpo/1')
+    if (!navigation && !expo) return
     // Earlier apps can only use a video room in the browser.
     document.documentElement.dataset.video = ''
     // Only change fixed labels of the desktop view. User content stays untouched.
@@ -121,23 +124,26 @@ if (process.isMainFrame && location.pathname.startsWith('/os/')) {
     // Only report whether it is ringing. Names do not leave the web
     // interface.
     let ringing = false
-    new MutationObserver(() => {
+    function syncCall() {
       const now = !!document.body.dataset.anruf
       if (now !== ringing) ipcRenderer.send('anruf', ringing = now)
-    }).observe(document.body, {attributes: true, attributeFilter: ['data-anruf']})
+    }
+    new MutationObserver(syncCall).observe(document.body, {attributes: true, attributeFilter: ['data-anruf']})
+    syncCall()
     let last, initialSyncPending = true
     function sync() {
-      appName()
-      const field = navigation.querySelector('.zahl.nachrichten')
-      if (!field || document.hidden) return
-      const number = field.hidden ? 0 : Number(field.textContent)
-      if (!Number.isSafeInteger(number) || number < 0) return
+      if (navigation) appName()
+      if (document.hidden) return
+      const field = navigation?.querySelector('.zahl.nachrichten')
+      if (!field && !expo) return
       let state
       try {
         state = contextBridge.executeInMainWorld({func: readState})
       } catch {
         // With a changed web interface, the visible counter remains usable.
       }
+      const number = expo ? state?.post?.length : field.hidden ? 0 : Number(field.textContent)
+      if (!Number.isSafeInteger(number) || number < 0) return
       const comparison = JSON.stringify([number, state])
       if (comparison === last) return
       last = comparison
@@ -145,7 +151,8 @@ if (process.isMainFrame && location.pathname.startsWith('/os/')) {
       ipcRenderer.send('nachrichten', number, state)
     }
     const observer = new MutationObserver(sync)
-    observer.observe(navigation, {
+    if (expo) window.addEventListener('mitte-read', sync)
+    else observer.observe(navigation, {
       subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['hidden']
     })
     // A new state can replace a read message with a new one.
@@ -157,7 +164,7 @@ if (process.isMainFrame && location.pathname.startsWith('/os/')) {
         // Navigation can finish loading while the window is still hidden.
         // Without an initial count the first incoming message becomes the baseline.
         last = undefined
-        if (initialSyncPending) sync()
+        if (initialSyncPending || expo) sync()
       }
     })
     if (document.hidden) ipcRenderer.send('verdeckt', true)

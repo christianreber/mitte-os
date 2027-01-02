@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 
+import { useUnsavedInput } from '@/data/drafts'
 import { pollProblem, startPoll, type PollDraft } from '@/domain/polls'
 import { colors, radius, spacing } from '@/theme/tokens'
 
@@ -18,7 +19,9 @@ export type PollAttachment = {
 
 /** Edit a temporary copy. Closing the sheet keeps the previously attached poll intact. */
 export function AttachPoll({ poll, disabled, close }: { poll: PollAttachment; disabled?: boolean; close: () => void }) {
-  const [draft, setDraft] = useState(() => poll.value ?? startPoll())
+  const [initial] = useState(() => poll.value ?? startPoll())
+  const [draft, setDraft] = useState(initial)
+  useUnsavedInput(draft !== initial)
   return (
     <Modal animationType="fade" transparent onRequestClose={close}>
       <SafeAreaView style={styles.overlay}>

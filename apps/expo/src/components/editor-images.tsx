@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 
-import { getDraft, setDraft, useDraft } from '@/data/drafts'
+import { getDraft, setDraft, useDraft, useUnsavedInput } from '@/data/drafts'
 import { pickEditorFiles } from '@/data/editor-files'
 import { getWorkspace, useWorkspace, workspaceSession } from '@/data/workspace'
 import { base64Size, selectionProblem } from '@/domain/attachments'
@@ -19,6 +19,7 @@ export function useEditorFiles(draftKey: string, onPicking?: Props['onPicking'])
   const { images } = useDraft(draftKey)
   const { profile } = useWorkspace()
   const [picking, setPicking] = useState(false)
+  useUnsavedInput(picking)
   async function attach(files?: File[]) {
     const session = workspaceSession()
     setPicking(true)

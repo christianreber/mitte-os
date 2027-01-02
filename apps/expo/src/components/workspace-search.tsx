@@ -19,9 +19,9 @@ const icons: Record<SearchResult['kind'], IconProps['name']> = {
   decision: 'check', team: 'members', member: 'members', feedback: 'discussions', conversation: 'messages'
 }
 
-type Props = { close: () => void; dismiss?: () => void }
+type Props = { close: () => void; dismiss?: () => void; standalone?: boolean }
 
-export function WorkspaceSearch({ close, dismiss = close }: Props) {
+export function WorkspaceSearch({ close, dismiss = close, standalone }: Props) {
   const { phone, desktop, compact, header, type, target } = useMorning()
   const touchPhone = phone && !compact
   const iconSize = compact ? desktopLayout.navIcon : phone ? 19 : 17
@@ -71,8 +71,9 @@ export function WorkspaceSearch({ close, dismiss = close }: Props) {
 
   return (
     <View style={[styles.panel, touchPhone && styles.phone]}>
+      {standalone && !touchPhone && <Text role="heading" aria-level={1} style={styles.srOnly}>Suche</Text>}
       {touchPhone && <View style={styles.heading}>
-        <Text accessibilityRole="header" style={[styles.title, { fontSize: type.title, lineHeight: type.titleLine }]}>Suche</Text>
+        <Text role="heading" aria-level={standalone ? 1 : 2} style={[styles.title, { fontSize: type.title, lineHeight: type.titleLine }]}>Suche</Text>
         <PanelClose onPress={dismiss} />
       </View>}
       <View nativeID="workspace-search-field" style={[styles.field, touchPhone ? styles.phoneField : styles.border, compact && { minHeight: header }]}>
@@ -144,6 +145,7 @@ export function WorkspaceSearch({ close, dismiss = close }: Props) {
 const styles = StyleSheet.create({
   panel: { flex: 1, minHeight: 0, paddingHorizontal: 16 },
   phone: { paddingHorizontal: 20, paddingTop: 10 },
+  srOnly: { position: 'absolute', width: 1, height: 1, overflow: 'hidden', opacity: 0 },
   heading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 },
   title: { ...georgia(), color: morning.text, letterSpacing: -0.8 },
   field: { flexDirection: 'row', alignItems: 'center', paddingLeft: 10, gap: 8 },

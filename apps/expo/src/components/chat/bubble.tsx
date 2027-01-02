@@ -63,7 +63,9 @@ export function Bubble({ row, group, account, onReact, onRetry, onDiscard }: Pro
               <T variant="small" muted numberOfLines={2}>{plainText(quoted.inhalt) || 'Nachricht ansehen'}</T>
             </View>
           )}
-          {message.inhalt !== poll?.titel && <Markdown content={long && !expanded ? shorten(message.inhalt) : message.inhalt} />}
+          {!message.inhalt && delivery === 'failed'
+            ? <T muted>Kein Anhang verfügbar</T>
+            : message.inhalt !== poll?.titel && <Markdown content={long && !expanded ? shorten(message.inhalt) : message.inhalt} />}
           {long && (
             <Pressable accessibilityRole="button" style={[styles.textAction, { minHeight: touchTarget }]} aria-expanded={expanded} onPress={() => setExpanded(!expanded)} hitSlop={8}>
               <T variant="small" color={colors.accent}>{expanded ? 'Weniger anzeigen' : 'Mehr anzeigen'}</T>
@@ -91,7 +93,7 @@ export function Bubble({ row, group, account, onReact, onRetry, onDiscard }: Pro
           <View style={styles.failed}>
             <T variant="small" color={colors.badge}>{row.error ?? deliveryNames.failed}</T>
             <View style={styles.failedActions}>
-              <Pressable accessibilityRole="button" style={[styles.textAction, { minHeight: touchTarget }]} onPress={() => onRetry(message)}><T variant="small" color={colors.accent}>Erneut senden</T></Pressable>
+              {!!message.inhalt && <Pressable accessibilityRole="button" style={[styles.textAction, { minHeight: touchTarget }]} onPress={() => onRetry(message)}><T variant="small" color={colors.accent}>Erneut senden</T></Pressable>}
               <Pressable accessibilityRole="button" style={[styles.textAction, { minHeight: touchTarget }]} onPress={() => onDiscard(message)}><T variant="small" muted>Verwerfen</T></Pressable>
             </View>
           </View>

@@ -5,7 +5,7 @@ import { StyleSheet, View } from 'react-native'
 import { FilterChoice } from '@/components/filter-choice'
 import { filters, questionsPath, useQuestions, type Filter } from '@/components/discussion-filters'
 import { DiscussionRow } from '@/components/discussion-row'
-import { Chips, Empty } from '@/components/list'
+import { changeFilter, Chips, Empty } from '@/components/list'
 import { ListPage } from '@/components/page'
 import { useSelection } from '@/data/workspace'
 import { useMorning } from '@/theme/morning'
@@ -19,7 +19,7 @@ function TopicFilter({ label, path, topic }: { label: string; path: string; topi
     ...(projects ?? []).map(project => ({ label: project.titel, value: project.id }))]
   return (
     <FilterChoice label={label} options={options} value={topic}
-      onChange={value => router.replace((path + (value ? '/' + value : '')) as Href)} />
+      onChange={value => changeFilter((path + (value ? '/' + value : '')) as Href)} />
   )
 }
 
@@ -33,7 +33,7 @@ export function DiscussionsScreen({ initialFilter: filter = 'open' }: { initialF
   if (member && !person) return <MissingScreen text="Dieses Mitglied ist nicht verfügbar." />
   const intro = filter === 'introductions'
   const suffix = topic ? '/' + topic : ''
-  const change = (next: string) => router.replace(questionsPath(next as Filter, id, topic) as Href)
+  const change = (next: string) => changeFilter(questionsPath(next as Filter, id, topic) as Href)
   const control = { label: 'Diskussionen filtern', options: filters, value: filter, onChange: change }
   const action = intro ? { label: 'Dich vorstellen', onPress: () => router.push('/question/new/introductions') }
     : { label: 'Neue Frage', onPress: () => router.push(('/question/new' + suffix) as Href) }

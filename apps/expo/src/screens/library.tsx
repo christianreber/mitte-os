@@ -11,7 +11,7 @@ import { Comment } from '@/components/comment'
 import { Composer } from '@/components/composer'
 import { DiscussionTitle, DiscussionBody } from '@/components/discussion-editor-fields'
 import { Field } from '@/components/form'
-import { Chips, Empty, Row, Section } from '@/components/list'
+import { changeFilter, Chips, Empty, Row, Section } from '@/components/list'
 import { Markdown } from '@/components/markdown'
 import { MorningIcon } from '@/components/morning-icon'
 import { showError, showNotice } from '@/components/notice'
@@ -57,7 +57,7 @@ export function LibraryScreen() {
 function FeedbackTabs({ closed = false }: { closed?: boolean }) {
   return (
     <Chips label="Ticketstatus" value={closed ? 'closed' : 'open'} options={[{ value: 'open', label: 'Offen' }, { value: 'closed', label: 'Erledigt' }]}
-      onChange={value => router.replace(value === 'closed' ? '/support/closed' : '/support')} />
+      onChange={value => changeFilter(value === 'closed' ? '/support/closed' : '/support')} />
   )
 }
 

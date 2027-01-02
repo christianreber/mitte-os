@@ -149,3 +149,24 @@ test('Messages crossing expiry return as drafts only when the new snapshot lacks
   restoreDrafts(1, [first])
   assert.equal(getDraft(name).text, 'Vorher\n\nNachher')
 })
+
+test('An unconfirmed message survives a reload without its files and only for the same member', () => {
+  const message: Message = { id: 'm1', an: ['Max', 'Lea'], von: 'Kim', inhalt: 'Bis gleich', zeit: 1, gelesen: [], antwortAuf: 'm0',
+    umfrage: { titel: 'Wann?', optionen: ['Mo', 'Di'], mehrfach: false, ohneNamen: false, frist: null } }
+  const recovery = createDraftRecovery()
+  const raw = recovery.checkpoint(1, new Map(), new Map(), undefined, [{ ...message, private: 'private' } as Message])!
+  assert.doesNotMatch(raw, /private/)
+  assert.deepEqual(restoreDrafts(1, [], raw), [message])
+  assert.deepEqual(restoreDrafts(1, [message], raw), [])
+  assert.deepEqual(restoreDrafts(2, [], raw), [])
+  const broken = JSON.stringify({ ...JSON.parse(raw), unsent: [null, { ...message, an: 1 }, { ...message, inhalt: undefined }] })
+  assert.deepEqual(restoreDrafts(1, [], broken), [])
+})
+
+test('After expiry an unconfirmed message returns once, as composer text', () => {
+  const message: Message = { id: 'm1', an: 'Max', von: 'Kim', inhalt: 'Bis gleich', zeit: 1, gelesen: [] }
+  const raw = createDraftRecovery().checkpoint(1, new Map(), new Map(), undefined, [message])
+  suspendDrafts(1, [message])
+  assert.deepEqual(restoreDrafts(1, [], raw), [])
+  assert.equal(getDraft('messages/1/Max').text, 'Bis gleich')
+})

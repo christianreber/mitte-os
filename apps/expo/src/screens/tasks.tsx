@@ -1,8 +1,7 @@
-import { router, type Href } from 'expo-router'
-import { useState } from 'react'
+import { router, useLocalSearchParams, usePathname, type Href } from 'expo-router'
 import { StyleSheet, View } from 'react-native'
 
-import { Chips, Empty } from '@/components/list'
+import { changeFilter, Chips, Empty } from '@/components/list'
 import { ListPage } from '@/components/page'
 import { PlanningToolbar } from '@/components/planning'
 import { FilterChoice } from '@/components/filter-choice'
@@ -25,8 +24,8 @@ const statuses: { value: TaskFilter; label: string }[] = [
   { value: 'all', label: 'Alle Status' }, { value: 'open', label: 'Offen' }, { value: 'in-progress', label: 'In Arbeit' },
   { value: 'done', label: 'Erledigt' }, { value: 'rejected', label: 'Abgelehnt' }
 ]
-export const taskFilterFromPath = (segment?: string): TaskFilter =>
-  segment !== 'roadmap' && [...filters, ...statuses].some(filter => filter.value === segment) ? segment as TaskFilter : 'all'
+export const taskFilterFromPath = (segment: string) =>
+  segment !== 'roadmap' && segment !== 'created' && [...filters, ...statuses].some(filter => filter.value === segment) ? segment as TaskFilter : null
 
 export function TaskTabs({ active, author }: { active: TaskFilter | 'roadmap'; author?: string }) {
   const id = useSelection(state => state.profile.id)
@@ -36,7 +35,7 @@ export function TaskTabs({ active, author }: { active: TaskFilter | 'roadmap'; a
     ? filters.map(option => option.value === 'created' ? { ...option, label: 'Von ' + author } : option)
     : filters
   function change(next: string) {
-    if (next !== active) router.replace((next === 'created' ? '/tasks/created/' + id : '/tasks/' + next) as Href)
+    if (next !== active) changeFilter((next === 'created' ? '/tasks/created/' + id : '/tasks/' + next) as Href)
   }
   const value = statuses.some(option => option.value === active) ? 'all' : active
   if (isWeb && phone) return <FilterChoice label="Aufgaben filtern" options={options} value={value} onChange={change} />
@@ -46,9 +45,13 @@ export function TaskTabs({ active, author }: { active: TaskFilter | 'roadmap'; a
 export function TasksScreen({ initialFilter: filter = 'all', member }: { initialFilter?: TaskFilter; member?: number }) {
   const entries = useSelection(state => state.data.aufgaben)
   const projects = useSelection(state => state.data.projekte)
-  const [project, setProject] = useState('')
-  const [release, setRelease] = useState('')
-  const [status, setStatus] = useState('')
+  const path = usePathname()
+  const { project = '', release = '', status = '' } = useLocalSearchParams<{ project?: string; release?: string; status?: string }>()
+  function filterBy(next: { project?: string; release?: string; status?: string }, pathname = path) {
+    const params = { project, release, status, ...next }
+    if (!isWeb && pathname === path) return router.setParams(params)
+    changeFilter({ pathname, params: Object.fromEntries(Object.entries(params).filter(([, value]) => value)) } as Href)
+  }
   const author = useSelection(({ data, profile }) =>
     member !== undefined ? data.konten.find(entry => entry.konto === member)?.name : profile.name)
   if (!entries || !projects) return null
@@ -69,12 +72,12 @@ export function TasksScreen({ initialFilter: filter = 'all', member }: { initial
           <TaskTabs active={filter} author={member ? author : undefined} />
           <PlanningToolbar>
             <FilterChoice label="Nach Projekt filtern" options={[{ label: 'Alle Projekte', value: '' }, ...projects.map(entry => ({ label: entry.titel, value: entry.id }))]}
-              value={project} onChange={value => { setProject(value); setRelease('') }} />
+              value={project} onChange={value => filterBy({ project: value, release: '' })} />
             {byStatus
               ? <FilterChoice label="Aufgabenstatus" options={statuses} value={filter}
-                  onChange={next => router.replace(('/tasks/' + next) as Href)} />
-              : <TaskStatusFilter value={status} onChange={setStatus} />}
-            <ReleaseFilter projects={project ? projects.filter(entry => entry.id === project) : projects} value={release} onChange={setRelease} />
+                  onChange={next => filterBy({ status: '' }, '/tasks/' + next)} />
+              : <TaskStatusFilter value={status} onChange={value => filterBy({ status: value })} />}
+            <ReleaseFilter projects={project ? projects.filter(entry => entry.id === project) : projects} value={release} onChange={value => filterBy({ release: value })} />
             <T variant="small" muted style={styles.count}>{tasks.length} {tasks.length === 1 ? 'Aufgabe' : 'Aufgaben'}</T>
           </PlanningToolbar>
           {filter === 'help' && <T muted style={styles.hint}>Such dir eine Aufgabe aus und schreib im Kommentar, was du übernehmen möchtest.</T>}

@@ -82,6 +82,9 @@ test('Previous addresses lead to the English ones, which show the new app',()=>{
 
 test('Desktop apps and a switched-off Expo app get back to the previous addresses',()=>{
   const desktop=chrome.replace('Chrome/140','Electron/40.0.0 Chrome/140')
+  assert.deepEqual(decide('messages',desktop+' MitteExpo/1'),{ported:true})
+  assert.deepEqual(decide('messages',desktop+' MitteExpo/10'),{redirect:'/os/nachrichten'})
+  assert.deepEqual(decide('messages',desktop+' MitteExpo/1',false),{redirect:'/os/nachrichten'})
   for (const [previous,current] of Object.entries(addresses)) for (const [agent,enabled] of [[desktop,true],[chrome,false]]) {
     assert.deepEqual(decide(current,agent,enabled),{redirect:'/os/'+previous},current)
     assert.deepEqual(decide(previous,agent,enabled),{},previous)
@@ -92,12 +95,21 @@ test('Pages that are not ported keep the previous interface and address',()=>{
   assert.deepEqual(decide(''),{ported:true})
   assert.deepEqual(decide('',chrome,false),{})
   for (const path of ['konferenz/'+id,'verbindungen','verbinden/'+id,'download/mac','konto/sicherheit?classic=1',
-    'projekt','projekt/neu?classic=1&aus=projekte','projekt/'+id+'/bearbeiten?classic=1',
-    'projekt/agenten/entwuerfe','projekt/werkstatt/ansicht','projekte/import','mitglieder/bewerbungen/invalid',
-    'aufgabe','frage/new','question/neu','constructor','start/constructor','mitglieder/x']) {
+    'info?classic=1','projekt/neu?classic=1&aus=projekte','projekt/'+id+'/bearbeiten?classic=1',
+    'projekt/agenten/entwuerfe','projekt/werkstatt/ansicht','projekte/import','entwurf/1/2','architektur']) {
     assert.deepEqual(decide(path),{},path)
     assert.deepEqual(decide(path,chrome,false),{},path)
     assert.equal(resolveLink('/os/'+path).kind,'web',path)
+  }
+})
+
+test('Unrecognized workspace links reach Expo Router without changing clients or redirecting',()=>{
+  assert.deepEqual(route('/gibtesnicht'),{})
+  for (const path of ['gibtesnicht','gibtesnicht?weiter=1','projekt','mitglieder/bewerbungen/invalid',
+    'aufgabe','frage/new','question/neu','constructor','start/constructor','mitglieder/x']) {
+    assert.deepEqual(decide(path),{ported:true},path)
+    assert.deepEqual(decide(path,chrome,false),{},path)
+    assert.deepEqual(decide(path,'Electron/40'),{},path)
   }
 })
 

@@ -183,7 +183,7 @@ function ApplicationBody({ entry, reload }: { entry: Application; reload: () => 
           {entry.beigetreten && <T>Die Person ist beigetreten.</T>}
           {steps.length > 0 && (
             <View style={styles.group}>
-              <T variant="heading" role="heading">Nächster Schritt</T>
+              <T variant="heading" role="heading" aria-level={2}>Nächster Schritt</T>
               {!decided(entry) && <T muted>Interne Entscheidung. Es wird keine E-Mail verschickt. Die Einladung folgt erst nach der Zusage separat.</T>}
               {steps.includes('zusage') && <Field label={noteLabel + ' oder interne Begründung'} value={draft.note} multiline maxLength={5000} onChangeText={note => update({ note })} />}
               <View style={styles.actions}>
@@ -195,7 +195,7 @@ function ApplicationBody({ entry, reload }: { entry: Application; reload: () => 
           )}
           {steps.includes('senden') && (
             <View style={styles.group}>
-              <T variant="heading" role="heading">E-Mail an {entry.name}</T>
+              <T variant="heading" role="heading" aria-level={2}>E-Mail an {entry.name}</T>
               <T muted>{entry.mail} · {entry.direkt ? 'Antworten per E-Mail oder über den Link erscheinen im Verlauf.' : 'Antworten über den Link erscheinen im Verlauf. Direkte Antworten gehen an Christian.'}</T>
               {!decided(entry) && <Choice label="Nachrichtentyp" options={kinds} value={draft.kind} onChange={kind => update({ kind: kind as MailKind })} />}
               <Field label="Dein Text" multiline maxLength={20000} value={draft.text} placeholder="Anrede und Gruß ergänzt MITTE." onChangeText={text => update({ text })} />
@@ -207,7 +207,7 @@ function ApplicationBody({ entry, reload }: { entry: Application; reload: () => 
         </>
       )}
       <View style={styles.actions}>
-        <T variant="heading" role="heading">Verlauf</T>
+        <T variant="heading" role="heading" aria-level={2}>Verlauf</T>
         <Button label="Aktualisieren" variant="plain" onPress={reload} disabled={busy} />
       </View>
       {entry.verlauf.map((step, index) => (

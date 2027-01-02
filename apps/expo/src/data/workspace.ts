@@ -5,11 +5,12 @@ import { sameMessage } from '@/domain/submissions'
 import type { Overlay } from '@/domain/snapshot'
 import type { DeltaSnapshot, Entries, Entry, Message, Profile, Section, Snapshot, WorkspaceData } from '@/domain/types'
 
-import { clearDrafts, installDraftStorage, keepDraftsForConsent, restoreDrafts, suspendDrafts } from './drafts'
+import { clearDrafts, installDraftStorage, keepDraftsForConsent, keepUnsent, restoreDrafts, suspendDrafts } from './drafts'
 import { draftStorage } from './draft-storage'
 import { connectionError, request, writeError } from './http'
 import { createReadReceipts } from './read-receipts'
 import { invalidateMeetings } from './meeting-list'
+import { withoutAttachments } from './writing-drafts'
 
 export type ConsentAccount = { id: number; mail: string }
 export type WorkspaceState =
@@ -30,7 +31,9 @@ let offline = false
 /** Incremented on every sign-out, so late answers of the previous account are dropped. */
 let generation = 0
 const confirmed = new Map<string, Overlay>()
-const pending = new Map<string, Overlay>()
+// Keep the original file references for the warning across reloads. Only
+// the text remaining in the overlay can be retried without the local files.
+const pending = new Map<string, Overlay & { restored?: Message }>()
 const uploads = new Map<string, Upload[]>()
 const queues = new Map<string, Promise<unknown>>()
 const listeners = new Set<() => void>()
@@ -42,8 +45,13 @@ function setState(next: WorkspaceState) {
   for (const listener of listeners) listener()
 }
 
+const unsentMessages = () => [...pending.values()]
+  .filter(item => item.section === 'nachrichten')
+  .map(item => item.restored ?? item.value as Message)
+
 function publish() {
   if (!snapshot) return
+  keepUnsent(unsentMessages())
   setState({
     phase: 'ready',
     data: applyOverlays(snapshot.daten, [...confirmed.values(), ...pending.values()]),
@@ -61,8 +69,7 @@ function reset(next: WorkspaceState, expired = false) {
   if (next.phase === 'consent' && !snapshot) {
     keepDraftsForConsent(next.account.id)
   } else if (snapshot && (expired || (next.phase === 'consent' && next.account.id === snapshot.profil.id))) {
-    const unsent = [...pending.values()].filter(item => item.section === 'nachrichten').map(item => item.value as Message)
-    suspendDrafts(snapshot.profil.id, unsent)
+    suspendDrafts(snapshot.profil.id, unsentMessages())
   } else if (!expired) clearDrafts()
   snapshot = null
   offline = false
@@ -135,7 +142,8 @@ async function load(everything: boolean): Promise<void> {
         const session = generation
         const saved = await draftStorage.read()
         if (session !== generation) return
-        restoreDrafts(merged.profil.id, merged.daten.nachrichten, saved)
+        const messages = restoreDrafts(merged.profil.id, merged.daten.nachrichten, saved, () => uploads.size > 0)
+        restoreMessages(messages, merged.profil.name)
       }
       snapshot = merged
       reconcileMessages()
@@ -155,6 +163,22 @@ async function load(everything: boolean): Promise<void> {
   }
 }
 
+const missingFiles = 'Die Dateien fehlen nach dem Neuladen. Füge sie in einer neuen Nachricht hinzu.'
+
+// Never send automatically. The same ID keeps a repeated message from appearing twice.
+function restoreMessages(messages: Message[], name: string) {
+  for (const message of messages) {
+    const key = keyOf('nachrichten', message.id)
+    const text = withoutAttachments(message.inhalt)
+    const complete = text === message.inhalt.trim()
+    pending.set(key, {
+      section: 'nachrichten', revision: 0, state: 'failed', restored: message,
+      value: { ...message, von: name, inhalt: text || message.umfrage?.titel || '' },
+      error: complete ? connectionError : missingFiles
+    })
+  }
+}
+
 // A lost write acknowledgement may be followed (or preceded) by a successful
 // read. Do not mask a delivered message and its read status with a stale error.
 function reconcileMessages() {
@@ -162,7 +186,7 @@ function reconcileMessages() {
   for (const [key, overlay] of pending) {
     if (overlay.section !== 'nachrichten' || overlay.state !== 'failed' || !snapshot.fassungen[key]) continue
     const stored = snapshot.daten.nachrichten.find(entry => entry.id === overlay.value.id)
-    if (stored && sameMessage(overlay.value as Message, stored)) {
+    if (stored && (overlay.restored || sameMessage(overlay.value as Message, stored))) {
       pending.delete(key)
       uploads.delete(key)
     }
@@ -242,7 +266,8 @@ async function transfer<S extends Section>(
     if (started === generation) {
       const overlay = pending.get(key)
       if (options.keepFailed && overlay) {
-        pending.set(key, { ...overlay, state: 'failed', error: message })
+        const lost = overlay.restored && overlay.restored.inhalt !== (overlay.value as Message).inhalt
+        pending.set(key, { ...overlay, state: 'failed', error: lost ? missingFiles : message })
         reconcileMessages()
         if (!pending.has(key)) {
           publish()
@@ -269,7 +294,7 @@ async function transfer<S extends Section>(
     const account = snapshot?.profil.id
     if (!account) return fail(connectionError)
     if (options.images?.length) uploads.set(key, options.images)
-    pending.set(key, { section, value, revision: base.revision, state: 'sending' })
+    pending.set(key, { section, value, revision: base.revision, state: 'sending', restored: pending.get(key)?.restored })
     publish()
     let response: Response
     let answer: SaveAnswer | undefined
@@ -312,6 +337,9 @@ export function retry(section: Section, id: string): Promise<SaveResult> {
   const key = keyOf(section, id)
   const overlay = pending.get(key)
   if (overlay?.state !== 'failed') return Promise.resolve({ ok: true })
+  if (overlay.restored && !(overlay.value as Message).inhalt) {
+    return Promise.resolve({ ok: false, message: overlay.error ?? connectionError })
+  }
   return save(section, id, current => {
     if (section === 'nachrichten' && current && !sameMessage(overlay.value as Message, current as Message)) return null
     return current ?? overlay.value

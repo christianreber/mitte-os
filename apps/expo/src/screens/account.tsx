@@ -7,6 +7,7 @@ import { Button } from '@/components/button'
 import { Field } from '@/components/form'
 import { Row, Section } from '@/components/list'
 import { showError, showNotice } from '@/components/notice'
+import { NotificationSetting } from '@/components/notification-setting'
 import { openLink } from '@/components/open-link'
 import { AccountLinks, AccountPage as Page } from '@/components/account-layout'
 import { MorningIcon } from '@/components/morning-icon'
@@ -150,6 +151,7 @@ export function NotificationScreen() {
   if (profile.staging) options.push(['preview', 'E-Mail-Vorschau'])
   return <Page title="Benachrichtigungen">
     <Row title="Posteingang" href="/inbox" />
+    {isWeb && <NotificationSetting />}
     {profile.testbetrieb && !profile.terminversand ? <T>In der Testumgebung werden keine E-Mails verschickt.</T> : <>
       {!profile.versand && <T muted>Vorschau mit Testpostfach. Es werden keine externen E-Mails verschickt.</T>}
       {['Sofort per E-Mail', 'Rückblicke', 'Vorschau'].map((title, index) => {

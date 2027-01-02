@@ -1,4 +1,7 @@
-/** Notifications are set up in the previous interface on the web. */
+import { lazy, Suspense } from 'react'
+
+const BrowserSettings = lazy(() => import('./browser-alerts').then(module => ({ default: module.BrowserSettings })))
+
 export function NotificationSetting() {
-  return null
+  return <Suspense fallback={null}><BrowserSettings /></Suspense>
 }

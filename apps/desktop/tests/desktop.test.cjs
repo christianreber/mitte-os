@@ -272,6 +272,39 @@ test('A window that starts hidden sends the initial read state exactly once when
   }
 })
 
+test('The preview shell receives new IDs, call changes and notification navigation without a classic sidebar', () => {
+  const {readFileSync} = require('node:fs')
+  const {runInNewContext} = require('node:vm')
+  const window = Object.assign(new EventTarget(), {navigator: {userAgent: 'Electron/40 MitteExpo/1'}})
+  const document = Object.assign(new EventTarget(), {
+    body: {dataset: {}}, documentElement: {dataset: {}},
+    getElementById: () => null, querySelector: () => null
+  })
+  const reports = [], handlers = {}, changes = []
+  const ipcRenderer = {on(key, fn) { handlers[key] = fn }, send(...args) { reports.push(args) }}
+  const contextBridge = {executeInMainWorld: ({func, args}) => func(...(args ?? []))}
+  const state = {konto: 2, post: [{id: 'first', ziel: 'nachrichten/mitglied-Alex'}], hinweise: []}
+  const opened = []
+  window.mitteDesktop = {state, open: (...args) => opened.push(args)}
+  runInNewContext(readFileSync(require.resolve('../workspace.cjs'), 'utf8'), {
+    window, document, MutationObserver: class { constructor(fn) { changes.push(fn) } observe() {} },
+    process: {isMainFrame: true}, location: {pathname: '/os/home'}, require: () => ({ipcRenderer, contextBridge})
+  })
+  window.dispatchEvent(new Event('DOMContentLoaded'))
+  window.dispatchEvent(new Event('mitte-read'))
+  assert.deepEqual(reports, [['nachrichten', 1, state]])
+  window.mitteDesktop.state = {...state, post: [{...state.post[0], id: 'next'}]}
+  window.dispatchEvent(new Event('mitte-read'))
+  assert.equal(reports[1][2].post[0].id, 'next')
+  document.body.dataset.anruf = 'call'
+  changes[0]()
+  delete document.body.dataset.anruf
+  changes[0]()
+  assert.deepEqual(reports.slice(2), [['anruf', true], ['anruf', false]])
+  handlers['mitteilung-oeffnen']({}, 'nachrichten', 2)
+  assert.deepEqual(opened, [['nachrichten', 2]])
+})
+
 test('Notifications detect new IDs at the same count and stay silent after the app is shown', () => {
   const sync = newMessages()
   const a = {ziel: 'nachrichten/mitglied-Léo', id: 'a'}

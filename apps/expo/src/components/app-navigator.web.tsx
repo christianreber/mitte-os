@@ -1,14 +1,16 @@
 import { Slot, usePathname } from 'expo-router'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 
 import { useMorning } from '@/theme/morning'
 
 import { ConversationList } from './chat/conversation-list'
 import { NavigationLayout } from './navigation-layout'
+import { ListPlaces, type ListPlace } from './page.web'
 
 export function AppNavigator() {
   const path = usePathname()
+  const [places] = useState(() => new Map<string, ListPlace>())
   const { split } = useMorning()
   const index = path === '/messages'
   useEffect(() => {
@@ -18,7 +20,9 @@ export function AppNavigator() {
     <NavigationLayout>
       <View style={styles.shell}>
         {(index || path.startsWith('/messages/')) && <ConversationList split={split} hidden={!split && !index} />}
-        <View style={[styles.main, index && !split && styles.hidden]}><Slot /></View>
+        <View style={[styles.main, index && !split && styles.hidden]}>
+          <ListPlaces.Provider value={places}><Slot /></ListPlaces.Provider>
+        </View>
       </View>
     </NavigationLayout>
   )

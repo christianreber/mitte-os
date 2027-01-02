@@ -1,5 +1,5 @@
 import type { PollDraft } from '../domain/polls.ts'
-import type { Task } from '../domain/types.ts'
+import type { Message, Task } from '../domain/types.ts'
 
 export function validPoll(value: PollDraft | undefined) {
   return value === undefined || (!!value && Array.isArray(value.options) &&
@@ -10,6 +10,21 @@ export function validPoll(value: PollDraft | undefined) {
 }
 
 const strings = (...values: unknown[]) => values.every(value => typeof value === 'string')
+
+const attachment = /!\[[^\]\n]*\]\((?:bild|pdf|video|md):[a-z0-9]+\)/gi
+export const withoutAttachments = (text: string) => text.replace(attachment, '').trim()
+
+/** Keep only what is needed to send a message again. Uploads are never stored. */
+export function unsentMessage(value: Message): Message[] {
+  if (!value || typeof value !== 'object') return []
+  const { id, an, von, zeit, inhalt, antwortAuf, umfrage } = value
+  if (!strings(id, von, inhalt, antwortAuf ?? '') || !Number.isSafeInteger(zeit)) return []
+  if (Array.isArray(an) ? !an.length || !strings(...an) : typeof an !== 'string') return []
+  if (umfrage && (!Array.isArray(umfrage.optionen) || !strings(umfrage.titel ?? '', ...umfrage.optionen) ||
+      typeof umfrage.mehrfach !== 'boolean' || typeof umfrage.ohneNamen !== 'boolean' ||
+      (umfrage.frist !== null && !Number.isFinite(umfrage.frist)))) return []
+  return [{ id, an, von, zeit, inhalt, gelesen: [], ...(antwortAuf && { antwortAuf }), ...(umfrage && { umfrage }) }]
+}
 
 // Project only known writing fields, on both save and restore. Never serialize
 // whole records, uploaded files, contact forms, invitations or moderation reports.

@@ -143,6 +143,10 @@ function start() {
       additionalArguments: macPasskey ? ['--mitte-passkey'] : []}
   })
   const web = viewValue.webContents
+  // Only an unpackaged build pointed at a loopback test service can opt in.
+  if (!app.isPackaged && place.startsWith('http:') && process.env.MITTE_TEST_EXPO === '1') {
+    web.setUserAgent(web.getUserAgent() + ' MitteExpo/1')
+  }
   const history = web.navigationHistory
   const session = web.session
   if (windows) {

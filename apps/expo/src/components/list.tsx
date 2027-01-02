@@ -1,8 +1,8 @@
-import { Link } from 'expo-router'
+import { Link, router } from 'expo-router'
 import type { Href } from 'expo-router'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
+import { type KeyDownEvent, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 
 import { colors, geist, isWeb, morning, spacing, useDensity } from '@/theme/tokens'
 
@@ -64,6 +64,37 @@ export function Badge({ count }: { count: number }) {
   return <View style={styles.badge}><T variant="small" color={colors.onAccent} style={styles.badgeText}>{count > 99 ? '99+' : count}</T></View>
 }
 
+// Browser Back should revisit the previous filter. Keep native stacks shallow.
+export const changeFilter = (path: Href) => isWeb ? router.push(path) : router.replace(path)
+
+// Moving focus must not push a route or change a form. Activate with Enter (Pressable) or Space.
+function moveTab(event: KeyDownEvent) {
+  const { altKey, metaKey, ctrlKey, key } = event.nativeEvent
+  const tab: unknown = event.currentTarget
+  if (!(tab instanceof HTMLElement) || altKey || metaKey || ctrlKey) return
+  const list = tab.closest('[role=tablist]')
+  if (!list) return
+  const tabs = Array.from(list.querySelectorAll<HTMLElement>('[role=tab]:not([aria-disabled=true])'))
+  const index = tabs.indexOf(tab)
+  if (index < 0) return
+  let next: number
+  switch (key) {
+    case ' ': event.preventDefault(); tab.click(); return
+    case 'Home': next = 0; break
+    case 'End': next = tabs.length - 1; break
+    case 'ArrowLeft': next = (index + tabs.length - 1) % tabs.length; break
+    case 'ArrowRight': next = (index + 1) % tabs.length; break
+    default: return
+  }
+  event.preventDefault()
+  tabs[next]!.focus()
+}
+
+export const tabProps = (active: boolean, disabled = false) => ({
+  role: 'tab', 'aria-selected': active,
+  ...(isWeb && { tabIndex: active && !disabled ? 0 : -1, onKeyDown: moveTab } as const)
+} as const)
+
 type ChipsProps<Value extends string> = { label: string; options: { value: Value; label: string }[]; value: Value; onChange: (value: Value) => void }
 export function Chips<Value extends string>({ label, options, value, onChange }: ChipsProps<Value>) {
   const { compact, touchTarget } = useDensity()
@@ -71,7 +102,7 @@ export function Chips<Value extends string>({ label, options, value, onChange }:
     const active = option.value === value
     return (
       <Pressable
-        key={option.value} role="tab" aria-selected={active} onPress={() => { tapFeedback(); onChange(option.value) }}
+        key={option.value} {...tabProps(active)} onPress={() => { if (!active) { tapFeedback(); onChange(option.value) } }}
         style={[styles.chip, { minHeight: touchTarget }, active && (compact ? styles.current : styles.chipActive)]}
       >
         <T variant="small" color={active ? colors.text : colors.textMuted} style={active && (compact ? styles.currentText : styles.chipText)}>{option.label}</T>

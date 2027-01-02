@@ -83,11 +83,19 @@ export function NavigationLayout({ children }: { children: ReactNode }) {
       <OpenMenu.Provider value={drawer || hidden ? showMenu : null}>
         <View style={[styles.layout, { paddingLeft: left, paddingRight: right }]}
           {...(isWeb && active === 'menu' && { inert: true, 'aria-hidden': true })}>
+          {isWeb && <a className="skip-content" href="#workspace-content" onClick={event => {
+            event.preventDefault()
+            const main = document.getElementById('workspace-content')!
+            const target = main.querySelector<HTMLElement>('[role="log"]')
+              ?? main.querySelector<HTMLElement>('h1, [role="heading"][aria-level="1"]') ?? main
+            if (target.tabIndex < 0) target.tabIndex = -1
+            target.focus()
+          }}>Zum Inhalt springen</a>}
           {!drawer && !hidden && menu()}
           {showQuestions && <View style={{ paddingTop: top, paddingBottom: bottom, backgroundColor: morning.sidebar }}>
             <DiscussionRail id={question} topic={topic} picked={picked} pick={pick} />
           </View>}
-          <View role="main" style={styles.fill}>
+          <View role="main" nativeID="workspace-content" style={styles.fill}>
             {offline && <View role="status" style={styles.offline}>
               <Text style={styles.warning}>Der Dienst ist nicht erreichbar. Du siehst den letzten Stand.</Text>
             </View>}
