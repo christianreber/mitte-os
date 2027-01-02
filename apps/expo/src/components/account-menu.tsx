@@ -1,6 +1,6 @@
 import { Link, usePathname, type Href } from 'expo-router'
 import { useEffect, useState } from 'react'
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native'
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 
 import { clearDrafts } from '@/data/drafts'
 import { signOut } from '@/data/session'
@@ -47,7 +47,7 @@ export function AccountMenu({ close, download }: { close?: () => void; download?
   const path = usePathname()
   useEffect(preloadSettings, [])
   const connections = useSelection(({ profile }) => profile.staging && !profile.testbetrieb && !profile.terminTestpost)
-  return (
+  const menu = (
     <View role="navigation" aria-label="Einstellungen" style={styles.menu}>
       <Item label="Mein Profil" icon="account" href="/account/profile" selected={path === '/account' || path === '/account/profile'} onPress={close} />
       <Item label="Benachrichtigungen" icon="bell" href="/account/notifications" selected={path === '/account/notifications'} onPress={close} />
@@ -60,9 +60,11 @@ export function AccountMenu({ close, download }: { close?: () => void; download?
       <Item label="Abmelden" icon="signOut" onPress={() => { close?.(); confirmLeave() }} />
     </View>
   )
+  return close ? <ScrollView style={styles.scroll}>{menu}</ScrollView> : menu
 }
 
 const styles = StyleSheet.create({
+  scroll: { flexGrow: 0, minHeight: 0 },
   menu: { padding: 6, gap: 1 },
   item: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 10, borderRadius: 8 },
   hovered: { backgroundColor: morning.sidebar },

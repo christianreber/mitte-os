@@ -6,7 +6,7 @@ import { Avatar } from '@/components/avatar'
 import { ChatFrame } from '@/components/chat/chat-frame'
 import { MorningIcon } from '@/components/morning-icon'
 import { showError } from '@/components/notice'
-import { useFormDraft } from '@/data/drafts'
+import { useFormDraft, useUnsavedInput } from '@/data/drafts'
 import { useConversations } from '@/data/use-conversations'
 import { useWorkspace } from '@/data/workspace'
 import { directSlug, listConversations, resolveConversation } from '@/domain/conversations'
@@ -27,8 +27,8 @@ export function NewConversationScreen() {
   const listId = useId()
   const [search, setSearch] = useState('')
   const [active, setActive] = useState(0)
-  // The text belongs to this screen until it is sent, whoever gets picked meanwhile.
-  const draftKey = 'messages/' + profile.id + '/*new'
+  // An empty recipient cannot collide with a named member or an existing group.
+  const draftKey = 'messages/' + profile.id + '/'
   const [selected, setSelected, clearSelected] = useFormDraft(draftKey, nobody)
   const contacts = useMemo(() => {
     const { active, idle } = listConversations(rooms)
@@ -36,37 +36,49 @@ export function NewConversationScreen() {
       .map(member => [member.name, member]))
     return [...active, ...idle].flatMap(room => (!room.groupStart && members.get(room.name)) || [])
   }, [rooms, data.konten, profile.id])
-  const people = contacts.filter(member => selected.includes(member.konto))
+  const list = useRef<FlatList<(typeof contacts)[number]>>(null)
+  // Never silently turn a group into a different audience after a refresh.
+  const people = selected.map(konto => contacts.find(member => member.konto === konto)
+    ?? { konto, name: 'Mitglied nicht mehr verfügbar', status: 'unavailable' })
+  const unavailable = people.some(member => member.status !== 'aktiv')
   const term = search.trim().toLocaleLowerCase('de')
+  useUnsavedInput(!!term)
   const matches = term ? contacts.filter(member => !selected.includes(member.konto) && member.name.toLocaleLowerCase('de').includes(term)) : []
   const current = Math.min(active, matches.length - 1)
   const slug = people.length === 1 ? directSlug(people[0]!.name) : 'circle-' + people.map(member => member.konto).sort((a, b) => a - b).join('-')
-  const room = people.length ? resolveConversation(rooms, slug, data.konten) : undefined
+  const room = people.length && !unavailable ? resolveConversation(rooms, slug, data.konten) : undefined
 
   function find(text: string) {
     setSearch(text)
     setActive(0)
   }
   function select(id: number) {
-    setSelected(list => [...list, id])
+    setSelected(ids => ids.includes(id) ? ids : [...ids, id])
     find('')
     input.current?.focus()
   }
-  const remove = (id: number) => setSelected(list => list.filter(other => other !== id))
-  function keyboard(event: { nativeEvent: { key: string }; preventDefault: () => void }) {
+  function remove(id: number) {
+    if (selected.length === 1) clearSelected()
+    else setSelected(ids => ids.filter(other => other !== id))
+  }
+  function keyboard(event: { nativeEvent: { key: string; isComposing?: boolean }; preventDefault: () => void }) {
+    if (event.nativeEvent.isComposing) return
     const { key } = event.nativeEvent
     if (key === 'Backspace' && !search && people.length) return remove(selected.at(-1)!)
     if (!term) return
     if (key === 'Escape') find('')
-    else if (key === 'ArrowDown') setActive(Math.min(current + 1, matches.length - 1))
-    else if (key === 'ArrowUp') setActive(Math.max(current - 1, 0))
-    else return
+    else if (matches.length && (key === 'ArrowDown' || key === 'ArrowUp')) {
+      const index = Math.max(0, Math.min(current + (key === 'ArrowDown' ? 1 : -1), matches.length - 1))
+      setActive(index)
+      list.current?.scrollToIndex({ index, animated: false, viewPosition: 0.5 })
+    } else return
     event.preventDefault()
   }
   /** An unfinished name must never be dropped silently from the recipients. */
   function ready() {
     if (room && !term) return true
-    showError(term ? 'Wähle den Namen aus der Liste aus oder leere das Feld.' : 'Wähle zuerst aus, wer die Nachricht bekommt.')
+    showError(unavailable ? 'Ein Mitglied ist nicht mehr verfügbar. Prüfe die Empfänger vor dem Senden.'
+      : term ? 'Wähle den Namen aus der Liste aus oder leere das Feld.' : 'Wähle zuerst aus, wer die Nachricht bekommt.')
     input.current?.focus()
     return false
   }
@@ -103,7 +115,8 @@ export function NewConversationScreen() {
               selectionColor={morning.accent} placeholderTextColor={morning.muted}
               style={[styles.input, { minHeight: target, fontSize: compact ? type.body : 16 }]} />
           </View>
-          {!!term && <FlatList data={matches} keyExtractor={member => String(member.konto)} extraData={current}
+          {!!term && <FlatList ref={list} data={matches} keyExtractor={member => String(member.konto)} extraData={current}
+            onScrollToIndexFailed={({ index, averageItemLength }) => list.current?.scrollToOffset({ offset: index * averageItemLength, animated: false })}
             nativeID={listId} {...listbox} aria-label="Passende Mitglieder"
             keyboardShouldPersistTaps="handled" style={styles.list} contentContainerStyle={styles.suggestions}
             ListEmptyComponent={<Text style={[styles.label, styles.empty, meta]}>Niemand gefunden.</Text>}
@@ -121,7 +134,7 @@ export function NewConversationScreen() {
           />}
         </View>
       }
-      composer={<MessageComposer draftKey={draftKey} members={people.map(member => member.name)} name={people[0]?.name} beforeSend={ready} afterSend={open} />}
+      composer={<MessageComposer draftKey={draftKey} members={room?.members ?? []} name={room?.name} beforeSend={ready} afterSend={open} />}
     />
   )
 }

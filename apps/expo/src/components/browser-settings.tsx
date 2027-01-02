@@ -1,11 +1,11 @@
 import { useState } from 'react'
-import { Switch, View } from 'react-native'
+import { View } from 'react-native'
 
 import { isDesktop, preferences, savePreference, usePreferences, type Category } from '@/data/browser-notices'
 import { getWorkspace, useWorkspace } from '@/data/workspace'
-import { morning } from '@/theme/morning'
 
 import { T } from './text'
+import { Toggle } from './toggle'
 
 export default function BrowserSettings() {
   const { profile: { id } } = useWorkspace()
@@ -33,9 +33,8 @@ export default function BrowserSettings() {
     <T variant="heading" role="heading" aria-level={2}>Systembenachrichtigungen im Browser</T>
     {preferences.map(kind => <View key={kind} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
       <T style={{ flex: 1 }}>{labels[kind]}</T>
-      <Switch accessibilityLabel={"Browser – " + labels[kind]} value={enabled[kind]} disabled={pending}
-        trackColor={{ true: morning.accent, false: morning.badge }} thumbColor={morning.white}
-        onValueChange={value => toggle(kind, value)} />
+      <Toggle accessibilityLabel={'Browser – ' + labels[kind]} value={enabled[kind]} disabled={pending}
+        onValueChange={value => { void toggle(kind, value) }} />
     </View>)}
     <T muted variant="small">Solange ein MITTE-OS-Tab geöffnet ist. Nachrichtentexte werden nicht angezeigt.</T>
     {!!error && <T role="alert">{error}</T>}

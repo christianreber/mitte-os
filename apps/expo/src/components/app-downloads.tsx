@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 
+import { serverOrigin } from '@/data/config'
+import { previewOrigin } from '@/domain/native-origin'
 import { geist, georgia, morning, useMorning } from '@/theme/morning'
 
 import { Icon } from './icon'
@@ -8,11 +10,15 @@ import { PanelClose } from './morning-panel'
 
 type Versions = { mac: string | null; windows: { version: string; beta: boolean } | null }
 
+// The preview gateway does not serve desktop releases or their metadata.
+const isPreview = serverOrigin === previewOrigin
+const downloadPath = isPreview ? 'https://mitte.de/os/download/' : '/os/download/'
+
 function Download({ file, label, close }: { file: string; label: string; close: () => void }) {
   const { compact, type, target } = useMorning()
   const [hovered, setHovered] = useState(false)
   // React Native Web turns these into an anchor.
-  const anchor: object = { href: '/os/download/' + file, hrefAttrs: { target: '_blank', rel: 'noopener noreferrer' } }
+  const anchor: object = { href: downloadPath + file, hrefAttrs: { target: '_blank', rel: 'noopener noreferrer' } }
   return (
     <Pressable accessibilityRole="link" {...anchor} onPress={close} onHoverIn={() => setHovered(true)} onHoverOut={() => setHovered(false)}
       style={[styles.link, { minHeight: compact ? 38 : target }, hovered && styles.hovered]}>
@@ -27,6 +33,7 @@ export function AppDownloads({ close, dismiss }: { close: () => void; dismiss: (
   const { type } = useMorning()
   const [versions, setVersions] = useState<Versions>()
   useEffect(() => {
+    if (isPreview) return
     const query = new AbortController()
     fetch('/os/download/stand', { credentials: 'omit', signal: query.signal })
       .then(reply => reply.ok ? reply.json() : undefined).then(setVersions).catch(() => undefined)
@@ -41,6 +48,7 @@ export function AppDownloads({ close, dismiss }: { close: () => void; dismiss: (
         <Text role="heading" aria-level={2} style={styles.title}>Mitte App laden</Text>
         <PanelClose onPress={dismiss} />
       </View>
+      {isPreview && <Text style={meta}>Die Links führen zu den veröffentlichten Desktop-Apps auf mitte.de.</Text>}
       <Text role="heading" aria-level={3} style={styles.system}>{windows?.beta ? 'Windows · Beta' : 'Windows'}</Text>
       {windows && !windows.beta
         ? <Download file="windows" label="Windows automatisch erkennen" close={close} />

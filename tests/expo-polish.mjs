@@ -38,6 +38,22 @@ export async function runPolish({origin,signedIn,step,shot}) {
       await lea.getByText(/Wähle den Namen aus der Liste/).first().waitFor()
       await search.press('Enter')
       await button(lea,'Kim Beispiel entfernen').waitFor()
+      // A member leaving mid-draft must not turn a group message into a direct message.
+      await search.fill('jonas')
+      await option.first().click()
+      const recipients=lea.getByRole('button',{name:/ entfernen$/})
+      assert.match(await recipients.last().getAttribute('aria-label'),/^Jonas /)
+      const snapshot=await lea.evaluate(()=>fetch('/api/stand?abgleich=1').then(reply=>reply.json()))
+      snapshot.daten.konten=snapshot.daten.konten.filter(member=>!member.name.startsWith('Jonas '))
+      await lea.route('**/api/stand**',route=>route.fulfill({json:snapshot}))
+      const missing=button(lea,'Mitglied nicht mehr verfügbar entfernen')
+      await missing.waitFor()
+      await message.press('Enter')
+      await lea.getByText(/Prüfe die Empfänger vor dem Senden/).first().waitFor()
+      await search.press('Backspace')
+      await missing.waitFor({state:'detached'})
+      await lea.unroute('**/api/stand**')
+      await button(lea,'Kim Beispiel entfernen').waitFor()
       assert.equal(await message.evaluate(node=>node.value??node.textContent),text)
       await message.press('Enter')
       await lea.waitForURL(origin+'/os/messages/member-Kim%20Beispiel')
@@ -92,17 +108,18 @@ export async function runPolish({origin,signedIn,step,shot}) {
 
     await step('Changing one notification leaves the others untouched and keeps the last choice',async()=>{
       await open(lea,'Benachrichtigungen')
-      const first=lea.getByRole('switch').first()
+      await lea.getByRole('heading',{name:'Systembenachrichtigungen im Browser'}).waitFor()
+      const first=lea.getByRole('switch',{name:'Direkt- und Gruppennachrichten',exact:true})
       await first.waitFor()
       const before=await first.isChecked()
       await lea.route('**/api/persoenlich',async route=>{
         await new Promise(resolve=>setTimeout(resolve,200))
         await route.continue()
       })
-      await lea.evaluate(()=>{
+      await first.evaluate(chosen=>{
         window.states=new Set()
         const sample=()=>{
-          window.states.add([...document.querySelectorAll('[role=switch]')].slice(1)
+          window.states.add([...document.querySelectorAll('[role=switch]')].filter(node=>node!==chosen)
             .map(node=>node.disabled+getComputedStyle(node.parentElement).opacity+getComputedStyle(node.parentElement.firstChild).backgroundColor).join())
           window.sampling=requestAnimationFrame(sample)
         }
@@ -116,7 +133,8 @@ export async function runPolish({origin,signedIn,step,shot}) {
       await lea.waitForTimeout(1200)
       lea.off('response',count)
       assert.ok(saves>0)
-      assert.equal(await lea.evaluate(()=>{ cancelAnimationFrame(window.sampling); return window.states.size }),1)
+      const states=await lea.evaluate(()=>{ cancelAnimationFrame(window.sampling); return [...window.states] })
+      assert.equal(states.length,1,JSON.stringify(states))
       await lea.unroute('**/api/persoenlich')
       await lea.reload()
       await first.waitFor()

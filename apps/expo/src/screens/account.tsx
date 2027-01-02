@@ -119,7 +119,7 @@ export function SecurityScreen() {
     {(!value || error) && <LoadingState error={error} reload={reload} />}
     <View>
       {value?.map(session => <View key={session.nummer} style={styles.setting}>
-        <MorningIcon name="phone" color={morning.muted} />
+        <MorningIcon name={/iPhone|iPad|Android|iOS/i.test(session.geraet ?? '') ? 'phone' : 'monitor'} color={morning.muted} />
         <View style={styles.name}>
           <T>{session.geraet || 'Unbekanntes Gerät'}</T>
           <T variant="small" color={session.aktuell ? morning.green : morning.muted}>

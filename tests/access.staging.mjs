@@ -466,6 +466,9 @@ test('Staging shares content, leaves pending send jobs alone and sends no emails
   const foreign=await pool.query("INSERT INTO mitte.sitzung(kennung,konto,bis,testbetrieb) VALUES('hauptseite',1,now()+interval '1 day',false) RETURNING nummer")
   assert.equal((await (await a('/api/sitzungen')).json()).length,1)
   assert.equal((await a('/api/sitzungen/'+foreign.rows[0].nummer+'/beenden',{},1)).status,404)
+  assert.equal((await a('/api/sitzungen/beenden',{},1)).status,204)
+  assert.equal((await pool.query("SELECT 1 FROM mitte.sitzung WHERE kennung='hauptseite'")).rowCount,1)
+  assert.equal((await (await a('/api/sitzungen')).json()).length,1)
   assert.equal(profile.versand,false)
   const m={id:randomUUID(),von:'Kim',an:'Kai',inhalt:'Nur ein Test',zeit:Date.now(),gelesen:[]}
   assert.equal((await write(a,1,'nachrichten',m)).status,200)
