@@ -62,6 +62,29 @@ export async function runDensity({max,origin,step}) {
     } finally { await page.close() }
   })
 
+  await step('Member rows share the height of task rows, whatever their teams',async()=>{
+    const page=await max.context().newPage()
+    const heights=async selector=>{
+      await page.locator(selector).first().waitFor()
+      return page.locator(selector).evaluateAll(links=>links.map(link=>link.getBoundingClientRect().height))
+    }
+    try {
+      await page.setViewportSize({width:1280,height:820})
+      await page.goto(origin+'/os/tasks')
+      const task=Math.min(...await heights('main a[href^="/os/task/"]'))
+      await page.goto(origin+'/os/members')
+      // Kim belongs to three teams, which used to wrap onto a second line.
+      await page.getByRole('link',{name:/Kim Beispiel.*Offene Runde/}).filter({hasText:'Technik'}).filter({hasText:'Design & Engineering'}).waitFor()
+      for (const [width,expected] of [[1280,task],[900,task],[390,48]]) {
+        await page.setViewportSize({width,height:820})
+        await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))
+        const members=await heights('main :has(> a[href^="/os/members/"]):has(> a[href*="/messages/"])')
+        assert.ok(members.length>=3)
+        assert.ok(members.every(height=>Math.abs(height-expected)<=1),width+': '+members)
+      }
+    } finally { await page.close() }
+  })
+
   await step('A wide touch screen keeps native-sized inputs and honors a live palette change',async()=>{
     const context=await max.context().browser().newContext({
       hasTouch:true,viewport:{width:1180,height:820},storageState:await max.context().storageState()
