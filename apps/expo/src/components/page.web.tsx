@@ -1,5 +1,5 @@
 import { useRoute } from 'expo-router'
-import { createContext, useContext, useEffect, useRef, useState, type ComponentRef, type ReactElement, type ReactNode } from 'react'
+import { useContext, useEffect, useRef, useState, type ComponentRef, type ReactElement, type ReactNode } from 'react'
 import { FlatList, ScrollView, StyleSheet, View } from 'react-native'
 import type { ListRenderItem } from 'react-native'
 
@@ -9,6 +9,7 @@ import { colors, spacing } from '@/theme/tokens'
 import { PageScroll } from './anchor'
 import { Button } from './button'
 import type { PageAction, PageProps } from './page'
+import { keepPlace, Places, usePlace } from './place.web'
 import { TitleLine } from './title-line'
 import { WorkspaceHeader } from './workspace-header'
 
@@ -33,11 +34,12 @@ export function PageHeader({ title, actions = [], heading, leading }: HeaderProp
 export function Page({ children, footer, fitFooter, ...header }: PageProps) {
   const column = useColumn()
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null)
+  const restore = usePlace(scroll)
   return (
     <View style={styles.page}>
       <WorkspaceHeader title={header.title} />
       <PageScroll.Provider value={scroll}>
-        <ScrollView ref={scroll} style={fitFooter && styles.fit} contentContainerStyle={[styles.content, column, fitFooter && styles.tight]}>
+        <ScrollView ref={scroll} onContentSizeChange={restore} style={fitFooter && styles.fit} contentContainerStyle={[styles.content, column, fitFooter && styles.tight]}>
           <PageHeader {...header} />
           {children}
         </ScrollView>
@@ -54,21 +56,19 @@ type ListPageProps<Item> = HeaderProps & {
   top?: ReactElement
   empty: ReactElement
 }
-export type ListPlace = { row: string; top: number }
-export const ListPlaces = createContext<Map<string, ListPlace> | null>(null)
 
 export function ListPage<Item>({ data, keyOf, renderItem, top, empty, ...header }: ListPageProps<Item>) {
   const column = useColumn()
   const { key } = useRoute()
-  const places = useContext(ListPlaces)
+  const places = useContext(Places)
   const list = useRef<FlatList<Item>>(null)
   // FlatList measures rows in batches. Move to the next batch until the row
   // mounts. Resizing can change all row heights while a detail is open.
   const [initial] = useState(() => {
     const place = places?.get(key)
-    if (!place) return
+    if (!place?.row) return
     const index = data.findIndex(item => keyOf(item) === place.row)
-    if (index >= 0) return { ...place, count: Math.min(64, index + 16) }
+    if (index >= 0) return { row: place.row, top: place.top, count: Math.min(64, index + 16) }
   })
   const pending = useRef(initial)
   function restore() {
@@ -99,8 +99,7 @@ export function ListPage<Item>({ data, keyOf, renderItem, top, empty, ...header 
           const link = (event.target as Element).closest('a')
           const view: HTMLElement = list.current?.getScrollableNode()
           if (!places || !link || !view || event.ctrlKey || event.metaKey || event.shiftKey) return
-          if (places.size >= 32) places.delete(places.keys().next().value!)
-          places.set(key, { row: keyOf(info.item), top: link.getBoundingClientRect().top - view.getBoundingClientRect().top })
+          keepPlace(places, key, { row: keyOf(info.item), top: link.getBoundingClientRect().top - view.getBoundingClientRect().top })
         }}>{renderItem(info)}</div>}
         ListHeaderComponent={<><PageHeader {...header} />{top}</>} contentContainerStyle={[styles.list, column]}
       />

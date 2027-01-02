@@ -93,6 +93,36 @@ export async function runChatHistory({max,origin,step}) {
     await copy.click()
     assert.equal(await max.evaluate(()=>navigator.clipboard.readText()),entries[0].inhalt)
   })
+  await step('A quote leads to its original outside the visible messages, also a second time',async()=>{
+    await max.goto(url)
+    await max.evaluate(async original=>{
+      const result=await fetch('/api/stand',{method:'PUT',headers:{'X-Mitte-Profil':'2','Content-Type':'application/json'},
+        body:JSON.stringify({aenderungen:[{bereich:'nachrichten',fassung:0,wert:{id:crypto.randomUUID(),von:'Max Beispiel',
+          an:'Lea Beispiel',zeit:Date.now(),gelesen:[],inhalt:'Antwort auf den Anfang',antwortAuf:original}}],bilder:[]})})
+      if(!result.ok) throw new Error('Could not seed the reply: '+result.status)
+    },entries[0].id)
+    await max.reload()
+    const answer=rows.filter({hasText:'Antwort auf den Anfang'})
+    const quote=answer.getByRole('button',{name:entries[0].inhalt})
+    const original=log.locator('.linked-message').getByText(entries[0].inhalt,{exact:true})
+    const inView=()=>original.evaluate(node=>{
+      const box=node.getBoundingClientRect(),view=node.closest('[role=log]').getBoundingClientRect()
+      return box.top>=view.top && box.bottom<=view.bottom
+    })
+    for (const open of [()=>quote.click(),()=>quote.press('Enter')]) {
+      await quote.waitFor()
+      assert.equal(await log.getByText(entries[0].inhalt,{exact:true}).count(),1,'only the quote is rendered')
+      await open()
+      await original.waitFor()
+      assert.ok(await inView(),'the original is visible')
+      assert.ok(await original.evaluate(node=>document.activeElement===node.closest('[data-row]')),'focus follows')
+      // Paging moves the window on until the newest messages are rendered again.
+      while (!await quote.count()) {
+        await log.evaluate(el=>{el.scrollTop=el.scrollHeight})
+        await max.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))
+      }
+    }
+  })
 }
 
 async function runSections(page,conversation) {
