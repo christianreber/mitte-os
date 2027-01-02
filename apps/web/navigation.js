@@ -20,7 +20,7 @@ function adresseBereinigen() {
 // Beim Zurück- und Vorwärtsgehen zählt die Lesestelle dieses Besuchs.
 // Sie bleibt im Tab und gelangt weder in geteilte Links noch auf den Server.
 const lesestellen=new Map()
-let lesepfad
+let lesepfad, lesesprung=0
 function kanonischerPfad(ziel) {
   const pfad=ziel.split('?')[0].replace(/\/$/,'')
   if (!pfad) return 'start'
@@ -28,9 +28,18 @@ function kanonischerPfad(ziel) {
   if (/^projekt\/[^/]+\/arbeit$/.test(pfad)) return pfad.slice(0,-'/arbeit'.length)
   return pfad
 }
+function lesepfadFuer(ziel,suchtext='') {
+  const pfad=kanonischerPfad(ziel)
+  const parameter=new URLSearchParams(suchtext)
+  parameter.delete('aus')
+  const suche=parameter.toString()
+  return pfad+(suche?'?'+suche:'')
+}
 function lesestelleWechseln(zurueck) {
   const alt=lesepfad
-  lesepfad=kanonischerPfad(weg())+(history.state?.antwort?'#von-'+history.state.antwort:'')
+  const marke=history.state?.antwort?'#von-'+history.state.antwort:
+    history.state?.sprung?'#sprung-'+history.state.sprung:''
+  lesepfad=lesepfadFuer(weg(),location.search)+marke
   // Beim Desktop-Update hat die letzte Lesestelle Vorrang vor einem älteren Kommentarlink.
   if (!alt && history.state?.nachAktualisierung) {
     const {nachAktualisierung,...rest}=history.state
@@ -51,7 +60,11 @@ function navigieren(ziel,antwort=0,zurueck=false) {
   const zurListe=zurueck || (!!quelle && kanonischerPfad(ziel)===kanonischerPfad(quelle)) ||
     (seite==='termine' && id && id!=='archiv' && kanonischerPfad(ziel)==='termine')
   const pfad='/os/'+ziel
-  if (antwort || location.pathname+location.search!==pfad) history.pushState(antwort?{antwort}:null,'',pfad)
+  if (antwort || location.pathname+location.search!==pfad) {
+    const [teil,suche='']=ziel.split('?')
+    const zustand=antwort?{antwort}:!zurListe && lesepfadFuer(teil,suche)===lesepfad?{sprung:++lesesprung}:null
+    history.pushState(zustand,'',pfad)
+  }
   wechselSeite(zurListe)
 }
 function ersetzeSeite(ziel,zurueck=false) {

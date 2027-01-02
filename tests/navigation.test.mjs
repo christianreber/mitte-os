@@ -580,4 +580,54 @@ test('Lesestellen gelten für alle Bereiche, Seitenpfade und gleichwertige Adres
   assert.equal(ausfuehren('hauptteil.scrollTop'),0)
   ausfuehren(`history.state=null; location.href=location.origin+'/os/frage/modelle?aus=fragen'; wechselSeite(true)`)
   assert.equal(ausfuehren('hauptteil.scrollTop'),900)
+  // Auch gewöhnliche Quellenlinks (?kommentar=N ohne data-antwort) behalten eigene Lesestellen.
+  ausfuehren(`hauptteil.scrollTop=760; navigieren('frage/modelle?kommentar=2')`)
+  assert.equal(ausfuehren('hauptteil.scrollTop'),0)
+  ausfuehren(`hauptteil.scrollTop=120; history.state=null; location.href=location.origin+'/os/frage/modelle?aus=fragen'; wechselSeite(true)`)
+  assert.equal(ausfuehren('hauptteil.scrollTop'),760)
+  // Selbst bei gleicher Kommentarnummer trennt ein neuer Sprung die Ausgangsposition.
+  ausfuehren(`navigieren('frage/modelle?aus=fragen&kommentar=2')`)
+  ausfuehren(`hauptteil.scrollTop=840; navigieren('frage/modelle?kommentar=2')`)
+  assert.equal(ausfuehren('hauptteil.scrollTop'),0)
+  ausfuehren(`hauptteil.scrollTop=110; history.state=null; location.href=location.origin+'/os/frage/modelle?aus=fragen&kommentar=2'; wechselSeite(true)`)
+  assert.equal(ausfuehren('hauptteil.scrollTop'),840)
+})
+
+test('Termindetails aktualisieren den Listencache ohne die Archivreihenfolge zu verschieben',async()=>{
+  const {ausfuehren}=arbeitsbereich()
+  const reihenfolge=await ausfuehren(`(async()=>{
+    profil().konferenz=true
+    const alt=Date.now()-3600000
+    const eintraege=[
+      {id:'t1',titel:'Erster',von:1,kreis:[1],zeit:alt-2000,dauer:30,ort:{art:'adresse',wert:'A'},version:1,antworten:{},teilnahmen:{}},
+      {id:'t2',titel:'Zweiter',von:1,kreis:[1],zeit:alt-1000,dauer:30,ort:{art:'adresse',wert:'B'},version:1,antworten:{},teilnahmen:{}},
+      {id:'t3',titel:'Dritter',von:1,kreis:[1],zeit:alt,dauer:30,ort:{art:'adresse',wert:'C'},version:1,antworten:{},teilnahmen:{}}
+    ]
+    const feld={
+      dataset:{termine:'liste'},isConnected:true,hidden:false,innerHTML:'',
+      querySelector:()=>null,querySelectorAll:()=>[]
+    }
+    document.querySelectorAll=s=>s==='[data-termine]'?[feld]:[]
+    document.querySelector=()=>null
+    const setTimeout=()=>1, clearTimeout=()=>{}
+    globalThis.setTimeout=setTimeout; globalThis.clearTimeout=clearTimeout
+    globalThis.fetch=async pfad=>{
+      const daten=pfad==='/api/termine/t2'?{...eintraege[1],titel:'Zweiter (aktuell)',version:2}:eintraege
+      return {ok:true,json:async()=>daten}
+    }
+    seite='termine'; id='archiv'
+    await termine.anzeigen()
+    const vorher=[...feld.innerHTML.matchAll(/href="\\/os\\/termine\\/(t\\d)"/g)].map(m=>m[1])
+    id='t2'
+    await termine.anzeigen()
+    // Beim Zurückkehren zählt zuerst der synchrone Cache, noch bevor der nächste Abruf eintrifft.
+    id='archiv'
+    globalThis.fetch=()=>new Promise(()=>{})
+    termine.anzeigen()
+    const danach=[...feld.innerHTML.matchAll(/href="\\/os\\/termine\\/(t\\d)"/g)].map(m=>m[1])
+    return {vorher,danach,html:feld.innerHTML}
+  })()`)
+  assert.deepEqual([...reihenfolge.vorher],['t3','t2','t1'])
+  assert.deepEqual([...reihenfolge.danach],['t3','t2','t1'])
+  assert.match(reihenfolge.html,/Zweiter \(aktuell\)/)
 })
