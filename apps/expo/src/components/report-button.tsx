@@ -7,7 +7,7 @@ import type { Profile, Section } from '@/domain/types'
 import { spacing } from '@/theme/tokens'
 
 import { Button } from './button'
-import { DiscussionOptions } from './discussion-options'
+import { DiscussionOptions, type ReplyActions } from './discussion-options'
 import { Field } from './form'
 import { showError, showNotice } from './notice'
 import { T } from './text'
@@ -20,20 +20,22 @@ function reportStatus(profile: Profile, { section, id, index = 0, author }: Targ
   return profile.sperren.includes([section, id, index].join('/')) ? 'pending' : 'available'
 }
 
-type HeaderProps = { label: string; report?: Target; children: ReactNode }
+type HeaderProps = { label: string; report?: Target; reply?: ReplyActions; children: ReactNode }
 
 /** The form stays in the page after the menu closes. */
-export function ReportableHeader({ label, report, children }: HeaderProps) {
+export function ReportableHeader({ label, report, reply, children }: HeaderProps) {
   const status = useSelection(({ profile }) => report && reportStatus(profile, report))
   const target = report && status === 'available' ? [report.section, report.id, report.index ?? 0].join('/') : undefined
   const [openFor, setOpenFor] = useState<string>()
   // A newly published edition must never inherit a report for the preceding one.
   if (openFor && openFor !== target) setOpenFor(undefined)
-  if (!target && status !== 'pending') return children
+  const hasActions = target || reply?.onEdit || reply?.onDelete
+  if (!hasActions && status !== 'pending') return children
   return <>
     <View style={styles.header}>
       <View style={styles.details}>{children}</View>
-      {target && <DiscussionOptions label={label} onReport={() => setOpenFor(target)} />}
+      {hasActions && !openFor && <DiscussionOptions label={label} reply={reply}
+        onReport={target ? () => setOpenFor(target) : undefined} />}
     </View>
     {status === 'pending' && <T muted>In Prüfung</T>}
     {report && openFor && openFor === target && <ReportButton {...report} onClose={() => setOpenFor(undefined)} />}

@@ -96,7 +96,7 @@ export function NavigationLayout({ children }: { children: ReactNode }) {
         </View>
         {hover.visible && (
           <MorningPanel name="online" hover={hover} close={hover.close}>
-            <OnlineList close={hover.close} dismiss={hover.close} />
+            <OnlineList close={hover.close} />
           </MorningPanel>
         )}
         {active && (
@@ -112,7 +112,7 @@ export function NavigationLayout({ children }: { children: ReactNode }) {
               <MorningPanel name={active} close={dismiss}>
                 {active === 'search' && <WorkspaceSearch close={close} dismiss={dismiss} />}
                 {active === 'inbox' && <WorkspaceInbox close={close} dismiss={dismiss} />}
-                {active === 'online' && <OnlineList close={close} dismiss={dismiss} />}
+                {active === 'online' && <OnlineList close={close} />}
               </MorningPanel>
             )}
             <NoticeHost />

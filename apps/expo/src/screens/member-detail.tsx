@@ -1,21 +1,18 @@
 import { router, type Href } from 'expo-router'
-import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 
 import { Avatar } from '@/components/avatar'
 import { Button } from '@/components/button'
+import { CallButton } from '@/components/call-button'
 import { DiscussionRow } from '@/components/discussion-row'
 import { Row, Section } from '@/components/list'
 import { Markdown } from '@/components/markdown'
 import { useKarma } from '@/components/member-directory'
 import { MorningIcon } from '@/components/morning-icon'
-import { showError } from '@/components/notice'
 import { Page } from '@/components/page'
 import { ReportButton } from '@/components/report-button'
 import { TaskRow } from '@/components/task-row'
 import { T } from '@/components/text'
-import { useOnline } from '@/data/presence'
-import { startCall } from '@/data/start-call'
 import { useWorkspace } from '@/data/workspace'
 import { directSlug } from '@/domain/conversations'
 import { restricted } from '@/domain/discussion-workflow'
@@ -23,16 +20,14 @@ import { filterDiscussions, scoreText } from '@/domain/discussions'
 import { contactLabels } from '@/domain/profile'
 import { filterTasks } from '@/domain/tasks'
 import { morning, useMorning } from '@/theme/morning'
-import { isWeb, spacing } from '@/theme/tokens'
+import { spacing } from '@/theme/tokens'
 
 import { MissingScreen } from './missing'
 
 export function MemberDetailScreen({ id }: { id: string }) {
   const { data, profile } = useWorkspace()
   const karma = useKarma()
-  const online = useOnline()
   const { phone, compact } = useMorning()
-  const [calling, setCalling] = useState(false)
   const member = data.konten.find(entry => String(entry.konto) === id)
   if (!member) return <MissingScreen text="Dieses Mitglied gibt es nicht mehr." />
   const report = profile.meldeprofile?.[member.konto]
@@ -41,15 +36,6 @@ export function MemberDetailScreen({ id }: { id: string }) {
   const introductions = filterDiscussions(data.fragen, 'introductions', member.name)
     .filter(entry => entry.person === member.name && !restricted(entry.id, profile))
   const own = member.konto === profile.id
-  const canCall = isWeb && online.includes(member.konto) && (profile.konferenz === 'lokal' || profile.konferenz === 'cloud')
-  async function call(recipient: number) {
-    if (!canCall || calling) return
-    setCalling(true)
-    try {
-      const error = await startCall(profile.id, recipient)
-      if (error) showError(error)
-    } finally { setCalling(false) }
-  }
   return (
     <Page title={member.name}>
       <View style={styles.head}>
@@ -64,7 +50,7 @@ export function MemberDetailScreen({ id }: { id: string }) {
         {!own && member.status === 'aktiv' && (
           <View style={styles.actions}>
             <Button label="Nachricht schreiben" icon="messages" onPress={() => router.push(`/messages/${encodeURIComponent(directSlug(member.name))}` as Href)} />
-            {canCall && <Button label="Anrufen" icon="phone" variant="secondary" busy={calling} onPress={() => call(member.konto)} />}
+            <CallButton name={member.name} recipient={member.konto} labelled />
           </View>
         )}
       </View>

@@ -28,7 +28,7 @@ Lists, forms and detail screens share the Morgenlicht palette, Geist weights and
 
 Home section headings open their destination directly. My tasks opens the personal filter. On the web, Home shows “Start” as the current page. Section pages keep the Home link. Detail pages retain both Home and the parent section, with the current title using the remaining width. Conversations keep their dedicated header. Native phones use the system back button.
 
-Keep Save and Subscribe beside the author, with icons on narrow screens. Place votes and permitted actions below the opening post, before the replies. Use the options menu for reporting a discussion, reply, article revision or comment. Omit unavailable actions and empty menus. The report form still requires a reason and explicit confirmation. Web menus and pickers support keyboard navigation and Escape.
+Keep Save and Subscribe beside the author, with icons on narrow screens. Place votes and permitted actions below the opening post, before the replies. Use the options menu for reporting a discussion, reply, article revision or comment. Keep reply votes unboxed. Put permitted editing and deletion in the same menu and confirm deletion inline. Omit unavailable actions and empty menus. The report form still requires a reason and explicit confirmation. Web menus and pickers support keyboard navigation and Escape.
 
 ### Responsive desktop layout
 
@@ -64,7 +64,9 @@ The header uses the existing presence endpoint. Real activity updates presence, 
 
 Search, the inbox and online members share one [responsive panel](src/components/morning-panel.tsx). Search uses the whole phone screen. The other two panels rise from the bottom on phones and sit below the header on larger screens. Check that opening and closing a panel preserves the route, draft and scroll position. Use Ctrl or Cmd + K, arrow keys, Enter and Escape on the web. Direct links to search and the inbox reuse the same content.
 
-Search runs locally over permitted workspace data and the existing meeting list. Both inbox views group read and unread activity from the latest 100 notices by destination. Home and the bell count only unread groups. Open the inbox title to reach individual read controls and notification settings. Hovering over online members previews the list without moving focus. A press opens the dialog. Outgoing calls use the existing room in a separate tab when web conferencing is configured. Browser tests intercept calls and room navigation in an isolated context.
+Search runs locally over permitted workspace data and the existing meeting list. Both inbox views group read and unread activity from the latest 100 notices by destination. Home and the bell count only unread groups. Open the inbox title to reach individual read controls and notification settings. Hover over the online count to preview the list without moving focus. Press to open the dialog. Keep the current member last, without call or message actions.
+
+Members, private conversations and the online list share one web call button. Calls to active members can register as missed even when the recipient is offline. Without conferencing the button is disabled. Browsers reserve a tab immediately. Electron opens the final room URL directly. Receiving a call still requires the classic client. Browser tests intercept calls and room navigation in an isolated context.
 
 The wordmark and icon outlines come from the supplied design study. The web client uses the existing variable Geist font. The native instances at weights 430, 525 and 615 are derived from that file under the [SIL Open Font License](assets/geist-license.txt). The greeting uses Georgia where available and a system serif fallback elsewhere.
 

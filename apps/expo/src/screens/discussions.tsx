@@ -13,7 +13,7 @@ import { spacing } from '@/theme/tokens'
 
 import { MissingScreen } from './missing'
 
-export function TopicFilter({ label, path, topic }: { label: string; path: string; topic: string }) {
+function TopicFilter({ label, path, topic }: { label: string; path: string; topic: string }) {
   const projects = useSelection(state => state.data.projekte)
   const options = [{ label: 'Alle Themen', value: '' }, { label: 'Allgemein', value: 'general' },
     ...(projects ?? []).map(project => ({ label: project.titel, value: project.id }))]

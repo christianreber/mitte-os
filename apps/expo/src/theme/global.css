@@ -99,7 +99,7 @@ textarea[data-testid="composer"]::placeholder { white-space: nowrap; text-overfl
   }
 }
 @media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
-  :is(article, [role=article]):not(:hover, :focus-within) .discussion-options[aria-expanded=false],
+  :is(article, [role=article]):not(:hover, :focus-within) .discussion-options[aria-expanded=false]:not([data-reply]),
   :is(#directory-projects, #directory-teams):not(:hover, :focus-within, :has([aria-expanded=true], [aria-current])) > a {
     opacity: 0;
   }

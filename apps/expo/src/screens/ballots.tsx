@@ -17,8 +17,6 @@ import type { Discussion } from '@/domain/types'
 import { geist, morning, useMorning } from '@/theme/morning'
 import { spacing } from '@/theme/tokens'
 
-import { TopicFilter } from './discussions'
-
 const pages = [
   { label: 'Aktiv', value: '/polls' },
   { label: 'Beendet', value: '/polls/ended' },
@@ -69,8 +67,7 @@ export function Ballots({ page }: { page: typeof pages[number]['value'] }) {
       actions={[{ label: 'Neue Abstimmung', icon: 'add', onPress: () => router.push({ pathname: '/question/new', params: { poll: '1', project: topic } }) }]}
       top={<View style={styles.filters}>
         <Chips label="Abstimmungen filtern" options={[...pages]} value={page} onChange={target => router.replace(target)} />
-        {resolved ? <TopicFilter label="Thema" path="/decisions" topic={topic} />
-          : <T muted>Hier sammeln wir Meinungsbilder. Entscheidungen halten wir gesondert fest.</T>}
+        {!resolved && <T muted>Hier sammeln wir Meinungsbilder. Entscheidungen halten wir gesondert fest.</T>}
       </View>}
       empty={<Empty icon={resolved ? 'decision' : 'poll'} text={resolved ? 'Noch keine Entscheidungen.' : 'Hier gibt es gerade keine Abstimmungen.'} />}
       renderItem={({ item }) => {
