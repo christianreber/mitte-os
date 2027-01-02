@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Anmeldung · Vorschau · MITTE</title>
+<link rel="icon" href="/os/media/favicon.png">
+<link rel="stylesheet" href="/konto.css">
+<body class="zugang">
+<noscript>Für die interaktive Vorschau ist JavaScript erforderlich.</noscript>
+<template><!-- screen --></template>
+<script nonce="<!-- nonce -->">
+  // Keep the original page inert until all credential inputs and actions are neutralized.
+  const source=document.querySelector('template').content
+  const header=source.querySelector('header')
+  const main=source.querySelector('main')
+  const home='/__preview/sign-in'
+  const next={
+    '/__preview/sign-in':'/__preview/factor',
+    '/__preview/reset':'/__preview/code',
+    '/__preview/code':'/__preview/password'
+  }[location.pathname]
+  const notice=main.querySelector('small')
+  notice.setAttribute('role','status')
+  notice.textContent='Vorschau mit Beispieldaten · Es werden keine Daten gesendet.'
+  const show=message=>{
+    notice.textContent=message
+    notice.scrollIntoView({block:'nearest'})
+  }
+  main.querySelectorAll('script').forEach(script=>script.remove())
+  const passkey=main.querySelector('#passkey-anmelden')
+  if (passkey) {
+    passkey.hidden=false
+    passkey.onclick=()=>show('Vorschau · Der Passkey-Dialog öffnet sich nur bei der echten Anmeldung.')
+    const register=document.createElement('a')
+    register.href='/__preview/register'
+    register.className='account-back'
+    register.textContent='Konto erstellen'
+    header.append(register)
+  } else header.querySelector('.account-back').href=home
+  for (const link of main.querySelectorAll('a')) {
+    if (link.getAttribute('href')==='/passwort') link.href='/__preview/reset'
+    if (link.getAttribute('href')==='/zweiter-faktor') link.href=home
+  }
+  for (const form of main.querySelectorAll('form')) {
+    form.removeAttribute('action')
+    form.autocomplete='off'
+    form.onsubmit=event=>{
+      event.preventDefault()
+      if (event.submitter?.name==='erneut') show('Vorschau · Es wurde keine E-Mail verschickt.')
+      else if (next) location.assign(next)
+      else show('Vorschau beendet. Es wurde nichts gespeichert.')
+    }
+    for (const field of form.querySelectorAll('input,textarea')) {
+      field.removeAttribute('name')
+      if (field.type==='checkbox') continue
+      if (field.type==='file') { field.disabled=true; continue }
+      field.readOnly=true
+      field.autocomplete='off'
+      field.setAttribute('data-1p-ignore','')
+      if (field.type==='password') field.value='Nur ein Beispiel'
+      if (field.type==='email' && !field.value) field.value='lea.muster@example.org'
+      if (field.id==='einmalcode') field.value='482913'
+    }
+  }
+  document.body.replaceChildren(header,main)
+</script>
+<script nonce="<!-- nonce -->" src="/os/inputs.js"></script>
+</body>
+</html>
