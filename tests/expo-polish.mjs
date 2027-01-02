@@ -68,6 +68,14 @@ export async function runPolish({origin,signedIn,step,shot}) {
         ['Mein Profil','Benachrichtigungen','Sicherheit','Feedback','Neuigkeiten','Über MITTE OS'])
       await menu.getByRole('button',{name:'Abmelden'}).waitFor()
       await shot(lea,'settings')
+      // A phone on its side is the lowest screen. Every entry has to stay reachable.
+      await lea.setViewportSize({width:844,height:390})
+      for (const entry of await menu.getByRole('link').or(menu.getByRole('button')).all()) {
+        await entry.scrollIntoViewIfNeeded()
+        const box=await entry.boundingBox()
+        assert.ok(box.y>=0 && box.y+box.height<=390,await entry.textContent()+' at '+box.y)
+      }
+      await lea.setViewportSize({width:1280,height:820})
       await lea.keyboard.press('Escape')
       await menu.waitFor({state:'hidden'})
       await settings(lea).and(lea.locator(':focus')).waitFor()

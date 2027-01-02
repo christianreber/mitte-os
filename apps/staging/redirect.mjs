@@ -56,8 +56,10 @@ export default {
     }
     if (write) headers.set('Origin',target)
     const isStatic = !write && /^\/os\/(?:[\w-]+\/)*[\w.-]+\.(js|css|svg|woff2|webp|png)$/.test(url.pathname) &&
-      /^\?v=[a-f0-9]{20}$/.test(url.search)
-    if (write && ['/zweiter-faktor', '/api/sitzung'].includes(url.pathname) && request.headers.has('User-Agent')) {
+      /^\?v=[a-f0-9]{20}$/.test(url.search) || !write && /^\/os\/(?:_expo|assets)\//.test(url.pathname)
+    // Pages need the browser name too: the service keeps the previous interface for the desktop apps.
+    if ((write ? ['/zweiter-faktor', '/api/sitzung'].includes(url.pathname) : url.pathname.startsWith('/os/') && !isStatic) &&
+        request.headers.has('User-Agent')) {
       headers.set('User-Agent', request.headers.get('User-Agent'))
     }
     const cookies=(request.headers.get('Cookie')||'').split(/;\s*/)
@@ -72,9 +74,9 @@ export default {
       reply.headers.delete('X-Render-Origin-Server')
       reply.headers.delete('Rndr-Id')
       for (const [name,value] of Object.entries(isPrivate)) reply.headers.set(name,value)
-      const cache = 'private, max-age=31536000, immutable'
-      if (isStatic && r.status === 200 && !r.headers.has('Set-Cookie') && r.headers.get('Cache-Control') === cache) {
-        reply.headers.set('Cache-Control', cache)
+      if (isStatic && r.status === 200 && !r.headers.has('Set-Cookie') &&
+          /^(?:private|public), max-age=31536000, immutable$/.test(r.headers.get('Cache-Control'))) {
+        reply.headers.set('Cache-Control', 'private, max-age=31536000, immutable')
       }
       return reply
     } catch {

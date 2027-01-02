@@ -144,6 +144,7 @@ export async function runHome({kim,step,shot}) {
     await button('Seitenleiste einklappen').click()
     await button('Seitenleiste ausklappen').waitFor()
     assert.equal((await navigation.boundingBox()).width,60)
+    await kim.reload()
     await button('Seitenleiste ausklappen').click()
     assert.equal((await navigation.boundingBox()).width,224)
     await kim.setViewportSize({width:402,height:874})

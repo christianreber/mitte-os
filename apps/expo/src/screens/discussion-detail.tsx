@@ -1,6 +1,6 @@
 import { Link, router, useIsFocused, useLocalSearchParams } from 'expo-router'
 import { useEffect, useState } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { AppState, StyleSheet, View } from 'react-native'
 
 import { Anchor } from '@/components/anchor'
 import { Actions, Button, IconButton } from '@/components/button'
@@ -48,8 +48,15 @@ export function DiscussionDetailScreen({ id }: { id: string }) {
 
   useEffect(() => {
     if (!focused || count <= read) return
-    const timer = setTimeout(() => { void savePersonal({ art: 'gelesen', id, anzahl: count }) }, 1500)
-    return () => clearTimeout(timer)
+    let timer: ReturnType<typeof setTimeout>
+    // A tab opened in the background has not been read yet.
+    const wait = () => {
+      clearTimeout(timer)
+      if (AppState.currentState === 'active') timer = setTimeout(() => { void savePersonal({ art: 'gelesen', id, anzahl: count }) }, 1500)
+    }
+    wait()
+    const listener = AppState.addEventListener('change', wait)
+    return () => { clearTimeout(timer); listener.remove() }
   }, [focused, id, count, read])
 
   if (!discussion) return <MissingScreen text="Diese Diskussion gibt es nicht mehr oder du kannst sie nicht sehen." />
@@ -100,9 +107,9 @@ export function DiscussionDetailScreen({ id }: { id: string }) {
             <IconButton label="Speichern" icon="bookmark" selected={saved} disabled={privateChange} onPress={() => toggle('gemerkt', !saved)} />
             <IconButton label="Abonnieren" icon="bell" selected={following} disabled={privateChange} onPress={() => toggle('abos', !following)} />
           </> : <>
-            <Button label={saved ? 'Gespeichert' : 'Speichern'} accessibilityLabel="Speichern" aria-pressed={saved}
+            <Button label={saved ? 'Gespeichert' : 'Speichern'}
               variant="plain" icon="bookmark" disabled={privateChange} onPress={() => toggle('gemerkt', !saved)} />
-            <Button label={following ? 'Abonniert' : 'Abonnieren'} accessibilityLabel="Abonnieren" aria-pressed={following}
+            <Button label={following ? 'Abonniert' : 'Abonnieren'}
               variant="plain" icon="bell" disabled={privateChange} onPress={() => toggle('abos', !following)} />
           </>}>
             {project ? <Link href={`/project/${project.id}`}><T variant="small" muted>{project.titel}</T></Link>
