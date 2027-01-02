@@ -67,6 +67,8 @@ header .aktionen form {margin:0}
   border-radius:12px;padding:0 13px;background:#fffefa;font-size:16px;font-weight:430;
   box-shadow:0 1px 2px #30210c05
 }
+/* Let the platform draw password dots even if the web font lacks its mask glyph. */
+.zugang input[type=password] {font-family:-apple-system,system-ui,sans-serif;font-weight:400}
 .zugang input::placeholder {color:#837e75;font-size:14px}
 .zugang :focus-visible {outline:1.5px solid var(--muted);outline-offset:3px}
 .zugang :is(input:not([type=checkbox],[type=file]),textarea):focus {outline:none;border-color:#938d83}

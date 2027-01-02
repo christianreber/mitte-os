@@ -8,7 +8,7 @@ Open [Projects](https://dev.mitte.de/os/projects) directly or follow an existing
 
 ## Sign-in design preview
 
-Open [the sign-in preview](https://dev.mitte.de/__preview/sign-in) to inspect the shared account forms without signing in. Use **Weiter** to see the second factor, **Passwort vergessen?** for recovery or **Konto erstellen** for the [registration form](https://dev.mitte.de/__preview/register). The preview uses fixed fictional details. It never requests a passkey, submits a form, issues a session or sends mail. Use the normal **Anmelden** link on the Dev homepage to sign in through mitte.de.
+Open [the sign-in preview](https://dev.mitte.de/__preview/sign-in) to inspect the shared account forms without signing in. Use **Weiter** to see the second factor, **Passwort vergessen?** for recovery or **Konto erstellen** for the [registration form](https://dev.mitte.de/__preview/register). Edit the fictional details and try choosing a sample photo. Inputs and image previews stay in the browser. The preview never requests a passkey, submits a form, issues a session or sends mail. Use the normal **Anmelden** link on the Dev homepage to sign in through mitte.de.
 
 ## Login and privacy
 
