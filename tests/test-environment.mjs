@@ -46,6 +46,7 @@ export async function testEnvironment(t,port=0,closed=false,testMode=false,machi
     // Only the local check database. No file goes to external services.
     async pruefen(){return 'NO_THREATS_FOUND'},
     async schreiben(b){files.set(b.pfad,b.puffer)},
+    async groesse(path){return files.get(path).length},
     async lesen(path){return files.get(path)},
     async entfernen(path){files.delete(path)}
   }
@@ -103,6 +104,8 @@ export async function testEnvironment(t,port=0,closed=false,testMode=false,machi
           delete headers['content-type']
           body=new URLSearchParams(fields)
         } else body=JSON.stringify(fields)
+      } else if (fields==='HEAD') {
+        method='HEAD'
       } else if (fields) {
         method='POST'
         // With null, an empty box can be simulated in the test.

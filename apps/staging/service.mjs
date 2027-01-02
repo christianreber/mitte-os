@@ -21,13 +21,13 @@ import { postImages } from './post-images.mjs'
 import { securityHeader, mailPreview, videoPage } from '../api/security-header.mjs'
 import { profileChange, profileForm } from '../api/profile.mjs'
 import { presence } from '../api/presence.mjs'
-import { mediaKind, sendMedium } from '../api/media.mjs'
+import { mediaKind, mediumHead, sendMedium } from '../api/media.mjs'
 import { CheckError } from './virus-scan.mjs'
 import { createServer } from 'node:http'
 import { ZodError } from 'zod'
 import { loadFile, integrate, stagingSite } from '../api/website.mjs'
 import { pollPlace } from '../api/polls.mjs'
-import { pollResult, createSync, noteDownCall, readImage, load, savePersonal, saveProfile, save, savePreview } from './data.mjs'
+import { pollResult, createSync, noteDownCall, imageReference, load, savePersonal, saveProfile, save, savePreview } from './data.mjs'
 import { applicationMail } from './application-mail.mjs'
 import { applicationPage } from './application-page.mjs'
 import { applications } from './applications.mjs'
@@ -78,6 +78,15 @@ export async function reportGuardReady(retrieval=fetch) {
     })
     return r.status===200 && r.headers.get('X-Mitte-Meldeschutz')==='aktiv'
   } catch { return false }
+}
+
+// Showing the size before opening only needs metadata of the approved attachment.
+async function sendAttachment(req,res,{format,pfad: path},storage) {
+  if (req.method==='HEAD') {
+    mediumHead(req,res,format,await storage.groesse(path))
+    return res.end()
+  }
+  return sendMedium(req,res,format,await storage.lesen(path))
 }
 
 export function service({pool,weiterleitung: redirect,postschluessel: mailKey,terminschluessel: eventKey,anbieter: provider,speicher: storage,versand: delivery,anschrift: postalAddress,ursprung: origin,links=origin,testbetrieb: testMode=false,testversand: testDelivery=false,video,lokaleVorschau: localPreview=false,liveTermine: liveEvents=false,aufnahme: recording,
@@ -345,7 +354,7 @@ export function service({pool,weiterleitung: redirect,postschluessel: mailKey,te
             assertThat(trace,404)
             return await trace.pruefen(file.aufnahme,req,res)
           }
-          return sendMedium(req,res,file.format,await storage.lesen(file.pfad))
+          return await sendAttachment(req,res,file,storage)
         }
         if (path==='/api/meldungen') {
           assertThat(headers['x-mitte-profil']===String(profile.id),401)
@@ -666,8 +675,8 @@ export function service({pool,weiterleitung: redirect,postschluessel: mailKey,te
           return json(state)
         }
         if (isReadRequest && /^\/api\/bilder\/[a-f0-9]{16}$/.test(path)) {
-          const image=await readImage(pool,profile,path.split('/').at(-1),storage)
-          return sendMedium(req,res,image.format,image.inhalt)
+          const image=await imageReference(pool,profile,path.split('/').at(-1))
+          return await sendAttachment(req,res,image,storage)
         }
         assertThat(false,404)
       }

@@ -59,6 +59,9 @@ export function previewStorage(dir,mode) {
           await pool.query(`INSERT INTO preview_files(path,content) VALUES ($1,$2)
             ON CONFLICT (path) DO UPDATE SET content=excluded.content`,[file.pfad,file.puffer])
         },
+        async groesse(path) {
+          return (await pool.query('SELECT octet_length(content) AS size FROM preview_files WHERE path=$1',[path])).rows[0]?.size
+        },
         async lesen(path) {
           return (await pool.query('SELECT content FROM preview_files WHERE path=$1',[path])).rows[0]?.content
         },
