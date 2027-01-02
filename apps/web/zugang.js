@@ -75,11 +75,12 @@ const {profil, teamnamen, mitgliedskonto, kontaktliste, kontoSeite, profilVerbin
 
   function kontoSeite(ziel,wert) {
     if (profil().staging && profil().verwaltung && ['mitglieder','pruefen','freigabe'].includes(ziel)) return verwaltung()
-    const seiten={profil:meinProfil,sicherheit,benachrichtigungen,...(profil().verwaltung?{verwaltung,mitglieder,pruefen,freigabe}:{})}
+    const seiten={profil:meinProfil,sicherheit,benachrichtigungen,darstellung,...(profil().verwaltung?{verwaltung,mitglieder,pruefen,freigabe}:{})}
     const nummer=Number(wert || 0)
     if (!Object.hasOwn(seiten,ziel) || !team[nummer]) return meinProfil()
     return seiten[ziel](nummer)
   }
+  const darstellung=()=>kontoinhalt('Darstellung',farbschema.auswahlHtml())
   function benachrichtigungen() {
     const hinweise=(profil().hinweise||[]).slice(0,5)
     const zuletzt=hinweise.length?abschnitt('Zuletzt erhalten')+hinweisliste(hinweise):''
@@ -476,6 +477,7 @@ const {profil, teamnamen, mitgliedskonto, kontaktliste, kontoSeite, profilVerbin
   }
   function profilVerbinden() {
     systemhinweise.verbinden()
+    farbschema.verbinden()
     const schalter=$('#mailvorschau')
     if (schalter) {
       schalter.onchange=async()=>{

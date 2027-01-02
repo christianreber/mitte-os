@@ -103,6 +103,15 @@ default_tools_approval_mode = "writes"
 - Um Schreibvorgänge zu testen, ergänze im selben `env` die Werte `MITTE_SCHREIBEN = "1"` und `MITTE_RELEASES = "1"`. Plane als Kim eine neue Version. Max darf sie lesen und Aufgaben zuordnen. Das Ändern der Version muss für Max scheitern.
 - Erstelle als Kim eine Umfrage ohne Namen und stimme im Browser ab. Die KI erhält nur die Stimmenzahlen. Erst mit `MITTE_PRIVATE_UMFRAGEN = "1"` kann sie Umfragen in deinen Chats auf gesonderte Anfrage lesen. Starte die Verbindung nach jeder Änderung der Optionen neu.
 
+## Helle und dunkle Darstellung testen
+
+1. Öffne in der lokalen Vorschau **Kontomenü → Darstellung** und wähle **Dunkel**. Ein zweiter offener Tab wechselt ohne Neuladen mit. Schreibe dort vorher einen Kommentar und prüfe, dass der Text erhalten bleibt.
+2. Lade die Seite neu. Es darf keine helle Fläche aufblitzen. Melde dich ab und prüfe auch die Anmeldung.
+3. Wähle **Wie das System** und ändere das Erscheinungsbild in den Einstellungen deines Geräts. In der Desktop-App folgen auch Fensterrahmen, Seitensuche und die Bildschirmauswahl.
+4. Öffne die Druckvorschau. Sie zeigt immer die hellen Farben.
+
+`node --test tests/farbschema.test.mjs` prüft die gespeicherte Auswahl, `node tests/farbschema-browser.mjs` die Bedienung und den Kontrast aller Hauptseiten.
+
 ## Registrierung und Anmeldung
 
 1. Wähle **Registrieren**. Wähle ein Testbild, gib einen Ort an und ergänze auf Wunsch, wo du mithelfen möchtest. Nutze einen freien Anzeigenamen, eine erfundene E-Mail-Adresse und ein eigenes Testpasswort mit mindestens zwölf Zeichen. Eine Adresse von MITTE ist nicht erforderlich.

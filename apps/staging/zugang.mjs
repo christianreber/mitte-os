@@ -118,7 +118,7 @@ async function appcode(v,meldung='',testbetrieb=false) {
 export function seite(titel,inhalt,konto) {
   const online=Number.isSafeInteger(konto) && konto>0
   return `<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>${titel} · MITTE</title><link rel="icon" href="/os/medien/favicon.png"><link rel="stylesheet" href="/konto.css"><script defer src="/os/eingaben.js"></script>
+    <title>${titel} · MITTE</title><link rel="icon" href="/os/medien/favicon.png"><script src="/os/farbschema.js"></script><link rel="stylesheet" href="/konto.css"><link rel="stylesheet" href="/os/farbschema.css"><script defer src="/os/eingaben.js"></script>
     ${online?'<script defer src="/os/anwesenheit.js"></script>':''}</head>
     <body class="zugang"${online?` data-konto="${konto}"`:''}><header><a class="marke" href="/"><img src="/os/medien/zeichen.webp" alt="">Mitte</a></header>
     <main><h1>${titel}</h1>${inhalt}<small>MITTE OS · Interne Testphase</small></main></body></html>`

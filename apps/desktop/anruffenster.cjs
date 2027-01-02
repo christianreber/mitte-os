@@ -1,6 +1,7 @@
-const {BrowserWindow, desktopCapturer, dialog, ipcMain, shell, systemPreferences} = require('electron')
+const {BrowserWindow, desktopCapturer, dialog, ipcMain, nativeTheme, shell, systemPreferences} = require('electron')
 const {join} = require('node:path')
 const {intern, videoraum} = require('./adressen.cjs')
+const {fensterfarben} = require('./farben.cjs')
 
 const mac = process.platform === 'darwin'
 // Alle übrigen Rechte lehnt die App ab, auch wenn die Raumseite danach fragt.
@@ -34,7 +35,7 @@ function anruffenster({sitzung, ort, schutz, symbol, aufrufen, anmelden, ausserh
     raum = ort + new URL(url).pathname
     const f = fenster = new BrowserWindow({
       title: 'Mitte Video', width: 1040, height: 720, minWidth: 380, minHeight: 420,
-      backgroundColor: '#faf7ef', autoHideMenuBar: true, ...(symbol ? {icon: symbol()} : {}),
+      backgroundColor: fensterfarben(nativeTheme.shouldUseDarkColors).grund, autoHideMenuBar: true, ...(symbol ? {icon: symbol()} : {}),
       webPreferences: {...schutz, session: sitzung, autoplayPolicy: 'no-user-gesture-required', backgroundThrottling: false}
     })
     const web = f.webContents
@@ -146,7 +147,7 @@ function anruffenster({sitzung, ort, schutz, symbol, aufrufen, anmelden, ausserh
         detail: 'Versuche es noch einmal.', buttons: ['Schließen']}).catch(() => {})
       const f = auswahl = new BrowserWindow({
         parent: eltern, modal: true, show: false, width: 720, height: 520, minimizable: false, maximizable: false,
-        title: 'Bildschirm teilen', backgroundColor: '#faf7ef', autoHideMenuBar: true,
+        title: 'Bildschirm teilen', backgroundColor: fensterfarben(nativeTheme.shouldUseDarkColors).grund, autoHideMenuBar: true,
         webPreferences: {...schutz, preload: join(__dirname, 'freigabebruecke.cjs')}
       })
       f.webContents.on('will-navigate', e => e.preventDefault())

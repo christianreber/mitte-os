@@ -202,6 +202,12 @@ if (process.isMainFrame && ['http:', 'https:'].includes(location.protocol)) {
   window.addEventListener('DOMContentLoaded', () => {
     // Die Desktop-App stellt ihre eigene native Suche auf der Seite bereit.
     document.documentElement.dataset.desktopSuche = '1'
+    // Ältere Oberflächen kennen keine Farbauswahl. Dann bleibt der Fensterrahmen unverändert.
+    const wurzel = document.documentElement
+    wurzel.dataset.desktopFarben = '1'
+    const farbwahl = () => { if (wurzel.dataset.farbwahl) ipcRenderer.send('farbwahl', wurzel.dataset.farbwahl) }
+    new MutationObserver(farbwahl).observe(wurzel, {attributes: true, attributeFilter: ['data-farbwahl']})
+    farbwahl()
     document.body.append(verlauf)
     document.documentElement.dataset.desktopPosteingang = '1'
     ipcRenderer.send('anordnung')

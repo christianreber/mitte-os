@@ -183,7 +183,7 @@
 }
 
 .profilvorschau {margin:auto;width:min(380px,92vw);max-height:85dvh;padding:24px;border:1px solid var(--linie);
-  border-radius:18px;background:#faf7ef;color:var(--schrift);overflow-wrap:anywhere;overscroll-behavior:contain}
+  border-radius:18px;background:var(--rechts);color:var(--schrift);overflow-wrap:anywhere;overscroll-behavior:contain}
 .profilvorschau::backdrop {background:#19171445}
 .profilvorschau button {float:right;margin:-10px -10px 0 2px;width:44px;height:44px;display:grid;place-items:center}
 .profilvorschau h2 {margin:0;font-size:20px;letter-spacing:normal;font-weight:550}

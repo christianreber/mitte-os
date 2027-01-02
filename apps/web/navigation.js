@@ -253,6 +253,7 @@ function profilmenue(konto) {
       ${meldestelle.zugang(konto)}
       ${punkt('konto-sicherheit','schloss','Sicherheit')}
       ${punkt('konto-benachrichtigungen','post','Benachrichtigungen')}
+      ${punkt('konto-darstellung','darstellung','Darstellung')}
       ${konto.verwaltung && !konto.testbetrieb?punkt('konto-verwaltung','einstellungen','Verwaltung'):''}
       ${inDesktopApp() ? '' :
         `<button type="button" class="menuepunkt" data-aktion="app-laden" aria-haspopup="dialog">${icon('herunterladen',16)}Mitte App laden</button>`}

@@ -26,6 +26,8 @@ function palettenEintraege(wert='',auszuege) {
   const inhalt=(ziel,titel,symbol,art,texte=[titel],kuerzel)=>hinzufuegen({ziel,titel,symbol,art},texte,kuerzel)
   for (const {stichworte,...aktion} of aktionen) hinzufuegen(aktion,[aktion.titel,stichworte])
   for (const bereich of seiten) hinzufuegen(bereich,[bereich.titel])
+  hinzufuegen({ziel:'konto/darstellung',titel:'Darstellung',symbol:'darstellung',art:'Einstellung',gruppe:'Konto'},
+    ['Darstellung','Dunkelmodus Darkmode Dark Mode Farben hell dunkel'])
   for (const p of projekte) inhalt('projekt/'+p.id,p.titel,projektmotiv(p),'Projekt',[p.titel,p.ziel,p.person])
   for (const a of aufgaben) {
     const nummer=kuerzel(a)

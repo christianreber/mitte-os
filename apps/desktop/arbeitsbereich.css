@@ -66,6 +66,7 @@ body:not(.zugang):not(:has(> #navigation)) > header { padding-left: calc(var(--m
 
 /* Dieselbe Tastaturmarkierung wie in der Symbolauswahl. */
 :root { --fokus: #2874cd }
+@media screen { :root[data-farbschema=dunkel] { --fokus: #6ba7ee } }
 body.zugang :focus-visible, body.zugang .fotowahl:focus-within .fotokreis { outline-color: var(--fokus) }
 
 /* Die Windows-Systemtasten bleiben rechts im nativen Fensterrahmen. */

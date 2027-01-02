@@ -1,0 +1,131 @@
+/* Alle dunklen Farben an einer Stelle. Die helle Darstellung steht in den übrigen Dateien.
+   Neue Ansichten verwenden die Farbvariablen und brauchen hier meist keinen Eintrag.
+   Beim Drucken gelten immer die hellen Farben. */
+@media screen {
+:root[data-farbschema=dunkel] {
+  color-scheme:dark;
+  --links:#151412;
+  --rechts:#1b1a17;
+  --papier:#1b1a17;
+  --schrift:#ece9e1;
+  --kontrast:#1b1a17;
+  --mitteilung:#ff8377;
+  --leise:#a8a399;
+  --linie:#ffffff1f;
+  --hover:#ffffff0d;
+  --aktiv:#ffffff17;
+  --feld:#33302b;
+  --karte:#25231f;
+  --blau:#8fd0b2;
+  --gruen:#6fc79d;
+  --orange:#eba06a;
+  --eingabe:#24221e;
+  --kontur:#4d4a43;
+  --fokus:#a39d90;
+  --kobalt:#8fb1f2;
+  --jade:#62c7a0;
+  --veilchen:#c0a0ea;
+  --kupfer:#ee9a6c;
+  --petrol:#62c0cf;
+  --himbeere:#ee92b0;
+  --ocker:#dcad58;
+  --fehler:#ff9d8c;
+  --markiert:#213b30;
+}
+
+/* Flächen und Rahmen */
+[data-farbschema=dunkel] :is(.einstieg,.umfrage) {background:var(--karte)}
+[data-farbschema=dunkel] .einstieg a:not(.startlinks a:first-child) {color:var(--blau)}
+[data-farbschema=dunkel] :is(select,.stimmen,select:open,#empfang) {border-color:var(--linie)}
+[data-farbschema=dunkel] :is(select:enabled:hover,.stimmen:has(button:enabled:hover)) {border-color:#ffffff38}
+[data-farbschema=dunkel] select:focus-visible {border-color:var(--leise)}
+[data-farbschema=dunkel] :is(#profilmenue,#befehle,#verweissuche,#empfangsliste,#seitensuche) {
+  border-color:var(--linie);box-shadow:0 10px 34px -6px #000a
+}
+[data-farbschema=dunkel] ::picker(select) {border-color:var(--linie);box-shadow:0 10px 34px -6px #000a}
+[data-farbschema=dunkel] dialog::backdrop {background:#0009}
+[data-farbschema=dunkel] .primaer {box-shadow:none}
+[data-farbschema=dunkel] :is(.eingabezeile [data-format=bild],.anhangwahl) {background:var(--feld);color:var(--leise)}
+[data-farbschema=dunkel] .eingabezeile [data-format=bild]:hover {background:var(--kontur);color:var(--schrift)}
+[data-farbschema=dunkel] .schreibfeld textarea::placeholder {color:var(--leise)}
+[data-farbschema=dunkel] .schreibmedium video {background:#141414}
+[data-farbschema=dunkel] :is(#seitensuche,#mac-verlauf) button {color:var(--leise)}
+[data-farbschema=dunkel] #mac-verlauf button:hover:enabled {background:var(--aktiv)}
+
+/* Hinweise und Zustände */
+[data-farbschema=dunkel] :is(.neue-antworten,.postmarke,.releasestand.entwicklung,.termin-wahl input:checked+span) {
+  background:var(--markiert);color:var(--blau)
+}
+[data-farbschema=dunkel] .termin-modus input:checked+span {background:var(--kontur)}
+[data-farbschema=dunkel] .postmarke:hover {background:#2b4d3f}
+[data-farbschema=dunkel] :is(.oben .testbetrieb,.releasestand.pausiert) {color:#f0cd8c;background:#3d3119;border-color:#6b572b}
+[data-farbschema=dunkel] .z1 {color:#e2a552}
+[data-farbschema=dunkel] .mailziel {background:#40371f;outline-color:#40371f}
+[data-farbschema=dunkel] :is(.laengenhinweis,#profilfehler,#bewerbungsmeldung,.umfragefehler) {color:var(--fehler)}
+[data-farbschema=dunkel] .anrufwahl .ablehnen {color:var(--fehler)}
+[data-farbschema=dunkel] :is(.meldehinweis,.meldepruefung .meldestatus) {background:#44271f;color:#ffb5a6}
+[data-farbschema=dunkel] .meldepruefung {border-color:#70443a}
+[data-farbschema=dunkel] :is(.meldepruefung,.meldehinweis) [role=alert] {color:var(--fehler)}
+[data-farbschema=dunkel] :is(#umfrage-schalter[aria-expanded=true],.umfrage .wahloption:has(:checked),.umfrageanhang button) {background:#6fc79d1a}
+[data-farbschema=dunkel] :is(.wahlpersonen .wahlperson,.wahlpersonen summary) {border-color:var(--karte)}
+[data-farbschema=dunkel] .wahlpersonen .wahlperson:is(:hover,:focus) {border-color:var(--gruen)}
+[data-farbschema=dunkel] .wahlperson:is(:hover,:focus)>span:last-child:not(.person) {background:var(--schrift);color:var(--rechts)}
+
+/* Initialen ohne Profilfoto */
+[data-farbschema=dunkel] .person[data-profil] {color:#e6d8bf;background:#453c2e}
+[data-farbschema=dunkel] .person[data-profil="lea"] {color:#f5c3a6;background:#54331f}
+[data-farbschema=dunkel] .person[data-profil="jonas"] {color:#b5d0ea;background:#273c50}
+[data-farbschema=dunkel] .person[data-profil="sara"] {color:#d9c4ec;background:#40314e}
+[data-farbschema=dunkel] .person[data-profil="paul"] {color:#b9d9c2;background:#2b4233}
+[data-farbschema=dunkel] .person[data-profil="david"] {color:#ecc4ac;background:#4a3324}
+
+/* Frühere Windows-Apps zeichnen dunkle Fenstertasten. Sie brauchen einen helleren Grund. */
+[data-farbschema=dunkel]:not([data-desktop-farben]) body:has(#mitte-menue)::after {
+  content:"";position:fixed;z-index:3;top:0;right:0;width:calc(var(--mac-rechts,154px) - 14px);height:46px;
+  background:#a8a399;border-radius:0 0 0 10px;pointer-events:none
+}
+
+/* Anmeldung, Registrierung und Verbindungen */
+[data-farbschema=dunkel] .zugang {background:var(--rechts);color:var(--schrift)}
+[data-farbschema=dunkel] .zugang :is(#anwesend,p,small,.alternative,.kennwort button,input[readonly],.profilfelder span,.profilfelder p) {color:var(--leise)}
+[data-farbschema=dunkel] .zugang #anwesend::before {background:var(--gruen)}
+[data-farbschema=dunkel] :is(.zugang input,.zugang .profilfelder textarea,#bewerben textarea,.zugang .mcp-ziel) {
+  background:var(--eingabe);border-color:var(--kontur)
+}
+[data-farbschema=dunkel] .zugang input[readonly] {background:transparent}
+[data-farbschema=dunkel] .zugang :is(input,textarea)::placeholder {color:#969187}
+[data-farbschema=dunkel] .zugang :focus-visible {outline-color:var(--fokus)}
+[data-farbschema=dunkel] .zugang .fotowahl:focus-within .fotokreis {outline-color:var(--fokus)}
+[data-farbschema=dunkel] .zugang :is(.weiter,.knopf) {background:var(--schrift);color:var(--kontrast)}
+[data-farbschema=dunkel] .zugang :is(.weiter,.knopf):hover {background:#fffdf6}
+[data-farbschema=dunkel] .zugang :is(.hell,#passkey-anmelden:not([hidden]) ~ form .weiter) {
+  background:transparent;color:var(--schrift);border-color:var(--kontur)
+}
+[data-farbschema=dunkel] .zugang :is(.hell,#passkey-anmelden:not([hidden]) ~ form .weiter):hover {background:var(--eingabe)}
+[data-farbschema=dunkel] .zugang .alternative::before,[data-farbschema=dunkel] .zugang .alternative::after {background:var(--kontur)}
+[data-farbschema=dunkel] .zugang :is(.wechsel a,.wechsel button,.fotowahl strong,.mcp strong,.mcp a) {color:var(--schrift)}
+[data-farbschema=dunkel] .zugang :is([role=alert],.laengenhinweis,.mcp-ziel button,#bewerben .fehler) {color:var(--fehler)}
+[data-farbschema=dunkel] .zugang #einmalcode[aria-invalid] {border-color:var(--fehler);outline-color:var(--fehler)}
+[data-farbschema=dunkel] .zugang :is(small,.mcp-wahl) {border-color:var(--linie)}
+[data-farbschema=dunkel] .zugang .fotokreis {background:var(--feld);border-color:#79746a}
+[data-farbschema=dunkel] .zugang #bewerben [role=status]:not(.fehler) {color:var(--schrift);border-color:var(--kontur)}
+[data-farbschema=dunkel] .zugang .mcp input[type=checkbox] {accent-color:var(--schrift)}
+
+/* Vor und nach einem Videoanruf. Das laufende Gespräch ist in beiden Darstellungen dunkel. */
+[data-farbschema=dunkel] body.gespraech {
+  --papier:#faf7ef;--schrift:#191919;--leise:#606060;--gruen:#16754c;--linie:#0000001a;--orange:#aa4b13
+}
+[data-farbschema=dunkel] :is(#einstieg,#warten,#abschluss) .primaer {color:var(--kontrast)}
+[data-farbschema=dunkel] :is(#einstieg,#warten,#abschluss) .primaer:hover {background:#fffdf6}
+[data-farbschema=dunkel] body:not(.gespraech) #anfragenliste .primaer {color:var(--kontrast)}
+[data-farbschema=dunkel] body:not(.gespraech) #anfragenliste .primaer:hover {background:var(--blau)}
+[data-farbschema=dunkel] #vorschau {background:linear-gradient(130deg,#2f4238,#24352c 72%,#2a3c33)}
+[data-farbschema=dunkel] #vorschau:before,[data-farbschema=dunkel] #vorschau:after {border-color:#ffffff1f}
+[data-farbschema=dunkel] #vorschau>.portrait {box-shadow:0 0 0 9px #ffffff14}
+[data-farbschema=dunkel] #vorschau:has(video[hidden]) .name {background:#0000004d;color:#dcece2}
+[data-farbschema=dunkel] #geraete>div {background:var(--eingabe);border-color:var(--linie)}
+[data-farbschema=dunkel] :is(#geraete button,#geraete label):hover {background:var(--hover)}
+[data-farbschema=dunkel] #hinweis {color:var(--orange)}
+[data-farbschema=dunkel] #einstieg #beitreten:disabled {background:var(--feld);color:var(--leise)}
+[data-farbschema=dunkel] #aufgelegt {background:var(--markiert)}
+}

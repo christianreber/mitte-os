@@ -1,4 +1,4 @@
-const {app, BrowserWindow, WebContentsView, screen, ipcMain, Notification, shell, autoUpdater, powerMonitor, protocol, dialog} = require('electron')
+const {app, BrowserWindow, WebContentsView, screen, ipcMain, Notification, shell, autoUpdater, powerMonitor, protocol, dialog, nativeTheme} = require('electron')
 const {existsSync, readFileSync, writeFileSync, renameSync, rmSync} = require('node:fs')
 const {join} = require('node:path')
 const {readFile} = require('node:fs/promises')
@@ -6,6 +6,7 @@ const {ursprung, intern, arbeitsbereich, videoraum, direktlink, extern} = requir
 const {aktualisierung} = require('./aktualisierung.cjs')
 const {hinweisBetreff, hintergrund, neueNachrichten, neueHinweise, nachrichtMeldung, hinweisMeldung} = require('./nachrichten.cjs')
 const {anruffenster} = require('./anruffenster.cjs')
+const {farbwahlen, fensterfarben} = require('./farben.cjs')
 const {zentriert} = require('./fenstergroesse.cjs')
 const {menue} = require('./menue.cjs')
 const {seitensuche, position: suchlage} = require('./suche.cjs')
@@ -120,10 +121,10 @@ function start() {
     minWidth: Math.min(720, platz.width), minHeight: Math.min(480, platz.height),
     ...(windows ? {
       titleBarStyle: 'hidden', autoHideMenuBar: true,
-      titleBarOverlay: {color: '#00000000', symbolColor: '#363533', height: 46},
+      titleBarOverlay: {color: '#00000000', symbolColor: fensterfarben(false).tasten, height: 46},
       icon: join(windows.symbole(), (symbol || '6') + '.ico')
     } : {titleBarStyle: 'hiddenInset', trafficLightPosition: {x: 16, y: 18}}),
-    backgroundColor: '#faf7ef',
+    backgroundColor: fensterfarben(false).grund,
     webPreferences: {...schutz, preload: join(__dirname, 'bruecke.cjs')}
   })
   if (windows && ersteAuswahl) {
@@ -180,8 +181,19 @@ function start() {
   }
 
   ansicht.setVisible(false)
-  ansicht.setBackgroundColor('#faf7ef')
   fenster.contentView.addChildView(ansicht)
+  // Symbolauswahl und Startansicht bleiben hell. Nur der Arbeitsbereich folgt der Auswahl.
+  function farbenAnpassen() {
+    if (fenster.isDestroyed()) return
+    const dunkel = nativeTheme.shouldUseDarkColors
+    ansicht.setBackgroundColor(fensterfarben(dunkel).grund)
+    const farben = fensterfarben(dunkel && zustand.seite === 'web')
+    fenster.setBackgroundColor(farben.grund)
+    if (windows) fenster.setTitleBarOverlay({color: '#00000000', symbolColor: farben.tasten, height: 46})
+  }
+  farbenAnpassen()
+  nativeTheme.on('updated', farbenAnpassen)
+  fenster.on('closed', () => nativeTheme.off('updated', farbenAnpassen))
   function groesse() {
     const [width, hoehe] = fenster.getContentSize()
     ansicht.setBounds({x: 0, y: 0, width, height: hoehe})
@@ -265,6 +277,7 @@ function start() {
     zustand.seite = waehlt ? 'auswahl' : seite
     if (vorher !== zustand.seite) {
       if (zustand.seite !== 'web') suche.schliessen(false)
+      farbenAnpassen()
       ansicht.setVisible(zustand.seite === 'web')
       if (zustand.seite === 'web') web.focus()
       else lokal.focus()
@@ -533,6 +546,9 @@ function start() {
     suche.weiter(!taste.shift)
   })
   ipcMain.on('anordnung', e => { if (ausWeb(e)) anordnung() })
+  ipcMain.on('farbwahl', (e, wahl) => {
+    if (ausWeb(e) && Object.hasOwn(farbwahlen, wahl)) nativeTheme.themeSource = farbwahlen[wahl]
+  })
   if (windows) fenster.on('app-command', (_e, befehl) => {
     if (befehl === 'browser-backward') verlauf(-1)
     if (befehl === 'browser-forward') verlauf(1)

@@ -9,6 +9,7 @@ import {chromium} from 'playwright-core'
 import {pruefumgebung} from './pruefumgebung.mjs'
 import {passkeygeraet} from './passkeygeraet.mjs'
 import {anfrage,client_id,iosTest,pruefwert,start,ziel} from './iphone.mjs'
+import {dunkelLesbar} from './kontrast.mjs'
 
 async function vorbereiten(t) {
   const browser=await chromium.launch({channel:'chrome',headless:true,chromiumSandbox:true})
@@ -105,6 +106,7 @@ test('iPhone freigeben, Aufgabe im Web bearbeiten, Konflikt erkennen und Mindest
   await p.fill('input[name=code]','123456')
   const erlauben=p.getByRole('button',{name:'Anmelden',exact:true})
   await erlauben.waitFor()
+  await dunkelLesbar(p,'iPhone verbinden')
   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth))
   const header=await abschliessen(()=>erlauben.press('Enter'))
   const aufgabe=(pfad='',body,method,key=randomUUID())=>anfrage(u.ort,'/api/v1/tasks'+pfad,body,method,

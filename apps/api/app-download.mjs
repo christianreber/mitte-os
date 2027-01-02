@@ -67,7 +67,7 @@ function seite(titel,text,ziel,erneut) {
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="referrer" content="no-referrer">
     ${ziel?`<meta http-equiv="refresh" content="0;url=${ziel}">`:''}
-    <title>${titel} · Mitte</title><link rel="stylesheet" href="/konto.css"></head>
+    <title>${titel} · Mitte</title><script src="/os/farbschema.js"></script><link rel="stylesheet" href="/konto.css"><link rel="stylesheet" href="/os/farbschema.css"></head>
     <body class="zugang"><main><h1>${titel}</h1><p>${text}</p>
     <a class="knopf" rel="noreferrer" href="${ziel||erneut}">${ziel?'Download erneut starten':'Erneut versuchen'}</a>
     </main></body></html>`

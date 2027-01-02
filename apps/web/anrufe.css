@@ -14,7 +14,7 @@ dialog.anrufkarte::backdrop {background:#17161466}
 .anrufwahl button {flex:1;display:flex;align-items:center;justify-content:center;gap:8px;min-height:40px}
 .anrufwahl .ablehnen {border-radius:10px;color:#a32a1d;background:#d647391a}
 .anrufwahl .ablehnen:hover {background:#d647392b}
-.anrufwahl .primaer {background:var(--gruen);color:#fff}
+.anrufwahl .primaer {background:var(--gruen);color:var(--kontrast)}
 @keyframes anrufkarte {
   from {box-shadow:0 0 0 0 #16754c66}
   to {box-shadow:0 0 0 12px #16754c00}
