@@ -25,12 +25,24 @@ let stopWatching: (() => void) | undefined
 const recovery = createDraftRecovery()
 const drafts = new Map<string, Draft>()
 const sending = new Map<string, Draft>()
+/** Chat messages leave the composer before the service confirms them. */
+let unsent: Message[] = []
 const listeners = new Map<string, Set<() => void>>()
 function flush() {
   if (timer === undefined || owner === undefined) return
   clearTimeout(timer)
   timer = undefined
-  storage?.write(recovery.checkpoint(owner, drafts, forms))
+  storage?.write(recovery.checkpoint(owner, drafts, forms, undefined, unsent))
+}
+
+/** Saved at once, so a reload right after sending cannot lose the message. */
+export function keepUnsent(messages: Message[]) {
+  if (messages.length === unsent.length && messages.every((message, i) => message === unsent[i])) return
+  unsent = messages
+  if (owner === undefined) return
+  clearTimeout(timer)
+  timer = undefined
+  storage?.write(recovery.checkpoint(owner, drafts, forms, undefined, unsent))
 }
 
 function notify(key: string) {
@@ -62,23 +74,29 @@ export function setDraft(key: string, change: Partial<Draft>) {
   notify(key)
 }
 export const getDraft = (key: string): Draft => drafts.get(key) ?? empty
-export function suspendDrafts(account: number, unsent?: Message[]) {
-  storage?.write(recovery.checkpoint(account, drafts, forms, 30 * 60 * 1000))
-  recovery.suspend(account, drafts, forms, unsent)
+export function suspendDrafts(account: number, messages?: Message[]) {
+  storage?.write(recovery.checkpoint(account, drafts, forms, 30 * 60 * 1000, messages))
+  recovery.suspend(account, drafts, forms, messages)
   resetDrafts()
 }
 
 export const keepDraftsForConsent = recovery.retainFor
 
-export function restoreDrafts(account: number, delivered?: Message[], raw?: string | null) {
-  if (raw && !recovery.resume(account, raw, drafts, forms)) storage?.write(null)
+/** Returns messages without a confirmation from before a reload. */
+export function restoreDrafts(account: number, delivered?: Message[], raw?: string | null): Message[] {
+  const messages: Message[] = []
+  if (raw && !recovery.resume(account, raw, drafts, forms, messages)) storage?.write(null)
   owner = account
   stopWatching?.()
   stopWatching = storage?.onHide(flush)
   if (recovery.restore(account, drafts, forms, delivered)) {
     // Received chat acknowledgements may have changed what should survive a reload.
     storage?.write(recovery.checkpoint(account, drafts, forms))
+    // After a new sign-in the text is already back in the composer.
+    return []
   }
+  const known = new Set(delivered?.map(message => message.id))
+  return messages.filter(message => !known.has(message.id))
 }
 
 export function clearDrafts() {
@@ -101,6 +119,7 @@ function resetDrafts() {
   stopWatching = undefined
   drafts.clear()
   sending.clear()
+  unsent = []
   forms.clear()
   for (const key of listeners.keys()) notify(key)
 }
