@@ -16,14 +16,16 @@ export async function runStaging({kim,origin,step}) {
         if (state.profil) state.profil.testbetrieb=true
         return route.fulfill({response,json:state})
       })
-      await page.reload()
-      await greeting(page,'Kim').waitFor()
       for (const [width,text] of [[1280,'Staging · Echte Daten'],[390,'Staging']]) {
         await page.setViewportSize({width,height:820})
-        await page.getByText(text,{exact:true}).waitFor()
-        assert.equal(await mark.getAttribute('aria-label'),'Staging · Echte Daten')
-        assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
-        if (process.env.MITTE_EXPO_SHOTS) await page.screenshot({path:process.env.MITTE_EXPO_SHOTS+'/staging-'+width+'.png'})
+        for (const path of ['home','messages','messages/member-Max%20Beispiel','question/new','library']) {
+          await page.goto(origin+'/os/'+path)
+          await page.getByText(text,{exact:true}).waitFor()
+          assert.equal(await mark.count(),1,path)
+          assert.equal(await mark.getAttribute('aria-label'),'Staging · Echte Daten')
+          assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),path)
+          if (process.env.MITTE_EXPO_SHOTS) await page.screenshot({path:`${process.env.MITTE_EXPO_SHOTS}/staging-${width}-${path.replaceAll('/','-')}.png`})
+        }
       }
     } finally { await page.close() }
   })
