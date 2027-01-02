@@ -5,10 +5,19 @@ import { colors, radius } from '@/theme/tokens'
 
 export const PageScroll = createContext<RefObject<ComponentRef<typeof ScrollView> | null> | null>(null)
 
+type AnchorProps = {
+  active: boolean
+  highlight?: boolean
+  /** The entry was just sent from this page and is the last one on it. */
+  sent?: boolean
+  children: ReactNode
+}
+
 /** A linked comment is often nested within a section. Measure from the content, not its parent. */
-export function Anchor({ active, highlight = true, children }: { active: boolean; highlight?: boolean; children: ReactNode }) {
+export function Anchor({ active, highlight = true, sent, children }: AnchorProps) {
   const page = useContext(PageScroll)
   const target = useRef<ComponentRef<typeof View>>(null)
+  const rest = useRef<number>(undefined)
   const mounted = useRef(false)
   useEffect(() => {
     // Going back has already restored the reading position. Do not jump to the comment again.
@@ -24,5 +33,11 @@ export function Anchor({ active, highlight = true, children }: { active: boolean
     })
     return () => cancelAnimationFrame(handle)
   }, [active, page])
-  return <View ref={target} collapsable={false} style={active && highlight && { backgroundColor: colors.accentSoft, borderRadius: radius.md }}>{children}</View>
+  // Runs when the entry appears and again when a photo changes its height. Stop once the reader has moved on.
+  const follow = () => target.current?.measureInWindow((_, top) => {
+    if (rest.current !== undefined && Math.abs(top - rest.current) > 1) return
+    page?.current?.scrollToEnd({ animated: false })
+    target.current?.measureInWindow((_, settled) => { rest.current = settled })
+  })
+  return <View ref={target} collapsable={false} onLayout={sent ? follow : undefined} style={active && highlight && { backgroundColor: colors.accentSoft, borderRadius: radius.md }}>{children}</View>
 }

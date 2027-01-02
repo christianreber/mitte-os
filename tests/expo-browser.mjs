@@ -351,6 +351,7 @@ try {
   await (await import('./expo-recovery.mjs')).runRecovery(context)
   await runPlanning(context)
   await runParticipation(context)
+  await (await import('./expo-sent-comment.mjs')).runSentComment(context)
   await runCommunity(context)
   await (await import('./expo-draft-recovery.mjs')).runDraftRecovery(context)
   await runWorkspace(context)

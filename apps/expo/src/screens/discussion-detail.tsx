@@ -17,7 +17,7 @@ import { ReportableHeader } from '@/components/report-button'
 import { T } from '@/components/text'
 import { Votes } from '@/components/votes'
 import { setDraft, useDraftField } from '@/data/drafts'
-import { useComment } from '@/data/use-comment'
+import { useComment, useSentComment } from '@/data/use-comment'
 import { save, savePersonal, useWorkspace } from '@/data/workspace'
 import { appendReply, canEdit, changeClosed, inTopic, restricted, subscribed } from '@/domain/discussion-workflow'
 import { decisionOf, existingReplies, filterDiscussions, isClosed } from '@/domain/discussions'
@@ -40,6 +40,7 @@ export function DiscussionDetailScreen({ id }: { id: string }) {
   const discussion = data.fragen.find(entry => entry.id === id)
   const count = discussion?.beitraege.length ?? 0
   const visibleReplies = discussion ? existingReplies(discussion).length : 0
+  const sent = useSentComment(draftKey, count)
   const read = profile.persoenlich?.gelesen?.[id] ?? 0
 
   const { busy, send, poll, setPoll } = useComment(draftKey, count, ({ content, now, images, replyTo, poll, offset }) =>
@@ -164,7 +165,7 @@ export function DiscussionDetailScreen({ id }: { id: string }) {
           {visibleReplies === 0 ? 'Noch keine Antwort' : visibleReplies === 1 ? '1 Antwort' : `${visibleReplies} Antworten`}
         </T>
         {discussion.beitraege.map((entry, index) => (
-          <Anchor key={index} active={Number(comment) === index + 1}>
+          <Anchor key={index} active={Number(comment) === index + 1} sent={sent === index}>
             <DiscussionReply id={id} number={index + 1} entry={entry} quoted={quote(entry.antwortAuf)} draftKey={draftKey} closed={closed} />
           </Anchor>
         ))}
