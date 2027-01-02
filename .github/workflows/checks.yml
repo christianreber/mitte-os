@@ -259,7 +259,7 @@ jobs:
     needs: [checks, macos, windows]
     if: github.event_name == 'push' && github.ref == 'refs/heads/staging' && github.repository == 'christianreber/mitte-os'
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 18
     concurrency: mitte-staging
     steps:
       - name: Deploy only the current staging commit
@@ -278,9 +278,17 @@ jobs:
           deployed_version() {
             curl -fsS --max-time 15 https://staging.mitte.de/gesundheit/version || true
           }
+          # Requests can still fail for a moment while the old instance shuts down.
+          stays_ready() {
+            for check in {1..3}; do
+              curl -fsS --retry 4 --retry-all-errors --max-time 20 https://staging.mitte.de/gesundheit | grep -Fxq 'Bereit'
+              [[ "$(deployed_version)" == "$GITHUB_SHA" ]]
+              if [[ "$check" != 3 ]]; then sleep 20; fi
+            done
+          }
           ensure_current
           if [[ "$(deployed_version)" == "$GITHUB_SHA" ]]; then
-            curl -fsS --max-time 20 https://staging.mitte.de/gesundheit | grep -Fxq 'Bereit'
+            stays_ready
             exit 0
           fi
           if [[ ! "$DEPLOY_HOOK" =~ ^https://api\.render\.com/deploy/srv-dclp7ec0916s73a2unrg\?key=[a-zA-Z0-9_-]+$ ]]; then
@@ -288,11 +296,11 @@ jobs:
             exit 1
           fi
           curl --silent --fail --max-time 30 --output /dev/null --request POST "$DEPLOY_HOOK&ref=$GITHUB_SHA"
-          for attempt in {1..24}; do
+          for attempt in {1..48}; do
             sleep 10
             ensure_current
             if [[ "$(deployed_version)" == "$GITHUB_SHA" ]]; then
-              curl -fsS --max-time 20 https://staging.mitte.de/gesundheit | grep -Fxq 'Bereit'
+              stays_ready
               echo "staging.mitte.de serves the verified commit."
               exit 0
             fi

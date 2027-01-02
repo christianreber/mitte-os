@@ -22,6 +22,11 @@ import { NavigationMenu } from './navigation-menu'
 // The desktop apps need no download, and native phones have their own store.
 const downloadable = isWeb && !navigator.userAgent.includes('Electron/')
 
+const railKey = 'mitte-sidebar-collapsed'
+function rememberedRail() {
+  try { return isWeb && !!localStorage.getItem(railKey) } catch { return false }
+}
+
 export function NavigationLayout({ children }: { children: ReactNode }) {
   const { left, right, top, bottom } = useSafeAreaInsets()
   const { phone, duo, desktop, compact, split } = useMorning()
@@ -35,7 +40,11 @@ export function NavigationLayout({ children }: { children: ReactNode }) {
   const contextual = messages || !!showQuestions
   const drawer = (phone && !split) || (!compact && !desktop && contextual)
   const offline = useSelection(state => state.offline)
-  const [collapsed, setCollapsed] = useState(false)
+  const [collapsed, collapse] = useState(rememberedRail)
+  function setCollapsed(next: boolean) {
+    collapse(next)
+    try { localStorage.setItem(railKey, next ? '1' : '') } catch { /* Storage disabled. */ }
+  }
   const rail = compact && !phone && (duo || collapsed)
   const hidden = !compact && collapsed
   // Expanding the rail on a narrow desktop must leave room for secondary panes.

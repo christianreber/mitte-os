@@ -1,4 +1,4 @@
-import { insert, linkText, type Selection } from './writing.ts'
+import { insert, linkText, type Edit, type Selection } from './writing.ts'
 
 export type Media = { name: string; kind: string; id: string }
 type Part = {
@@ -76,15 +76,24 @@ export function writingView(source: string, referenceTitle?: (href: string) => s
     return run ? run.start + Math.max(0, Math.min(run.content.length, pos - run.from - run.edge)) : visible
   }
   const text = parts.map(p => p.content).join('')
-  function edit(next: string, caret: number, previous?: number) {
+  function edit(next: string, caret: number, previous?: number, mark?: string) {
     let a = 0, b = text.length, c = next.length
     while (a < b && a < caret && text[a] === next[a]) a++
     while (b > a && c > a && text[b - 1] === next[c - 1]) { b--; c-- }
-    return replace({ start: a, end: b }, next.slice(a, c), previous)
+    return replace({ start: a, end: b }, next.slice(a, c), previous, mark)
+  }
+  /** Type with bold or italic switched on. Markdown closes a run before a space,
+   * so the next word joins the previous run instead of opening a second one. */
+  function typeMarked(at: number, value: string, mark: string): Edit {
+    const space = /[ \t]*$/.exec(source.slice(0, at))![0]
+    const run = parts.find(p => p.to === at - space.length && /^(strong|em)$/.test(p.tag) && p.edge === mark.length)
+    if (!run) return insert(source, { start: at, end: at }, mark + value + mark, mark.length + value.length)
+    const inside = space + value
+    return insert(source, { start: run.to - run.edge, end: at }, inside + source.slice(run.to - run.edge, run.to), inside.length)
   }
   // Paste already has exact visible offsets. Reuse the same Markdown boundary
   // handling as typing without guessing the replacement from repeated text.
-  function replace({ start: a, end: b }: Selection, value: string, previous?: number) {
+  function replace({ start: a, end: b }: Selection, value: string, previous?: number, mark?: string) {
     const run = parts.find(p => !p.atomic && p.edge && a >= p.start && b <= p.end)
     const split = value.includes('\n')
     // Keep typing inside the selected placeholder until a space or a cursor move.
@@ -94,6 +103,7 @@ export function writingView(source: string, referenceTitle?: (href: string) => s
       return insert(source, { start: a + shift, end: b + shift }, value)
     }
     const range: Selection = { start: original(a, a < b), end: original(b) }
+    if (mark && a === b && /^\S(?:.*\S)?$/.test(value)) return typeMarked(range.start, value, mark)
     if (!split && (a === b || run)) return insert(source, range, value)
 
     // Preserve both delimiters when a selection crosses a styled run.

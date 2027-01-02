@@ -20,7 +20,7 @@ function PollTag() {
   return (
     <View style={styles.tag}>
       <MorningIcon name="poll" color={morning.accent} size={12} />
-      <T variant="small" color={morning.accent} style={styles.tagText}>Umfrage</T>
+      <T variant="small" muted style={styles.tagText}>Umfrage</T>
     </View>
   )
 }

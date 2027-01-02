@@ -59,6 +59,28 @@ test('Typing replaces the selected placeholder and retains its style until a spa
   assert.equal(writingView(second.text).edit('Ab ', 3, second.selection.end).text, '**Ab** ')
 })
 
+test('Typing with a style switched on joins words and leaves no marks behind', () => {
+  let source = 'Ein ', caret = 4, mark: string | undefined = '**'
+  const type = (text: string) => {
+    for (const letter of text) {
+      const view = writingView(source), at = view.display(caret)
+      const edit = view.edit(view.text.slice(0, at) + letter + view.text.slice(at), at + 1, caret, mark)
+      source = edit.text
+      caret = edit.selection.end
+    }
+  }
+  type('sehr wichtiger')
+  assert.equal(source, 'Ein **sehr wichtiger**')
+  // Switching off moves the cursor behind the closing mark.
+  mark = undefined
+  caret = source.length
+  type(' Punkt')
+  assert.equal(source, 'Ein **sehr wichtiger** Punkt')
+  mark = '*'
+  type(' hier')
+  assert.equal(source, 'Ein **sehr wichtiger** Punkt *hier*')
+})
+
 test('File positions move when preceding text changes', () => {
   assert.equal(movePosition('A B', 'Hallo A B', 2), 8)
   assert.equal(movePosition('Hallo A B', 'A B', 8), 2)

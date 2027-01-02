@@ -34,7 +34,7 @@ export const palette = {
   accentSoft: morning.selected,
   onAccent: morning.white,
   success: morning.green,
-  warning: '#aa4b13',
+  warning: '#a34812',
   warningSoft: '#f3dfd2',
   badge: '#db2b26',
   overlay: '#00000059',

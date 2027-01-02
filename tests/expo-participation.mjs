@@ -70,9 +70,9 @@ export async function runParticipation({kim, max, origin, step, shot, discussion
       await toggle('Speichern',false)
       await noOverflow()
       await navigate(kim,'question/'+discussion)
-      const save=kim.getByRole('button',{name:'Speichern',exact:true,pressed:false})
-      await save.getByText('Speichern',{exact:true}).waitFor()
-      await button(kim,'Abonnieren').waitFor()
+      // Voice control needs the visible text in the name of every control.
+      await button(kim,'Speichern').waitFor()
+      await button(kim,'Abonniert').waitFor()
       for (const name of ['Abschließen','Entscheidung festhalten','Aufgabe']) await button(kim,name).waitFor()
       const menu=button(kim,'Diskussionsoptionen')
       await menu.press('Enter')
