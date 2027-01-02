@@ -75,6 +75,7 @@ Members confirm deletion under [Sicherheit](https://mitte.de/os/konto/sicherheit
 | Account | Deletes name, email, location, photo, contact details, preferences and the member's application and history. |
 | Access | Removes sessions, passkeys, recovery codes, invitation link, AI connections and Supabase sign-in. |
 | Contributions | Discussions, comments, articles, tasks, votes, sent messages and attachments remain. Names and @ mentions become **Ehemaliges Mitglied** with the account number. Automatically generated discussion quote headers change where the name and source map to the account. Free text, code samples and quoted words remain unchanged. |
+| Chat reactions | Deletes the member's own reactions. |
 | Teams | Removes the member. A team of one retains an unnamed place. |
 | Projects and tasks | Unnamed assignments remain transferable as for blocked accounts. |
 | Events | Cancels upcoming events the member organized and emails cancellations to calendar invite recipients. Removes the member from other upcoming events. Past events stay unchanged. |
