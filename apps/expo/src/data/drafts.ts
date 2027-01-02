@@ -1,4 +1,4 @@
-import { useCallback, useSyncExternalStore, type SetStateAction } from 'react'
+import { useCallback, useEffect, useSyncExternalStore, type SetStateAction } from 'react'
 
 import type { PollDraft } from '@/domain/polls'
 import type { ProjectDraft } from '@/domain/project-editor'
@@ -88,13 +88,41 @@ export function suspendDrafts(account: number, messages?: Message[]) {
 
 export const keepDraftsForConsent = recovery.retainFor
 
+// Temporary forms (such as a report) should never put their content in a checkpoint.
+let localEdits = 0
+export function useUnsavedInput(active: boolean) {
+  useEffect(() => {
+    if (!active) return
+    localEdits++
+    return () => { localEdits-- }
+  }, [active])
+}
+
+// Only check on exit, after flushing. A disabled, full or expired tab store is
+// no protection, even for text that would normally survive a reload.
+function missingEdits(account: number, raw: string | null) {
+  if (localEdits || sending.size) return true
+  if (!drafts.size && !forms.size && !unsent.length) return false
+  const saved = new Map<string, Draft>()
+  const writing = new Map<string, unknown>()
+  const messages: Message[] = []
+  if (raw) recovery.resume(account, raw, saved, writing, messages)
+  for (const [key, draft] of drafts) {
+    if (draft.project || draft.images.length || ((draft.text || draft.poll) && !saved.has(key))) return true
+  }
+  for (const key of forms.keys()) if (!writing.has(key)) return true
+  return messages.length < unsent.length
+}
+
 /** Returns messages without a confirmation from before a reload. */
-export function restoreDrafts(account: number, delivered?: Message[], raw?: string | null): Message[] {
+export function restoreDrafts(
+  account: number, delivered?: Message[], raw?: string | null, hasUploads = () => false
+): Message[] {
   const messages: Message[] = []
   if (raw && !recovery.resume(account, raw, drafts, forms, messages)) storage?.write(null)
   owner = account
   stopWatching?.()
-  stopWatching = storage?.onHide(flush)
+  stopWatching = storage?.onHide(flush, value => hasUploads() || missingEdits(account, value))
   if (recovery.restore(account, drafts, forms, delivered)) {
     // Received chat acknowledgements may have changed what should survive a reload.
     storage?.write(recovery.checkpoint(account, drafts, forms))

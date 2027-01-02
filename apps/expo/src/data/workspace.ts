@@ -31,10 +31,10 @@ let offline = false
 /** Incremented on every sign-out, so late answers of the previous account are dropped. */
 let generation = 0
 const confirmed = new Map<string, Overlay>()
-const pending = new Map<string, Overlay>()
+// Keep the original file references for the warning across reloads. Only
+// the text remaining in the overlay can be retried without the local files.
+const pending = new Map<string, Overlay & { restored?: Message }>()
 const uploads = new Map<string, Upload[]>()
-/** Messages from before a reload. Their attachments are gone, so the content can differ from the sent one. */
-const restored = new Set<string>()
 const queues = new Map<string, Promise<unknown>>()
 const listeners = new Set<() => void>()
 
@@ -45,7 +45,9 @@ function setState(next: WorkspaceState) {
   for (const listener of listeners) listener()
 }
 
-const unsentMessages = () => [...pending.values()].filter(item => item.section === 'nachrichten').map(item => item.value as Message)
+const unsentMessages = () => [...pending.values()]
+  .filter(item => item.section === 'nachrichten')
+  .map(item => item.restored ?? item.value as Message)
 
 function publish() {
   if (!snapshot) return
@@ -71,7 +73,7 @@ function reset(next: WorkspaceState, expired = false) {
   } else if (!expired) clearDrafts()
   snapshot = null
   offline = false
-  for (const map of [confirmed, pending, uploads, queues, restored]) map.clear()
+  for (const map of [confirmed, pending, uploads, queues]) map.clear()
   setState(next)
 }
 export const signedOut = (explicit = false) => reset({ phase: 'signedOut' }, !explicit)
@@ -140,7 +142,8 @@ async function load(everything: boolean): Promise<void> {
         const session = generation
         const saved = await draftStorage.read()
         if (session !== generation) return
-        restoreMessages(restoreDrafts(merged.profil.id, merged.daten.nachrichten, saved), merged.profil.name)
+        const messages = restoreDrafts(merged.profil.id, merged.daten.nachrichten, saved, () => uploads.size > 0)
+        restoreMessages(messages, merged.profil.name)
       }
       snapshot = merged
       reconcileMessages()
@@ -160,18 +163,18 @@ async function load(everything: boolean): Promise<void> {
   }
 }
 
+const missingFiles = 'Die Dateien fehlen nach dem Neuladen. Füge sie in einer neuen Nachricht hinzu.'
+
 // Never send automatically. The same ID keeps a repeated message from appearing twice.
 function restoreMessages(messages: Message[], name: string) {
   for (const message of messages) {
     const key = keyOf('nachrichten', message.id)
     const text = withoutAttachments(message.inhalt)
     const complete = text === message.inhalt.trim()
-    restored.add(key)
     pending.set(key, {
-      section: 'nachrichten', revision: 0, state: 'failed',
-      // Without any text the message stays as it was, so the loss is visible.
-      value: { ...message, von: name, inhalt: text || message.inhalt },
-      error: complete ? connectionError : 'Der Anhang ging beim Neuladen verloren. Füge ihn in einer neuen Nachricht hinzu.'
+      section: 'nachrichten', revision: 0, state: 'failed', restored: message,
+      value: { ...message, von: name, inhalt: text || message.umfrage?.titel || '' },
+      error: complete ? connectionError : missingFiles
     })
   }
 }
@@ -183,7 +186,7 @@ function reconcileMessages() {
   for (const [key, overlay] of pending) {
     if (overlay.section !== 'nachrichten' || overlay.state !== 'failed' || !snapshot.fassungen[key]) continue
     const stored = snapshot.daten.nachrichten.find(entry => entry.id === overlay.value.id)
-    if (stored && (restored.has(key) || sameMessage(overlay.value as Message, stored))) {
+    if (stored && (overlay.restored || sameMessage(overlay.value as Message, stored))) {
       pending.delete(key)
       uploads.delete(key)
     }
@@ -263,7 +266,8 @@ async function transfer<S extends Section>(
     if (started === generation) {
       const overlay = pending.get(key)
       if (options.keepFailed && overlay) {
-        pending.set(key, { ...overlay, state: 'failed', error: message })
+        const lost = overlay.restored && overlay.restored.inhalt !== (overlay.value as Message).inhalt
+        pending.set(key, { ...overlay, state: 'failed', error: lost ? missingFiles : message })
         reconcileMessages()
         if (!pending.has(key)) {
           publish()
@@ -290,7 +294,7 @@ async function transfer<S extends Section>(
     const account = snapshot?.profil.id
     if (!account) return fail(connectionError)
     if (options.images?.length) uploads.set(key, options.images)
-    pending.set(key, { section, value, revision: base.revision, state: 'sending' })
+    pending.set(key, { section, value, revision: base.revision, state: 'sending', restored: pending.get(key)?.restored })
     publish()
     let response: Response
     let answer: SaveAnswer | undefined
@@ -333,6 +337,9 @@ export function retry(section: Section, id: string): Promise<SaveResult> {
   const key = keyOf(section, id)
   const overlay = pending.get(key)
   if (overlay?.state !== 'failed') return Promise.resolve({ ok: true })
+  if (overlay.restored && !(overlay.value as Message).inhalt) {
+    return Promise.resolve({ ok: false, message: overlay.error ?? connectionError })
+  }
   return save(section, id, current => {
     if (section === 'nachrichten' && current && !sameMessage(overlay.value as Message, current as Message)) return null
     return current ?? overlay.value
