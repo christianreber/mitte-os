@@ -1,1 +1,1 @@
-export { DecisionScreen as default } from '@/screens/decision'
+export { DecisionScreen as default } from '@/screens/on-demand'

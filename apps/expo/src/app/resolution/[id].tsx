@@ -1,1 +1,1 @@
-export { ResolutionScreen as default } from '@/screens/decision'
+export { ResolutionScreen as default } from '@/screens/on-demand'

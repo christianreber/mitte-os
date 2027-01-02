@@ -12,6 +12,8 @@ import type { ChatMessage, MessageListProps } from './types'
 
 type Popup = { id: string; anchor: HTMLButtonElement; Menu: typeof import('../menus.web').MessageMenu }
 type Anchor = { node: HTMLElement; top: number }
+/** Opened through a link, a quote or as the first unread message. Only the first two are marked. */
+type Target = { index: number; id?: string; focus?: true }
 
 // Keep the first visible message start (or a message spanning the whole viewport).
 function readingPosition(view: HTMLDivElement): Anchor | null {
@@ -43,12 +45,12 @@ function History({ rows, group, features, typing, account, linked, ...handlers }
   const lastId = last?.message.id
   const lastOwn = !!last?.own
   const latest = Math.max(0, rows.length - historySize)
-  const [target] = useState(() => {
+  const [target, setTarget] = useState<Target | undefined>(() => {
     const index = linked ? rows.findIndex(row => row.message.id === linked) : rows.findIndex(row => row.firstUnread)
-    return index >= 0 && (linked || index < latest) ? index : undefined
+    return index >= 0 && (linked || index < latest) ? { index, id: linked } : undefined
   })
   // An undefined offset follows new arrivals. Scrolling up freezes the visible slice.
-  const [offset, setOffset] = useState(() => target === undefined ? undefined : historyStart(rows.length, target))
+  const [offset, setOffset] = useState(() => target === undefined ? undefined : historyStart(rows.length, target.index))
   const start = Math.min(offset ?? latest, latest)
   const visible = rows.slice(start, start + historySize)
   const selected = popup && visible.find(row => row.message.id === popup.id)
@@ -62,6 +64,17 @@ function History({ rows, group, features, typing, account, linked, ...handlers }
       // The member may already have left this message while loading the menu.
       if (document.activeElement === button) setPopup({ id: row.message.id, anchor: button, Menu: MessageMenu })
     } catch { showError('Das Menü konnte nicht geladen werden. Bitte versuche es erneut.') }
+  }
+
+  /** Show the original of a reply, even if it is further back than the visible messages. */
+  function jump(id: string) {
+    const index = rows.findIndex(row => row.message.id === id)
+    if (index < 0) return
+    anchor.current = reading.current = null
+    atEnd.current = false
+    setPopup(undefined)
+    setOffset(index >= start && index < start + historySize ? start : historyStart(rows.length, index))
+    setTarget({ index, id, focus: true })
   }
 
   function turnPage(older: boolean) {
@@ -95,9 +108,11 @@ function History({ rows, group, features, typing, account, linked, ...handlers }
   useLayoutEffect(() => {
     const view = scroller.current
     const row = content.current?.querySelector<HTMLElement>('[data-target]')
-    if (target === undefined || !view || !row) return
+    if (!target || !view || !row) return
     const box = row.getBoundingClientRect()
     view.scrollTop += box.top - view.getBoundingClientRect().top - Math.max(0, (view.clientHeight - box.height) / 2)
+    // The quote may have left the page with its keyboard focus.
+    if (target.focus) row.focus({ preventScroll: true })
   }, [target])
 
   // Follow the latest messages through image loads and reflow. Further up, compensate
@@ -144,12 +159,12 @@ function History({ rows, group, features, typing, account, linked, ...handlers }
         {start > 0 && <button className="history-page" disabled={!!report} onClick={() => turnPage(true)}>Ältere Nachrichten</button>}
         <div>
           {visible.map((row, i) => (
-            <div key={row.message.id} data-row="" data-target={start + i === target ? '' : undefined}
-              className={linked === row.message.id ? 'linked-message' : undefined}>
+            <div key={row.message.id} data-row="" data-target={start + i === target?.index ? '' : undefined} tabIndex={-1}
+              className={target?.id === row.message.id ? 'linked-message' : undefined}>
               {row.newDay && <DaySeparator time={row.message.zeit} />}
               {row.firstUnread && <UnreadLine />}
               <div className={row.own ? 'message own' : 'message'}>
-                <Bubble row={row} group={group} account={account} {...handlers} />
+                <Bubble row={row} group={group} account={account} onJump={report ? undefined : jump} {...handlers} />
                 {!row.message.anruf && (
                   <div className="message-actions">
                     {features.replies && row.delivery !== 'sending' && row.delivery !== 'failed' && (
