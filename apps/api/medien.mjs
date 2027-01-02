@@ -33,7 +33,12 @@ export async function formatPasst(format,puffer) {
 // Safari fordert bei Videos oft erst einen kleinen Ausschnitt an.
 export function mediumSenden(req,res,format,inhalt) {
   const daten=Buffer.from(inhalt)
-  let status=200,teil=daten
+  const teil=mediumKopf(req,res,format,daten.length)
+  res.end(teil?daten.subarray(teil.start,teil.ende+1):undefined)
+}
+
+export function mediumKopf(req,res,format,groesse) {
+  let status=200,start=0,ende=groesse-1
   const art=medienart(format)
   if (['pdf','md'].includes(art)) {
     res.setHeader('Content-Disposition','attachment; filename="Dokument.'+art+'"')
@@ -42,16 +47,15 @@ export function mediumSenden(req,res,format,inhalt) {
   res.setHeader('Accept-Ranges','bytes')
   const bereich=/^bytes=(\d*)-(\d*)$/.exec(req.headers.range||'')
   if (bereich && (bereich[1] || bereich[2])) {
-    const start=bereich[1]?Number(bereich[1]):Math.max(0,daten.length-Number(bereich[2]))
-    const ende=bereich[1] && bereich[2]?Math.min(Number(bereich[2]),daten.length-1):daten.length-1
+    start=bereich[1]?Number(bereich[1]):Math.max(0,groesse-Number(bereich[2]))
+    ende=bereich[1] && bereich[2]?Math.min(Number(bereich[2]),groesse-1):groesse-1
     if (start>ende) {
-      res.writeHead(416,{'Content-Range':'bytes */'+daten.length})
-      return res.end()
+      res.writeHead(416,{'Content-Range':'bytes */'+groesse})
+      return null
     }
-    res.setHeader('Content-Range',`bytes ${start}-${ende}/${daten.length}`)
-    teil=daten.subarray(start,ende+1)
+    res.setHeader('Content-Range',`bytes ${start}-${ende}/${groesse}`)
     status=206
   }
-  res.writeHead(status,{'Content-Type':art==='md'?format+'; charset=utf-8':format,'Content-Length':teil.length})
-  res.end(teil)
+  res.writeHead(status,{'Content-Type':art==='md'?format+'; charset=utf-8':format,'Content-Length':ende-start+1})
+  return {start,ende}
 }

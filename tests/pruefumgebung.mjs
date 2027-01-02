@@ -39,6 +39,7 @@ export async function pruefumgebung(t,port=0,geschlossen=false,testbetrieb=false
     // Nur die lokale Prüfdatenbank. Keine Datei geht an externe Dienste.
     async pruefen(){return 'NO_THREATS_FOUND'},
     async schreiben(b){dateien.set(b.pfad,b.puffer)},
+    async groesse(pfad){return dateien.get(pfad).length},
     async lesen(pfad){return dateien.get(pfad)},
     async entfernen(pfad){dateien.delete(pfad)}
   }
@@ -95,6 +96,8 @@ export async function pruefumgebung(t,port=0,geschlossen=false,testbetrieb=false
           delete headers['content-type']
           body=new URLSearchParams(felder)
         } else body=JSON.stringify(felder)
+      } else if (felder==='HEAD') {
+        method='HEAD'
       } else if (felder) {
         method='POST'
         // Mit null lässt sich im Test ein leeres Kästchen simulieren.
