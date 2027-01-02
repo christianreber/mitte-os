@@ -23,6 +23,12 @@ export function StatusMark({ status }: { status: TaskStatus }) {
   )
 }
 
+/** Projects use the marks of tasks. Later and planned phases have no equivalent there. */
+export function PhaseMark({ phase }: { phase: number }) {
+  if (phase === 0 || phase === 3) return <StatusMark status={phase === 0 ? 'arbeit' : 'fertig'} />
+  return <View aria-hidden style={[styles.mark, phase === 1 ? styles.open : styles.rejected, phase === 2 && styles.later]} />
+}
+
 export function PriorityMark({ priority }: { priority: TaskPriority }) {
   const color = priority === 'hoch' ? morning.accent : morning.muted
   return (
@@ -84,5 +90,6 @@ const styles = StyleSheet.create({
   open: { borderColor: morning.orange },
   half: { position: 'absolute', top: 0, right: 0, bottom: 0, width: '50%', backgroundColor: morning.green },
   done: { backgroundColor: morning.green },
-  rejected: { borderColor: morning.muted }
+  rejected: { borderColor: morning.muted },
+  later: { borderStyle: 'dashed' }
 })

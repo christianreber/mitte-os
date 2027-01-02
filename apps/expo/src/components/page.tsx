@@ -10,9 +10,11 @@ import { PageScroll } from './anchor'
 import { Breadcrumb } from './breadcrumb'
 import type { IconName } from './icon-names'
 import { PageActions } from './page-actions'
+import { T } from './text'
 
 export type PageAction = { label: string; icon: IconName; onPress: () => void }
-type HeaderProps = { title: string; large?: boolean; actions?: PageAction[]; heading?: ReactNode }
+/** `leading` stands before the title. Native lists repeat the title beside it above their content. */
+type HeaderProps = { title: string; large?: boolean; actions?: PageAction[]; heading?: ReactNode; leading?: ReactNode }
 
 /** The title and actions live in the native header of the surrounding stack. */
 export function PageHeader({ title, large, actions = [] }: HeaderProps) {
@@ -52,12 +54,18 @@ type ListPageProps<Item> = HeaderProps & {
   top?: ReactElement
   empty: ReactElement
 }
-export function ListPage<Item>({ data, keyOf, renderItem, top, empty, ...header }: ListPageProps<Item>) {
+export function ListPage<Item>({ data, keyOf, renderItem, top, empty, leading, ...header }: ListPageProps<Item>) {
   return (
     <View style={styles.page}>
       <PageHeader {...header} />
       <FlatList
-        data={data} keyExtractor={keyOf} renderItem={renderItem} ListHeaderComponent={top} ListEmptyComponent={empty}
+        data={data} keyExtractor={keyOf} renderItem={renderItem} ListEmptyComponent={empty}
+        ListHeaderComponent={leading ? (
+          <>
+            <View style={styles.heading}>{leading}<T variant="title" role="heading" aria-level={1} style={styles.title}>{header.title}</T></View>
+            {top}
+          </>
+        ) : top}
         contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.list} keyboardShouldPersistTaps="handled"
       />
     </View>
@@ -67,5 +75,7 @@ export function ListPage<Item>({ data, keyOf, renderItem, top, empty, ...header 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.background },
   content: { padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xxl },
-  list: { paddingBottom: spacing.xxl }
+  list: { paddingBottom: spacing.xxl },
+  heading: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
+  title: { flexShrink: 1 }
 })
