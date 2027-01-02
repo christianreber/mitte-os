@@ -1,9 +1,11 @@
 import type { Message } from '../domain/types.ts'
 
 import type { Draft } from './drafts.ts'
+import { validPoll, writingForm } from './writing-drafts.ts'
 
 const key = 'mitte.expo.drafts.v1'
 const logout = 'mitte.expo.signedOut'
+const writingLifetime = 8 * 60 * 60 * 1000
 const lifetime = 30 * 60 * 1000
 
 type Recovery = {
@@ -31,13 +33,11 @@ function composer(account: number, entry: [string, Draft]): [string, Draft][] {
   const { text, replyTo, poll, offset } = draft
   if (replyTo !== undefined && typeof replyTo !== 'string') return []
   if (offset !== undefined && (!Number.isSafeInteger(offset) || offset < 0)) return []
-  if (poll !== undefined && (!poll || !Array.isArray(poll.options) || !poll.options.every(v => typeof v === 'string') ||
-    typeof poll.title !== 'string' || typeof poll.deadline !== 'string' || typeof poll.hideNames !== 'boolean' ||
-    typeof poll.multiple !== 'boolean')) return []
+  if (!validPoll(poll) || (poll && typeof poll.title !== 'string')) return []
   return text || poll ? [[name, { text, poll, offset, replyTo, images: [] }]] : []
 }
 
-/** Hand off drafts once, only during reauthentication in this tab or native process. */
+/** Restore scoped writing checkpoints and reconcile one-off reauthentication handoffs. */
 export function createDraftRecovery() {
   let suspended: Recovery | undefined
   let marker = logoutMarker()
@@ -65,6 +65,28 @@ export function createDraftRecovery() {
 
   return {
     discard,
+    checkpoint(account: number, drafts: Map<string, Draft>, forms: Map<string, unknown>, expires = writingLifetime) {
+      if (marker !== logoutMarker()) return null
+      const entries = [...drafts].flatMap(entry => composer(account, entry))
+      const writing = [...forms].flatMap(entry => writingForm(account, entry))
+      if (!entries.length && !writing.length) return null
+      const data = JSON.stringify({ account, marker, until: Date.now() + expires, entries, forms: writing })
+      return data.length <= 1_000_000 ? data : null
+    },
+    resume(account: number, raw: string, drafts: Map<string, Draft>, forms: Map<string, unknown>) {
+      try {
+        if (raw.length > 1_000_000) return false
+        const value: Recovery = JSON.parse(raw)
+        const now = Date.now()
+        if (!value || value.account !== account || value.marker !== logoutMarker() || !Number.isSafeInteger(value.until) ||
+          value.until <= now || value.until > now + writingLifetime || !Array.isArray(value.entries) || !Array.isArray(value.forms)) return false
+        const entries = value.entries.flatMap(entry => composer(account, entry))
+        const writing = value.forms.flatMap(entry => writingForm(account, entry))
+        for (const [name, draft] of entries) drafts.set(name, draft)
+        for (const [name, form] of writing) forms.set(name, form)
+        return true
+      } catch { return false }
+    },
     retainFor(account: number) {
       // Consent can interrupt reauthentication. Do not consume or extend the handoff yet.
       if (!read(account)) discard()
@@ -101,6 +123,7 @@ export function createDraftRecovery() {
           const current = drafts.get(name)
           drafts.set(name, { images: [], ...current, text: current?.text ? text + '\n\n' + current.text : text })
         }
+        return true
       } catch { /* Ignore incomplete handoffs. */ }
       finally { discard() }
     }
