@@ -232,6 +232,6 @@ const styles = StyleSheet.create({
   hit: { flex: 1, justifyContent: 'center' },
   dimmed: { opacity: 0.65 },
   answer: { borderWidth: 1, borderRadius: 10, borderColor: morning.line, backgroundColor: morning.card, paddingVertical: 8, paddingHorizontal: 2 },
-  answerLabel: { ...geist(525), textAlign: 'center' },
+  answerLabel: { ...geist(615), textAlign: 'center' },
   person: { flexDirection: 'row', alignItems: 'center', gap: 11, paddingVertical: 4 }
 })

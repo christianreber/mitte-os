@@ -73,7 +73,10 @@ export async function runParticipation({kim, max, origin, step, shot, discussion
       // Voice control needs the visible text in the name of every control.
       await button(kim,'Speichern').waitFor()
       await button(kim,'Abonniert').waitFor()
-      for (const name of ['Abschließen','Entscheidung festhalten','Aufgabe']) await button(kim,name).waitFor()
+      for (const name of ['Abschließen','Entscheidung festhalten','Aufgabe']) {
+        const label=button(kim,name).getByText(name,{exact:true})
+        assert.deepEqual(await label.evaluate(node=>[getComputedStyle(node).fontSize,getComputedStyle(node).fontWeight]),['14px','615'],name)
+      }
       const menu=button(kim,'Diskussionsoptionen')
       await menu.press('Enter')
       const report=kim.getByRole('menuitem',{name:'Melden',exact:true})
