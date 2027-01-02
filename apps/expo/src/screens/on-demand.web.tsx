@@ -37,6 +37,7 @@ function deferred<Props extends object>(load: () => Promise<ComponentType<Props>
   }
 }
 
+export const ConsentScreen = deferred(async () => (await import('./consent')).ConsentScreen)
 export const ApplicationsScreen = deferred(async () => (await import('./applications')).ApplicationsScreen)
 export const NewApplicationScreen = deferred(async () => (await import('./applications')).NewApplicationScreen)
 export const ApplicationDetailScreen = deferred(async () => (await import('./application-detail')).ApplicationDetailScreen)
