@@ -9,8 +9,8 @@ umask 077
 export AWS_PAGER='' AWS_REGION=eu-central-1 AWS_DEFAULT_REGION=eu-central-1
 
 case "${1:-}" in
-  staging) service=mitte-os-testbetrieb-4ghk ;;
-  mitte) service=mitte-os-produktion-4ghk ;;
+  staging) service=mitte-os-staging ;;
+  mitte) service=mitte-os-production ;;
   *) echo 'Aufruf: bash docs/recording-storage.sh staging|mitte'; exit 1 ;;
 esac
 stack="mitte-aufnahmen-$1"
