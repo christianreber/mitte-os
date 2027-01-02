@@ -9,6 +9,8 @@ export async function runDensity({max,origin,step}) {
     const menu=max.getByRole('button',{name:'Weitere Aktionen'}).first()
     await menu.waitFor()
     await composer.fill('Lokaler Entwurf')
+    const face=send.locator('[data-primary]')
+    assert.match(await face.evaluate(node=>getComputedStyle(node).backgroundImage),/^linear-gradient/)
     await max.keyboard.press('Control+k')
     const field=max.getByRole('textbox',{name:'Arbeitsbereich durchsuchen'})
     await field.fill('MIT-0')
@@ -34,6 +36,8 @@ export async function runDensity({max,origin,step}) {
       }
     }
     await composer.fill('')
+    assert.ok(await send.isDisabled())
+    assert.equal(await face.evaluate(node=>getComputedStyle(node).backgroundImage),'none')
   })
 
   await step('The conversation filter and discussion editor keep focus through column changes',async()=>{
@@ -127,6 +131,8 @@ export async function runDensity({max,origin,step}) {
       const composer=tablet.getByTestId('composer')
       const rooms=tablet.getByRole('navigation',{name:'Gespräche'})
       await composer.fill('Lokaler Entwurf')
+      const send=await tablet.getByTestId('send').boundingBox()
+      assert.ok(send.width>=44 && send.height>=44,'The primary send action stays tappable')
       const input=await composer.elementHandle()
       await input.evaluate(node=>node.setSelectionRange(3,6))
       for (const width of [633,760,632,390,819,820,633,390]) {

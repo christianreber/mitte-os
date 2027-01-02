@@ -4,9 +4,9 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { Pressable, ScrollView, StyleSheet, Text, View, type ViewStyle } from 'react-native'
 
 import { Avatar } from '@/components/avatar'
+import { PrimaryLabel } from '@/components/button'
+import { JoinButton } from '@/components/meeting'
 import { MorningIcon } from '@/components/morning-icon'
-import { openLink } from '@/components/open-link'
-import { openServicePage } from '@/components/private-page'
 import { InboxRows, useInbox, useIntroductions } from '@/components/workspace-inbox'
 import { usePrivateResource } from '@/data/private-resource'
 import { useMeetings } from '@/data/use-meetings'
@@ -14,14 +14,14 @@ import { useNow } from '@/data/use-now'
 import { useWorkspace } from '@/data/workspace'
 import { restricted } from '@/domain/discussion-workflow'
 import { existingReplies, filterDiscussions } from '@/domain/discussions'
-import { eventList, joinTarget, relevantEvent, type Meeting } from '@/domain/events'
+import { eventList, relevantEvent, type Meeting } from '@/domain/events'
 import { ballots } from '@/domain/polls'
 import { projectById } from '@/domain/project-index'
 import { filterTasks, groupByStatus, statusNames, taskLabel } from '@/domain/tasks'
 import { clock, dateTime, dayKey } from '@/domain/time'
 import type { Discussion } from '@/domain/types'
 import { geist, georgia, morning, useMorning } from '@/theme/morning'
-import { desktopLayout, isWeb } from '@/theme/tokens'
+import { desktopLayout } from '@/theme/tokens'
 
 const firstName = (name: string) => name.trim().split(/\s+/)[0]!
 
@@ -35,7 +35,7 @@ const layouts = {
   desktop: { top: 24, gap: 22, taskHeight: 40, topicHeight: 52, avatar: 30 }
 }
 
-function HomeLink({ href, children, label, style }: { href: Href; children: ReactNode; label?: string; style?: ViewStyle }) {
+function HomeLink({ href, children, label, action, style }: { href: Href; children: ReactNode; label?: string; action?: string; style?: ViewStyle }) {
   const [pressed, setPressed] = useState(false)
   const [hovered, setHovered] = useState(false)
   return (
@@ -43,8 +43,9 @@ function HomeLink({ href, children, label, style }: { href: Href; children: Reac
       <Pressable accessibilityRole="link" accessibilityLabel={label}
         onPressIn={() => setPressed(true)} onPressOut={() => setPressed(false)}
         onHoverIn={() => setHovered(true)} onHoverOut={() => setHovered(false)}
-        style={StyleSheet.flatten([styles.row, style, pressed && styles.pressed, hovered && styles.hovered])}>
+        style={StyleSheet.flatten([styles.row, style, pressed && styles.pressed, hovered && !action && styles.hovered])}>
         {children}
+        {action && <PrimaryLabel label={action} />}
       </Pressable>
     </Link>
   )
@@ -61,17 +62,9 @@ function SectionTitle({ title, href }: { title: string; href: Href }) {
 }
 
 function UpcomingEvent({ now, event, reload }: { now: number; event: Meeting; reload: () => void }) {
-  const { profile } = useWorkspace()
-  const { phone, desktop, target, type, compact } = useMorning()
+  const { phone, desktop, type, compact } = useMorning()
   const start = event.zeit
   const date = start && new Date(start)
-  const join = joinTarget(event, profile.konferenz, now)
-  const enter = () => {
-    const link = joinTarget(event, profile.konferenz, Date.now())
-    if (!link) return void reload()
-    if (event.ort.art === 'livekit') openServicePage(`/os/konferenz/${event.id}`)
-    else void openLink(link)
-  }
   const meta = { ...styles.meta, fontSize: type.meta }
   return (
     <View style={[styles.event, compact && styles.compactEvent, { paddingHorizontal: phone ? 11 : 15 }]}>
@@ -90,19 +83,13 @@ function UpcomingEvent({ now, event, reload }: { now: number; event: Meeting; re
           </View>
         </View>
       </HomeLink>
-      {join && <Pressable role="button" accessibilityLabel="Videoanruf beitreten" onPress={enter}
-        style={({ pressed }) => [{ minHeight: target, justifyContent: 'center' }, pressed && styles.pressed]}>
-        <View style={[styles.pill, { minHeight: compact ? target : phone ? 36 : 32 }]}>
-          {(compact || !phone) && <MorningIcon name="video" size={15} color={morning.white} />}
-          <Text style={[styles.pillText, { fontSize: type.action }]}>Beitreten</Text>
-        </View>
-      </Pressable>}
+      <JoinButton meeting={event} now={now} reload={reload} />
     </View>
   )
 }
 
 function CurrentPoll({ poll, now }: { poll: Discussion; now: number }) {
-  const { size, phone, type, compact, target } = useMorning()
+  const { size, type, compact } = useMorning()
   const m = compact ? pointerRows : layouts[size]
   const { value } = usePrivateResource<{ teilnahmen: number }>(`/api/umfragen/${poll.id}`)
   const end = poll.umfrage?.frist
@@ -112,14 +99,11 @@ function CurrentPoll({ poll, now }: { poll: Discussion; now: number }) {
   return (
     <View>
       <SectionTitle title="Offene Abstimmung" href="/polls" />
-      <HomeLink href={`/question/${poll.id}`} style={{ minHeight: m.topicHeight }}>
+      <HomeLink href={`/question/${poll.id}`} action="Abstimmen" style={{ minHeight: m.topicHeight }}>
         <View style={[styles.poll, { width: m.avatar, height: m.avatar }]}><MorningIcon name="poll" color={morning.accent} size={16} /></View>
         <View style={styles.detail}>
           <Text style={[styles.topic, { fontSize: type.body }]} numberOfLines={compact ? undefined : 3}>{poll.titel}</Text>
           <Text style={[styles.meta, { fontSize: type.meta }]}>{info.filter(Boolean).join('\u2002·\u2002')}</Text>
-        </View>
-        <View style={[styles.pill, { minHeight: compact ? target : phone ? 36 : 32 }]}>
-          <Text style={[styles.pillText, { fontSize: type.action }]}>Abstimmen</Text>
         </View>
       </HomeLink>
     </View>
@@ -218,7 +202,6 @@ export function HomeScreen() {
   )
 }
 
-const gradient = 'linear-gradient(125deg, #A82F1B, #C54B27)'
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: morning.background },
   flex: { flex: 1 },
@@ -239,9 +222,6 @@ const styles = StyleSheet.create({
   eventTitle: { color: morning.text, letterSpacing: -0.2 },
   eventTime: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: 9 },
   privacy: { flexDirection: 'row', gap: 3, alignItems: 'center' },
-  pill: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, paddingHorizontal: 12, borderRadius: 60, backgroundColor: morning.accent,
-    ...(isWeb ? { backgroundImage: gradient } : { experimental_backgroundImage: gradient }) },
-  pillText: { ...geist(525), color: morning.white, letterSpacing: -0.2 },
   rule: { position: 'absolute', top: 0, left: 27, right: 0, height: StyleSheet.hairlineWidth, backgroundColor: morning.line },
   status: { width: 15, height: 15, marginLeft: 2, overflow: 'hidden', borderRadius: 8, borderWidth: 1.3, borderColor: morning.orange },
   active: { borderColor: morning.green },
