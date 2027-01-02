@@ -14,13 +14,14 @@ async function readFile(file: File): Promise<PickedImage> {
   })
   return {
     id: randomUUID().replaceAll('-', '').slice(0, 16), format, inhalt: data, name: file.name,
-    preview: format.startsWith('image/') ? 'data:' + format + ';base64,' + data : ''
+    preview: format.startsWith('image/') ? 'data:' + format + ';base64,' + data : '',
+    localFile: file.slice(0, file.size, format)
   }
 }
 
 /** Enforce the workspace's file limits before reading any large files into memory. The API checks their contents. */
-export async function pickEditorFiles(): Promise<PickResult> {
-  const files = await new Promise<File[]>(resolve => {
+export async function pickEditorFiles(inputFiles?: File[]): Promise<PickResult> {
+  const files = inputFiles ?? await new Promise<File[]>(resolve => {
     const input = document.createElement('input')
     input.type = 'file'
     input.multiple = true

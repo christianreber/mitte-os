@@ -19,7 +19,7 @@ export async function runDensity({max,origin,step}) {
     await composer.and(max.locator(':focus')).waitFor()
     const size=14
     const target=32
-    await composer.evaluate(node=>node.setSelectionRange(3,6))
+    await composer.evaluate(node=>{ const run=node.querySelector('span').firstChild; window.getSelection().setBaseAndExtent(run,3,run,6) })
     for (const width of [1280,960,959,820,819,768,640,639,390,480,640,820,1024]) {
       await max.setViewportSize({width,height:820})
       await max.waitForFunction(size=>getComputedStyle(document.body).fontSize===size+'px',size)
@@ -28,8 +28,8 @@ export async function runDensity({max,origin,step}) {
         getComputedStyle(document.querySelector(selector)).paddingInlineStart))
       assert.equal(insets[0],insets[1],'Messages and input align at '+width)
       assert.equal(await composer.evaluate(node=>node===document.activeElement),true)
-      assert.equal(await composer.inputValue(),'Lokaler Entwurf')
-      assert.deepEqual(await composer.evaluate(node=>[node.selectionStart,node.selectionEnd]),[3,6])
+      assert.equal(await composer.textContent(),'Lokaler Entwurf')
+      assert.deepEqual(await composer.evaluate(node=>[getSelection().anchorOffset,getSelection().focusOffset]),[3,6])
       for (const control of [send,menu]) {
         const rect=await control.boundingBox()
         assert.ok(rect.width===target && rect.height===target)
@@ -53,7 +53,7 @@ export async function runDensity({max,origin,step}) {
           await page.setViewportSize({width,height:800})
           await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))
           assert.ok(await input.evaluate(node=>node===document.activeElement),label+' focus at '+width)
-          assert.equal(await field.inputValue(),'Beispiel')
+          assert.equal(await field.evaluate(node=>node.value??node.textContent),'Beispiel')
           assert.equal((await field.boundingBox()).height,height)
           assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
         }
@@ -134,15 +134,15 @@ export async function runDensity({max,origin,step}) {
       const send=await tablet.getByTestId('send').boundingBox()
       assert.ok(send.width>=44 && send.height>=44,'The primary send action stays tappable')
       const input=await composer.elementHandle()
-      await input.evaluate(node=>node.setSelectionRange(3,6))
+      await input.evaluate(node=>{ const run=node.querySelector('span').firstChild; window.getSelection().setBaseAndExtent(run,3,run,6) })
       for (const width of [633,760,632,390,819,820,633,390]) {
         await tablet.setViewportSize({width,height:820})
         await rooms.waitFor({state:width>=633?'visible':'hidden'})
         if (width>=633) assert.ok(width-(await rooms.boundingBox()).width>=340)
         const state=await input.evaluate(node=>({
           focused:node===document.activeElement,
-          text:node.value,
-          selection:[node.selectionStart,node.selectionEnd],
+          text:node.textContent,
+          selection:[getSelection().anchorOffset,getSelection().focusOffset],
           fits:document.documentElement.scrollWidth<=innerWidth
         }))
         assert.deepEqual(state,{focused:true,text:'Lokaler Entwurf',selection:[3,6],fits:true},'Touch resize at '+width)

@@ -13,7 +13,7 @@ import { Field } from './form'
 import { T } from './text'
 
 type Props = {
-  value?: PollDraft
+  value: PollDraft
   onChange: (value: PollDraft | undefined) => void
   opening?: boolean
   central?: boolean
@@ -22,11 +22,6 @@ type Props = {
 
 export function PollEditor({ value, onChange, opening, central, removable = true }: Props) {
   const { type, target, compact } = useMorning()
-  if (!value) return (
-    <View style={styles.start}>
-      <Button label="Umfrage hinzufügen" icon="poll" variant="secondary" onPress={() => onChange(startPoll(opening, central))} />
-    </View>
-  )
   const issue = pollProblem(value)
   const update = (patch: Partial<PollDraft>) => onChange({ ...value, ...patch })
   return (
@@ -67,7 +62,6 @@ export function PollEditor({ value, onChange, opening, central, removable = true
   )
 }
 const styles = StyleSheet.create({
-  start: { alignSelf: 'flex-start' },
   group: { gap: spacing.sm, borderTopWidth: 1, borderTopColor: morning.line, paddingTop: spacing.md },
   settings: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md, paddingVertical: spacing.xs },
   line: { flexDirection: 'row', alignItems: 'center', borderRadius: radius.md, backgroundColor: morning.card, borderWidth: 1, borderColor: morning.line },

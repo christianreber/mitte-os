@@ -1,12 +1,13 @@
-import { useState } from 'react'
+import { lazy, Suspense, useState, type MouseEvent } from 'react'
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import type { TextStyle } from 'react-native'
 
-import { attachmentUrl, webUrl } from '@/data/config'
-import { useMembers } from '@/data/workspace'
+import { attachmentUrl, serverOrigin } from '@/data/config'
+import { usePendingUpload, useSelection } from '@/data/workspace'
+import { resolveLink } from '@/domain/links'
 import { parseMarkdown } from '@/domain/markdown'
 import type { Block, Inline } from '@/domain/markdown'
-import type { Member } from '@/domain/types'
+import { referenceTitle } from '@/domain/reference-title'
 import { colors, isWeb, radius, spacing } from '@/theme/tokens'
 
 import { Icon } from './icon'
@@ -15,29 +16,39 @@ import { Photo } from './photo'
 import { RecordingPlayer } from './recording-player'
 import { T } from './text'
 
+const PdfPreview = lazy(() => import('./pdf-preview').then(module => ({ default: module.PdfPreview })))
 const monospace = isWeb ? 'ui-monospace, Menlo, monospace' : process.env.EXPO_OS === 'ios' ? 'Menlo' : 'monospace'
 
-/** Mentions show the current name, not the one from the time of writing. */
-function mentionName(href: string, members: Member[]): string | null {
-  const id = /^\/os\/mitglieder\/(\d+)$/.exec(href)?.[1]
-  const member = id && members.find(entry => String(entry.konto) === id)
-  return member ? `@${member.name}` : null
+// Keep normal browser links for copy, open-in-new-tab and keyboard shortcuts.
+function externalProps(href: string) {
+  return isWeb ? { href, hrefAttrs: { target: '_blank', rel: 'noopener noreferrer' } } : { onPress: () => { void openLink(href) } }
+}
+
+function linkProps(href: string) {
+  const target = resolveLink(href, serverOrigin)
+  if (!target) return {}
+  if (target.kind === 'external') return externalProps(target.url)
+  if (!isWeb) return { onPress: () => { void openLink(href) } }
+  return { href, onClick: (event: MouseEvent) => {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+    event.preventDefault()
+    void openLink(href)
+  } }
+}
+
+function Reference({ node }: { node: Extract<Inline, { type: 'link' }> }) {
+  const label = useSelection(({ data, profile }) => referenceTitle(node.href, data, profile))
+  return <T accessibilityRole="link" {...linkProps(node.href)} style={styles.mention}>{label ?? <InlineText nodes={node.children} />}</T>
 }
 
 function InlineText({ nodes }: { nodes: Inline[] }) {
-  const members = useMembers()
   return nodes.map((node, index) => {
     if (node.type === 'text') return node.text
     if (node.type === 'break') return '\n'
     if (node.type === 'code') return <T key={index} style={styles.inlineCode}>{node.text}</T>
     if (node.type === 'link') {
-      const name = node.mention ? mentionName(node.href, members) : null
-      return (
-        <T
-          key={index} accessibilityRole="link" onPress={() => { void openLink(node.href) }}
-          style={node.mention ? styles.mention : styles.link}
-        >{name ?? <InlineText nodes={node.children} />}</T>
-      )
+      if (node.mention) return <Reference key={index} node={node} />
+      return <T key={index} accessibilityRole="link" {...linkProps(node.href)} style={styles.link}><InlineText nodes={node.children} /></T>
     }
     if (node.type === 'attachment') return node.name
     return <T key={index} style={emphasis[node.type]}><InlineText nodes={node.children} /></T>
@@ -47,21 +58,26 @@ function InlineText({ nodes }: { nodes: Inline[] }) {
 function Attachment({ block }: { block: Extract<Block, { type: 'attachment' }> }) {
   const [ratio, setRatio] = useState(4 / 3)
   const [failed, setFailed] = useState(false)
+  if (usePendingUpload(block.id)) return <T muted>{block.name}</T>
+  if (block.kind === 'pdf') return (
+    <Suspense fallback={<T muted>{block.name}</T>}>
+      <PdfPreview source={`/api/bilder/${block.id}`} label={block.name} />
+    </Suspense>
+  )
   if (block.kind === 'video') return <RecordingPlayer source={`/api/bilder/${block.id}`} label={block.name} />
   if (block.kind === 'image' && !failed) {
     return (
-      <Photo
-        source={attachmentUrl(block.id)} label={block.name}
-        style={[styles.image, { aspectRatio: Math.min(2.4, Math.max(0.6, ratio)) }]}
-        onSize={(width, height) => { if (height) setRatio(width / height) }} onError={() => setFailed(true)}
-      />
+      <Pressable accessibilityRole="link" accessibilityLabel={block.name} {...externalProps(attachmentUrl(block.id))} style={styles.picture}>
+        <Photo
+          source={attachmentUrl(block.id)} label={block.name}
+          style={[styles.image, { aspectRatio: Math.min(2.4, Math.max(0.6, ratio)) }]}
+          onSize={(width, height) => { if (height) setRatio(width / height) }} onError={() => setFailed(true)}
+        />
+      </Pressable>
     )
   }
   return (
-    <Pressable
-      accessibilityRole="link" style={styles.file} disabled={failed}
-      onPress={() => { void openLink(webUrl(`/api/bilder/${block.id}`)) }}
-    >
+    <Pressable accessibilityRole="link" style={styles.file} {...externalProps(attachmentUrl(block.id))}>
       <Icon name={block.kind === 'image' ? 'image' : 'document'} size={20} color={colors.accent} />
       <T variant="label" numberOfLines={1} style={styles.shrink}>{failed ? `${block.name} (Bild nicht verfügbar)` : block.name}</T>
     </Pressable>
@@ -75,7 +91,7 @@ function BlockView({ block }: { block: Block }) {
     case 'code': return <ScrollView horizontal style={styles.code}><T selectable style={styles.codeText}>{block.text}</T></ScrollView>
     case 'quote': return <View style={styles.quote}><Blocks blocks={block.children} /></View>
     case 'rule': return <View style={styles.rule} />
-    case 'attachment': return <Attachment block={block} />
+    case 'attachment': return <Attachment key={block.id} block={block} />
     case 'list': return (
       <View role="list" style={styles.list}>
         {block.items.map((item, index) => (
@@ -124,7 +140,8 @@ const styles = StyleSheet.create({
   list: { gap: spacing.xs },
   item: { flexDirection: 'row', gap: spacing.sm },
   marker: { minWidth: 16 },
-  image: { width: '100%', minWidth: 200, maxWidth: 420, borderRadius: radius.md, backgroundColor: colors.field },
+  picture: { width: 420, maxWidth: '100%' },
+  image: { width: '100%', objectFit: 'contain', borderRadius: radius.md },
   file: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, padding: spacing.md, borderRadius: radius.md, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card, alignSelf: 'flex-start', maxWidth: '100%' },
   table: { borderWidth: 1, borderColor: colors.line, borderRadius: radius.sm },
   tableRow: { flexDirection: 'row', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },

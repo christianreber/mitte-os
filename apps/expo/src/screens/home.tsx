@@ -1,8 +1,9 @@
 import { Link } from 'expo-router'
 import type { Href } from 'expo-router'
-import { useMemo, useState, type ReactNode } from 'react'
+import { useContext, useMemo, useState, type ReactNode } from 'react'
 import { Pressable, ScrollView, StyleSheet, Text, View, type ViewStyle } from 'react-native'
 
+import { PageScroll } from '@/components/anchor'
 import { Avatar } from '@/components/avatar'
 import { PrimaryLabel } from '@/components/button'
 import { JoinButton } from '@/components/meeting'
@@ -123,6 +124,7 @@ function InboxSummary({ now }: { now: number }) {
 }
 
 export function HomeScreen() {
+  const scroll = useContext(PageScroll)
   const { data, profile } = useWorkspace()
   const { size, phone, duo, desktop, target, type, contentWidth, compact, inset } = useMorning()
   const m = compact ? pointerRows : layouts[size]
@@ -140,7 +142,7 @@ export function HomeScreen() {
   const intros = useIntroductions()
   const taskHeight = Math.max(target, m.taskHeight)
   return (
-    <ScrollView style={styles.page} contentContainerStyle={{
+    <ScrollView ref={scroll} style={styles.page} contentContainerStyle={{
       alignItems: 'center', paddingHorizontal: inset, paddingTop: m.top, paddingBottom: 84
     }}>
       <View style={{ width: '100%', maxWidth: contentWidth, gap: m.gap }}>

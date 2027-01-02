@@ -39,14 +39,14 @@ function positionMenu(button: HTMLButtonElement, menu: HTMLDivElement) {
   }
 }
 
-export function Choice({ label, options, value, onChange, compact = false }: ChoiceProps & { compact?: boolean }) {
+export function Choice({ label, options, value, onChange, icon, shortcut, disabled, compact = false }: ChoiceProps & { compact?: boolean }) {
   const id = useId()
   const button = useRef<HTMLButtonElement>(null)
   const menu = useRef<HTMLDivElement>(null)
   const search = useRef({ prefix: '', time: 0 })
   const [active, setActive] = useState<number | null>(null)
   const selected = Math.max(0, options.findIndex(item => item.value === value))
-  const open = active !== null && options.length > 0
+  const open = active !== null && !disabled && options.length > 0
   const index = Math.min(active ?? selected, options.length - 1)
 
   useLayoutEffect(() => {
@@ -112,14 +112,14 @@ export function Choice({ label, options, value, onChange, compact = false }: Cho
 
   const picker = (
     <>
-      <button ref={button} id={id} type="button" className="choice-trigger" disabled={!options.length}
+      <button ref={button} id={id} type="button" className="choice-trigger" disabled={disabled || !options.length}
         role="combobox" aria-label={label} aria-haspopup="listbox" aria-expanded={open}
         aria-controls={open ? id + '-list' : undefined} aria-activedescendant={open ? id + '-' + index : undefined}
         onKeyDown={navigate} onBlur={() => setActive(null)} onClick={event => {
           event.currentTarget.focus({ preventScroll: true })
           setActive(open ? null : selected)
         }}>
-        {compact && <MorningIcon name="list" size={16} color="currentColor" />}
+        {icon ?? (compact && <MorningIcon name="list" size={16} color="currentColor" />)}
         <span>{options[selected]?.label}</span>
         <MorningIcon name="down" size={16} color="currentColor" />
       </button>
@@ -138,5 +138,6 @@ export function Choice({ label, options, value, onChange, compact = false }: Cho
       )}
     </>
   )
-  return compact ? picker : <div className="choice"><label htmlFor={id}>{label}</label>{picker}</div>
+  if (shortcut) return <div className="choice-split">{shortcut}{picker}</div>
+  return compact || icon ? picker : <div className="choice"><label htmlFor={id}>{label}</label>{picker}</div>
 }

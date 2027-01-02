@@ -1,13 +1,14 @@
-import { useState } from 'react'
-import { FlatList, KeyboardAvoidingView, Modal, Platform, StyleSheet, View } from 'react-native'
+import { useState, type ReactNode } from 'react'
+import { FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 
-import { colors, spacing } from '@/theme/tokens'
+import { colors, radius, spacing } from '@/theme/tokens'
 
 import { IconButton } from './button'
 import { Field } from './form'
 import { Icon } from './icon'
 import { Chips, Empty, Row } from './list'
+import { MorningIcon } from './morning-icon'
 import { T } from './text'
 
 export type ChoiceProps = {
@@ -15,22 +16,35 @@ export type ChoiceProps = {
   options: { value: string; label: string }[]
   value: string
   onChange: (value: string) => void
+  icon?: ReactNode
+  shortcut?: ReactNode
+  disabled?: boolean
 }
 
 export function Choice(props: ChoiceProps) {
-  if (props.options.length > 10) return <SearchableChoice {...props} />
+  if (props.icon || props.shortcut || props.options.length > 10) return <SearchableChoice {...props} />
   return <View><T variant="label">{props.label}</T><Chips {...props} /></View>
 }
 
 /** Keep large teams and member directories out of the editor's horizontal scroll area. */
-function SearchableChoice({ label, options, value, onChange }: ChoiceProps) {
+function SearchableChoice({ label, options, value, onChange, icon, shortcut, disabled }: ChoiceProps) {
   const [search, setSearch] = useState<string | null>(null)
   const close = () => setSearch(null)
   const query = search?.trim().toLocaleLowerCase('de')
+  const selected = options.find(option => option.value === value)?.label
   return (
-    <View>
-      <Row title={label} subtitle={options.find(option => option.value === value)?.label}
-        trailing={<Icon name="next" size={14} />} onPress={() => setSearch('')} />
+    <View style={styles.container}>
+      {icon || shortcut ? (
+        <View style={styles.control}>
+          {shortcut}
+          <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityValue={{ text: selected }}
+            style={[styles.trigger, disabled && styles.disabled]} disabled={disabled} onPress={() => setSearch('')}>
+            {icon}
+            <T numberOfLines={1} style={styles.value}>{selected}</T>
+            <MorningIcon name="down" size={16} color={colors.textMuted} />
+          </Pressable>
+        </View>
+      ) : <Row title={label} subtitle={selected} trailing={<Icon name="next" size={14} />} onPress={() => setSearch('')} />}
       {search !== null && (
         <Modal animationType="slide" presentationStyle="pageSheet" onRequestClose={close}>
           <SafeAreaView style={styles.sheet}>
@@ -39,7 +53,7 @@ function SearchableChoice({ label, options, value, onChange }: ChoiceProps) {
                 <T variant="heading" role="heading">{label}</T>
                 <IconButton icon="close" label="Auswahl schließen" onPress={close} />
               </View>
-              <Field label="Suchen" value={search} onChangeText={setSearch} autoCorrect={false} />
+              {options.length > 10 && <Field label="Suchen" value={search} onChangeText={setSearch} autoCorrect={false} />}
               <FlatList
                 data={query ? options.filter(option => option.label.toLocaleLowerCase('de').includes(query)) : options}
                 keyExtractor={option => option.value} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
@@ -57,6 +71,11 @@ function SearchableChoice({ label, options, value, onChange }: ChoiceProps) {
 }
 
 const styles = StyleSheet.create({
+  container: { maxWidth: '100%' },
+  control: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card, borderRadius: radius.md },
+  trigger: { minHeight: 44, flexShrink: 1, flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.sm, gap: 6 },
+  value: { flexShrink: 1 },
+  disabled: { opacity: 0.65 },
   sheet: { flex: 1, backgroundColor: colors.background },
   content: { flex: 1, padding: spacing.lg, gap: spacing.md },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }

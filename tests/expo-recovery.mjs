@@ -41,7 +41,7 @@ export async function runRecovery({kim,origin,step}) {
       await fail()
       await button('Fehlerbericht vorbereiten').click()
       assert.equal(await field('Titel').inputValue(),'Anzeigefehler (web)')
-      assert.equal(await field('Beschreibung').inputValue(),'')
+      assert.equal(await field('Beschreibung').evaluate(node=>node.value??node.textContent),'')
       assert.ok(await button('Ticket erstellen').isDisabled())
       await page.getByText('Für alle Mitglieder sichtbar',{exact:true}).waitFor()
       await field('Beschreibung').fill('Test')

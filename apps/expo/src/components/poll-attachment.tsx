@@ -17,13 +17,10 @@ export type PollAttachment = {
 }
 
 /** Edit a temporary copy. Closing the sheet keeps the previously attached poll intact. */
-export function AttachPoll({ poll, disabled }: { poll: PollAttachment; disabled?: boolean }) {
-  const [draft, setDraft] = useState<PollDraft>()
-  const close = () => setDraft(undefined)
-  return <>
-    <IconButton icon="poll" label={poll.value ? 'Umfrage bearbeiten' : 'Umfrage hinzufügen'} selected={!!poll.value}
-      disabled={disabled} onPress={() => setDraft(poll.value ?? startPoll())} />
-    {draft && <Modal animationType="fade" transparent onRequestClose={close}>
+export function AttachPoll({ poll, disabled, close }: { poll: PollAttachment; disabled?: boolean; close: () => void }) {
+  const [draft, setDraft] = useState(() => poll.value ?? startPoll())
+  return (
+    <Modal animationType="fade" transparent onRequestClose={close}>
       <SafeAreaView style={styles.overlay}>
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.spread}>
           <ScrollView keyboardShouldPersistTaps="handled" style={styles.sheet} contentContainerStyle={styles.content}>
@@ -32,14 +29,14 @@ export function AttachPoll({ poll, disabled }: { poll: PollAttachment; disabled?
               <IconButton icon="close" label="Abbrechen" onPress={close} />
             </View>
             {!!poll.recipient && <T muted>Für {poll.recipient}</T>}
-            <PollEditor value={draft} onChange={setDraft} removable={false} />
+            <PollEditor value={draft} onChange={value => { if (value) setDraft(value) }} removable={false} />
             <Button label={poll.value ? 'Änderungen übernehmen' : 'Umfrage anhängen'} disabled={disabled || !!pollProblem(draft)}
               onPress={() => { poll.onChange(draft); close() }} />
           </ScrollView>
         </KeyboardAvoidingView>
       </SafeAreaView>
-    </Modal>}
-  </>
+    </Modal>
+  )
 }
 
 const styles = StyleSheet.create({

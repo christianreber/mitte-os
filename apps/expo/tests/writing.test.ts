@@ -31,9 +31,11 @@ test('Link insertion restricts schemes and escapes Markdown syntax', () => {
 test('Editing preserves unrelated Markdown, code, member IDs and file references', () => {
   const suffix = '\n~~~\n**literal**\n~~~\n![](bild:0123456789abcdef)'
   const view = writingView('**Hallo** [@Kim](/os/mitglieder/1)' + suffix)
-  assert.equal(view.text, 'Hallo @Kim' + suffix)
-  assert.equal(view.edit('Halo @Kim' + suffix, 2).text, '**Halo** [@Kim](/os/mitglieder/1)' + suffix)
-  assert.equal(view.edit('Him' + suffix, 1).text, '**H**[im](/os/mitglieder/1)' + suffix)
+  const visible = '\n~~~\n**literal**\n~~~\n\uFFFC'
+  assert.equal(view.text, 'Hallo @Kim' + visible)
+  assert.equal(view.edit('Halo @Kim' + visible, 2).text, '**Halo** [@Kim](/os/mitglieder/1)' + suffix)
+  // A partial deletion must never leave the tail of a name pointing at a member ID.
+  assert.equal(view.edit('Him' + visible, 1).text, '**H**' + suffix)
   assert.equal(view.original(view.display(4)), 4)
   assert.equal(writingView('[A](javascript:1)').styled, false)
   assert.equal(writingView('<em>html</em>').styled, false)
