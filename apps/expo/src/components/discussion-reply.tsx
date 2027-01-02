@@ -11,7 +11,7 @@ import { colors, radius, spacing } from '@/theme/tokens'
 
 import { Button } from './button'
 import { Comment } from './comment'
-import { Field } from './form'
+import { WritingField } from './writing-field'
 import { showError } from './notice'
 import { PollCard } from './poll'
 import { T } from './text'
@@ -61,8 +61,8 @@ export function DiscussionReply({ id, number, entry, quoted, draftKey, closed }:
       report={dialog ? undefined : { section: 'fragen', id, index: number }}>
       {entry.umfrage && <PollCard poll={entry.umfrage} path={`fragen/${id}/${number}`} closed={closed} />}
       {dialog ? <>
-        {dialog === 'edit' ? <Field label="Antwort bearbeiten" value={draft.text} editable={!busy} multiline maxLength={100000}
-          onChangeText={text => set({ ...draft, text })} /> : <T>Diese Antwort mit allen Anhängen für alle Mitglieder löschen?</T>}
+        {dialog === 'edit' ? <WritingField label="Antwort bearbeiten" value={draft.text} disabled={busy}
+          change={text => set({ ...draft, text })} /> : <T>Diese Antwort mit allen Anhängen für alle Mitglieder löschen?</T>}
         {!busy && draft.original.inhalt !== entry.inhalt && <T role="alert" color={colors.warning}>Die Antwort wurde inzwischen bearbeitet.</T>}
         <View style={styles.line}>
           <Button label="Abbrechen" variant="plain" disabled={busy} onPress={() => { clear(); setDialog(undefined) }} />

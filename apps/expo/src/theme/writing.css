@@ -1,0 +1,19 @@
+.writing-input {
+  margin: 0; width: 100%; min-width: 0; min-height: 164px; max-height: 50vh;
+  overflow: auto; overflow-wrap: anywhere; white-space: pre-wrap; resize: vertical;
+  field-sizing: content; border: 0; background: transparent; padding: 4px;
+  color: var(--mitte-text); font: 430 var(--mitte-bodySize)/1.5 Geist, system-ui, sans-serif;
+  caret-color: var(--mitte-text);
+}
+.writing-input::placeholder { color: var(--mitte-textMuted); }
+.writing-input:focus { outline: none; }
+.writing-input[data-testid="composer"] {
+  flex: 1; min-height: var(--mitte-target); max-height: min(180px, 30vh); resize: none;
+  padding-block: calc((var(--mitte-target) - var(--mitte-bodyLine)) / 2);
+  line-height: var(--mitte-bodyLine);
+}
+.writing-input strong { font-weight: 615; }
+.writing-input code { background: var(--mitte-muted); border-radius: 4px; }
+.writing-input .heading { font-size: 1.16em; font-weight: 615; }
+.writing-input .link { color: var(--mitte-accent); text-decoration: underline; text-underline-offset: 3px; }
+.writing-input .quote { color: var(--mitte-textMuted); font-style: italic; }
