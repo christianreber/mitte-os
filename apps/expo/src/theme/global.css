@@ -73,8 +73,11 @@ textarea[data-testid="composer"]::placeholder { white-space: nowrap; text-overfl
 .menu-reaction[data-checked] { background: var(--mitte-accentSoft); box-shadow: inset 0 0 0 1px var(--mitte-accent); }
 @media (prefers-reduced-motion: reduce) { .menu, .message-actions { transition: none; } }
 
-.choice { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 8px; font-weight: 525; }
-.choice input[type=date], .choice input[type=datetime-local] { max-width: 100%; padding: 6px 12px; min-height: var(--mitte-fieldHeight); border: 1px solid var(--mitte-line); border-radius: 12px; background-color: var(--mitte-card); color: inherit; font: inherit; font-size: var(--mitte-bodySize); font-weight: 430; }
+/* Same label height and distance as Field, so that both align side by side. */
+.choice { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 4px; font-weight: 525; line-height: calc(var(--mitte-bodyLine) - 1px); }
+/* Safari on iOS otherwise centers the value and ignores the height. An empty field would collapse. */
+.choice input[type=date], .choice input[type=datetime-local] { appearance: none; min-width: 9em; max-width: 100%; padding: 6px 12px; min-height: var(--mitte-fieldHeight); border: 1px solid var(--mitte-line); border-radius: 12px; background-color: var(--mitte-card); color: inherit; font: inherit; font-size: var(--mitte-bodySize); font-weight: 430; }
+.choice input::-webkit-date-and-time-value { margin: 0; text-align: left; }
 .choice-trigger { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; min-height: var(--mitte-target); padding: 4px 6px 4px 8px; border: 1px solid #342a161f; border-radius: 9px; background: color-mix(in srgb, var(--mitte-card) 75%, var(--mitte-sidebar)); color: var(--mitte-text); font: 455 max(13px, var(--mitte-smallSize))/20px Geist, system-ui, sans-serif; cursor: pointer; }
 .choice .choice-trigger { min-height: var(--mitte-fieldHeight); padding-inline: 12px 8px; font-size: var(--mitte-bodySize); font-weight: 430; }
 .choice-trigger > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

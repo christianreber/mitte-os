@@ -20,7 +20,7 @@ import { decisionOf } from '@/domain/discussions'
 import { applyProjectDraft, planned, projectProblem, reviewProjectDraft, startProjectDraft } from '@/domain/project-editor'
 import type { ProjectDraft } from '@/domain/project-editor'
 import { canEditProject, phaseNames } from '@/domain/projects'
-import { colors, spacing } from '@/theme/tokens'
+import { colors, isWeb, spacing } from '@/theme/tokens'
 
 import { MissingScreen } from './missing'
 
@@ -86,7 +86,7 @@ export function ProjectEditor({ id, decision, team }: { id?: string; decision?: 
         </View>
         <View style={styles.group}>
           <View style={styles.symbol}>
-            <ProjectSymbol value={fields.symbol} />
+            <View style={isWeb && styles.beside}><ProjectSymbol value={fields.symbol} /></View>
             <View style={styles.picker}>
               <Choice label="Projektsymbol" value={fields.symbol ?? 'projekte'} options={projectSymbols} onChange={symbol => update({ symbol })} />
             </View>
@@ -120,5 +120,7 @@ const styles = StyleSheet.create({
   group: { flexGrow: 1, flexBasis: 262, minWidth: 0, gap: spacing.md },
   review: { gap: spacing.sm, backgroundColor: colors.muted, padding: spacing.md },
   symbol: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  // The web picker has its label above. Level the symbol with the field, not with both.
+  beside: { marginTop: 25 },
   picker: { flex: 1 }
 })

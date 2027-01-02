@@ -55,7 +55,7 @@ export function Breadcrumb({ title, native = false }: { title?: string; native?:
           <Link href={href} asChild replace={native || home}>
             <Pressable accessibilityRole="link" accessibilityLabel={label} aria-current={home ? 'page' : undefined}
               onPress={home ? () => scroll?.current?.scrollTo({ y: 0, animated: false }) : undefined}
-              style={{ ...styles.link, minHeight: target, minWidth: target }}>
+              style={{ ...styles.link, minHeight: target, paddingRight: target - 28, marginRight: 28 - target }}>
               {native && sameTitle && <MorningIcon name="previous" size={16} color={morning.muted} />}
               <Text numberOfLines={1} style={[home ? styles.current : styles.label, { fontSize: labelSize }]}>{label}</Text>
             </Pressable>
@@ -76,6 +76,7 @@ export function Breadcrumb({ title, native = false }: { title?: string; native?:
 const styles = StyleSheet.create({
   trail: { flexDirection: 'row', alignItems: 'center', flexShrink: 1, minWidth: 0, gap: 5 },
   narrow: { gap: 1 },
+  // Even “Start” (30 wide) fills the target. The padding reaches below the arrow without pushing it away.
   link: { flexDirection: 'row', alignItems: 'center', flexShrink: 1, gap: 2 },
   label: { ...geist(), color: morning.muted, flexShrink: 1 },
   current: { ...geist('list'), color: morning.text, flexShrink: 1 },

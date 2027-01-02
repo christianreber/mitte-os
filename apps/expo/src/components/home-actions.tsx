@@ -47,7 +47,7 @@ export function HomeActions() {
       <Pressable accessibilityRole="button" accessibilityLabel="Posteingang"
         aria-describedby={description} accessibilityHint={alerts + ' ungelesen'} aria-expanded={active === 'inbox'} style={button} onPress={() => open('inbox')}>
         {isWeb && <Text nativeID={description} style={styles.hidden}>{alerts} ungelesen</Text>}
-        <View style={[styles.bell, compact && styles.smallBell]}>
+        <View>
           <MorningIcon name="bell" color={morning.muted} size={compact ? desktopLayout.navIcon : 18} />
           {alerts > 0 && <Text maxFontSizeMultiplier={1} style={styles.counter}>{alerts > 99 ? '99+' : alerts}</Text>}
         </View>
@@ -101,10 +101,10 @@ const styles = StyleSheet.create({
   dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: morning.green },
   count: { ...geist(), fontSize: 13.5, color: morning.muted },
   button: { alignItems: 'center', justifyContent: 'center' },
-  bell: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center' },
-  smallBell: { width: 29, height: 29 },
-  counter: { ...geist(615), fontSize: 10, lineHeight: 14, minWidth: 14, textAlign: 'center', color: morning.white,
-    position: 'absolute', top: -4, right: -3, backgroundColor: morning.accent, borderRadius: 10, overflow: 'hidden' },
+  // Sits on the bell's shoulder and grows to the right. The ring keeps the outline readable.
+  counter: { ...geist(615), fontSize: 10, lineHeight: 14, minWidth: 17, paddingHorizontal: 3, textAlign: 'center', color: morning.white,
+    position: 'absolute', top: -7.5, left: 8.5, borderWidth: 1.5, borderColor: morning.background,
+    backgroundColor: morning.accent, borderRadius: 10, overflow: 'hidden' },
   content: { flexShrink: 1, minHeight: 0, paddingLeft: 14, paddingRight: 10 },
   scroll: { flexGrow: 0, flexShrink: 1, minHeight: 0 },
   empty: { ...geist(), color: morning.muted, paddingVertical: 16 },

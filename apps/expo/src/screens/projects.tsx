@@ -38,8 +38,10 @@ function ProjectRow({ entry, locked }: { entry: ReturnType<typeof projectDirecto
           <View style={styles.metadata}>
             {!!project.person && <Avatar morning name={project.person} size={compact ? desktopLayout.avatar : 22} />}
             <T variant="small" style={styles.owner}>{project.person || 'Verantwortung noch offen'}</T>
-            <MorningIcon name="members" size={15} color={morning.muted} />
-            <T variant="small" muted>{team || 'Team noch offen'}</T>
+            <View style={styles.team}>
+              <MorningIcon name="members" size={15} color={morning.muted} />
+              <T variant="small" muted style={styles.name}>{team || 'Team noch offen'}</T>
+            </View>
             {progress && <T variant="small" muted accessibilityLabel={`${progress.done} von ${progress.total} Aufgaben erledigt`}>
               {Math.round(progress.done * 100 / progress.total)} %
             </T>}
@@ -84,5 +86,7 @@ const styles = StyleSheet.create({
   details: { gap: spacing.md },
   inset: { paddingLeft: 36 },
   metadata: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, alignItems: 'center' },
-  owner: { ...geist(525), marginRight: spacing.sm, flexShrink: 1 }
+  owner: { ...geist(525), marginRight: spacing.sm, flexShrink: 1 },
+  team: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, maxWidth: '100%' },
+  name: { flexShrink: 1 }
 })

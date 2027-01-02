@@ -17,7 +17,7 @@ import { directSlug } from '@/domain/conversations'
 import { phaseNames } from '@/domain/projects'
 import { canEditTeam } from '@/domain/teams'
 import { morning, useMorning } from '@/theme/morning'
-import { spacing } from '@/theme/tokens'
+import { colors, spacing } from '@/theme/tokens'
 
 import { MissingScreen } from './missing'
 
@@ -82,7 +82,7 @@ export function TeamDetailScreen({ id }: { id: string }) {
                     </View>
                   } />
               </View>
-              <View style={{ width: target }}>
+              <View style={[styles.message, { width: target }]}>
                 {!own && <IconButton icon="messages" label={'Nachricht an ' + name} size={17}
                   onPress={() => router.push(`/messages/${encodeURIComponent(directSlug(name))}` as Href)} />}
               </View>
@@ -102,7 +102,9 @@ export function TeamDetailScreen({ id }: { id: string }) {
 }
 const styles = StyleSheet.create({
   note: { padding: spacing.md },
-  member: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  member: { flexDirection: 'row' },
+  // Continues the line below the row.
+  message: { justifyContent: 'center', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
   profile: { flex: 1, minWidth: 0 },
   city: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   location: { width: 140 }

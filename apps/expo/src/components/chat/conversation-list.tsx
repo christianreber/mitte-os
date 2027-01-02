@@ -31,10 +31,10 @@ export function ConversationList({ split = false, hidden = false }: { split?: bo
   return (
     <View role="navigation" aria-label="Gespräche" nativeID="conversation-list"
       style={[split ? [styles.fixed, { width: compact ? 256 : duo ? 274 : 290 }] : styles.full, hidden && styles.hidden]}>
-      {(isWeb || split) && <View style={[styles.head, { minHeight: compact ? header : header + 10 }]}>
+      {(isWeb || split) && <View style={[styles.head, !split && styles.wide, { minHeight: compact || !split ? header : header + 10 }]}>
         {isWeb && <MenuButton />}
-        <Text role="heading" aria-level={1} style={[styles.title, compact && geist(desktopLayout.sectionWeight), { fontSize: type.section }]}>Nachrichten</Text>
-        <Pressable accessibilityRole="button" accessibilityLabel="Neue Nachricht" style={[styles.button, hit]}
+        <Text role="heading" aria-level={1} numberOfLines={1} style={[styles.title, compact && geist(desktopLayout.sectionWeight), { fontSize: split || compact ? type.section : 16 }]}>Nachrichten</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="Neue Nachricht" style={[styles.button, hit, !split && styles.near]}
           onPress={() => router.push('/messages/new')}>
           <MorningIcon name="add" color={morning.muted} size={compact ? desktopLayout.navIcon : 19} />
         </Pressable>
@@ -62,7 +62,10 @@ const styles = StyleSheet.create({
   full: { flex: 1, backgroundColor: morning.background },
   hidden: { display: 'none' },
   head: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10 },
-  title: { ...geist(615), color: morning.text, flex: 1, marginLeft: 5 },
+  // Same edges as WorkspaceHeader. The title gives way before the bell leaves the screen.
+  wide: { gap: 0, paddingHorizontal: 8 },
+  near: { marginRight: -4 },
+  title: { ...geist(615), color: morning.text, flex: 1, minWidth: 0, marginLeft: 4 },
   button: { alignItems: 'center', justifyContent: 'center' },
   search: { marginHorizontal: 12, marginBottom: 10, borderRadius: 24, borderWidth: 1, borderColor: morning.line,
     backgroundColor: morning.background, paddingLeft: 11, flexDirection: 'row', gap: 6, alignItems: 'center' },

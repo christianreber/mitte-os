@@ -217,10 +217,11 @@ export function EventEditor({ meeting, source = meeting?.quelle, fixed, close, s
       <T variant="small" muted>Nur Eingeladene sehen den Termin und die Antworten.</T>
       {plan.error && <T muted>{plan.error}</T>}
       <PlanningActions>
-        <Actions>
-          <Button label="Entwurf behalten und schließen" variant="plain" onPress={close} />
+        <Button label="Entwurf behalten und schließen" variant="plain" onPress={close} />
+        {/* Wraps on its own on a phone and keeps the filled button at the right edge. */}
+        <View style={styles.discard}>
           <Button label="Entwurf verwerfen" variant="plain" onPress={() => { clear(); close() }} />
-        </Actions>
+        </View>
         <Button label="Termin prüfen" disabled={!!plan.error} onPress={check} />
       </PlanningActions>
     </>
@@ -236,6 +237,7 @@ const styles = StyleSheet.create({
   option: { ...geist(), color: morning.muted },
   chosen: { ...geist(615), color: morning.text },
   fields: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
+  discard: { marginRight: 'auto' },
   duration: { flexBasis: 105, flexGrow: 1 },
   where: { flexBasis: 175, flexGrow: 3 },
   chip: { flexDirection: 'row', alignItems: 'center', maxWidth: '100%', backgroundColor: morning.sidebar,

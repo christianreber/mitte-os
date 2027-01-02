@@ -85,6 +85,72 @@ export async function runDensity({max,origin,step}) {
     } finally { await page.close() }
   })
 
+  // The narrow size is the outer display of an iPhone Duo in Safari. Staging shows an extra mark in the header.
+  await step('The bell counter, path arrow, member count and field labels line up on phones and desktops',async()=>{
+    const box=locator=>locator.evaluate(node=>node.getBoundingClientRect().toJSON())
+    const near=(a,b,label,tolerance=1)=>assert.ok(Math.abs(a-b)<=tolerance,label+': '+a+' and '+b)
+    const middle=rect=>rect.y+rect.height/2
+    for (const [width,height,hasTouch] of [[382,580,true],[1280,820,false]]) {
+      const context=await max.context().browser().newContext({hasTouch,viewport:{width,height},storageState:await max.context().storageState()})
+      try {
+        const page=await context.newPage()
+        await page.route('**/api/stand**',async route=>{
+          const response=await route.fetch()
+          if (!response.ok()) return route.fulfill({response})
+          const state=await response.json()
+          const task=state.daten?.aufgaben?.[0]
+          if (state.profil) state.profil.testbetrieb=true
+          if (task && state.profil) state.profil.hinweise=[{id:'counter',art:'zuweisung',ziel:'aufgabe/'+task.id,zeit:Date.now()}]
+          await route.fulfill({response,json:state})
+        })
+        await page.goto(origin+'/os/members')
+        const count=page.getByRole('main').getByText(/^\d+ Mitglieder$/)
+        await count.waitFor()
+        const control=await box(hasTouch?page.getByRole('combobox',{name:'Sortieren'}):page.getByRole('textbox',{name:'Mitglieder suchen'}))
+        const row=await box(page.locator('main :has(> a[href^="/os/members/"]):has(> a[href*="/messages/"])').first())
+        near(middle(await box(count)),middle(control),'Count and control at '+width)
+        near((await box(count)).right,row.right,'Count and list edge at '+width)
+
+        const bell=page.getByRole('button',{name:'Posteingang',exact:true})
+        const icon=await box(bell.locator('path'))
+        const counter=await box(bell.getByText('1',{exact:true}))
+        assert.ok(counter.left<icon.right-4 && counter.bottom>icon.top+4,'The counter touches the bell at '+width)
+        assert.ok(counter.left>icon.left+icon.width/3 && counter.bottom<icon.bottom,'The bell stays recognizable at '+width)
+
+        const gaps=await page.getByRole('navigation',{name:'Seitenpfad'}).evaluate(trail=>{
+          const edges=node=>{ const range=document.createRange(); range.selectNodeContents(node); return range.getBoundingClientRect() }
+          const arrow=trail.querySelector('path').getBoundingClientRect()
+          return [arrow.left-edges(trail.querySelector('a').lastElementChild).right,edges(trail.querySelector('[aria-current=page]')).left-arrow.right]
+        })
+        near(...gaps,'Space around the path arrow at '+width)
+
+        const position=await box(bell)
+        if (hasTouch) {
+          await page.goto(origin+'/os/messages')
+          const heading=page.getByRole('heading',{name:'Nachrichten',level:1,exact:true})
+          await heading.waitFor()
+          assert.ok(await heading.evaluate(node=>node.scrollWidth<=node.clientWidth),'The title fits beside the staging mark')
+          const moved=await box(bell)
+          assert.deepEqual([moved.right,moved.top],[position.right,position.top],'The bell keeps its place above the conversations')
+        }
+
+        await page.goto(origin+'/os/events')
+        await page.getByRole('button',{name:'Neuer Termin',exact:true}).click()
+        const place=page.getByRole('combobox',{name:'Ort',exact:true})
+        await place.waitFor()
+        const duration=await box(page.getByRole('textbox',{name:'Dauer (Min.)',exact:true}))
+        near((await box(place)).top,duration.top,'Duration and place at '+width,.5)
+        near((await box(place)).height,duration.height,'Field heights at '+width,.5)
+        near((await box(page.getByText('Ort',{exact:true}))).top,(await box(page.getByText('Dauer (Min.)',{exact:true}))).top,'Labels at '+width,.5)
+        const discard=await box(page.getByRole('button',{name:'Entwurf verwerfen',exact:true}))
+        assert.ok(discard.right<=width-16,'The draft actions stay on screen at '+width+': '+discard.right)
+        const check=await box(page.getByRole('button',{name:'Termin prüfen',exact:true}))
+        near(middle(check),middle(discard),'Discard and confirm share a line at '+width)
+        near(check.right,(await box(page.getByRole('textbox',{name:'Titel',exact:true}))).right,'Confirm ends at the edge of the form at '+width)
+      } finally { await context.close() }
+    }
+  })
+
   await step('A wide touch screen keeps native-sized inputs and honors a live palette change',async()=>{
     const context=await max.context().browser().newContext({
       hasTouch:true,viewport:{width:1180,height:820},storageState:await max.context().storageState()

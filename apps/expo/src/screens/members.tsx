@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 
 import { Button } from '@/components/button'
-import { Choice } from '@/components/choice'
+import { FilterChoice } from '@/components/filter-choice'
 import { Empty } from '@/components/list'
 import { columns, MemberColumns, MemberRow, useKarma, type Sort } from '@/components/member-directory'
 import { ListPage } from '@/components/page'
@@ -49,6 +49,7 @@ export function MembersScreen() {
       return (reverse ? -primary : primary) || name
     })
   }, [data.konten, search, by, reverse, karma])
+  const count = <T variant="small" muted style={styles.count}>{members.length === 1 ? '1 Mitglied' : members.length + ' Mitglieder'}</T>
   const sort = (key: Sort) => setOrder((by === key ? !reverse : key === 'karma') ? '-' + key : key)
   return (
     <ListPage
@@ -61,10 +62,11 @@ export function MembersScreen() {
             {!applicationRestriction(profile) && <Button variant="secondary" label="Bewerbungen" onPress={() => router.push('/applications')} />}
             {profile.verwaltung && !profile.testbetrieb && !profile.terminTestpost &&
               <Button variant="plain" label="Mitglieder verwalten" icon="link" onPress={() => openServicePage('/verwaltung')} />}
+            {!phone && count}
           </View>
           {phone ? <View style={styles.actions}>
-            <Choice label="Sortieren" value={order} options={ordering} onChange={setOrder} />
-            <T variant="small" muted>{members.length === 1 ? '1 Mitglied' : members.length + ' Mitglieder'}</T>
+            <FilterChoice label="Sortieren" value={order} options={ordering} onChange={setOrder} />
+            {count}
           </View> : <MemberColumns by={by} reverse={reverse} sort={sort} />}
         </View>
       )}
@@ -75,5 +77,6 @@ export function MembersScreen() {
 }
 const styles = StyleSheet.create({
   top: { gap: spacing.md },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm }
+  actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
+  count: { marginLeft: 'auto' }
 })
