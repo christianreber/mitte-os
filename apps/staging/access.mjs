@@ -197,6 +197,13 @@ export function access(pool,provider,delivery,origin,storage,testMode=false,weba
       ORDER BY aktuell DESC, aktiv_am DESC NULLS LAST`,[profile.id,profile.kennung,testMode])
     return rows
   }
+  async function finishOthers(profile) {
+    // The same scope as the list. Nothing left to end is a success too.
+    await pool.query(`DELETE FROM mitte.sitzung
+      WHERE konto=$1 AND kennung<>$2 AND COALESCE(testbetrieb,false)=$3
+        AND EXISTS (SELECT 1 FROM mitte.sitzung WHERE konto=$1 AND kennung=$2 AND bis>now())`,
+      [profile.id,profile.kennung,testMode])
+  }
   async function finish(profile,number) {
     const r=await pool.query(`DELETE FROM mitte.sitzung
       WHERE konto=$1 AND kennung<>$2 AND COALESCE(testbetrieb,false)=$3
@@ -565,5 +572,5 @@ export function access(pool,provider,delivery,origin,storage,testMode=false,weba
     }
     assertThat(false,404)
   }
-  return {limit,hilfsdienst: helperService,rememberSwap,sitzung: session,sitzungen: sessions,beenden: finish,extend,bearbeiten: edit,einladen: invite,beginPasskey,passkeys,webSignInRunning}
+  return {limit,hilfsdienst: helperService,rememberSwap,sitzung: session,sitzungen: sessions,beenden: finish,andereBeenden: finishOthers,extend,bearbeiten: edit,einladen: invite,beginPasskey,passkeys,webSignInRunning}
 }

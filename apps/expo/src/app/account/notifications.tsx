@@ -1,1 +1,1 @@
-export { NotificationScreen as default } from '@/screens/account'
+export { NotificationScreen as default } from '@/screens/on-demand'

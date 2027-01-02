@@ -32,9 +32,6 @@ function useParent(): [string, Href] | undefined {
     case 'members': return id ? ['Mitglieder', '/members'] : undefined
     case 'applications': return id ? ['Bewerbungen', '/applications'] : ['Mitglieder', '/members']
     case 'support': return id && id !== 'closed' ? ['Feedback', '/support'] : undefined
-    case 'account': return id ? ['Mein Konto', '/account'] : undefined
-    case 'about':
-    case 'updates': return ['Mein Konto', '/account']
   }
 }
 

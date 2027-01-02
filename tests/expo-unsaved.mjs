@@ -11,7 +11,7 @@ export async function runUnsaved({kim,origin,step}) {
     await step('Reload warns for private and planning edits without storing them',async()=>{
       for (const [path,label] of [['team/new','Teamname'],['project/new','Projektname'],['events','Titel'],['account/profile','Ort']]) {
         await page.goto(origin+'/os/'+path)
-        if (path==='events') await button('Termin finden').click()
+        if (path==='events') await button('Neuer Termin').click()
         await field(label).waitFor()
         assert.equal(await warns(),false,path)
         await field(label).fill('Ungesicherte Eingabe')

@@ -20,7 +20,7 @@ function ChatHeader({ onBack, children }: { onBack: () => void; children: ReactN
         <MenuButton />
         <Pressable accessibilityRole="button" accessibilityLabel="Zurück" onPress={onBack}
           style={[styles.button, { width: target, height: target }]}>
-          <View style={[!compact && styles.circle, styles.back]}><MorningIcon name="next" size={16} /></View>
+          <MorningIcon name="previous" color={morning.muted} size={compact ? desktopLayout.navIcon : 19} />
         </Pressable>
       </>}
       {children}
@@ -56,8 +56,6 @@ const styles = StyleSheet.create({
   frame: { flex: 1, minHeight: 0, backgroundColor: morning.background },
   head: { flexDirection: 'row', alignItems: 'center', gap: 5, borderBottomWidth: 1, borderBottomColor: morning.line },
   button: { alignItems: 'center', justifyContent: 'center' },
-  circle: { backgroundColor: morning.card, borderColor: morning.line, borderWidth: 1, borderRadius: 17, padding: 7 },
-  back: { transform: [{ rotate: '180deg' }] },
   mark: { marginRight: 8 },
   names: { flex: 1, minWidth: 0, paddingLeft: 3 },
   name: { ...geist(615), color: morning.text },

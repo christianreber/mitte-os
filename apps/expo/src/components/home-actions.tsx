@@ -48,7 +48,7 @@ export function HomeActions() {
         aria-describedby={description} accessibilityHint={alerts + ' ungelesen'} aria-expanded={active === 'inbox'} style={button} onPress={() => open('inbox')}>
         {isWeb && <Text nativeID={description} style={styles.hidden}>{alerts} ungelesen</Text>}
         <View style={[styles.bell, compact && styles.smallBell]}>
-          <MorningIcon name="bell" size={compact ? desktopLayout.navIcon : 18} />
+          <MorningIcon name="bell" color={morning.muted} size={compact ? desktopLayout.navIcon : 18} />
           {alerts > 0 && <Text maxFontSizeMultiplier={1} style={styles.counter}>{alerts > 99 ? '99+' : alerts}</Text>}
         </View>
       </Pressable>

@@ -379,7 +379,8 @@ export function service({pool,weiterleitung: redirect,postschluessel: mailKey,te
         if (path==='/api/sitzungen' && isReadRequest) return json(await account.sitzungen(profile))
         const finish=signOutPath.exec(path)
         if (finish && method==='PUT') {
-          await account.beenden(profile,finish[1])
+          if (finish[1]) await account.beenden(profile,finish[1])
+          else await account.andereBeenden(profile)
           return reply(204)
         }
         if (path==='/api/sicherheit') {
@@ -703,11 +704,12 @@ export function service({pool,weiterleitung: redirect,postschluessel: mailKey,te
         }
         const {redirect: address,ported}=webRoute(path,url.search,headers['user-agent'],!!expo)
         if (address) return next(address)
+        // The changelog embeds its films. Both interfaces reach it without a new document.
+        videoPage(res)
         if (ported) {
           res.setHeader('Content-Security-Policy',allowEmptyStyle(res.getHeader('Content-Security-Policy')))
           return html(expo.document)
         }
-        videoPage(res)
         return html(ui)
       }
       if (path==='/verwaltung' && profile && !profile.eingewilligt) {

@@ -466,6 +466,9 @@ test('Staging shares content, leaves pending send jobs alone and sends no emails
   const foreign=await pool.query("INSERT INTO mitte.sitzung(kennung,konto,bis,testbetrieb) VALUES('hauptseite',1,now()+interval '1 day',false) RETURNING nummer")
   assert.equal((await (await a('/api/sitzungen')).json()).length,1)
   assert.equal((await a('/api/sitzungen/'+foreign.rows[0].nummer+'/beenden',{},1)).status,404)
+  assert.equal((await a('/api/sitzungen/beenden',{},1)).status,204)
+  assert.equal((await pool.query("SELECT 1 FROM mitte.sitzung WHERE kennung='hauptseite'")).rowCount,1)
+  assert.equal((await (await a('/api/sitzungen')).json()).length,1)
   assert.equal(profile.versand,false)
   const m={id:randomUUID(),von:'Kim',an:'Kai',inhalt:'Nur ein Test',zeit:Date.now(),gelesen:[]}
   assert.equal((await write(a,1,'nachrichten',m)).status,200)
@@ -735,6 +738,23 @@ test('Devices are limited to your own account and sign-outs stay in effect',asyn
   assert.equal((await second('/api/stand')).status,401)
   assert.equal((await b('/api/stand')).status,200)
   await pool.query("INSERT INTO mitte.sitzung(kennung,konto,bis) VALUES('alt',1,now()-interval '1 second')")
+  assert.deepEqual((await (await a('/api/sitzungen')).json()).map(s=>s.nummer),[here.nummer])
+
+  const all='/api/sitzungen/beenden'
+  const more=[browser(),browser()]
+  for (const device of more) {
+    assert.equal((await device('/anmelden',{mail,passwort: password})).status,303)
+    assert.equal((await device('/zweiter-faktor',{code:'123456'})).status,303)
+  }
+  assert.equal((await browser()(all,{},1)).status,401)
+  assert.equal((await a(all,{},2)).status,401)
+  assert.equal((await a(all,{},1,'https://example.org')).status,403)
+  assert.equal((await a(all)).status,404)
+  assert.equal((await (await a('/api/sitzungen')).json()).length,3)
+  // Nothing left to end is a success too.
+  for (let index=0;index<2;index++) assert.equal((await a(all,{},1)).status,204)
+  for (const device of more) assert.equal((await device('/api/stand')).status,401)
+  assert.equal((await b('/api/stand')).status,200)
   assert.deepEqual((await (await a('/api/sitzungen')).json()).map(s=>s.nummer),[here.nummer])
 })
 
