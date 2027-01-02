@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import { choose, openChoice } from './expo-choice.mjs'
 import { mkdir } from 'node:fs/promises'
 import { createServer } from 'node:net'
+import { checkSignInPreview } from './expo-sign-in.mjs'
 import { runChatHistory } from './expo-chat-history.mjs'
 import { runPlanning } from './expo-planning.mjs'
 import { runParticipation } from './expo-participation.mjs'
@@ -61,6 +62,7 @@ const step=async(name,run)=>{
 
 try {
   await ready
+  await step('Sign-in preview edits fields and shows a local photo without submitting',()=>checkSignInPreview(browser,port))
   const [kim,max]=await Promise.all([signedIn('kim'),signedIn('max')])
 
   await (await import('./expo-performance.mjs')).runPerformance({kim,origin,step})
@@ -76,6 +78,7 @@ try {
   await (await import('./expo-skip.mjs')).runSkip({kim,origin,step})
   await (await import('./expo-staging.mjs')).runStaging({kim,origin,step})
   await runDiscovery({kim,step,shot})
+  await (await import('./expo-place.mjs')).runPlace({kim,origin,step,discussion})
 
   await step('First navigation has no empty frame and switching rooms preserves the conversation list',async()=>{
     // Sample painted frames instead of asserting wall-clock thresholds on shared runners.

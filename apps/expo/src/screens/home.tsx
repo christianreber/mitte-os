@@ -8,6 +8,7 @@ import { Avatar } from '@/components/avatar'
 import { PrimaryLabel } from '@/components/button'
 import { JoinButton } from '@/components/meeting'
 import { MorningIcon } from '@/components/morning-icon'
+import { usePlace } from '@/components/place'
 import { InboxRows, useInbox, useIntroductions } from '@/components/workspace-inbox'
 import { usePrivateResource } from '@/data/private-resource'
 import { useMeetings } from '@/data/use-meetings'
@@ -127,6 +128,7 @@ function InboxSummary({ now }: { now: number }) {
 
 export function HomeScreen() {
   const scroll = useContext(PageScroll)
+  const restore = usePlace(scroll)
   const { data, profile } = useWorkspace()
   const { size, phone, duo, desktop, target, type, contentWidth, compact, inset } = useMorning()
   const m = compact ? pointerRows : layouts[size]
@@ -144,7 +146,7 @@ export function HomeScreen() {
   const intros = useIntroductions()
   const taskHeight = Math.max(target, m.taskHeight)
   return (
-    <ScrollView ref={scroll} style={styles.page} contentContainerStyle={{
+    <ScrollView ref={scroll} onContentSizeChange={restore} style={styles.page} contentContainerStyle={{
       alignItems: 'center', paddingHorizontal: inset, paddingTop: m.top, paddingBottom: 84
     }}>
       <View style={{ width: '100%', maxWidth: contentWidth, gap: m.gap }}>

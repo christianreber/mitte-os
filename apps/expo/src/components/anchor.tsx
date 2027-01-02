@@ -18,8 +18,13 @@ export function Anchor({ active, highlight = true, sent, children }: AnchorProps
   const page = useContext(PageScroll)
   const target = useRef<ComponentRef<typeof View>>(null)
   const rest = useRef<number>(undefined)
+  const mounted = useRef(false)
   useEffect(() => {
-    if (!active) return
+    // Going back has already restored the reading position. Do not jump to the comment again.
+    const view = page?.current?.getScrollableNode() as { scrollTop?: number } | undefined
+    const returned = !mounted.current && !!view?.scrollTop
+    mounted.current = true
+    if (!active || returned) return
     const handle = requestAnimationFrame(() => {
       const inner = page?.current?.getInnerViewRef()
       if (target.current && inner) target.current.measureLayout(inner, (_, y) => {
