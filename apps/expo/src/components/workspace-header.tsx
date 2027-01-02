@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { morning, useMorning } from '@/theme/morning'
-import { desktopLayout } from '@/theme/tokens'
+import { desktopLayout, isWeb } from '@/theme/tokens'
 
 import { Breadcrumb } from './breadcrumb'
 import { HomeActions } from './home-actions'
@@ -31,16 +31,17 @@ export function WorkspaceHeader({ title }: { title?: string }) {
   return (
     <View style={[styles.bar, phone && styles.compact, { paddingTop: top, minHeight: top + header }]}>
       <MenuButton />
-      {title ? <Breadcrumb title={title} /> : phone && <Wordmark width={70} />}
-      <View style={styles.fill} />
+      <View style={styles.fill}>
+        {isWeb ? <Breadcrumb title={title} /> : phone && <Wordmark width={70} />}
+      </View>
       <HomeActions />
     </View>
   )
 }
 
 const styles = StyleSheet.create({
-  fill: { flex: 1 },
-  compact: { gap: 5, paddingHorizontal: 10 },
+  fill: { flex: 1, minWidth: 0 },
+  compact: { gap: 4, paddingHorizontal: 8 },
   bar: { flexDirection: 'row', alignItems: 'center', backgroundColor: morning.background, gap: 8, paddingHorizontal: 14, zIndex: 1 },
   button: { alignItems: 'center', justifyContent: 'center' },
   circle: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center', borderRadius: 17, backgroundColor: morning.card, borderColor: morning.line, borderWidth: 0.8 }

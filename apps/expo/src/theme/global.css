@@ -70,6 +70,11 @@ textarea[data-testid="composer"]::placeholder { white-space: nowrap; text-overfl
 .choice-trigger:enabled:hover, .choice-trigger[aria-expanded=true] { border-color: #342a163b; background: var(--mitte-card); }
 .choice-trigger[aria-expanded=true] .icon:last-child { transform: rotate(180deg); }
 [aria-label="Seitenpfad"] a:hover { text-decoration: underline; text-underline-offset: 3px; }
+/* If only the two links fit, the full title is already directly below the path. */
+#detail-path { container: detail-path / inline-size; }
+@container detail-path (max-width: 240px) {
+  #detail-path > :has(> [aria-current=page]) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
 .choice-trigger:focus-visible { outline: 2px solid var(--mitte-textMuted); outline-offset: 2px; }
 .choice-trigger[aria-expanded=true]:focus-visible { outline: 1px solid var(--mitte-textMuted); outline-offset: -1px; }
 .choice-menu { position: fixed; inset: auto; margin: 0; z-index: 20; width: max-content; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: 5px; background: var(--mitte-card); color: var(--mitte-text); border: 1px solid #342a1621; border-radius: 13px; box-shadow: 0 8px 26px -6px #30240e24, 0 2px 6px #30240e0b; font: 430 var(--mitte-bodySize)/20px Geist, system-ui, sans-serif; }

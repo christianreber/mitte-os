@@ -109,7 +109,8 @@ try {
     assert.equal(await trail.locator('[aria-current=page]').innerText(),'Projekte')
     await trail.getByRole('link',{name:'Start',exact:true}).click()
     await greeting(kim,'Kim').waitFor()
-    await trail.waitFor({state:'hidden'})
+    assert.equal(await trail.locator('[aria-current=page]').innerText(),'Start')
+    assert.equal(await trail.getByRole('link').count(),0)
   })
 
   await step('Sidebar sections keep a home link and the current section in the header',async()=>{
@@ -128,6 +129,7 @@ try {
     assert.equal(await trail.locator('[aria-current=page]').innerText(),'Dokumentation')
     await home.click()
     await greeting(kim,'Kim').waitFor()
+    assert.equal(await trail.locator('[aria-current=page]').innerText(),'Start')
     await kim.setViewportSize(viewport)
   })
 
@@ -240,6 +242,17 @@ try {
     await kim.getByRole('button',{name:'Dafür stimmen'}).nth(1).click()
     await kim.getByRole('button',{name:'Dafür stimmen',pressed:true}).waitFor()
     await shot(kim,'discussion')
+  })
+
+  await step('Opening a discussion preserves the full path back to its section and home',async()=>{
+    const trail=kim.getByRole('navigation',{name:'Seitenpfad'})
+    assert.deepEqual(await trail.getByRole('link').allTextContents(),['Start','Diskussionen'])
+    assert.equal(await trail.locator('[aria-current=page]').innerText(),'Was brauchen wir für unser nächstes Treffen?')
+    await trail.getByRole('link',{name:'Diskussionen',exact:true}).click()
+    await kim.waitForURL(origin+'/os/questions')
+    assert.equal(await trail.locator('[aria-current=page]').innerText(),'Diskussionen')
+    await trail.getByRole('link',{name:'Start',exact:true}).click()
+    await greeting(kim,'Kim').waitFor()
   })
 
   await step('A poll accepts a vote',async()=>{

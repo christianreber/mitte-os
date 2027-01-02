@@ -21,7 +21,7 @@ import { save, savePersonal, useWorkspace } from '@/data/workspace'
 import { appendReply, canEdit, changeClosed, inTopic, restricted, subscribed } from '@/domain/discussion-workflow'
 import { decisionOf, existingReplies, filterDiscussions, isClosed } from '@/domain/discussions'
 import { fullDate, relativeTime } from '@/domain/time'
-import { geist, morning } from '@/theme/morning'
+import { geist, morning, useMorning } from '@/theme/morning'
 import { isWeb, radius, spacing } from '@/theme/tokens'
 
 import { Implementation } from './decision'
@@ -30,6 +30,7 @@ import { MissingScreen } from './missing'
 
 export function DiscussionDetailScreen({ id }: { id: string }) {
   const { data, profile } = useWorkspace()
+  const { phone } = useMorning()
   const { comment, topic = '' } = useLocalSearchParams<{ comment?: string; topic?: string }>()
   const focused = useIsFocused()
   const [history, setHistory] = useState(false)
@@ -57,7 +58,8 @@ export function DiscussionDetailScreen({ id }: { id: string }) {
   const steps = discussion.verlauf.length
   const author = data.konten.find(member => member.name === discussion.person)
   const project = !discussion.vorstellung && data.projekte.find(entry => entry.id === discussion.projekt)
-  const mayClose = !discussion.vorstellung && !decision && (profile.verwaltung || discussion.person === profile.name)
+  const showActions = !discussion.vorstellung && !decision
+  const mayClose = profile.verwaltung || discussion.person === profile.name
   const saved = !!profile.persoenlich?.gemerkt?.includes(id)
   const following = subscribed(discussion, profile)
   const suppressed = restricted(id, profile)
@@ -93,11 +95,7 @@ export function DiscussionDetailScreen({ id }: { id: string }) {
     <Page title={isWeb ? discussion.titel : 'Diskussion'} footer={footer}>
       <View style={styles.opening}>
         {!isWeb && <T variant="title" selectable role="heading">{discussion.titel}</T>}
-        <ReportableHeader label="Diskussionsoptionen" report={{ section: 'fragen', id, author: discussion.person }}
-          busy={privateChange} items={[
-            { label: saved ? 'Aus „Gespeichert“ entfernen' : 'Speichern', icon: 'document', toggle: () => { void toggle('gemerkt', !saved) } },
-            { label: following ? 'Abonnement beenden' : 'Abonnieren', icon: 'bell', toggle: () => { void toggle('abos', !following) } }
-          ]}>
+        <ReportableHeader label="Diskussionsoptionen" report={{ section: 'fragen', id, author: discussion.person }}>
           <View style={styles.author}>
             <Avatar morning name={discussion.person} size={28} />
             <T variant="small" muted style={styles.flex}>
@@ -109,18 +107,34 @@ export function DiscussionDetailScreen({ id }: { id: string }) {
               {discussion.bearbeitet ? ' · bearbeitet' : ''}
               {' · '}{relativeTime(discussion.zeit)}
             </T>
-            <Votes discussion={id} number={0} item={discussion} closed={closed || suppressed} />
+            <View style={styles.personal}>
+              {phone ? <>
+                <IconButton label="Speichern" icon="bookmark" selected={saved} disabled={privateChange} onPress={() => toggle('gemerkt', !saved)} />
+                <IconButton label="Abonnieren" icon="bell" selected={following} disabled={privateChange} onPress={() => toggle('abos', !following)} />
+              </> : <>
+                <Button label={saved ? 'Gespeichert' : 'Speichern'} accessibilityLabel="Speichern" aria-pressed={saved}
+                  variant="plain" icon="bookmark" disabled={privateChange} onPress={() => toggle('gemerkt', !saved)} />
+                <Button label={following ? 'Abonniert' : 'Abonnieren'} accessibilityLabel="Abonnieren" aria-pressed={following}
+                  variant="plain" icon="bell" disabled={privateChange} onPress={() => toggle('abos', !following)} />
+              </>}
+              {canEdit(discussion, profile) && <IconButton label="Startbeitrag bearbeiten" icon="edit" onPress={() => router.push(`/question/${id}/edit`)} />}
+            </View>
           </View>
         </ReportableHeader>
-        <View style={styles.actions}>
-          {canEdit(discussion, profile) && <Button variant="plain" label="Startbeitrag bearbeiten" onPress={() => router.push(`/question/${id}/edit`)} />}
-          {mayClose && <Button variant="secondary" label={closed ? 'Wieder öffnen' : 'Abschließen'} icon={closed ? 'clock' : 'check'} onPress={() => { void toggleClosed() }} />}
-          {!discussion.vorstellung && !decision && <>
-            <Button label="Aufgabe" variant="plain" icon="add" onPress={() => router.push(`/task/new/from-${id}`)} />
-          </>}
-        </View>
         {!suppressed && !!discussion.grund && <Markdown content={discussion.grund} />}
         {!suppressed && discussion.umfrage && <PollCard poll={discussion.umfrage} path={id} closed={closed} />}
+        <View style={styles.actions}>
+          <View style={styles.votes}>
+            <Votes discussion={id} number={0} item={discussion} closed={closed || suppressed} />
+          </View>
+          {showActions && <>
+            {mayClose && <Button variant={closed ? 'secondary' : 'primary'} label={closed ? 'Wieder öffnen' : 'Abschließen'}
+              icon={closed ? 'clock' : 'check'} onPress={toggleClosed} />}
+            {profile.verwaltung && <Button label={phone ? 'Entscheidung' : 'Entscheidung festhalten'}
+              accessibilityLabel="Entscheidung festhalten" variant="secondary" onPress={() => router.push(`/resolution/${id}`)} />}
+            <Button label="Aufgabe" variant="secondary" icon="add" onPress={() => router.push(`/task/new/from-${id}`)} />
+          </>}
+        </View>
       </View>
       {decision && !restricted(id, profile, -steps) && (
         <View style={styles.decision}>
@@ -146,13 +160,9 @@ export function DiscussionDetailScreen({ id }: { id: string }) {
       {next && <Link href={topic ? `/question/${next.id}/${topic}` : `/question/${next.id}`}><T color={morning.accent}>Nächste offene Frage</T></Link>}
       {!discussion.vorstellung && <Implementation id={id} />}
       <View>
-        <View style={styles.replies}>
-          <T variant="label" role="heading" aria-level={2} style={styles.name}>
-            {visibleReplies === 0 ? 'Noch keine Antwort' : visibleReplies === 1 ? '1 Antwort' : `${visibleReplies} Antworten`}
-          </T>
-          {!discussion.vorstellung && !decision && profile.verwaltung &&
-            <Button label="Entscheidung festhalten" variant="plain" onPress={() => router.push(`/resolution/${id}`)} />}
-        </View>
+        <T variant="heading" role="heading" aria-level={2} style={styles.replies}>
+          {visibleReplies === 0 ? 'Noch keine Antwort' : visibleReplies === 1 ? '1 Antwort' : `${visibleReplies} Antworten`}
+        </T>
         {discussion.beitraege.map((entry, index) => (
           <Anchor key={index} active={Number(comment) === index + 1}>
             <DiscussionReply id={id} number={index + 1} entry={entry} quoted={quote(entry.antwortAuf)} draftKey={draftKey} closed={closed} />
@@ -164,12 +174,14 @@ export function DiscussionDetailScreen({ id }: { id: string }) {
   )
 }
 const styles = StyleSheet.create({
-  opening: { gap: spacing.md },
+  opening: { gap: spacing.lg },
   author: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   name: { ...geist(525), color: morning.text },
   flex: { flex: 1, minWidth: 0 },
-  actions: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm },
+  personal: { flexDirection: 'row', alignItems: 'center' },
+  actions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: spacing.sm },
+  votes: { marginRight: 'auto' },
   decision: { gap: spacing.sm, padding: spacing.lg, borderRadius: radius.lg, backgroundColor: morning.sidebar },
-  replies: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
+  replies: { borderTopWidth: 1, borderTopColor: morning.line, paddingTop: spacing.lg, marginTop: spacing.sm },
   target: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm }
 })

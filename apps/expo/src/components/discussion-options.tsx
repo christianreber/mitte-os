@@ -1,18 +1,15 @@
-import { Alert, Platform } from 'react-native'
+import { Alert } from 'react-native'
 
 import { IconButton } from './button'
 
-export type DiscussionOptionsProps = {
-  label: string; busy?: boolean
-  items: { label: string; icon: 'document' | 'bell' | 'warning'; toggle: () => void }[]
-}
+export type DiscussionOptionsProps = { label: string; onReport: () => void }
 
-export function DiscussionOptions({ label, busy, items }: DiscussionOptionsProps) {
+export function DiscussionOptions({ label, onReport }: DiscussionOptionsProps) {
   function show() {
-    const actions = items.map(({ label, toggle }) => ({ text: label, onPress: toggle }))
-    // Android alerts have three slots. Back and tapping outside must always dismiss the menu.
-    const cancel = { text: 'Abbrechen', style: 'cancel' } as const
-    Alert.alert(label, undefined, Platform.OS === 'android' && actions.length === 3 ? actions : [...actions, cancel], { cancelable: true })
+    Alert.alert(label, undefined, [
+      { text: 'Melden', onPress: onReport },
+      { text: 'Abbrechen', style: 'cancel' }
+    ], { cancelable: true })
   }
-  return <IconButton label={label} icon="more" disabled={busy} onPress={show} />
+  return <IconButton label={label} icon="more" onPress={show} />
 }
