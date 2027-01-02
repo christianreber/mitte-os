@@ -1,9 +1,10 @@
 import { createContext, useContext } from 'react'
-import { Pressable, StyleSheet, View } from 'react-native'
+import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
-import { morning, useMorning } from '@/theme/morning'
-import { desktopLayout, isWeb } from '@/theme/tokens'
+import { useSelection } from '@/data/workspace'
+import { geist, morning, useMorning } from '@/theme/morning'
+import { colors, desktopLayout, isWeb } from '@/theme/tokens'
 
 import { Breadcrumb } from './breadcrumb'
 import { HomeActions } from './home-actions'
@@ -34,14 +35,23 @@ export function WorkspaceHeader({ title }: { title?: string }) {
       <View style={styles.fill}>
         {isWeb ? <Breadcrumb title={title} /> : !split && <Wordmark width={70} />}
       </View>
+      <StagingMark short={phone} />
       <HomeActions />
     </View>
   )
 }
 
+// Staging writes to the shared database. Nobody should mistake it for a sandbox.
+function StagingMark({ short }: { short: boolean }) {
+  const staging = useSelection(state => state.profile.testbetrieb)
+  if (!staging) return null
+  return <Text accessibilityLabel="Staging · Echte Daten" style={styles.staging}>{short ? 'Staging' : 'Staging · Echte Daten'}</Text>
+}
+
 const styles = StyleSheet.create({
   fill: { flex: 1, minWidth: 0 },
   compact: { gap: 4, paddingHorizontal: 8 },
+  staging: { ...geist(), fontSize: 11, lineHeight: 18, color: colors.warning, backgroundColor: colors.warningSoft, borderRadius: 5, paddingHorizontal: 6 },
   bar: { flexDirection: 'row', alignItems: 'center', backgroundColor: morning.background, gap: 8, paddingHorizontal: 14, zIndex: 1 },
   button: { alignItems: 'center', justifyContent: 'center' },
   circle: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center', borderRadius: 17, backgroundColor: morning.card, borderColor: morning.line, borderWidth: 0.8 }
