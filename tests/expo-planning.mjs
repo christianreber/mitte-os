@@ -20,7 +20,7 @@ export async function runPlanning({kim,max,origin,step,shot}) {
     assert.equal(await button('Team bearbeiten',max).count(),0)
     await max.goto(team+'/edit')
     await max.getByText('Dieses Team gibt es nicht mehr oder du kannst es nicht bearbeiten.').waitFor()
-    await kim.getByRole('link',{name:'Neues Projekt',exact:true}).click()
+    await button('Neues Projekt').click()
     await heading('Neues Projekt')
     assert.equal(await choice('Team').innerText(),'Testlabor')
     await field('Projektname').fill('Laborplanung')

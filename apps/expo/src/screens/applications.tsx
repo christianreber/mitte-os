@@ -6,7 +6,7 @@ import { Button } from '@/components/button'
 import { DateField } from '@/components/date-field'
 import { Field } from '@/components/form'
 import { Chips, Empty, Row } from '@/components/list'
-import { PhaseBadge } from '@/components/planning'
+import { PhaseBadge, PlanningActions } from '@/components/planning'
 import { LoadingState } from '@/components/private-page'
 import { Page } from '@/components/page'
 import { T } from '@/components/text'
@@ -63,8 +63,12 @@ export function NewApplicationScreen() {
         keyboardType="email-address" autoCapitalize="none" onChangeText={mail => setDraft({ ...draft, mail })} />
       <DateField label="Eingegangen am" value={draft.date} onChange={date => setDraft({ ...draft, date })} maximum={today()} disabled={busy} />
       <Field label="Bewerbungstext" value={draft.content} editable={!busy} maxLength={20000} multiline onChangeText={content => setDraft({ ...draft, content })} />
-      <Button label="Bewerbung eintragen" busy={busy} onPress={save}
-        disabled={!draft.name.trim() || !draft.mail.trim() || !draft.date || !draft.content.trim()} />
+      <PlanningActions>
+        <Button label="Abbrechen" variant="plain" disabled={busy}
+          onPress={() => router.canGoBack() ? router.back() : router.replace('/applications')} />
+        <Button label="Bewerbung eintragen" busy={busy} onPress={save}
+          disabled={!draft.name.trim() || !draft.mail.trim() || !draft.date || !draft.content.trim()} />
+      </PlanningActions>
     </Page>
   )
 }

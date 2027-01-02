@@ -154,8 +154,8 @@ export async function runWorkspace({kim,max,origin,step,shot}) {
     assert.equal(kim.url(),article,'Comments stay on the article page')
     await max.goto(article+'/comments?comment=1')
     await max.getByRole('article').getByText('Ein Testkommentar',{exact:true}).waitFor()
+    assert.equal(await button(kim,'Artikeloptionen').count(),0,'No report action on own content')
     for (const label of ['Artikeloptionen','Kommentaroptionen']) {
-      assert.equal(await button(kim,label).count(),0,'No report action on own content')
       const trigger=button(max,label)
       await trigger.press('Enter')
       await max.getByRole('menu',{name:label}).getByRole('menuitem',{name:'Melden',exact:true}).waitFor()
@@ -164,6 +164,23 @@ export async function runWorkspace({kim,max,origin,step,shot}) {
     }
     assert.equal(await button(max,'Melden').count(),0)
     await shot(max,'library')
+    const comment=kim.getByRole('article').filter({hasText:'Ein Testkommentar'})
+    const revise=async name=>{
+      await button(comment,'Kommentaroptionen').click()
+      await kim.getByRole('menuitem',{name,exact:true}).click()
+    }
+    await button(comment,'Kommentaroptionen').click()
+    await kim.getByRole('menuitem',{name:'Löschen',exact:true}).waitFor()
+    assert.deepEqual(await kim.getByRole('menuitem').allInnerTexts(),['Bearbeiten','Löschen'])
+    await kim.keyboard.press('Escape')
+    await revise('Bearbeiten')
+    await field(kim,'Kommentar bearbeiten').fill('Ein Testkommentar mit Korrektur')
+    await button(kim,'Änderungen speichern').click()
+    await max.getByRole('article').getByText('Ein Testkommentar mit Korrektur',{exact:true}).waitFor()
+    await revise('Löschen')
+    await button(kim,'Für alle löschen').click()
+    await max.getByText('Dieser Kommentar wurde gelöscht.',{exact:true}).waitFor()
+    await kim.getByRole('heading',{name:'Kommentare',exact:true}).waitFor()
   })
   await step('Members can search and respond to tickets, only owners and administrators can close them',async()=>{
     await kim.goto(origin+'/os/feedback/neu')
@@ -176,6 +193,7 @@ export async function runWorkspace({kim,max,origin,step,shot}) {
     await max.getByRole('link',{name:/Synthetisches Ticket/}).click()
     await title(max,'Synthetisches Ticket')
     assert.equal(await button(max,'Abschließen').count(),0)
+    await button(max,'Ticketoptionen').waitFor()
     await field(max,'Kommentar schreiben').fill('Kann ich bestätigen.')
     await button(max,'Kommentar senden').click()
     await kim.getByRole('article').getByText('Kann ich bestätigen.',{exact:true}).waitFor()

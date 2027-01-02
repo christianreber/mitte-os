@@ -1,5 +1,5 @@
 import type { ReactElement, ReactNode } from 'react'
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native'
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native'
 import type { PressableProps } from 'react-native'
 
 import { geist, useMorning } from '@/theme/morning'
@@ -22,14 +22,14 @@ const primaryData = isWeb ? { dataSet: { primary: '' } } : {}
 
 // A linked row can show the same action without nesting a button in a link.
 export function PrimaryLabel({ label, children, idle }: { label?: string; children?: ReactNode; idle?: boolean }) {
-  const { type, compact, phone, target } = useMorning()
+  const { compact, phone, target } = useMorning()
   const size = label === undefined
     ? { width: target, height: target }
     : { minHeight: phone && !compact ? 36 : desktopLayout.target, paddingHorizontal: spacing.md }
   return (
     <View {...primaryData} style={[styles.primary, size, idle ? styles.idle : styles.gradient]}>
       {children}
-      {label !== undefined && <Text style={[styles.label, { fontSize: type.action }]}>{label}</Text>}
+      {label !== undefined && <T variant="label" color={colors.onAccent} style={styles.label}>{label}</T>}
     </View>
   )
 }
@@ -55,10 +55,15 @@ export function Button({ label, variant = 'primary', icon, iconOnly, busy, disab
     >
       {primary ? <PrimaryLabel label={iconOnly ? undefined : label} idle={idle}>{symbol}</PrimaryLabel> : <>
         {symbol}
-        <T variant="label" color={color} style={styles.center}>{label}</T>
+        <T variant="label" color={color} style={styles.label}>{label}</T>
       </>}
     </Pressable>
   )
+}
+
+/** Secondary actions keep their width and start at the left edge. */
+export function Actions({ children }: { children: ReactNode }) {
+  return <View style={styles.actions}>{children}</View>
 }
 
 type IconButtonProps = Omit<PressableProps, 'children' | 'style'> & {
@@ -80,6 +85,7 @@ export function IconButton({ label, icon, size, color, selected, disabled, ...pr
 }
 
 const styles = StyleSheet.create({
+  actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
   base: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm,
     paddingHorizontal: spacing.lg, borderRadius: radius.full, borderWidth: 1, borderColor: 'transparent'
@@ -90,8 +96,8 @@ const styles = StyleSheet.create({
   gradient: { backgroundColor: colors.accent,
     ...(isWeb ? { backgroundImage: gradient } : { experimental_backgroundImage: gradient }) },
   idle: { backgroundColor: colors.muted },
-  label: { ...geist(525), color: colors.onAccent, letterSpacing: -0.2, flexShrink: 1, textAlign: 'center' },
-  center: { flexShrink: 1, textAlign: 'center' },
+  // Every variant shares one size and weight. White on red looks thinner than dark text at the same weight.
+  label: { ...geist(615), flexShrink: 1, textAlign: 'center' },
   secondary: { backgroundColor: colors.card, borderColor: colors.line },
   plain: { backgroundColor: 'transparent', paddingHorizontal: spacing.sm },
   hovered: { backgroundColor: colors.muted },
