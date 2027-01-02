@@ -6,7 +6,7 @@ import { colors, radius } from '@/theme/tokens'
 export const PageScroll = createContext<RefObject<ComponentRef<typeof ScrollView> | null> | null>(null)
 
 /** A linked comment is often nested within a section. Measure from the content, not its parent. */
-export function Anchor({ active, children }: { active: boolean; children: ReactNode }) {
+export function Anchor({ active, highlight = true, children }: { active: boolean; highlight?: boolean; children: ReactNode }) {
   const page = useContext(PageScroll)
   const target = useRef<ComponentRef<typeof View>>(null)
   useEffect(() => {
@@ -19,5 +19,5 @@ export function Anchor({ active, children }: { active: boolean; children: ReactN
     })
     return () => cancelAnimationFrame(handle)
   }, [active, page])
-  return <View ref={target} collapsable={false} style={active && { backgroundColor: colors.accentSoft, borderRadius: radius.md }}>{children}</View>
+  return <View ref={target} collapsable={false} style={active && highlight && { backgroundColor: colors.accentSoft, borderRadius: radius.md }}>{children}</View>
 }
