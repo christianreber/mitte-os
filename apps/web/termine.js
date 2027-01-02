@@ -36,7 +36,11 @@ const termine=(()=>{
       geaendert?'Gäste mit offenen Antworten erhalten je nach Einstellung eine E-Mail.':'Die Gäste erhalten je nach Einstellung eine E-Mail.'
   }
   const rahmen=(art='',quelle='')=>`<div data-termine="${art}" data-quelle="${text(quelle)}"></div>`
-  let liste=[],konto,abfrage=0,uhr
+  let liste=[],konto,abfrage=0,uhr,vollstaendig=false
+  const eintragAktualisieren=eintrag=>{
+    const i=liste.findIndex(e=>e.id===eintrag.id)
+    liste=i>=0?liste.with(i,eintrag):[...liste,eintrag]
+  }
   const stand=new WeakMap()
   const mitglieder=()=>daten.konten.filter(p=>p.konto && p.status==='aktiv' && p.konto!==profil().id)
   function start() {
@@ -458,19 +462,24 @@ const termine=(()=>{
     for (const taste of alle('[data-planen]')) taste.onclick=()=>erstellen(taste.dataset.planen,taste.dataset.quelle,{fest:taste.hasAttribute('data-fest')})
     const felder=alle('[data-termine]')
     if (!felder.length) return
-    if (konto!==profil().id) { liste=[]; konto=profil().id }
+    if (konto!==profil().id) { liste=[]; vollstaendig=false; konto=profil().id }
     const detail=seite==='termine' && id && id!=='archiv'
+    // Beim Zurückkehren steht die bekannte Liste sofort bereit, damit die Scrollposition bleibt.
+    if (vollstaendig || (detail && liste.some(t=>t.id===id))) {
+      for (const feld of felder) if (feld.isConnected) zeichne(feld)
+    }
     try {
       const termine=await senden(detail?'/'+id:'')
       if (nr!==abfrage || konto!==profil().id) return
       // Ein schon laufender Abruf darf keine jüngere Eingabe oder gespeicherte Antwort zurücksetzen.
       if (detail && ($('[data-terminantwort][data-eingabe]') || Number($('[data-termin]')?.dataset.version)>termine.version)) return
-      liste=detail?[termine]:termine
+      if (detail) eintragAktualisieren(termine)
+      else { liste=termine; vollstaendig=true }
       for (const feld of felder) if (feld.isConnected) zeichne(feld)
     } catch (e) {
       if (nr!==abfrage || konto!==profil().id) return
       if (detail && e.status===404) {
-        liste=[]
+        liste=liste.filter(t=>t.id!==id)
         for (const feld of felder) if (feld.isConnected) zeichne(feld)
       } else for (const feld of felder) if (feld.isConnected && !feld.firstChild) {
         feld.hidden=false
@@ -513,16 +522,17 @@ const termine=(()=>{
       if (!form.isConnected || konto!==profil().id) return anzeigen()
       form.closest('dialog')?.close()
       if (befehl.aktion==='ausblenden') {
+        liste=liste.filter(e=>e.id!==t.id)
         navigieren('termine/archiv')
         hinweis('Aus deiner Liste entfernt.')
         return
       }
       if (weg()==='termine/'+ziel.id) {
-        liste=[{...ziel,teilnehmerMails:t?.teilnehmerMails}]
+        eintragAktualisieren({...ziel,teilnehmerMails:t?.teilnehmerMails})
         zeichne($('[data-termine="liste"]'))
         hinweis(teilnahme?'Deine Antwort ist gespeichert.':ziel.abgesagt?absagestatus(ziel)+'.':'Termin gespeichert.')
       } else if (!t && befehl.quelle && form.dataset.ausKommentar) {
-        liste=[...liste.filter(t=>t.id!==ziel.id),ziel]
+        eintragAktualisieren(ziel)
         const feld=alle('[data-termine]').find(f=>f.dataset.termine===ziel.quelle.art && f.dataset.quelle===ziel.quelle.id)
         if (feld) {
           verlaufZeichnen(feld)

@@ -430,8 +430,8 @@ function seiteBestimmen() {
 // Im Gespräch zählt der erste sichtbare Beitrag. In Listen wandert eine Frage
 // mit neuer Antwort nach oben. Zwei Nachbarzeilen halten dann den Ausschnitt fest.
 function leseposition() {
-  if (!['fragen','abgeschlossen','gespeichert','frage'].includes(seite) && !(seite==='mitglieder' && !id)) return
-  const oben=hauptteil.scrollTop, ziele=[]
+  if (!seite) return
+  const oben=hauptteil.scrollTop || 0, ziele=[]
   if (oben>0) {
     const rand=hauptteil.getBoundingClientRect()
     for (const el of alle('#seite [data-leseziel]')) {
@@ -439,7 +439,7 @@ function leseposition() {
       if (rechteck.bottom<rand.top+6) continue
       if (rechteck.top>=rand.bottom) break
       ziele.push({ziel:el.dataset.leseziel,versatz:rechteck.top-rand.top})
-      if (seite==='frage' || ziele.length===3) break
+      if (['frage','aufgabe','feedback','wissen'].includes(seite) || ziele.length===3) break
     }
   }
   return {oben,ziele}
@@ -477,6 +477,7 @@ function diskussionAbgleichen(html) {
   return true
 }
 function zeichnen(abgleich=false) {
+  const vorher=seite
   const stelle=leseposition()
   const inhalt=seiteBestimmen()
   document.body.dataset.seite=seite
@@ -512,7 +513,7 @@ function zeichnen(abgleich=false) {
   termine.anzeigen()
   aufnahmen.anzeigen()
   beitraege.nachher(bleibt)
-  if (stelle) weiterlesen(stelle)
+  if (stelle && seite===vorher) weiterlesen(stelle)
   lesenBeobachten()
   seitensuche.aktualisieren()
   $('#seite [autofocus]')?.focus({preventScroll:true})

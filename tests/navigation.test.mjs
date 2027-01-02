@@ -528,3 +528,106 @@ test('Bewerbungen erscheinen nur für die Verwaltung im Staging-Dienst',()=>{
   pruefen({testbetrieb:true},false,/Die Testversion zeigt keine Bewerbungen/)
   pruefen({testbetrieb:false,verwaltung:false},false,/Nur die Verwaltung kann Bewerbungen sehen/)
 })
+
+test('Lesestellen gelten für alle Bereiche, Seitenpfade und gleichwertige Adressen',()=>{
+  const {ausfuehren}=arbeitsbereich()
+  ausfuehren(`
+    hauptteil.getBoundingClientRect=()=>({top:0,bottom:800})
+    document.querySelectorAll=()=>[]
+    history.pushState=(state,titel,ziel)=>{ history.state=state; location.href=location.origin+ziel }
+    history.replaceState=(state,titel,ziel)=>{ history.state=state; if (ziel) location.href=location.origin+ziel }
+    wechselSeite=(zurueck=false)=>{
+      const stelle=lesestelleWechseln(zurueck)
+      seiteBestimmen()
+      hauptteil.scrollTop=stelle?stelle.oben:0
+    }
+  `)
+  // Startseite über /os/ laden, scrollen, Aufgabe öffnen und über den Seitenpfad /os/start zurückkehren.
+  ausfuehren(`location.href=location.origin+'/os/'; wechselSeite()`)
+  ausfuehren(`hauptteil.scrollTop=420; navigieren('aufgabe/a1?aus=start')`)
+  assert.equal(ausfuehren('hauptteil.scrollTop'),0)
+  ausfuehren(`navigieren('start',0,true)`)
+  assert.equal(ausfuehren('hauptteil.scrollTop'),420)
+  // Projektseite ohne /arbeit-Suffix speichert dieselbe Lesestelle wie der Rückweg /arbeit.
+  ausfuehren(`navigieren('projekt/agenten')`)
+  ausfuehren(`hauptteil.scrollTop=310; navigieren('aufgabe/a1?aus=projekt/agenten/arbeit')`)
+  ausfuehren(`navigieren('projekt/agenten/arbeit',0,true)`)
+  assert.equal(ausfuehren('hauptteil.scrollTop'),310)
+  // Auch der Klick in der Seitenleiste auf den Ursprungsbereich stellt die Lesestelle wieder her.
+  ausfuehren(`navigieren('aufgabe/a1?aus=projekt/agenten/arbeit')`)
+  ausfuehren(`navigieren('projekt/agenten')`)
+  assert.equal(ausfuehren('hauptteil.scrollTop'),310)
+  // Aufgaben und /aufgaben/alle teilen sich eine Lesestelle; erneuter Klick auf den eigenen Bereich springt nach oben.
+  ausfuehren(`navigieren('aufgaben')`)
+  ausfuehren(`hauptteil.scrollTop=540; navigieren('aufgabe/a1')`)
+  ausfuehren(`navigieren('aufgaben/alle',0,true)`)
+  assert.equal(ausfuehren('hauptteil.scrollTop'),540)
+  ausfuehren(`navigieren('aufgaben')`)
+  assert.equal(ausfuehren('hauptteil.scrollTop'),0)
+  // Abbrechen im Editor stellt die Position der Ursprungsseite wieder her.
+  ausfuehren(`navigieren('wissen')`)
+  ausfuehren(`hauptteil.scrollTop=260; navigieren('wissen/neu')`)
+  ausfuehren(`ersetzeSeite('wissen',true)`)
+  assert.equal(ausfuehren('hauptteil.scrollTop'),260)
+  // Termine-Detail behält die Position der Terminliste beim Rückweg.
+  ausfuehren(`navigieren('termine')`)
+  ausfuehren(`hauptteil.scrollTop=380; navigieren('termine/t1')`)
+  ausfuehren(`navigieren('termine')`)
+  assert.equal(ausfuehren('hauptteil.scrollTop'),380)
+  // Ein Zitatsprung in einer Diskussion behält eine getrennte Lesestelle.
+  ausfuehren(`navigieren('frage/modelle?aus=fragen')`)
+  ausfuehren(`hauptteil.scrollTop=900; navigieren('frage/modelle?aus=fragen&kommentar=1',12)`)
+  assert.equal(ausfuehren('hauptteil.scrollTop'),0)
+  ausfuehren(`history.state=null; location.href=location.origin+'/os/frage/modelle?aus=fragen'; wechselSeite(true)`)
+  assert.equal(ausfuehren('hauptteil.scrollTop'),900)
+  // Auch gewöhnliche Quellenlinks (?kommentar=N ohne data-antwort) behalten eigene Lesestellen.
+  ausfuehren(`hauptteil.scrollTop=760; navigieren('frage/modelle?kommentar=2')`)
+  assert.equal(ausfuehren('hauptteil.scrollTop'),0)
+  ausfuehren(`hauptteil.scrollTop=120; history.state=null; location.href=location.origin+'/os/frage/modelle?aus=fragen'; wechselSeite(true)`)
+  assert.equal(ausfuehren('hauptteil.scrollTop'),760)
+  // Selbst bei gleicher Kommentarnummer trennt ein neuer Sprung die Ausgangsposition.
+  ausfuehren(`navigieren('frage/modelle?aus=fragen&kommentar=2')`)
+  ausfuehren(`hauptteil.scrollTop=840; navigieren('frage/modelle?kommentar=2')`)
+  assert.equal(ausfuehren('hauptteil.scrollTop'),0)
+  ausfuehren(`hauptteil.scrollTop=110; history.state=null; location.href=location.origin+'/os/frage/modelle?aus=fragen&kommentar=2'; wechselSeite(true)`)
+  assert.equal(ausfuehren('hauptteil.scrollTop'),840)
+})
+
+test('Termindetails aktualisieren den Listencache ohne die Archivreihenfolge zu verschieben',async()=>{
+  const {ausfuehren}=arbeitsbereich()
+  const reihenfolge=await ausfuehren(`(async()=>{
+    profil().konferenz=true
+    const alt=Date.now()-3600000
+    const eintraege=[
+      {id:'t1',titel:'Erster',von:1,kreis:[1],zeit:alt-2000,dauer:30,ort:{art:'adresse',wert:'A'},version:1,antworten:{},teilnahmen:{}},
+      {id:'t2',titel:'Zweiter',von:1,kreis:[1],zeit:alt-1000,dauer:30,ort:{art:'adresse',wert:'B'},version:1,antworten:{},teilnahmen:{}},
+      {id:'t3',titel:'Dritter',von:1,kreis:[1],zeit:alt,dauer:30,ort:{art:'adresse',wert:'C'},version:1,antworten:{},teilnahmen:{}}
+    ]
+    const feld={
+      dataset:{termine:'liste'},isConnected:true,hidden:false,innerHTML:'',
+      querySelector:()=>null,querySelectorAll:()=>[]
+    }
+    document.querySelectorAll=s=>s==='[data-termine]'?[feld]:[]
+    document.querySelector=()=>null
+    const setTimeout=()=>1, clearTimeout=()=>{}
+    globalThis.setTimeout=setTimeout; globalThis.clearTimeout=clearTimeout
+    globalThis.fetch=async pfad=>{
+      const daten=pfad==='/api/termine/t2'?{...eintraege[1],titel:'Zweiter (aktuell)',version:2}:eintraege
+      return {ok:true,json:async()=>daten}
+    }
+    seite='termine'; id='archiv'
+    await termine.anzeigen()
+    const vorher=[...feld.innerHTML.matchAll(/href="\\/os\\/termine\\/(t\\d)"/g)].map(m=>m[1])
+    id='t2'
+    await termine.anzeigen()
+    // Beim Zurückkehren zählt zuerst der synchrone Cache, noch bevor der nächste Abruf eintrifft.
+    id='archiv'
+    globalThis.fetch=()=>new Promise(()=>{})
+    termine.anzeigen()
+    const danach=[...feld.innerHTML.matchAll(/href="\\/os\\/termine\\/(t\\d)"/g)].map(m=>m[1])
+    return {vorher,danach,html:feld.innerHTML}
+  })()`)
+  assert.deepEqual([...reihenfolge.vorher],['t3','t2','t1'])
+  assert.deepEqual([...reihenfolge.danach],['t3','t2','t1'])
+  assert.match(reihenfolge.html,/Zweiter \(aktuell\)/)
+})
