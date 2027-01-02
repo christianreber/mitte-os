@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Pressable, StyleSheet, TextInput, View } from 'react-native'
 
 import { getDraft, setDraft } from '@/data/drafts'
@@ -51,9 +51,19 @@ export default function Writing({ label, value, disabled, change, draftKey, onPi
   const query = mention && value.slice(mention.start + 1, mention.end).toLocaleLowerCase('de')
   const matches = query === undefined ? [] : members.filter(m => m.status === 'aktiv' && m.name.toLocaleLowerCase('de').includes(query)).slice(0, 4)
 
+  // Restore focus after the new input and its text runs mount, before another key can arrive.
+  const pendingFocus = useRef<Selection | null>(null)
+  useLayoutEffect(() => {
+    const range = pendingFocus.current
+    if (!range) return
+    pendingFocus.current = null
+    input.current?.select(range)
+  })
+
   function focus(range: Selection) {
     selection.current = range
-    requestAnimationFrame(() => input.current?.select(range))
+    if (isWeb) pendingFocus.current = range
+    else requestAnimationFrame(() => input.current?.select(range))
   }
   function apply(edit: Edit, typing = false, save = true) {
     if (disabled) return
@@ -81,8 +91,8 @@ export default function Writing({ label, value, disabled, change, draftKey, onPi
     const match = typing && start === end && /(?:^|\s)(@[\p{L}\d.'-]{0,40})$/u.exec(edit.text.slice(Math.max(start - 43, 0), start))
     setMention(match ? { start: start - match[1].length, end, index: 0 } : undefined)
     selection.current = edit.selection
-    change(edit.text)
     if (!typing) focus(edit.selection)
+    change(edit.text)
   }
   function choose(index: number) {
     const member = matches[index]
@@ -137,7 +147,7 @@ export default function Writing({ label, value, disabled, change, draftKey, onPi
       </Pressable>
     ))}
     <Button label={isWeb ? 'Markdown' : 'Vorschau'} variant="plain" aria-pressed={source} disabled={disabled}
-      onPress={() => { setSource(!source); focus(selection.current) }} />
+      onPress={() => { focus(selection.current); setSource(!source) }} />
   </View>
   const suggestions = !!matches.length && <View style={styles.suggestions}>
     {matches.map((member, i) => <View key={member.konto} style={i === mention?.index && styles.hover}>
@@ -154,7 +164,7 @@ export default function Writing({ label, value, disabled, change, draftKey, onPi
         <TextInput aria-label="Adresse" placeholder="https://" autoFocus autoCapitalize="none" inputMode="url"
           value={link.url} onChangeText={url => setLink({ ...link, url })} style={styles.address} onSubmitEditing={confirmLink} />
         <View style={styles.tools}>
-          <Button label="Abbrechen" variant="plain" onPress={() => { setLink(undefined); focus(link.range) }} />
+          <Button label="Abbrechen" variant="plain" onPress={() => { focus(link.range); setLink(undefined) }} />
           <Button label="Link einfügen" disabled={!link.url.trim()} onPress={confirmLink} />
         </View>
       </View>}
