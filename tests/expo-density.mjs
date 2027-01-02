@@ -101,7 +101,7 @@ export async function runDensity({max,origin,step}) {
       await nav.getByRole('link',{name:'Start',exact:true}).tap()
       const allTasks=tablet.getByRole('main').getByRole('link',{name:'Meine Aufgaben',exact:true})
       await allTasks.waitFor()
-      for (const width of [1440,1180,900]) {
+      for (const width of [1440,1180,900,819,760,633]) {
         await tablet.setViewportSize({width,height:632})
         for (const target of [nav.getByRole('link',{name:'Termine'}),nav.getByRole('link',{name:'Suche'}),
           tablet.getByRole('button',{name:'Posteingang',exact:true}),allTasks]) {
@@ -123,6 +123,25 @@ export async function runDensity({max,origin,step}) {
       }
       await tablet.keyboard.press('Escape')
       await nav.waitFor({state:'hidden'})
+      await tablet.goto(origin+'/os/messages/member-Kim%20Beispiel')
+      const composer=tablet.getByTestId('composer')
+      const rooms=tablet.getByRole('navigation',{name:'Gespräche'})
+      await composer.fill('Lokaler Entwurf')
+      const input=await composer.elementHandle()
+      await input.evaluate(node=>node.setSelectionRange(3,6))
+      for (const width of [633,760,632,390,819,820,633,390]) {
+        await tablet.setViewportSize({width,height:820})
+        await rooms.waitFor({state:width>=633?'visible':'hidden'})
+        if (width>=633) assert.ok(width-(await rooms.boundingBox()).width>=340)
+        const state=await input.evaluate(node=>({
+          focused:node===document.activeElement,
+          text:node.value,
+          selection:[node.selectionStart,node.selectionEnd],
+          fits:document.documentElement.scrollWidth<=innerWidth
+        }))
+        assert.deepEqual(state,{focused:true,text:'Lokaler Entwurf',selection:[3,6],fits:true},'Touch resize at '+width)
+      }
+      await composer.fill('')
     } finally { await context.close() }
   })
 }

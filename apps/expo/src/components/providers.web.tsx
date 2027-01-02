@@ -1,7 +1,8 @@
 import { CSPProvider } from '@base-ui/react/csp-provider'
 import { useLayoutEffect, useSyncExternalStore, type ReactNode } from 'react'
 
-import { Layout, pointerSteps, touchSteps } from '@/theme/morning'
+import { pointerSteps, touchSteps } from '@/theme/layout'
+import { Layout } from '@/theme/morning'
 import { Density, desktop, palette, touch } from '@/theme/tokens'
 
 // Observe input separately so a large touch screen still has large targets.
@@ -36,8 +37,20 @@ export function Providers({ children }: { children: ReactNode }) {
   const { subscribe, current } = density.compact ? pointerLayout : touchLayout
   const layout = useSyncExternalStore(subscribe, current, () => 0)
   useLayoutEffect(() => {
-    const { style } = document.documentElement
+    const root = document.documentElement
+    function keyboard(event: KeyboardEvent) {
+      if (event.key === 'Tab' || (event.key.startsWith('Arrow') &&
+          !(event.target instanceof Element && event.target.closest('input, textarea, [contenteditable]')))) root.setAttribute('data-keyboard', '')
+    }
+    const pointer = () => root.removeAttribute('data-keyboard')
+    document.addEventListener('keydown', keyboard, true)
+    document.addEventListener('pointerdown', pointer, true)
+    const { style } = root
     for (const [key, value] of Object.entries(palette)) style.setProperty('--mitte-' + key, value)
+    return () => {
+      document.removeEventListener('keydown', keyboard, true)
+      document.removeEventListener('pointerdown', pointer, true)
+    }
   }, [])
   useLayoutEffect(() => {
     const { style } = document.documentElement

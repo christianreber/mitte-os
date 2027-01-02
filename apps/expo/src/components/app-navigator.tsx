@@ -11,13 +11,13 @@ const modals = new Set(['task/new', 'question/new', 'messages/new'])
 
 export function AppNavigator() {
   useLocalNotifications()
-  const { phone } = useMorning()
+  const { split } = useMorning()
   return (
     <NavigationLayout>
       <Stack screenOptions={({ route }) => ({
         ...headerOptions,
         headerBackButtonDisplayMode: 'minimal',
-        ...(modals.has(route.name) ? { presentation: 'modal' as const } : !phone && {
+        ...(modals.has(route.name) ? { presentation: 'modal' as const } : split && {
           headerLeft: () => <MenuButton />,
           headerBackVisible: true
         })

@@ -59,9 +59,6 @@ export const desktopLayout = {
   type: { title: 28, titleLine: 34, section: 16, nav: 13, body: 14, meta: 12.5, action: 12.5 }
 } as const
 
-// Contextual columns (messages, documents, settings) need more room than the icon rail.
-export const sidebarWidthThreshold = 820
-
 // Variable font weights are available on web. Native Text accepts hundred steps.
 export const listTitleWeight = (isWeb ? 460 : 500) as TextStyle['fontWeight']
 

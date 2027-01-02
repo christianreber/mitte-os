@@ -52,7 +52,7 @@ function ChatHeader({ onBack, children }: { onBack: () => void; children: ReactN
         </Pressable>
       </>}
       {children}
-      {!phone && <HomeActions />}
+      {(!phone || split) && <HomeActions />}
     </View>
   )
 }

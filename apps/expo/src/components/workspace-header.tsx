@@ -26,13 +26,13 @@ export function MenuButton() {
 }
 
 export function WorkspaceHeader({ title }: { title?: string }) {
-  const { phone, header } = useMorning()
+  const { phone, header, split } = useMorning()
   const { top } = useSafeAreaInsets()
   return (
     <View style={[styles.bar, phone && styles.compact, { paddingTop: top, minHeight: top + header }]}>
       <MenuButton />
       <View style={styles.fill}>
-        {isWeb ? <Breadcrumb title={title} /> : phone && <Wordmark width={70} />}
+        {isWeb ? <Breadcrumb title={title} /> : !split && <Wordmark width={70} />}
       </View>
       <HomeActions />
     </View>

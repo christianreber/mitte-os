@@ -120,7 +120,7 @@ function Directory({ group, groups, toggle, close, rail }: Pick<MenuProps, 'grou
 /** The full-screen menu and both sidebar sizes share destinations and live counters. */
 export function NavigationMenu({ drawer, rail, close, resize, groups, toggle }: MenuProps) {
   const path = usePathname()
-  const { phone, duo, desktop, compact, sidebar, header, target, type } = useMorning()
+  const { phone, duo, desktop, compact, sidebar, header, target, type, split } = useMorning()
   const { top, bottom, left, right } = useSafeAreaInsets()
   const name = useSelection(({ profile }) => profile.name) ?? ''
   const questions = useSelection(({ data }) => data.fragen.filter(item => !item.vorstellung && !isClosed(item)).length)
@@ -130,7 +130,7 @@ export function NavigationMenu({ drawer, rail, close, resize, groups, toggle }: 
   const row = [rail ? styles.railLink : styles.link, { minHeight: target }]
   const button = [styles.button, { width: target, height: target }]
   const iconSize = compact ? desktopLayout.navIcon : phone ? 19 : duo ? 17 : 16
-  const fullScreen = phone && !compact
+  const fullScreen = phone && !compact && !split
   const toggleLabel = drawer ? 'Menü schließen' : !compact ? 'Seitenleiste ausblenden'
     : rail ? 'Seitenleiste ausklappen' : 'Seitenleiste einklappen'
   return (
