@@ -7,7 +7,7 @@ import { randomUUID } from 'node:crypto'
 const end=[],error=[]
 // WebAuthn requires a name instead of an IP address.
 const u=await testEnvironment({after:fn=>end.push(fn)},4351,false,false,'localhost')
-const browser=await chromium.launch({channel:'chrome',headless:true})
+const browser=await chromium.launch(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{channel:'chrome'})
 let password=randomUUID()
 const uid=randomUUID(),mail='kim@example.org'
 u.konten.set(uid,password)
@@ -161,6 +161,28 @@ try {
   await without.p.addInitScript(()=>Object.defineProperty(window,'PublicKeyCredential',{value:undefined,configurable:true}))
   await without.p.goto(u.ort+'/anmelden')
   assert.equal(await without.p.locator('#passkey-anmelden').isVisible(),false)
+  // The password alternative remains usable as a foldable changes width mid-entry.
+  const login=without.p
+  const mark=login.locator('.account-brand img')
+  await mark.evaluate(image=>image.decode())
+  const field=login.locator('#current-password')
+  await field.fill('test draft')
+  for (const [width,height] of [[320,568],[402,874],[640,450],[900,632],[834,1194],[1440,900]]) {
+    await login.setViewportSize({width,height})
+    const layout=await login.evaluate(()=>{
+      const photo=getComputedStyle(document.body,'::before')
+      return [document.documentElement.scrollWidth<=innerWidth,photo.backgroundImage,document.activeElement.id]
+    })
+    assert.deepEqual(layout,[true,`url("${u.ort}/medien/${width>=640?'morgen-hochformat':'morgen'}.webp")`,'current-password'])
+    assert.equal(await field.inputValue(),'test draft')
+    assert.ok(Math.abs((await mark.boundingBox()).x-(await field.boundingBox()).x)<1)
+  }
+  await login.getByRole('button',{name:'Passwort anzeigen'}).click()
+  assert.equal(await field.getAttribute('type'),'text')
+  await login.getByRole('button',{name:'Passwort verbergen'}).click()
+  assert.equal(await field.getAttribute('type'),'password')
+  assert.equal(await field.inputValue(),'test draft')
+  assert.equal(await login.locator('#anmeldung .weiter').isVisible(),true)
   await withPassword(without.p,'max@example.org')
   await without.p.goto(u.ort+'/os/konto/sicherheit')
   await statusMessage(without.p,'Hier sind keine Passkeys verfügbar')

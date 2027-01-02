@@ -1,16 +1,5 @@
 // Even after navigating back, the header should match the signed-in account.
 (() => {
-  const password=document.querySelector('#passwort')
-  const toggle=document.querySelector('button[aria-controls="passwort"]')
-  if (password && toggle) {
-    toggle.hidden=false
-    toggle.onclick=()=>{
-      const visible=password.type==='password'
-      password.type=visible?'text':'password'
-      toggle.textContent=visible?'Verbergen':'Anzeigen'
-      toggle.setAttribute('aria-label','Passwort '+toggle.textContent.toLowerCase())
-    }
-  }
   // Old direct links can also arrive on the public site or after sign-in.
   if (/^#(?:aufgaben?|projekte?|fragen?|entscheidungen|entscheidung|beschluss|teams|mitglieder|nachrichten|wissen|konto|suche|info|abgeschlossen|entwurf)(?:[/?]|$)/.test(location.hash)) {
     const target='/os/'+location.hash.slice(1)

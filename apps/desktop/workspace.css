@@ -8,7 +8,7 @@ body > header :is(a, button, input), #navigation > .marke :is(a, button), #mac-v
   padding-left: calc(var(--mac-links) - 9px);
   justify-content: flex-end;
 }
-#navigation > .marke a, #navigation > .marke kbd, .zugang header .marke { display: none }
+#navigation > .marke a, #navigation > .marke kbd { display: none }
 body:has(> #navigation) {
   --oben: max(52px, var(--mac-hoehe));
   --breite: max(clamp(224px, 20vw, 248px), calc(var(--mac-links) + 140px));
@@ -19,11 +19,8 @@ body:has(> #navigation) > header {
 }
 body.schmal:has(#mac-verlauf:not([hidden])) > header { padding-left: var(--verlauf-platz, 72px) }
 body.schmal:has(> #navigation) > header { margin-left: var(--mac-links) }
-body.zugang > header {
-  min-height: var(--mac-hoehe);
-  height: 52px;
-  padding: 0;
-}
+body.zugang::before { app-region: drag }
+body.zugang { padding-top: max(52px, var(--mac-hoehe, 0px)) }
 body:not(.zugang):not(:has(> #navigation)) > header { padding-left: calc(var(--mac-links) + 66px) }
 #mac-verlauf {
   position: fixed;

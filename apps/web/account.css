@@ -32,73 +32,115 @@ header .aktionen form {margin:0}
 }
 .zugang,.zugang * {box-sizing:border-box}
 .zugang {
-  background:#fcfaf5;color:#19191b;margin:0;
-  font:440 15px/1.5 Geist,system-ui,sans-serif;letter-spacing:-.012em;
-  -webkit-font-smoothing:antialiased
+  --form-width:392px;
+  --paper:#fcfbf8;
+  --ink:#262420;
+  --muted:#6c6861;
+  --line:#ded9cf;
+  --accent:#a83319;
+  display:flex;flex-direction:column;margin:0;min-height:100vh;min-height:100svh;
+  padding:0 24px 32px;background:var(--paper);color:var(--ink);
+  font:430 15px/1.48 Geist,system-ui,sans-serif;letter-spacing:-.012em;
+  -webkit-font-smoothing:antialiased;font-synthesis-weight:none;overflow-wrap:anywhere
 }
-.zugang header {height:76px;display:flex;align-items:center;padding:0 clamp(20px,5.6vw,130px)}
-.zugang #anwesend {margin-left:auto;color:#606060;font-size:13px;font-weight:460}
+.zugang:has(:is(.profilfelder,#bewerben,.mcp)) {--form-width:520px}
+.zugang::before {
+  content:"";flex:none;margin:0 -24px 22px;height:clamp(112px,24svh,228px);
+  background:url("/medien/morgen.webp") center 56%/cover
+}
+.zugang > header,.zugang > main {width:min(100%,var(--form-width));margin-inline:auto}
+.zugang > header {display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px}
+.zugang > main {margin-top:16px}
+.zugang .account-brand {display:inline-flex;align-items:center;min-height:44px}
+.zugang #anwesend {margin-left:auto;color:var(--muted);font-size:13px;font-weight:460}
 .zugang #anwesend::before {content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:#16754c;margin-right:5px;vertical-align:2px}
-.zugang .marke {display:flex;align-items:center;gap:8px;font-size:26px;font-weight:680;letter-spacing:-.052em}
-.zugang .marke img {width:44px}
-.zugang a {text-decoration:none;color:inherit;font-weight:600}
-.zugang main {width:min(374px,100% - 40px);margin:clamp(16px,10vh,132px) auto 48px}
-.zugang h1 {font-size:32px;line-height:1.16;letter-spacing:-.05em;font-weight:640;margin:0}
-.zugang p {color:#625e59;margin:10px 0 0;text-wrap:pretty}
-.zugang form {margin:30px 0 18px}
-.zugang label {display:block;margin:17px 0 6px;font-size:14px;font-weight:540}
+.zugang a {text-decoration:none;color:var(--accent);font-weight:525}
+.zugang a:hover {text-decoration:underline;text-underline-offset:3px}
+.zugang .account-back {display:flex;align-items:center;min-height:44px;font-size:14px}
+.zugang h1 {font:normal 34px/1.1 Georgia,"Times New Roman",serif;letter-spacing:-.045em;margin:0;text-wrap:balance}
+.zugang p {color:var(--muted);margin:10px 0 0;text-wrap:pretty}
+.zugang form {margin:20px 0 16px}
+.zugang label {display:block;margin:14px 0 6px;font-size:14px;font-weight:525}
 .zugang input,.zugang button {color:inherit;font:inherit;letter-spacing:inherit}
 .zugang input {
-  display:block;margin-top:6px;width:100%;height:46px;border:1px solid #d5d0c7;
+  display:block;margin-top:6px;width:100%;height:44px;border:1px solid var(--line);
   border-radius:12px;padding:0 13px;background:#fffefa;font-size:16px;font-weight:430;
-  box-shadow:0 1px 2px #30210c06
+  box-shadow:0 1px 2px #30210c05
 }
-.zugang input::placeholder {color:#88837b;font-size:14px}
-.zugang :focus-visible {outline:2px solid #857d70;outline-offset:3px}
-.zugang .kennwort {position:relative}
-.zugang .kennwort input {padding-right:106px}
+.zugang input::placeholder {color:#837e75;font-size:14px}
+.zugang :focus-visible {outline:1.5px solid var(--muted);outline-offset:3px}
+.zugang :is(input:not([type=checkbox],[type=file]),textarea):focus {outline:none;border-color:#938d83}
+@media (forced-colors:active) {.zugang :focus-visible {outline:2px solid Highlight !important}}
 .zugang button {cursor:pointer;background:none;border:none}
-.zugang .kennwort button {position:absolute;right:6px;top:6px;height:34px;padding:0 8px;font-size:13px;font-weight:540;color:#55514c}
+.zugang .kennwort {position:relative}
+.zugang .kennwort input {padding-right:44px}
+.zugang .kennwort button {position:absolute;inset:0 0 0 auto;width:44px;color:var(--muted);border-radius:12px}
+.zugang .kennwort svg {vertical-align:middle}
+.zugang .kennwort [type=password] + button .slash {display:none}
 .zugang .weiter,.zugang .knopf {
-  width:100%;display:block;text-align:center;padding:13px;margin-top:24px;
-  background:#19191b;color:white;border-radius:100px;font-weight:570;box-shadow:0 2px 6px #0001
+  width:100%;display:block;text-align:center;padding:11px 14px;min-height:44px;margin-top:20px;
+  background:linear-gradient(125deg,#a82f1b,#c54b27);color:white;border-radius:100px;font:525 14px/20px Geist,system-ui,sans-serif
 }
-.zugang .weiter:hover,.zugang .knopf:hover {background:#353431}
-.zugang #passkey-anmelden:not([hidden]) {display:flex;align-items:center;justify-content:center;gap:9px}
+.zugang #passkey-anmelden:not([hidden]) {display:flex;align-items:center;justify-content:center;gap:8px}
 .zugang #passkey-anmelden:disabled {opacity:.6;cursor:wait}
 .zugang #passkey-anmelden + [role=alert]:empty,.zugang .alternative {display:none}
 .zugang #passkey-anmelden:not([hidden]) ~ .alternative {
-  display:flex;align-items:center;gap:14px;color:#736f68;font-size:14px;margin:20px 0
+  display:flex;align-items:center;gap:14px;color:var(--muted);font-size:13px;margin:17px 0
 }
-.zugang .alternative::before,.zugang .alternative::after {content:"";flex:1;height:1px;background:#dedad2}
+.zugang .alternative::before,.zugang .alternative::after {content:"";flex:1;height:1px;background:#e6e2db}
 .zugang #passkey-anmelden:not([hidden]) ~ form {margin-top:0}
-.zugang #passkey-anmelden:not([hidden]) ~ form .weiter {
-  background:transparent;color:#19191b;border:1px solid #d5d0c7;box-shadow:none
+.zugang #passkey-anmelden:not([hidden]) ~ form .weiter,.zugang .hell {
+  background:#f0ede6;color:var(--ink);border:1px solid #e6e2db
 }
-.zugang #passkey-anmelden:not([hidden]) ~ form .weiter:hover {background:#fffefa}
-.zugang .hell {background:transparent;color:#19191b;border:1px solid #d5d0c7;margin:0 0 18px;box-shadow:none}
-.zugang .hell:hover {background:#fffefa}
+.zugang .hell {margin:0 0 18px}
 .zugang .hell:disabled {opacity:.6;cursor:default}
+@media (hover:hover) and (pointer:fine) {
+  .zugang :is(.weiter,.knopf):not(:disabled):hover {opacity:.8}
+}
+@media (prefers-reduced-motion:no-preference) {
+  .zugang :is(.weiter,.knopf) {transition:opacity 160ms ease-out}
+}
 .zugang [hidden] {display:none}
-.zugang .wechsel {font-size:14px;text-align:center}
-.zugang .wechsel a,.zugang .wechsel button {color:#19191b;font-weight:600}
-.zugang .wechsel button {padding:0}
-.zugang .wechsel a:hover,.zugang .wechsel button:hover {text-decoration:underline}
-.zugang p strong {overflow-wrap:anywhere;font-weight:600}
-.zugang input[readonly] {background:transparent;color:#625e59}
+.zugang .wechsel {font-size:13px;text-align:center;color:var(--muted)}
+.zugang .account-links {display:flex;flex-wrap:wrap;justify-content:center;align-items:center;column-gap:20px}
+.zugang .wechsel :is(a,button) {display:inline-flex;align-items:center;min-height:32px;padding:0;color:inherit;font-weight:460}
+.zugang .wechsel a:hover,.zugang .wechsel button:hover {text-decoration:underline;color:var(--ink)}
+.zugang p strong {color:var(--ink);font-weight:525}
+.zugang input[readonly] {background:transparent;color:var(--muted)}
 .zugang #einmalcode {font-size:20px;letter-spacing:.18em;font-variant-numeric:tabular-nums}
-.zugang #einmalcode[aria-invalid] {border-color:#a63828;outline-color:#a63828;outline-offset:0}
+.zugang #einmalcode[aria-invalid] {border-color:#a63828}
 .zugang #einmalcode + [role=alert] {padding:0;border:0;margin-top:8px}
-.einrichtung { margin: 12px 0 20px; }
-.einrichtung summary { cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
-.einrichtung code { overflow-wrap: anywhere; user-select: all; }
-.zugang .qr {display:block;margin:16px auto 0}
+.einrichtung {margin:12px 0 20px}
+.einrichtung summary {cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.einrichtung code {overflow-wrap:anywhere;user-select:all}
+.zugang .qr {display:block;margin:16px auto 0;max-width:100%;height:auto}
 .zugang [role=alert] {color:#9e291c;border-left:2px solid;padding-left:12px;font-size:14px}
-.zugang small {display:block;border-top:1px solid #e5dfd4;margin-top:30px;padding:16px 0 0;color:#706b64;font-size:13px}
-@media(max-height:740px) {.zugang main {margin-top:16px}.zugang header {height:60px}}
+.zugang small {display:block;margin-top:24px;color:var(--muted);font-size:12px;text-align:center}
+
+@media (max-width:639px) and (max-height:510px) {
+  .zugang::before {display:none}
+  .zugang {padding-top:16px}
+}
+@media (min-width:640px) {
+  .zugang {
+    --art:40%;
+    --inset:clamp(24px,4vw,64px);
+    padding:clamp(20px,5vh,64px) var(--inset) clamp(28px,6vh,76px) calc(var(--art) + var(--inset))
+  }
+  .zugang::before {
+    position:fixed;inset:0 auto 0 0;width:var(--art);height:auto;margin:0;
+    background-image:url("/medien/morgen-hochformat.webp")
+  }
+  .zugang > header,.zugang > main:only-child {margin-top:auto}
+  .zugang > main {margin-bottom:auto}
+  .zugang h1 {font-size:clamp(34px,4vw,40px)}
+}
+@media (min-width:1100px) {.zugang {--art:47%}}
+@media (min-width:820px) {
+  .zugang .credentials {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+}
 
 /* Profile at registration */
-.zugang main:has(.profilfelder) {margin-top:clamp(8px,3vh,44px)}
 .zugang .profilfelder span,.zugang .profilfelder p {font-size:13px;font-weight:420;color:#625e59}
 .zugang .profilfelder p {margin:7px 0 22px}
 .zugang .profilfelder textarea {width:100%;margin-top:6px;resize:vertical;display:block;font:inherit;font-size:16px;background:#fffefa;border:1px solid #d5d0c7;border-radius:12px;padding:10px 13px}
@@ -114,7 +156,6 @@ header .aktionen form {margin:0}
 
 .zugang .laengenhinweis {display:block;margin:7px 0;color:#9e291c;font-size:13px;font-weight:450;line-height:1.4}
 
-.zugang main:has(#bewerben) {width:min(510px,100% - 40px);margin-top:clamp(16px,5vh,60px)}
 #bewerben {margin-top:0}
 #bewerben textarea {display:block;width:100%;box-sizing:border-box;font:inherit;line-height:1.55;border:1px solid #d5d0c7;background:#fffefa;border-radius:12px;padding:12px;resize:vertical}
 #bewerben details {margin:20px 0}
@@ -123,7 +164,6 @@ header .aktionen form {margin:0}
 #bewerben .quelle {font-size:14px;text-decoration:underline;padding:8px 0}
 #bewerben [role=status]:not(:empty) {padding:10px 12px;border-left:2px solid #c8c0b4;color:#383634}
 #bewerben [role=status].fehler {border-color:#ae3925;color:#952f1d}
-.zugang main:has(.mcp) {width:min(490px,100% - 40px);margin-top:clamp(16px,4vh,58px)}
 .mcp h2 {margin:24px 0 8px;font-size:18px;font-weight:585;letter-spacing:-.03em}
 .mcp strong,.mcp a {color:#19191b;font-weight:570}
 .zugang .mcp small,.mcp .mcp-fuss {display:block;border:0;padding:0;margin:4px 0;color:#66615a;font:420 13px/1.5 Geist,system-ui,sans-serif}
@@ -135,4 +175,4 @@ header .aktionen form {margin:0}
 .zugang .mcp .hell {margin-top:10px}
 
 form .teilnahme-wahl {display:flex;align-items:flex-start;gap:10px;font-size:14px;line-height:1.45;margin:16px 0;font-weight:400}
-form .teilnahme-wahl input[type=checkbox] {width:17px;height:17px;flex:none;margin:2px 0;padding:0;appearance:auto}
+form .teilnahme-wahl input[type=checkbox] {width:17px;height:17px;flex:none;margin:2px 0;padding:0;appearance:auto;accent-color:var(--ink)}

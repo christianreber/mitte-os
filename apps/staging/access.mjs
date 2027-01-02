@@ -3,6 +3,7 @@ import { effective } from './consent.mjs'
 import { waitTimes } from './rate-limit.mjs'
 import { invitation } from '../api/invitation.mjs'
 import { codeMail } from '../api/account-mails.mjs'
+import { accountHeader, passwordControl } from '../api/website.mjs'
 import { profileFields, checkProfile } from '../api/profile.mjs'
 import { createHash, randomBytes, randomInt, randomUUID } from 'node:crypto'
 import QRCode from 'qrcode'
@@ -27,8 +28,8 @@ const mailField=(mail='',fixed=false,login=false)=>`<label for="username">E-Mail
 const passwordField=fresh=>{
   const kind=fresh?'new-password':'current-password'
   return `<label for="${kind}">${fresh?'Neues Passwort':'Passwort'}</label>
-    <input id="${kind}" name="passwort" type="password" minlength="12" data-grenze="256" autocomplete="${kind}"
-      ${fresh?'passwordrules="minlength: 12; maxlength: 256;" placeholder="Mindestens 12 Zeichen"':''} required>`
+    ${passwordControl(kind,`<input id="${kind}" name="passwort" type="password" minlength="12" data-grenze="256" autocomplete="${kind}"
+      ${fresh?'passwordrules="minlength: 12; maxlength: 256;" placeholder="Mindestens 12 Zeichen"':''} required>`)}`
 }
 const error=statusMessage=>statusMessage?`<p id="fehler" role="alert">${text(statusMessage)}</p>`:''
 const codeField=(title,statusMessage)=>`<label for="einmalcode">${title}</label>
@@ -38,7 +39,7 @@ const codeField=(title,statusMessage)=>`<label for="einmalcode">${title}</label>
 const form=(target,content,button,withImage=false,iphone='')=>`<form method="post" action="${target}"${target==='/anmelden'?' id="anmeldung"':''}${withImage?' enctype="multipart/form-data"':''}>${content}<button type="submit" class="weiter"${iphone?` name="iphone" value="${text(iphone)}"`:''}>${button}</button></form>`
 const concealed=(name,value)=>`<input type="hidden" name="${name}" value="${text(value)}">`
 const next=route=>/^\/os\/[a-zA-Z0-9%_/-]*(?:\?[\w=&%/-]*)?$/.test(route)?route:'/os/'
-const signIn='<p class="wechsel"><a href="/anmelden">Zur Anmeldung</a></p>'
+const accountStep=(title,content)=>page(title,content,undefined,true)
 
 function deviceNotice(iphone) {
   return `<p>Du meldest dich in der MITTE-App für iPhone an. Sie kann dann Inhalte und private Nachrichten
@@ -53,7 +54,7 @@ const passkeyButton=iphone=>`<button type="button" id="passkey-anmelden" class="
 function logIn(target,mail='',statusMessage='',notice='',iphone) {
   return page('Anmelden',error(statusMessage)+(notice?`<p role="status">${text(notice)}</p>`:'')+
     (iphone?deviceNotice(iphone):'')+passkeyButton(iphone)+form('/anmelden',concealed('weiter',next(target))+mailField(mail,false,!iphone)+passwordField(false),'Weiter')+
-    '<p class="wechsel"><a href="/registrieren">Für das Kernteam bewerben</a> · <a href="/passwort">Passwort vergessen?</a></p>')
+    '<p class="wechsel account-links"><a href="/registrieren">Für das Kernteam bewerben</a><a href="/passwort">Passwort vergessen?</a></p>')
 }
 
 // The stored confirmations still distinguish between registration and password change.
@@ -65,8 +66,8 @@ function request(path,statusMessage='',link='',from='') {
   const notice=link?`<p><strong>${text(from)}</strong> lädt dich zu MITTE OS ein. Bestätige deine E-Mail-Adresse, um mitzumachen.</p>
     <p>Die einladende Person und die Verwaltung sehen, dass du beigetreten bist. Nur die Verwaltung sieht deine E-Mail-Adresse.</p>`:
     path==='/passwort'?passwordNotice:'<p>Du brauchst eine freigegebene E-Mail-Adresse.</p>'
-  return page(path==='/einladung'?'Einladung annehmen':'Passwort zurücksetzen',
-    error(statusMessage)+notice+form(path,(link?concealed('link',link):'')+mailField(),'Code anfordern')+signIn+
+  return accountStep(path==='/einladung'?'Einladung annehmen':'Passwort zurücksetzen',
+    error(statusMessage)+notice+form(path,(link?concealed('link',link):'')+mailField(),'Code anfordern')+
     (path==='/einladung' && !link?'<script defer src="/os/invitation.js"></script>':''))
 }
 
@@ -74,29 +75,30 @@ function mailCode(path,mail,statusMessage='',notice='',link='') {
   const field=concealed('mail',mail)+(link?concealed('link',link):'')
   const receiver=link?`Wenn du noch kein Konto hast, schicken wir einen sechsstelligen Code an <strong>${text(mail)}</strong>.`:
     `Gib den sechsstelligen Code für <strong>${text(mail)}</strong> ein.`
-  return page('E-Mail bestätigen',`<p>${receiver} Er gilt zehn Minuten.</p>`+
+  return accountStep('E-Mail bestätigen',`<p>${receiver} Er gilt zehn Minuten.</p>`+
     form(path,field+codeField('Code aus der E-Mail',statusMessage),'Weiter')+
     (notice?`<p class="wechsel" role="status">${text(notice)}</p>`:'')+
-    `<form class="wechsel" method="post" action="${path}">${field}
-      <button type="submit" name="erneut" value="ja">Neuen Code anfordern</button> · ${link?
-        '<button type="submit" name="wechsel" value="ja">Adresse ändern</button>':'<a href="'+path+'">Adresse ändern</a>'}</form>`+
-    signIn)
+    `<form class="wechsel account-links" method="post" action="${path}">${field}
+      <button type="submit" name="erneut" value="ja">Neuen Code anfordern</button>${link?
+        '<button type="submit" name="wechsel" value="ja">Adresse ändern</button>':'<a href="'+path+'">Adresse ändern</a>'}</form>`)
 }
 
 function credentials(path,mail,fields={},statusMessage='') {
   const fresh=path==='/einladung'
   const displayName=fresh?`<label for="anzeigename">Anzeigename</label>
     <input id="anzeigename" name="name" autocomplete="nickname" data-1p-ignore value="${text(fields.name||'')}" minlength="2" data-grenze="48" required>`:''
-  return page(fresh?'Konto erstellen':'Neues Passwort wählen',error(statusMessage)+(fresh?'':passwordNotice)+
-    form(path+'/abschliessen',displayName+(fresh?profileFields(fields,text):'')+mailField(mail,true)+passwordField(true)+(fresh?participationFields():''),fresh?'Konto erstellen':'Passwort ändern',fresh)+signIn)
+  return accountStep(fresh?'Konto erstellen':'Neues Passwort wählen',error(statusMessage)+(fresh?'':passwordNotice)+
+    form(path+'/abschliessen',mailField(mail,true)+
+      (fresh?`<div class="credentials"><div>${displayName}</div><div>${passwordField(true)}</div></div>`+
+        profileFields(fields,text)+participationFields():passwordField(true)),fresh?'Konto erstellen':'Passwort ändern',fresh))
 }
 
 function help(statusMessage='') {
-  return page('Zugang wiederherstellen',error(statusMessage)+
+  return accountStep('Zugang wiederherstellen',error(statusMessage)+
     '<p>Gib einen deiner Wiederherstellungscodes oder den Freigabecode aus der E-Mail ein. Damit ersetzt du die bisherige App. Alle Sitzungen enden. Nach dem Wechsel sind alte Passkeys und Ersatzcodes ungültig.</p>'+
     form('/zweiter-faktor','<label for="ersatz">Wiederherstellungscode</label><input id="ersatz" name="ersatz" autocomplete="one-time-code" data-1p-ignore required>','Neue App einrichten')+
     '<p>Kein Code zur Hand? Du kannst die Verwaltung um eine persönliche Prüfung bitten. Teile niemals Passwörter oder Codes.</p>'+
-    form('/zweiter-faktor',concealed('hilfe','ja'),'Prüfung anfragen')+signIn)
+    form('/zweiter-faktor',concealed('hilfe','ja'),'Prüfung anfragen'))
 }
 
 async function appcode(v,statusMessage='',testMode=false) {
@@ -108,19 +110,19 @@ async function appcode(v,statusMessage='',testMode=false) {
     <img class="qr" width="220" height="220" alt="QR-Code zum Einrichten der App" src="${await QRCode.toDataURL(v.faktor.uri,{width:440})}">`:''
   const iphone=!v.tausch && v.iphone
   if (iphone) v.freigabe=identifier()
-  return page(v.tausch?'Neue App bestätigen':'Zweiter Faktor',image+manual+
+  return accountStep(v.tausch?'Neue App bestätigen':'Zweiter Faktor',image+manual+
     (iphone?`<p>Anmeldung als <strong>${text(v.k.mail)}</strong></p>`+deviceNotice(iphone):'')+
     form('/zweiter-faktor',codeField('Code aus der App',statusMessage),
       v.tausch?'App aktivieren':'Anmelden',false,v.freigabe)+
-    (v.tausch||key?'':testMode?'<a href="https://mitte.de/anmelden">Zugang auf mitte.de wiederherstellen</a>':'<p class="wechsel"><a href="/zweiter-faktor?hilfe=1">Kein Zugriff auf die App?</a></p>')+signIn)
+    (v.tausch||key?'':testMode?'<a href="https://mitte.de/anmelden">Zugang auf mitte.de wiederherstellen</a>':'<p class="wechsel"><a href="/zweiter-faktor?hilfe=1">Kein Zugriff auf die App?</a></p>'))
 }
 
-export function page(title,content,account) {
+export function page(title,content,account,back=false) {
   const online=Number.isSafeInteger(account) && account>0
   return `<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
     <title>${title} · MITTE</title><link rel="icon" href="/os/media/favicon.png"><link rel="stylesheet" href="/konto.css"><script defer src="/os/inputs.js"></script>
     ${online?'<script defer src="/os/presence.js"></script>':''}</head>
-    <body class="zugang"${online?` data-konto="${account}"`:''}><header><a class="marke" href="/"><img src="/os/media/logo.webp" alt="">Mitte</a></header>
+    <body class="zugang"${online?` data-konto="${account}"`:''}>${accountHeader(back)}
     <main><h1>${title}</h1>${content}<small>MITTE OS · Interne Testphase</small></main></body></html>`
 }
 
@@ -473,8 +475,8 @@ export function access(pool,provider,delivery,origin,storage,testMode=false,weba
         assertThat(!testMode && !v.tausch && !v.faktor.uri,403)
         if (fields.hilfe) {
           const fresh=await helperService.anfragen(v.k)
-          if (fresh===-1) return page('Persönliche Prüfung',`<p>Es gibt im Moment zu wenige unabhängige Personen für die Freigabe. Verwende einen Wiederherstellungscode oder einen bereits eingerichteten Passkey. Wenn beides fehlt, kontaktiere das MITTE-Team über einen bekannten Weg.</p>`+signIn)
-          return page('Persönliche Prüfung',`<p>${fresh?'Die Verwaltung wurde benachrichtigt.':'Es läuft bereits eine Prüfung oder es ist keine weitere Verwaltung verfügbar. Wende dich gegebenenfalls an das Team.'} Nach Freigabe erhältst du per E-Mail einen Code für 15 Minuten. Melde dich erneut mit deinem Passwort an und wähle „Kein Zugriff auf die App?“.</p>`+signIn)
+          if (fresh===-1) return accountStep('Persönliche Prüfung',`<p>Es gibt im Moment zu wenige unabhängige Personen für die Freigabe. Verwende einen Wiederherstellungscode oder einen bereits eingerichteten Passkey. Wenn beides fehlt, kontaktiere das MITTE-Team über einen bekannten Weg.</p>`)
+          return accountStep('Persönliche Prüfung',`<p>${fresh?'Die Verwaltung wurde benachrichtigt.':'Es läuft bereits eine Prüfung oder es ist keine weitere Verwaltung verfügbar. Wende dich gegebenenfalls an das Team.'} Nach Freigabe erhältst du per E-Mail einen Code für 15 Minuten. Melde dich erneut mit deinem Passwort an und wähle „Kein Zugriff auf die App?“.</p>`)
         }
         try {
           const swap=await helperService.ersatz(v,fields.ersatz)
@@ -484,7 +486,7 @@ export function access(pool,provider,delivery,origin,storage,testMode=false,weba
           if (e.status===429) return {status:429,html:help('Zu viele Versuche. Bitte warte zehn Minuten und melde dich erneut an.')}
           if (e.status!==403) {
             isOpen.delete(preliminary)
-            return {status:503,html:page('Einrichtung unterbrochen','<p>Bitte melde dich erneut an. Falls dein Code bereits verbraucht wurde, verwende einen anderen oder bitte die Verwaltung um Hilfe.</p>'+signIn)}
+            return {status:503,html:accountStep('Einrichtung unterbrochen','<p>Bitte melde dich erneut an. Falls dein Code bereits verbraucht wurde, verwende einen anderen oder bitte die Verwaltung um Hilfe.</p>')}
           }
           return {status:401,html:help('Der Code ist ungültig oder abgelaufen. Probiere einen anderen Code.')}
         }
@@ -495,7 +497,7 @@ export function access(pool,provider,delivery,origin,storage,testMode=false,weba
           return {status:401,html:await appcode(v,'Gib den aktuellen Code aus der neuen App ein.')}
         }
         isOpen.delete(preliminary)
-        return {keks:'',vorstufe:'',html:page('Neue App aktiviert','<p>Melde dich erneut an und erstelle unter „Sicherheit“ neue Wiederherstellungscodes.</p>'+signIn)}
+        return {keks:'',vorstufe:'',html:accountStep('Neue App aktiviert','<p>Melde dich erneut an und erstelle unter „Sicherheit“ neue Wiederherstellungscodes.</p>')}
       }
       if (v.iphone) assertThat(v.freigabe && fields.iphone===v.freigabe,403)
       const matches=/^[0-9]{6}$/.test(fields.code) && await v.faktor.bestaetigen(fields.code)
@@ -520,8 +522,8 @@ export function access(pool,provider,delivery,origin,storage,testMode=false,weba
       if (fields.link!==undefined) {
         assertThat(path==='/einladung')
         from=await sender(pool,link)
-        if (!from) return {status:410,html:page('Einladung nicht mehr gültig',
-          '<p>Bitte die Person, die dich eingeladen hat, um ihren aktuellen Link.</p>'+signIn)}
+        if (!from) return {status:410,html:accountStep('Einladung nicht mehr gültig',
+          '<p>Bitte die Person, die dich eingeladen hat, um ihren aktuellen Link.</p>')}
         if (fields.mail===undefined || fields.wechsel) return request(path,'',link,from.name)
       }
       const mail=address.parse(fields.mail)

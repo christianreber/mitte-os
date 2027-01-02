@@ -8,6 +8,8 @@ The signed-in workspace includes the inbox, local search, projects and teams, re
 
 The browser uses the existing site and sign-in. Direct German links, including comment and message references, are translated by the [route map](src/domain/routes.ts). Some sensitive actions still open a browser page, including credential management, privileged account access and the conference room. A native browser may require its own session. The desktop shells keep the previous client for system integration.
 
+Account screens share the MITTE wordmark, sunrise photos and responsive layout. Keep [AuthLayout](src/components/auth-layout.tsx) in sync with the [server forms](../web/account.css). The native Dev app hands off to the system browser. Dev uses the sign-in page served by mitte.de, so a Dev deployment alone cannot update that page.
+
 The photo picker works across platforms. Document and video uploads use the browser file picker. Signed-in browsers play recordings inline. On iOS, starting playback opens the native player in the current screen. On playback failure the browser remains available. Android uses the browser because its player has a separate cookie store. Conferences still use their own browser session.
 
 ## Writing and recovery
