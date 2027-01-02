@@ -14,6 +14,7 @@ import { CallButton } from './call-button'
 import { Icon } from './icon'
 import { MorningIcon } from './morning-icon'
 import { usePanels } from './morning-panel'
+import { StagingMark } from './staging-mark'
 
 function useOnlineMembers() {
   const members = useMembers()
@@ -34,6 +35,7 @@ export function HomeActions() {
   const label = people.length + ' online'
   return (
     <View style={styles.actions}>
+      <StagingMark />
       {people.length > 0 && (
         <Pressable accessibilityRole="button" accessibilityLabel={label + ' · Mitglieder anzeigen'}
           aria-expanded={active === 'online' || hover.visible} onPointerMove={hover.move} onPointerLeave={hover.leave}

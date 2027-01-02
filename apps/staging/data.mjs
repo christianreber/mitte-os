@@ -242,7 +242,7 @@ async function checkImage(image,changes) {
   return {id,format,puffer:kind==='bild'?await purge(buffer,format):buffer,pfad:randomUUID(),bereich:match[0].bereich,eintrag:match[0].wert.id}
 }
 
-export async function readImage(pool,profile,id,storage,isPrivate=true) {
+export async function imageReference(pool,profile,id,isPrivate=true) {
   // After a comment is deleted, its attachment is only reachable if a visible entry uses it.
   const {rows}=await pool.query(`SELECT b.format,b.pfad FROM mitte.bild b JOIN mitte.eintrag e
     ON e.bereich=b.bereich AND e.id=b.eintrag WHERE ${visible} AND b.id=$2 AND ($3 OR e.bereich<>'nachrichten')
@@ -254,7 +254,12 @@ export async function readImage(pool,profile,id,storage,isPrivate=true) {
       AND (e.bereich<>'profil' OR (b.id=e.inhalt->>'foto' AND
         EXISTS (SELECT 1 FROM mitte.konto k WHERE k.id=e.autor AND k.aktiv)))`,[profile.id,id,isPrivate])
   assertThat(rows.length,404)
-  return {format:rows[0].format,inhalt:await storage.lesen(rows[0].pfad)}
+  return rows[0]
+}
+
+export async function readImage(pool,profile,id,storage,isPrivate=true) {
+  const {format,pfad: path}=await imageReference(pool,profile,id,isPrivate)
+  return {format,inhalt:await storage.lesen(path)}
 }
 
 async function register(db,profile,change,now,state,reply) {
