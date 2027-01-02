@@ -15,6 +15,14 @@ The persistent preview adds a one-time set of fictional members, project work, d
 - The dev Worker only proxies the dedicated Render hostname. The only cross-origin write it accepts is a form POST from `https://mitte.de` to `/__preview/finish`. Dev tickets are host-only, HttpOnly and valid for up to eight hours. Sign-out revokes the dev ticket. Restarting Dev ends its sessions. Signing out of one site leaves the other site's existing session independent.
 - Outgoing mail is intercepted in memory. The virus scanner is a test double. Live video, desktop downloads, mobile API and hosted MCP access are disabled.
 
+## Native sign-in during development
+
+Expo defaults to the isolated Dev service. Local simulators can point at a loopback test server for fictional password sign-in. Production and staging are not native preview targets.
+
+The app opens the system browser at `/__preview/app/start` with a random state and an S256 challenge. The existing browser-bound MITTE proof confirms the identity. The gateway returns a single-use code and the state to the fixed `mitte-expo://dev-login/` callback. The app checks the state and exchanges the code and verifier within 60 seconds at `POST /__preview/app/exchange`. The native HTTP cookie jar receives a normal secure, HttpOnly Dev ticket. No session is passed through a URL. The same revocation, restart, time limit and consent checks apply as on web. No change to the live Worker or the existing iPhone v1 contract is required.
+
+Before native distribution, verify the browser return, passkeys, private cookies, sign-out and revoked sessions on physical devices. Keep Dev-only data isolated and check cancellation and expired return codes. Never use a production account in local fixtures.
+
 ## Deployment
 
 Deploy `identity-worker.mjs` separately from the dev Worker. Use only the exact HTTPS route above, no wildcard or workers.dev endpoint. Keep a P-256 signing key (base64url PKCS#8 DER) in the identity Worker's `SIGNING_KEY` secret and an independent 32-byte random base64url secret in `SUBJECT_KEY`. Preserve the subject key across signing key rotations. Only the matching public key (base64url SPKI DER) goes to Render as `PREVIEW_SSO_PUBLIC_KEY`. Never log request bodies, key material or proofs.

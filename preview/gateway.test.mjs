@@ -1,9 +1,10 @@
 import {test} from 'node:test'
 import {strict as assert} from 'node:assert'
 import {createServer, request} from 'node:http'
-import {randomUUID} from 'node:crypto'
+import {createHash,randomBytes,randomUUID} from 'node:crypto'
 import {once} from 'node:events'
 import {createGateway} from './gateway.mjs'
+import {appSignIn} from './app-sign-in.mjs'
 
 const host='dev.mitte.de', origin='https://'+host
 async function fixture(t,sso,configure) {
@@ -154,6 +155,69 @@ test('Dev uses the configured Expo routing on first sign-in and after old compar
     await check('/os/home')
   }
   await check('/os/projekt/neu?classic=1&aus=projekte')
+})
+
+const field=()=>randomBytes(32).toString('base64url')
+const challenge=verifier=>createHash('sha256').update(verifier).digest('base64url')
+test('App sign-in returns one browser code, never a browser session or production data',async t=>{
+  const {calls,send,finish}=await fixture(t,provider())
+  const verifier=field(),state=field(),start='/__preview/app/start?code_challenge='+challenge(verifier)+'&state='+state
+  for (const url of [start+'&next=https://example.org',start+'&state='+state,start.slice(0,-1),start.slice(0,-1)+'%22']) {
+    assert.equal((await send(url)).status,400)
+  }
+  const page=await send(start)
+  assert.equal(page.status,200)
+  assert.match(page.html,/action="https:\/\/mitte.de\/os\/dev-login"/)
+  assert.ok(!page.html.includes(state))
+  assert.equal((await finish('wrong')).status,400)
+  const browser=await finish()
+  assert.equal(browser.status,200)
+  assert.equal(browser['referrer-policy'],'no-referrer')
+  assert.equal(browser['cache-control'],'private, no-store')
+  assert.ok(browser['set-cookie'].every(value=>value.startsWith('__Host-preview-state=;')))
+  assert.match(browser['content-security-policy'],/frame-ancestors 'none'/)
+  assert.doesNotMatch(browser.html,/private@example|mitte-sitzung|__Host-preview|proof=/)
+  const link=browser.html.match(/href="([^"]+)"/)[1].replace('&amp;','&')
+  const code=link.split('&code=')[1]
+  assert.match(code,/^[\w-]{43}$/)
+  assert.equal(link,'mitte-expo://dev-login/#state='+state+'&code='+code)
+  assert.equal(calls.length,0)
+  const exchange='/__preview/app/exchange',headers={origin,'content-type':'application/x-www-form-urlencoded'}
+  const body='code='+code+'&code_verifier='+verifier
+  assert.equal((await send(exchange,{...headers,origin:'https://mitte.de'},body)).status,403)
+  assert.equal((await send(exchange,{origin},body)).status,415)
+  assert.equal((await send(exchange+'?code=x',headers,body)).status,400)
+  assert.equal((await send(exchange,headers,body+'&user=kim')).status,401)
+  assert.equal(calls.length,0)
+  const [a,b]=await Promise.all([send(exchange,headers,body),send(exchange,headers,body)])
+  assert.deepEqual([a.status,b.status].sort(),[204,401])
+  const issued=a.status===204?a:b
+  assert.equal(issued.html,'')
+  assert.equal(issued.location,undefined)
+  const grant=issued['set-cookie'][0]
+  assert.match(grant,/^__Host-preview=[a-f0-9]{64}; Secure; HttpOnly; SameSite=Lax; Path=\/; Max-Age=28800$/)
+  assert.deepEqual(calls.map(call=>call.path),['/anmelden','/zweiter-faktor'])
+  const cookie=grant.split(';')[0]
+  assert.equal((await send('/api/stand',{cookie})).status,200)
+  assert.equal((await send('/api/v1/auth/token',{cookie})).status,404)
+  assert.equal((await send('/abmelden',{cookie,origin},'x')).status,200)
+  assert.equal((await send('/api/stand',{cookie})).status,401)
+})
+
+test('The app code is bound to the initiating app, expires after one minute and cannot be reused',()=>{
+  let now=0
+  const app=appSignIn(()=>now),verifier=field(),next={challenge:challenge(verifier),state:field()}
+  const issue=()=>app.complete({subject:'local-only',next}).html.match(/code=([\w-]{43})"/)[1]
+  const exchange=(code,key=verifier)=>app.exchange(new URLSearchParams({code,code_verifier:key}))
+  let code=issue()
+  assert.equal(exchange(code,field()),null)
+  assert.equal(exchange(code),null)
+  code=issue()
+  now=60_000
+  assert.equal(exchange(code),null)
+  code=issue()
+  assert.equal(exchange(code),'local-only')
+  assert.equal(exchange(code),null)
 })
 
 test('An expired upstream login cannot cause a sign-in redirect loop',async t=>{
