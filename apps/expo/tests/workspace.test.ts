@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { buildConversations } from '../src/domain/conversations.ts'
-import { inbox, searchWorkspace } from '../src/domain/discovery.ts'
+import { countTopics, inbox, searchWorkspace } from '../src/domain/discovery.ts'
 import type { Meeting } from '../src/domain/events.ts'
 import { addComment } from '../src/domain/submissions.ts'
 import { appendEdition, canCloseTicket, createTicket } from '../src/domain/library.ts'
 import { profileChanges } from '../src/domain/profile.ts'
+import { openNotices } from '../src/domain/notifications.ts'
 import type { Feedback, Profile, WorkspaceData } from '../src/domain/types.ts'
 
 const profile: Profile = { id: 2, name: 'Kim Beispiel', mail: 'kim@example.org', verwaltung: false }
@@ -70,6 +71,23 @@ test('The feed keeps read activity in place without inflating the badge or confi
   assert.deepEqual(inbox(read, data), [])
   assert.deepEqual(inbox(read, data, 'feed').map(group => [group.key, group.read]), [['wissen/doc', true], ['feedback/report', true]])
   assert.deepEqual(inbox(profile, data, 'feed'), [])
+})
+
+test('The browser tab counts the same topics as the bell, including new ones in a hidden tab', () => {
+  const account = { ...profile, hinweise: [
+    { id: 1, art: 'artikel', ziel: 'wissen/doc/kommentare?kommentar=1' },
+    { id: 2, art: 'erwaehnung', ziel: 'wissen/doc?kommentar=1' },
+    { id: 3, art: 'feedback', ziel: 'feedback/report' },
+    { id: 4, art: 'feedback', ziel: 'feedback/removed' }
+  ] }
+  const open = openNotices(account)
+  assert.equal(open.length, 4)
+  assert.equal(countTopics(open, account, data), 2)
+  assert.equal(countTopics(open, account, data), inbox(account, data).length)
+  // A hidden tab learns about these before it loads the entries themselves.
+  const fresh = [{ id: '5', ziel: 'wissen/doc?kommentar=2' }, { id: '6', ziel: 'frage/new' }]
+  assert.equal(countTopics([...open, ...fresh], account, data), 3)
+  assert.equal(countTopics([], account, data), 0)
 })
 
 test('History respects legacy read state, removed targets and current moderation', () => {

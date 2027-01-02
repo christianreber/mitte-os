@@ -12,10 +12,18 @@ export async function runAlerts({kim,origin,step}) {
     const call='11111111-abcd-4123-beef-001122334455'
     const missed='22222222-abcd-4123-beef-001122334455'
     const accepted='33333333-abcd-4123-beef-001122334455'
+    const topic=(id,replies)=>({id,titel:'Thema '+id,grund:'',projekt:'',entwurf:'',verlauf:[],person:peer,zeit:1,
+      beitraege:Array.from({length:replies},(_,i)=>({person:peer,zeit:i+2,anzahl:0,zustimmung:[],inhalt:'Antwort'}))})
+    // Several notices about one topic count once. The bell skips entries that no longer exist.
+    const notices=[
+      {id:'one',art:'antwort',ziel:'frage/test?kommentar=1'},
+      {id:'more',art:'antwort',ziel:'frage/test?kommentar=2'},
+      {id:'removed',art:'antwort',ziel:'frage/removed?kommentar=1'}
+    ]
     const signal=number=>({id:number,von:78,name:peer})
     const result={
-      profil:{id,name,mail:'pat@example.org',verwaltung:false,konferenz:'lokal',hinweise:[{id:'one',art:'antwort',ziel:'frage/test'}]},
-      daten:{konten:[{konto:id,name,status:'aktiv'},{konto:78,name:peer,status:'aktiv'}],fragen:[],aufgaben:[],nachrichten:[],dokumente:[],feedback:[],teams:[],projekte:[]},
+      profil:{id,name,mail:'pat@example.org',verwaltung:false,konferenz:'lokal',hinweise:notices},
+      daten:{konten:[{konto:id,name,status:'aktiv'},{konto:78,name:peer,status:'aktiv'}],fragen:[topic('test',2),topic('private',0)],aufgaben:[],nachrichten:[],dokumente:[],feedback:[],teams:[],projekte:[]},
       fassungen:{},version:1
     }
     const mutate=()=>{
@@ -66,12 +74,17 @@ export async function runAlerts({kim,origin,step}) {
       await card.getByRole('button',{name:'Ablehnen'}).click()
       await card.waitFor({state:'hidden'})
       assert.deepEqual(declined,[call])
+      const bell=page.getByRole('button',{name:'Posteingang',exact:true})
+      await bell.getByText('1',{exact:true}).waitFor()
       assert.match(await page.title(),/^\(1\) /)
       await page.getByLabel('Browser – Direkt- und Gruppennachrichten',{exact:true}).click()
       await page.waitForFunction(()=>window.asks===1)
       assert.deepEqual(await page.evaluate(()=>window.notices),[])
       mutate()
       await page.waitForFunction(()=>window.notices.length===1)
+      // Two topics beside the bell and one message beside the messages link.
+      await bell.getByText('2',{exact:true}).waitFor()
+      await page.getByRole('link',{name:'Nachrichten',exact:true}).getByText('1',{exact:true}).waitFor()
       assert.match(await page.title(),/^\(3\) /)
       const [notice]=await page.evaluate(()=>window.notices)
       assert.deepEqual(notice,{title:'MITTE OS',options:{body:'Neue Nachricht',tag:'mitte-nachrichten-'+id}})
