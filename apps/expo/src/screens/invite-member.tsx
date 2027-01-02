@@ -67,7 +67,7 @@ export function InviteMemberScreen() {
         </>
       ) : (
         <>
-          <T variant="heading" role="heading">Dein persönlicher Link</T>
+          <T variant="heading" role="heading" aria-level={2}>Dein persönlicher Link</T>
           <T muted>Alle mit diesem Link können beitreten. Teile ihn nur persönlich mit Personen, die darum gebeten haben.</T>
           {!profile.produktiverVersand && <T muted>Nur freigegebene Testadressen können Bestätigungscodes empfangen.</T>}
           {value ? (
@@ -87,7 +87,7 @@ export function InviteMemberScreen() {
               )}
             </>
           ) : <LoadingState error={error} reload={reload} />}
-          <T variant="heading" role="heading">Per E-Mail einladen</T>
+          <T variant="heading" role="heading" aria-level={2}>Per E-Mail einladen</T>
           {review === 'mail' ? (
             <Review confirm="Einladung senden" busy={busy} onCancel={() => setReview(undefined)} onConfirm={invite}>
               <T variant="label">An {recipient}</T>

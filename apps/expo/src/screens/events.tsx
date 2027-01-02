@@ -4,7 +4,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 
 import { Button } from '@/components/button'
 import { Icon } from '@/components/icon'
-import { Chips, Empty, Row, Section } from '@/components/list'
+import { changeFilter, Chips, Empty, Row, Section } from '@/components/list'
 import { GuestStack, JoinButton, PrivateBadge } from '@/components/meeting'
 import { MorningIcon } from '@/components/morning-icon'
 import { showNotice } from '@/components/notice'
@@ -133,7 +133,7 @@ export function EventsScreen({ archive = false }: { archive?: boolean }) {
         {profile.terminTestpost && <Button variant="plain" label="Testpostfach" onPress={() => openServicePage('/api/termine/testpost')} />}
       </View>
       <Chips label="Termine" options={groups} value={archive ? 'archive' : 'upcoming'}
-        onChange={value => router.replace(value === 'archive' ? '/events/archive' : '/events')} />
+        onChange={value => changeFilter(value === 'archive' ? '/events/archive' : '/events')} />
       {(!value || error) && <LoadingState error={error} reload={reload} />}
       {value && !entries.length && <Empty icon="calendar" text="Hier gibt es noch keine Termine." />}
       {entries.length > 0 && eventSections(entries, now, archive).map(section => (

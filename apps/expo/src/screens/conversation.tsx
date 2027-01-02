@@ -104,6 +104,9 @@ export function MessageComposer({ members, name, draftKey, anchor, byId, beforeS
   const [events, setEvents] = useState(false)
   const typing = useTypingReport(anchor, profile.id, !!profile.chat)
   const target = draft.replyTo ? byId?.get(draft.replyTo) : undefined
+  const delivery = profile.produktiverVersand
+    ? 'Die Beteiligten können eine E-Mail mit Textvorschau erhalten.'
+    : 'Es wird keine E-Mail verschickt.'
 
   function send() {
     const { text, images, replyTo } = getDraft(draftKey)
@@ -119,24 +122,28 @@ export function MessageComposer({ members, name, draftKey, anchor, byId, beforeS
     tapFeedback()
   }
   return (
-    <Composer
-      draftKey={draftKey} placeholder={members.length ? `Nachricht an ${group ? 'die Gruppe' : name}` : 'Nachricht schreiben'} shortPlaceholder="Nachricht" sendLabel="Nachricht senden" onSend={send} onTyped={typing.typed}
-      poll={{ value: poll, onChange: setPoll, optionalText: true, recipient: members.join(', ') }}
-      source={anchor && !target ? { art: 'chat', id: anchor } : undefined}
-      meetings={{ visible: events, toggle: () => setEvents(open => !open) }}
-      above={target ? (
-        <View style={styles.target}>
-          <View style={styles.quote}>
-            <T variant="small" style={styles.name}>Antwort an {target.von}</T>
-            <T variant="small" muted numberOfLines={1}>{plainText(target.inhalt)}</T>
+    <>
+      <Composer
+        draftKey={draftKey} placeholder={members.length ? `Nachricht an ${group ? 'die Gruppe' : name}` : 'Nachricht schreiben'} shortPlaceholder="Nachricht" sendLabel="Nachricht senden" onSend={send} onTyped={typing.typed}
+        poll={{ value: poll, onChange: setPoll, optionalText: true, recipient: members.join(', ') }}
+        source={anchor && !target ? { art: 'chat', id: anchor } : undefined}
+        meetings={{ visible: events, toggle: () => setEvents(open => !open) }}
+        above={target ? (
+          <View style={styles.target}>
+            <View style={styles.quote}>
+              <T variant="small" style={styles.name}>Antwort an {target.von}</T>
+              <T variant="small" muted numberOfLines={1}>{plainText(target.inhalt)}</T>
+            </View>
+            <IconButton label="Antwort abbrechen" icon="close" onPress={() => setDraft(draftKey, { replyTo: undefined })} />
           </View>
-          <IconButton label="Antwort abbrechen" icon="close" onPress={() => setDraft(draftKey, { replyTo: undefined })} />
-        </View>
-      ) : events && anchor && <EventSourcePanel source={{ art: 'chat', id: anchor }} />}
-    />
+        ) : events && anchor && <EventSourcePanel source={{ art: 'chat', id: anchor }} />}
+      />
+      <T variant="small" muted style={styles.privacy}>{delivery} Bitte keine vertraulichen Inhalte senden.</T>
+    </>
   )
 }
 const styles = StyleSheet.create({
+  privacy: { marginTop: 6, marginHorizontal: 8, textAlign: 'center', fontSize: 12, lineHeight: 16 },
   target: { flexDirection: 'row', alignItems: 'center', backgroundColor: morning.sidebar, borderRadius: 10, paddingLeft: spacing.md, paddingVertical: 5, margin: 3 },
   quote: { flex: 1, minWidth: 0, borderLeftWidth: 3, borderLeftColor: colors.accent, paddingLeft: spacing.sm },
   name: { ...geist(615), color: morning.accent }

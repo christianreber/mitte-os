@@ -2,7 +2,7 @@ import { Link, router, useLocalSearchParams } from 'expo-router'
 import { Pressable, StyleSheet, View } from 'react-native'
 
 import { Avatar } from '@/components/avatar'
-import { Chips, Empty, Row } from '@/components/list'
+import { changeFilter, Chips, Empty, Row } from '@/components/list'
 import { MorningIcon } from '@/components/morning-icon'
 import { ListPage } from '@/components/page'
 import { T } from '@/components/text'
@@ -66,7 +66,7 @@ export function Ballots({ page }: { page: typeof pages[number]['value'] }) {
     <ListPage title={resolved ? 'Entscheidungen' : 'Abstimmungen'} large data={entries} keyOf={item => item.id}
       actions={[{ label: 'Neue Abstimmung', icon: 'add', onPress: () => router.push({ pathname: '/question/new', params: { poll: '1', project: topic } }) }]}
       top={<View style={styles.filters}>
-        <Chips label="Abstimmungen filtern" options={[...pages]} value={page} onChange={target => router.replace(target)} />
+        <Chips label="Abstimmungen filtern" options={[...pages]} value={page} onChange={target => changeFilter(target)} />
         {!resolved && <T muted>Hier sammeln wir Meinungsbilder. Entscheidungen halten wir gesondert fest.</T>}
       </View>}
       empty={<Empty icon={resolved ? 'decision' : 'poll'} text={resolved ? 'Noch keine Entscheidungen.' : 'Hier gibt es gerade keine Abstimmungen.'} />}

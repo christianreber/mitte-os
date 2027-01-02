@@ -1,4 +1,5 @@
-import { useEffect, useRef, type ComponentRef, type ReactElement, type ReactNode } from 'react'
+import { useRoute } from 'expo-router'
+import { createContext, useContext, useEffect, useRef, useState, type ComponentRef, type ReactElement, type ReactNode } from 'react'
 import { FlatList, ScrollView, StyleSheet, View } from 'react-native'
 import type { ListRenderItem } from 'react-native'
 
@@ -48,13 +49,54 @@ type ListPageProps<Item> = HeaderProps & {
   top?: ReactElement
   empty: ReactElement
 }
+export type ListPlace = { row: string; top: number }
+export const ListPlaces = createContext<Map<string, ListPlace> | null>(null)
+
 export function ListPage<Item>({ data, keyOf, renderItem, top, empty, ...header }: ListPageProps<Item>) {
   const column = useColumn()
+  const { key } = useRoute()
+  const places = useContext(ListPlaces)
+  const list = useRef<FlatList<Item>>(null)
+  // FlatList measures rows in batches. Move to the next batch until the row
+  // mounts. Resizing can change all row heights while a detail is open.
+  const [initial] = useState(() => {
+    const place = places?.get(key)
+    if (!place) return
+    const index = data.findIndex(item => keyOf(item) === place.row)
+    if (index >= 0) return { ...place, count: Math.min(64, index + 16) }
+  })
+  const pending = useRef(initial)
+  function restore() {
+    const place = pending.current
+    const view: HTMLElement = list.current?.getScrollableNode()
+    if (!place || !view) return
+    const row = view.querySelector('[data-row="' + CSS.escape(place.row) + '"]')
+    const link = row?.querySelector('a')
+    if (!link) {
+      if (row || view.querySelector('[data-last]')) pending.current = undefined
+      else view.scrollTop = view.scrollHeight
+      return
+    }
+    const target = view.scrollTop + link.getBoundingClientRect().top - view.getBoundingClientRect().top - place.top
+    view.scrollTop = target
+    if (view.scrollTop + 1 < target && !view.querySelector('[data-last]')) return
+    pending.current = undefined
+    link.focus({ preventScroll: true })
+  }
   return (
     <View style={styles.page}>
       <WorkspaceHeader title={header.title} />
       <FlatList
-        style={styles.page} data={data} keyExtractor={keyOf} renderItem={renderItem} ListEmptyComponent={empty}
+        ref={list} style={styles.page} data={data} keyExtractor={keyOf} ListEmptyComponent={empty}
+        initialNumToRender={initial?.count} onContentSizeChange={restore}
+        renderItem={info => <div style={{ display: 'contents' }} data-row={keyOf(info.item)}
+          data-last={info.index === data.length - 1 ? '' : undefined} onClickCapture={event => {
+          const link = (event.target as Element).closest('a')
+          const view: HTMLElement = list.current?.getScrollableNode()
+          if (!places || !link || !view || event.ctrlKey || event.metaKey || event.shiftKey) return
+          if (places.size >= 32) places.delete(places.keys().next().value!)
+          places.set(key, { row: keyOf(info.item), top: link.getBoundingClientRect().top - view.getBoundingClientRect().top })
+        }}>{renderItem(info)}</div>}
         ListHeaderComponent={<><PageHeader {...header} />{top}</>} contentContainerStyle={[styles.list, column]}
       />
     </View>

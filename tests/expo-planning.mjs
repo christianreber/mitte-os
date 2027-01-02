@@ -59,11 +59,13 @@ export async function runPlanning({kim,max,origin,step,shot}) {
     await shot(kim,'task-detail')
     const viewport=kim.viewportSize()
     await kim.setViewportSize({width:390,height:800})
-    // The sidebar leaves with the next render, not with the resize itself.
-    await button('Menü öffnen').waitFor()
+    // Expo applies its responsive layout after the browser reports a resize.
+    const menu=kim.getByRole('button',{name:'Menü öffnen',exact:true})
+    await menu.waitFor()
     const number=kim.getByRole('navigation',{name:'Seitenpfad'}).getByText(/^MIT-\d+$/)
     assert.ok(await number.evaluate(node=>node.clientWidth>=node.scrollWidth && node.getBoundingClientRect().width>30))
     await kim.setViewportSize(viewport)
+    await menu.waitFor({state:'detached'})
     await choose(kim,'Priorität','Hoch')
     await choose(kim,'Verantwortlich','Kim Beispiel')
     await choose(kim,'Projekt','Kein Projekt')

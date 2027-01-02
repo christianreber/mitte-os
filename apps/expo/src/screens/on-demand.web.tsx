@@ -42,6 +42,7 @@ function deferred<Props extends object>(load: () => Promise<ComponentType<Props>
   return Object.assign(DeferredScreen, { preload })
 }
 
+export const ConsentScreen = deferred(async () => (await import('./consent')).ConsentScreen)
 export const NewApplicationScreen = deferred(async () => (await import('./applications')).NewApplicationScreen)
 export const ApplicationDetailScreen = deferred(async () => (await import('./application-detail')).ApplicationDetailScreen)
 // Opening an entry must not blank the workspace while its code loads.

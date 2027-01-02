@@ -51,6 +51,12 @@ export default function Writing({ label, value: text, disabled, change, draftKey
   const matches = useMemo(() => query === undefined ? [] : references(query, data, profile), [query, data, profile])
   const active = Math.min(mention?.index ?? 0, matches.length - 1)
   const pending = useRef<Selection | null>(null)
+  // The field is keyed by conversation. Focus once, leaving touch keyboards closed.
+  useLayoutEffect(() => {
+    if (!isWeb || !composer?.chat || !window.matchMedia('(hover: hover) and (pointer: fine)').matches) return
+    if (document.activeElement?.matches('input, textarea, [contenteditable=true]')) return
+    input.current?.select(selection.current)
+  }, [composer?.chat])
   useLayoutEffect(() => {
     // External changes include send, restore and changing the current document.
     if (history.current.current !== value) {

@@ -73,6 +73,7 @@ try {
   })
 
   await runHome({kim,step,shot})
+  await (await import('./expo-skip.mjs')).runSkip({kim,origin,step})
   await runDiscovery({kim,step,shot})
 
   await step('First navigation has no empty frame and switching rooms preserves the conversation list',async()=>{
@@ -281,7 +282,10 @@ try {
       await page.getByRole('log').getByText(text,{exact:true}).waitFor()
     }
     await kim.goto(origin+'/os/messages/member-Max%20Beispiel')
-    await kim.getByRole('textbox',{name:'Nachricht an Max Beispiel'}).waitFor()
+    const composer=kim.getByRole('textbox',{name:'Nachricht an Max Beispiel'})
+    await composer.waitFor()
+    await kim.getByText(/Bitte keine vertraulichen Inhalte senden\./).waitFor()
+    assert.ok(await composer.evaluate(node=>node===document.activeElement))
     await send(kim,'Hallo Max, hast du kurz Zeit?')
     await kim.getByText(/ · Gesendet$/).waitFor()
     await max.goto(origin+'/os/messages')
@@ -345,6 +349,10 @@ try {
   })
 
   await (await import('./expo-writing.mjs')).runWriting(context)
+  await (await import('./expo-unsaved.mjs')).runUnsaved(context)
+  await (await import('./expo-alerts.mjs')).runAlerts(context)
+  await (await import('./expo-tabs.mjs')).runTabs(context)
+  await (await import('./expo-desktop.mjs')).runDesktop(context)
   await (await import('./expo-writing-media.mjs')).runMedia(context)
   await (await import('./expo-density.mjs')).runDensity(context)
 

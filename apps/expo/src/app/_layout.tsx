@@ -11,10 +11,11 @@ import { NoticeHost } from '@/components/notice'
 import { Providers } from '@/components/providers'
 import { ScreenRecovery } from '@/components/recovery'
 import { T } from '@/components/text'
+import { WorkspaceAlerts } from '@/components/workspace-alerts'
 import { noteActivity, refreshNow, usePolling } from '@/data/polling'
 import { Presence } from '@/data/presence'
 import { useWorkspaceState } from '@/data/workspace'
-import { ConsentScreen } from '@/screens/consent'
+import { ConsentScreen } from '@/screens/on-demand'
 import { SignInScreen } from '@/screens/sign-in'
 import { colors, spacing } from '@/theme/tokens'
 import { useMorningFonts } from '@/theme/use-fonts'
@@ -49,6 +50,7 @@ export default function RootLayout() {
           <Presence key={workspace.profile.id} account={workspace.profile.id}>
             <AppNavigator />
             <NoticeHost />
+            <WorkspaceAlerts />
           </Presence>
         )}
       </View>

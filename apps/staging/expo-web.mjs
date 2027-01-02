@@ -4,8 +4,7 @@ import { extname, join, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { toCurrentRoute, toPreviousRoute } from '../expo/src/domain/routes.ts'
 
-// Delivers the web export of apps/expo next to the existing web app. Everything
-// that is not listed in routes.ts keeps the previous interface.
+// Delivers the web export of apps/expo next to the existing web app.
 const formats={
   '.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.png':'image/png','.jpg':'image/jpeg',
   '.svg':'image/svg+xml','.ttf':'font/ttf','.woff2':'font/woff2','.ico':'image/x-icon','.json':'application/json'
@@ -15,6 +14,11 @@ const formats={
 export const isDesktopApp=(userAgent='')=>
   userAgent.includes('Electron/') || (userAgent.includes('AppleWebKit/') && !/ (?:Safari|Chrome|CriOS|FxiOS|Mobile)\//.test(userAgent))
 
+// Dedicated service tools and the original demo projects have no Expo equivalent.
+const servicePage=/^\/os\/(?:konferenz|verbindungen|verbinden|download|iphone)(?:\/|$)/
+const classicPage=/^\/os\/(?:architektur|funktionen|technologien|entwurf\/[012]\/[0-3]|projekte\/import)\/?$/
+const demoProject=/^\/os\/(?:projekt|fragen|abgeschlossen|gespeichert|entscheidungen)\/(?:agenten|werkstatt)(?:\/(?:arbeit|fragen|entscheidungen|entwuerfe|ansicht))?\/?$/
+
 /**
  * Decides which interface answers and under which address. Every interface only knows its own
  * addresses, so links stay valid in both directions and also after switching back.
@@ -23,10 +27,14 @@ export function route(path,search='',userAgent='',enabled=true) {
   if (!path.startsWith('/os/')) return {}
   const inside=path.slice('/os/'.length)+search
   const previous=toPreviousRoute(inside)
-  if (!enabled || isDesktopApp(userAgent)) return previous===null?{}:{redirect:'/os/'+previous}
+  const desktopPreview=userAgent.includes('Electron/') && userAgent.split(' ').includes('MitteExpo/1')
+  if (!enabled || (isDesktopApp(userAgent) && !desktopPreview)) return previous===null?{}:{redirect:'/os/'+previous}
   if (previous!==null || path==='/os/') return {ported:true}
   const current=toCurrentRoute(inside)
-  return current===null?{}:{redirect:'/os/'+current}
+  if (current!==null) return {redirect:'/os/'+current}
+  if (servicePage.test(path) || classicPage.test(path) || demoProject.test(path) || /[?&]classic=1(?:&|$)/.test(search)) return {}
+  // Let Expo Router render +not-found instead of silently switching to the old task list.
+  return {ported:true}
 }
 
 // React Native Web and Reanimated create an empty <style> element and fill it through the

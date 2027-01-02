@@ -1,6 +1,7 @@
 import { useRef, useState, type ReactNode } from 'react'
 import { StyleSheet, View } from 'react-native'
 
+import { useUnsavedInput } from '@/data/drafts'
 import { connectionError, request, writeError } from '@/data/http'
 import { currentRevision, synchronize, useSelection, useWorkspace } from '@/data/workspace'
 import type { Profile, Section } from '@/domain/types'
@@ -57,6 +58,7 @@ export function ReportButton({ section, id, index = 0, author, revision, onClose
   const [busy, setBusy] = useState(false)
   const sending = useRef(false)
   const status = reportStatus(profile, { section, id, index, author })
+  useUnsavedInput(status === 'available' && !!reason)
   if (status === 'hidden') return null
   if (status === 'pending') return <T muted>In Prüfung</T>
   const sensitive = ['nachrichten', 'termine', 'aufnahmen'].includes(section)

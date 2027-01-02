@@ -1,4 +1,5 @@
 // Native bundles include these screens and keep synchronous stack transitions.
+export { ConsentScreen } from './consent'
 export { ApplicationsScreen, NewApplicationScreen } from './applications'
 export { ApplicationDetailScreen } from './application-detail'
 export { InviteMemberScreen } from './invite-member'

@@ -1,7 +1,7 @@
 import type { Message } from '../domain/types.ts'
 
 import type { Draft } from './drafts.ts'
-import { validPoll, writingForm } from './writing-drafts.ts'
+import { unsentMessage, validPoll, withoutAttachments, writingForm } from './writing-drafts.ts'
 
 const key = 'mitte.expo.drafts.v1'
 const logout = 'mitte.expo.signedOut'
@@ -15,6 +15,7 @@ type Recovery = {
   entries: [string, Draft][]
   forms: [string, unknown][]
   outgoing: { name: string; id: string; text: string }[]
+  unsent?: Message[]
 }
 
 function logoutMarker() {
@@ -65,15 +66,18 @@ export function createDraftRecovery() {
 
   return {
     discard,
-    checkpoint(account: number, drafts: Map<string, Draft>, forms: Map<string, unknown>, expires = writingLifetime) {
+    checkpoint(
+      account: number, drafts: Map<string, Draft>, forms: Map<string, unknown>, expires = writingLifetime, messages: Message[] = []
+    ) {
       if (marker !== logoutMarker()) return null
       const entries = [...drafts].flatMap(entry => composer(account, entry))
       const writing = [...forms].flatMap(entry => writingForm(account, entry))
-      if (!entries.length && !writing.length) return null
-      const data = JSON.stringify({ account, marker, until: Date.now() + expires, entries, forms: writing })
+      const unsent = messages.flatMap(unsentMessage)
+      if (!entries.length && !writing.length && !unsent.length) return null
+      const data = JSON.stringify({ account, marker, until: Date.now() + expires, entries, forms: writing, unsent })
       return data.length <= 1_000_000 ? data : null
     },
-    resume(account: number, raw: string, drafts: Map<string, Draft>, forms: Map<string, unknown>) {
+    resume(account: number, raw: string, drafts: Map<string, Draft>, forms: Map<string, unknown>, unsent: Message[] = []) {
       try {
         if (raw.length > 1_000_000) return false
         const value: Recovery = JSON.parse(raw)
@@ -84,6 +88,7 @@ export function createDraftRecovery() {
         const writing = value.forms.flatMap(entry => writingForm(account, entry))
         for (const [name, draft] of entries) drafts.set(name, draft)
         for (const [name, form] of writing) forms.set(name, form)
+        if (Array.isArray(value.unsent)) unsent.push(...value.unsent.flatMap(unsentMessage))
         return true
       } catch { return false }
     },
@@ -99,7 +104,7 @@ export function createDraftRecovery() {
       const outgoing = unsent.map(message => ({
         name: 'messages/' + account + '/' + (Array.isArray(message.an) ? message.an.join('\n') : message.an),
         id: message.id,
-        text: message.inhalt.replace(/!\[[^\]\n]*\]\((?:bild|pdf|video|md):[a-z0-9]+\)/gi, '').trim()
+        text: withoutAttachments(message.inhalt)
       }))
       suspended = { account, until: Date.now() + lifetime, marker, entries: [...drafts], forms: [...forms], outgoing }
       if (typeof window === 'undefined') return
