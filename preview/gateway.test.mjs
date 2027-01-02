@@ -60,7 +60,7 @@ test('Dev serves the public site and starts the official sign-in only on request
   assert.throws(()=>createGateway(),/Missing MITTE/)
   const {calls,send}=await fixture(t,provider())
   for (const path of ['/','/bibliothek/','/medien/zeichen.webp','/gestaltung.css','/datenschutz/',
-    '/impressum/','/updates/','/registrieren','/teilnahme/','/api/bewerben','/os/apply.js','/os/media/wordmark.png','/api/sitzung']) {
+    '/impressum/','/updates/','/registrieren','/teilnahme/','/api/bewerben','/os/apply.js','/os/profile-image.js','/os/media/wordmark.png','/api/sitzung']) {
     const site=await send(path,{cookie:'__Host-mitte-sitzung=foreign',authorization:'foreign'})
     assert.equal(site.status,200)
     assert.equal(site['set-cookie'],undefined)
@@ -103,6 +103,7 @@ test('Dev login previews cannot post credentials, open a session or start SSO',a
   assert.match(page.html,/<template><main>Example<\/main><\/template>/)
   const policy=page['content-security-policy']
   assert.match(policy,/default-src 'none'/)
+  assert.match(policy,/img-src 'self' blob:;/)
   assert.match(policy,/form-action 'none'/)
   assert.match(policy,/frame-ancestors 'none'/)
   const nonce=policy.match(/script-src 'nonce-([^']+)'/)[1]

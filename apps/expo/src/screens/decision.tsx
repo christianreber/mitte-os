@@ -7,14 +7,13 @@ import { Byline } from '@/components/byline'
 import { WritingField } from '@/components/writing-field'
 import { Field } from '@/components/form'
 import { successFeedback } from '@/components/haptics'
-import { Row, Section } from '@/components/list'
+import { Implementation } from '@/components/implementation'
 import { Markdown } from '@/components/markdown'
 import { MorningIcon } from '@/components/morning-icon'
 import { showError } from '@/components/notice'
 import { Page } from '@/components/page'
 import { PlanningActions } from '@/components/planning'
 import { ReportableHeader } from '@/components/report-button'
-import { TaskRow } from '@/components/task-row'
 import { T } from '@/components/text'
 import { toUploads, withAttachments } from '@/data/attachments'
 import { setDraft, useDraft, useFormDraft } from '@/data/drafts'
@@ -27,19 +26,6 @@ import { morning } from '@/theme/morning'
 import { colors, spacing } from '@/theme/tokens'
 
 import { MissingScreen } from './missing'
-
-export function Implementation({ id, create }: { id: string; create?: boolean }) {
-  const { data } = useWorkspace()
-  const tasks = data.aufgaben.filter(task => task.frage === id && task.status !== 'abgelehnt')
-  const projects = data.projekte.filter(project => project.frage === id)
-  if (!tasks.length && !projects.length && !create) return null
-  return (
-    <Section title="Umsetzung" action={create ? { label: 'Aufgabe', href: `/task/new/from-${id}` } : undefined}>
-      {projects.map(project => <Row key={project.id} title={project.titel} leading={<MorningIcon name="project" />} href={`/project/${project.id}`} />)}
-      {tasks.map(task => <TaskRow key={task.id} task={task} />)}
-    </Section>
-  )
-}
 
 export function DecisionScreen() {
   const { id } = useLocalSearchParams<{ id: string }>()
