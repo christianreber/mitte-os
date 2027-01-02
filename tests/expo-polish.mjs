@@ -180,7 +180,10 @@ export async function runPolish({origin,signedIn,step,shot}) {
 export async function runApplicationOpening({kim,origin,step}) {
   await step('Opening an application keeps the workspace on screen',async()=>{
     await kim.goto(origin+'/os/members')
-    await kim.getByRole('button',{name:'Bewerbungen',exact:true}).or(kim.getByRole('link',{name:'Bewerbungen',exact:true})).click()
+    const applications=kim.getByRole('button',{name:'Bewerbungen',exact:true}).or(kim.getByRole('link',{name:'Bewerbungen',exact:true}))
+    await applications.waitFor()
+    assert.equal(await kim.getByRole('button',{name:'Mitglieder verwalten'}).count(),0,'The preview has no access to account administration')
+    await applications.click()
     const entry=kim.getByRole('link',{name:/Nora Muster/})
     await entry.waitFor()
     await kim.waitForLoadState('networkidle')

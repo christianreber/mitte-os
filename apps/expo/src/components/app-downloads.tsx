@@ -52,7 +52,7 @@ export function AppDownloads({ close, dismiss }: { close: () => void; dismiss: (
       <Text role="heading" aria-level={3} style={styles.system}>{windows?.beta ? 'Windows · Beta' : 'Windows'}</Text>
       {windows && !windows.beta
         ? <Download file="windows" label="Windows automatisch erkennen" close={close} />
-        : <Text style={meta}>Bei einer unsignierten Beta kann Windows vor einem unbekannten Herausgeber warnen.</Text>}
+        : !isPreview && <Text style={meta}>Bei einer unsignierten Beta kann Windows vor einem unbekannten Herausgeber warnen.</Text>}
       <Download file="windows-x64" label="Windows mit Intel oder AMD" close={close} />
       <Download file="windows-arm64" label="Windows mit ARM64" close={close} />
       <Text style={meta}>{version(windows?.version)}Den Systemtyp findest du unter „Einstellungen → System → Info“.</Text>

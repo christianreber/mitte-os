@@ -65,7 +65,8 @@ export function MembersScreen() {
                 placeholderTextColor={morning.muted} style={[styles.input, compact && styles.compact, { fontSize: type.body }]} />
             </View>
             {!applicationRestriction(profile) && <Button variant="secondary" label="Bewerbungen" onPress={() => router.push('/applications')} />}
-            {profile.verwaltung && !profile.testbetrieb && <Button variant="plain" label="Mitglieder verwalten" icon="link" onPress={() => openServicePage('/verwaltung')} />}
+            {profile.verwaltung && !profile.testbetrieb && !profile.terminTestpost &&
+              <Button variant="plain" label="Mitglieder verwalten" icon="link" onPress={() => openServicePage('/verwaltung')} />}
           </View>
           {phone ? <View style={styles.actions}>
             <Choice label="Sortieren" value={order} options={ordering} onChange={setOrder} />
