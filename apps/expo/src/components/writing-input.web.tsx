@@ -69,7 +69,8 @@ export function WritingInput({ ref, label, placeholder, value, disabled, compose
   const view = useRef<HTMLDivElement>(null)
   const composing = useRef(false)
   const pending = useRef<Selection | null>(null)
-  const lastTyped = useRef<number | undefined>(undefined)
+  // Where typing continues, and the style switched on for it. Moving the cursor ends both.
+  const typing = useRef<{ at: number; mark?: string } | undefined>(undefined)
   const [hosts, setHosts] = useState<HTMLElement[]>([])
   const { data, profile } = useWorkspace()
   const model = useMemo(() => writingView(value, href => referenceTitle(href, data, profile)), [value, data, profile])
@@ -129,13 +130,13 @@ export function WritingInput({ ref, label, placeholder, value, disabled, compose
     if (pending.current) {
       select(pending.current)
       pending.current = null
-    }
+    } else if (!value) typing.current = undefined
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [model])
 
   function update(edit: Edit) {
     if (disabled) return
-    lastTyped.current = edit.selection.end
+    typing.current = { at: edit.selection.end, mark: typing.current?.mark }
     if (edit.text !== value && edit.text.length <= 100000) pending.current = edit.selection
     else if (view.current) {
       renderRuns(view.current, model, hosts)
@@ -149,7 +150,7 @@ export function WritingInput({ ref, label, placeholder, value, disabled, compose
     const range = document.createRange()
     range.selectNodeContents(field)
     const next = visibleText(range, hosts)
-    if (next !== model.text) update(model.edit(next, visibleSelection()?.end ?? next.length, lastTyped.current))
+    if (next !== model.text) update(model.edit(next, visibleSelection()?.end ?? next.length, typing.current?.at, typing.current?.mark))
   }
 
   function keyDown(event: KeyboardEvent) {
@@ -158,8 +159,14 @@ export function WritingInput({ ref, label, placeholder, value, disabled, compose
     const range = selection()
     if (!range) return
     onSelect(range)
-    if (key.startsWith('Arrow') || modifier) lastTyped.current = undefined
-    if (!event.shiftKey && onKey(key, modifier)) {
+    const style = modifier && !event.shiftKey && { b: '**', i: '*' }[key.toLowerCase()]
+    const { mark } = typing.current ?? {}
+    if (/^(?:Arrow|Home|End|Page)/.test(key) || (modifier && key.length === 1)) typing.current = undefined
+    if (style && range.start === range.end && !model.parts.some(p => p.edge && p.from < range.start && range.start < p.to)) {
+      event.preventDefault()
+      event.stopPropagation()
+      typing.current = { at: range.start, mark: mark === style ? undefined : style }
+    } else if (!event.shiftKey && onKey(key, modifier)) {
       event.preventDefault()
       event.stopPropagation()
     } else if (key === 'Enter') {
@@ -187,7 +194,7 @@ export function WritingInput({ ref, label, placeholder, value, disabled, compose
       role="textbox" aria-label={label} aria-placeholder={placeholder} aria-multiline="true" aria-disabled={disabled}
       aria-autocomplete={list && 'list'} aria-controls={list?.id} aria-activedescendant={list && list.id + '-' + list.active}
       onKeyDown={keyDown} onSelect={remember} onBlur={() => { remember(); onDismiss() }}
-      onPointerDown={() => { lastTyped.current = undefined }}
+      onPointerDown={() => { typing.current = undefined }}
       contentEditable={disabled ? false : 'plaintext-only'} onInput={modified}
       onCompositionStart={() => { composing.current = true }}
       onCompositionEnd={() => { composing.current = false; modified() }}

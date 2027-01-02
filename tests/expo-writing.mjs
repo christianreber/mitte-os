@@ -20,6 +20,16 @@ export async function runWriting({kim,origin,step,discussion,shot}) {
       assert.equal(await body.locator('strong').textContent(),'Wichtig')
       for(const name of ['Fett','Formatierung','Markdown','Kursiv','Link','Liste']) assert.equal(await button(name).count(),0)
       await body.fill('')
+      for (const [key,tag] of [['b','strong'],['i','em']]) {
+        await page.keyboard.type('Ein ')
+        await page.keyboard.press('Control+'+key)
+        await page.keyboard.type('ganzer Satz')
+        await page.keyboard.press('Control+'+key)
+        await page.keyboard.type(' ohne Zeichen')
+        assert.equal(await body.textContent(),'Ein ganzer Satz ohne Zeichen')
+        assert.equal(await body.locator(tag).textContent(),'ganzer Satz')
+        await body.fill('')
+      }
       await page.keyboard.type('Hallo')
       await page.keyboard.press('Control+z')
       assert.equal(await body.textContent(),'')

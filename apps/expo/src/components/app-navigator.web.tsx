@@ -14,7 +14,8 @@ export function AppNavigator() {
   const { split } = useMorning()
   const index = path === '/messages'
   useEffect(() => {
-    if (path === '/home') document.title = 'Start · MITTE OS'
+    const title = { '/home': 'Start', '/messages': 'Nachrichten' }[path]
+    if (title) document.title = title + ' · MITTE OS'
   }, [path])
   return (
     <NavigationLayout>

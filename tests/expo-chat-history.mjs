@@ -74,6 +74,7 @@ export async function runChatHistory({max,origin,step}) {
         await page.getByRole('navigation',{name:'Gespräche'}).waitFor()
         await runChatTransitions({max:page,step:(name,run)=>step('WebKit '+width+' · '+name,run)})
       }
+      await step('WebKit · Every section opens and formatted text is sent',()=>runSections(page,url))
     } finally { await browser.close() }
   }
   await step('A linked message outside the initial window supports a keyboard menu and restores focus',async()=>{
@@ -92,6 +93,32 @@ export async function runChatHistory({max,origin,step}) {
     await copy.click()
     assert.equal(await max.evaluate(()=>navigator.clipboard.readText()),entries[0].inhalt)
   })
+}
+
+async function runSections(page,conversation) {
+  const errors=[]
+  page.on('pageerror',error=>errors.push(error.message))
+  for (const [path,title] of Object.entries({home:/^Guten /,inbox:'Posteingang',events:'Termine',polls:'Abstimmungen',
+    questions:'Diskussionen',tasks:'Aufgaben',library:'Dokumentation',members:'Mitglieder',projects:'Projekte',
+    'account/notifications':'Benachrichtigungen',updates:'Neuigkeiten'})) {
+    await page.goto(new URL('/os/'+path,conversation).href)
+    await page.getByRole('heading',{name:title,level:1}).waitFor()
+  }
+  await page.goto(conversation)
+  await page.getByTestId('composer').click()
+  await page.keyboard.type('Gesendet mit ')
+  await page.keyboard.press('Control+b')
+  await page.keyboard.type('zwei Wörtern')
+  await page.keyboard.press('Enter')
+  const sent=page.getByRole('log').locator('.message').last()
+  await sent.getByText('zwei Wörtern',{exact:true}).waitFor()
+  assert.match(await sent.innerText(),/^Gesendet mit zwei Wörtern$/m)
+  // The next message starts without the style of the previous one.
+  await page.keyboard.type('Ohne Fett')
+  assert.equal(await page.getByTestId('composer').locator('strong').count(),0)
+  await page.keyboard.press('Enter')
+  await sent.getByText('Ohne Fett',{exact:true}).waitFor()
+  assert.deepEqual(errors,[])
 }
 
 // Also runnable with an authenticated Playwright WebKit page after seeding the same fixture.

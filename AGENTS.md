@@ -39,6 +39,8 @@ Promote reviewed changes from `dev` to `staging`, then the verified tree from `s
 
 - Follow [workspace typography](CONTRIBUTING.md#workspace-typography). Use the shared list-title weight and check that the browser does not synthesize bold text.
 - Test success, access denial, repeated input, loss of connection, two concurrent windows and the previous client. Check narrow and wide layouts, the keyboard and desktop. Preserve drafts, focus and reading position.
+- Cover changes that arrive while someone is writing, such as a recipient leaving. Never derive the audience or a storage key from whatever data is left. Check links and administration under the limits of each site, because dev and staging block some endpoints.
+- Measure bundle size and release data on a fresh web export. After a rollout, check version and health several times with pauses, since a first success can still be followed by errors.
 - Run the [relevant checks](CONTRIBUTING.md#local-testing) and report omissions. Review the full diff and exclude secrets, personal data and real accounts from test material, logs and images.
 - Review README, handbook, public guidance and affected MITTE OS articles before each PR. Describe documentation impact, fixes, tests and the deployment environment.
 - After confirmed delivery, credit contributors and link the deployed commit and changelog where available. Draft any public comment until authorized to post.

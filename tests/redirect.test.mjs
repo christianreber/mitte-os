@@ -32,6 +32,23 @@ test('Only versioned program files stay in the browser and go to the service wit
   assert.match((await visit(path)).headers.get('Cache-Control'),/no-store/)
 })
 
+test('The Expo export stays in the browser and pages reveal the desktop apps to the service',async t=>{
+  const agent='Mozilla/5.0 MITTE/0.2 Electron/42.0'
+  const seen=[]
+  t.mock.method(globalThis,'fetch',async(url,{headers})=>{
+    seen.push([new URL(url).pathname,headers.get('User-Agent'),headers.has('Cookie')])
+    return new Response('Inhalt',{headers:{'Cache-Control':url.includes('/start')?'private, no-store':'public, max-age=31536000, immutable'}})
+  })
+  const visit=path=>call(testPage+path,{headers:{'User-Agent':agent,Cookie:'__Host-mitte-test-sitzung='+'b'.repeat(64)}})
+  for (const path of ['/os/_expo/static/js/web/entry-0123.js','/os/assets/geist.0123.woff2']) {
+    assert.equal((await visit(path)).headers.get('Cache-Control'),'private, max-age=31536000, immutable')
+  }
+  assert.equal((await visit('/os/start')).headers.get('Cache-Control'),'private, no-store')
+  assert.match((await visit('/api/stand')).headers.get('Cache-Control'),/no-store/)
+  assert.deepEqual(seen,[['/os/_expo/static/js/web/entry-0123.js',null,false],['/os/assets/geist.0123.woff2',null,false],
+    ['/os/start',agent,true],['/api/stand',null,true]])
+})
+
 test('Only the test site and its session reach the test service',async t=>{
   const session='__Host-mitte-test-sitzung='+'a'.repeat(64)
   const cookie='__Host-mitte-sitzung='+'b'.repeat(64)+'; '+session
