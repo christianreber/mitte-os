@@ -7,9 +7,10 @@ import { directSlug } from '@/domain/conversations'
 import { scoreText } from '@/domain/discussions'
 import type { Member } from '@/domain/types'
 import { geist, morning, useMorning } from '@/theme/morning'
-import { desktopLayout, spacing } from '@/theme/tokens'
+import { desktopLayout, isWeb, spacing } from '@/theme/tokens'
 
 import { Avatar } from './avatar'
+import { CallButton } from './call-button'
 import { MorningIcon } from './morning-icon'
 import { T } from './text'
 
@@ -93,9 +94,9 @@ export function MemberRow({ member, own, teams, points }: { member: Member; own:
           <MorningIcon name={own ? 'settings' : 'messages'} size={16} color={morning.muted} />
         </Pressable>
       </Link>
-      <View style={action} pointerEvents="none">
-        <MorningIcon name="next" size={13} color={morning.muted} />
-      </View>
+      {isWeb && !own
+        ? <CallButton name={member.name} recipient={member.konto} />
+        : <View style={action} pointerEvents="none"><MorningIcon name="next" size={13} color={morning.muted} /></View>}
     </View>
   )
 }

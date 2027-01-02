@@ -20,7 +20,7 @@ export async function runDiscovery({kim,step,shot}) {
       // The entrance translates the sheet by 4 px. Measure its final bounds even on fast runners.
       await surface.evaluate(node=>Promise.all(node.getAnimations().map(animation=>animation.finished)))
       const box=await surface.boundingBox()
-      assert.ok(box.width>=280 && box.height>=80 &&
+      assert.ok(box.width>=280 && box.height>=(name==='online'?54:80) &&
         box.x>=-1 && box.x+box.width<=width+1 && box.y>=-1 && box.y+box.height<=height+1,
         name+' fits the '+label+' viewport')
       if (name==='search') {
@@ -43,7 +43,8 @@ export async function runDiscovery({kim,step,shot}) {
           observer.observe(document.body,{childList:true,subtree:true})
         })
       }
-      await panel.getByRole('button',{name:'Schließen',exact:true}).click()
+      if (name==='online') await kim.mouse.click(5,5)
+      else await panel.getByRole('button',{name:'Schließen',exact:true}).click()
       await panel.waitFor({state:'hidden'})
       assert.equal(kim.url(),home)
     }
@@ -68,7 +69,10 @@ export async function runDiscovery({kim,step,shot}) {
       }
       await capture(inbox,'inbox')
 
+      assert.match(await onlineButton(kim).innerText(),/^\d+ online$/)
+      assert.equal(await onlineButton(kim).locator('img').count(),0)
       await onlineButton(kim).click()
+      assert.equal(await online.getByRole('heading').count(),0)
       await online.getByRole('link',{name:'Kim Beispiel (du)'}).waitFor()
       assert.equal(await online.getByRole('link',{name:'Nachricht an Kim Beispiel'}).count(),0)
       await capture(online,'online')
@@ -154,8 +158,8 @@ export async function runDiscovery({kim,step,shot}) {
     } finally { await page.close() }
   })
 
-  await step('Online members can retry a busy call and open the correct private room',async()=>{
-    // Only this disposable context sees video support. Neither request reaches a call service.
+  await step('Members can call from presence, directory and direct messages without changing routes',async()=>{
+    // Only this disposable context sees video support. No request reaches a call service.
     const origin=new URL(home).origin
     assert.match(origin,/^http:\/\/127\.0\.0\.1:\d+$/)
     const context=await kim.context().browser().newContext({storageState:await kim.context().storageState()})
@@ -170,12 +174,14 @@ export async function runDiscovery({kim,step,shot}) {
         return route.fulfill({json:calls.length===1?{status:'besetzt'}:{id}})
       })
       await context.route('**/os/konferenz/**',route=>route.fulfill({contentType:'text/html',body:'Test room'}))
-      await page.route('**/api/anwesenheit',route=>route.fulfill({json:[1,2]}))
+      let online=[1,2]
+      let conference='lokal'
+      await page.route('**/api/anwesenheit',route=>route.fulfill({json:online}))
       await page.route('**/api/stand**',async route=>{
         if (route.request().method()!=='GET') return route.abort()
         if (route.request().url().includes('seit=')) return route.fulfill({status:204})
         const state=await (await route.fetch()).json()
-        state.profil.konferenz='lokal'
+        state.profil.konferenz=conference
         return route.fulfill({json:state})
       })
       await page.goto(home)
@@ -183,6 +189,8 @@ export async function runDiscovery({kim,step,shot}) {
       const dialog=page.getByRole('dialog',{name:'Gerade online'})
       const call=dialog.getByRole('button',{name:'Max Beispiel anrufen'})
       await call.waitFor()
+      assert.equal(await dialog.getByRole('link').last().getAttribute('aria-label'),'Kim Beispiel (du)')
+      await shot(page,'online-actions')
       const direct=await dialog.getByRole('link',{name:'Nachricht an Max Beispiel'}).getAttribute('href')
       assert.equal(new URL(direct,home).pathname,'/os/messages/member-Max%20Beispiel')
       assert.equal(await dialog.getByRole('button',{name:'Kim Beispiel anrufen'}).count(),0)
@@ -192,6 +200,44 @@ export async function runDiscovery({kim,step,shot}) {
       await room.waitForURL(origin+'/os/konferenz/'+id+'#direkt')
       assert.deepEqual(calls,[['1',{an:2}],['1',{an:2}]])
       assert.equal(page.url(),home)
+      await room.close()
+
+      // Offline members can still receive a missed call. A missing video service disables the action.
+      online=[1]
+      conference='fehlt'
+      const maxCall=page.getByRole('button',{name:'Max Beispiel anrufen'})
+      await page.goto(origin+'/os/members')
+      await maxCall.waitFor()
+      assert.equal(await maxCall.isDisabled(),true)
+      assert.equal(await page.getByRole('button',{name:'Kim Beispiel anrufen'}).count(),0)
+
+      // The desktop shell rejects blank tabs and handles the private room URL itself.
+      await page.addInitScript(()=>{
+        Object.defineProperty(navigator,'userAgent',{value:navigator.userAgent+' Electron/1'})
+        window.opened=[]
+        window.open=url=>{window.opened.push(url);return null}
+      })
+      conference='cloud'
+      await page.reload()
+      await maxCall.click()
+      const directRoom='/os/konferenz/'+id+'#direkt'
+      await page.waitForFunction(()=>window.opened.length>0)
+      assert.deepEqual(await page.evaluate(()=>window.opened),[directRoom])
+      assert.equal(page.url(),origin+'/os/members')
+
+      await page.goto(origin+'/os/messages')
+      const rooms=page.getByRole('navigation',{name:'Gespräche'})
+      await rooms.getByRole('button',{name:'Max Beispiel anrufen'}).click()
+      await page.waitForFunction(()=>window.opened.length>0)
+      assert.equal(page.url(),origin+'/os/messages')
+      await rooms.getByRole('link',{name:/Max Beispiel/}).click()
+      await page.getByRole('textbox',{name:'Nachricht an Max Beispiel'}).waitFor()
+      await page.setViewportSize({width:402,height:874})
+      await rooms.waitFor({state:'hidden'})
+      await maxCall.press('Enter')
+      await page.waitForFunction(()=>window.opened.length>1)
+      assert.deepEqual(await page.evaluate(()=>window.opened),[directRoom,directRoom])
+      assert.deepEqual(calls.slice(2),[['1',{an:2}],['1',{an:2}],['1',{an:2}]])
     } finally { await context.close() }
   })
 }

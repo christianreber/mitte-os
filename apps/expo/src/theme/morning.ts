@@ -1,16 +1,11 @@
 import { createContext, useContext } from 'react'
 
-import { desktopLayout, sidebarWidthThreshold, useDensity } from './tokens'
+import { paneLayout, railAt, wideAt } from './layout'
+import { desktopLayout, useDensity } from './tokens'
 
 export { geist, georgia, morning } from './tokens'
 
 // Publish only layout transitions, never the live width of a resizing browser.
-const railAt = 640
-const fullAt = 960
-const wideAt = 1200
-const touchDesktopAt = 1100
-export const pointerSteps = [wideAt, fullAt, sidebarWidthThreshold, railAt]
-export const touchSteps = [touchDesktopAt, sidebarWidthThreshold]
 export const Layout = createContext(0)
 
 const touchLayouts = {
@@ -31,17 +26,14 @@ const touchLayouts = {
 export function useMorning() {
   const width = useContext(Layout)
   const { compact, touchTarget } = useDensity()
-  const split = width >= sidebarWidthThreshold
-  const size = compact
-    ? width < railAt ? 'phone' : width < fullAt ? 'duo' : 'desktop'
-    : !split ? 'phone' : width < touchDesktopAt ? 'duo' : 'desktop'
+  const { size, split, wideRows } = paneLayout(width, compact)
   return {
     size, phone: size === 'phone', duo: size === 'duo', desktop: size === 'desktop',
-    sidebar: compact ? desktopLayout.sidebar : touchLayouts[size].sidebar,
+    sidebar: compact ? desktopLayout.sidebar : split && !wideRows ? touchLayouts.duo.sidebar : touchLayouts[size].sidebar,
     header: compact ? desktopLayout.header : touchLayouts[size].header,
     type: compact ? desktopLayout.type : touchLayouts[size].type,
     contentWidth: compact ? desktopLayout.contentWidth : 812,
     inset: compact ? (width >= wideAt ? 48 : width >= railAt ? 20 : 16) : size === 'phone' ? 20 : 36,
-    compact, target: touchTarget, split
+    compact, target: touchTarget, split, wideRows
   } as const
 }

@@ -18,20 +18,13 @@ import { useFormDraft } from '@/data/drafts'
 import { useMeetingWrite } from '@/data/use-meetings'
 import { useNow } from '@/data/use-now'
 import { useWorkspace } from '@/data/workspace'
-import { eventTime, guestOptions, localTime, nextDay, parseTime, planEvent } from '@/domain/events'
+import { deliveryNotice, eventTime, guestOptions, localTime, nextDay, parseTime, planEvent } from '@/domain/events'
 import type { EventDraft, EventSource, Meeting, Place } from '@/domain/events'
-import type { Profile } from '@/domain/types'
 import { geist, morning, useMorning } from '@/theme/morning'
 import { colors, desktopLayout, spacing } from '@/theme/tokens'
 
 type Props = {
   meeting?: Meeting; source?: EventSource; fixed: boolean; close: () => void; saved: (meeting: Meeting) => void; refresh?: () => void
-}
-
-export function deliveryNotice(profile: Profile) {
-  if (profile.terminTestpost) return 'Lokaler Test. Alle E-Mails bleiben im Testpostfach.'
-  if (!profile.terminversand) return 'Es wird keine E-Mail verschickt.'
-  return 'Je nach Einstellung erhalten du und die betroffenen Gäste eine E-Mail oder Kalendereinladung.'
 }
 
 const modeOptions = [{ value: 'fixed', label: 'Fester Termin' }, { value: 'poll', label: 'Termin finden' }]

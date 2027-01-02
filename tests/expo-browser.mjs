@@ -224,7 +224,7 @@ try {
     await kim.getByRole('tab',{name:'In Arbeit'}).click()
     await kim.getByRole('tab',{name:'In Arbeit',selected:true}).waitFor()
     await kim.getByRole('textbox',{name:'Kommentar schreiben'}).fill('Ich kümmere mich darum.')
-    await kim.keyboard.press('Enter')
+    await kim.keyboard.press('Control+Enter')
     await kim.getByRole('article').getByText('Ich kümmere mich darum.').waitFor()
     await max.goto(kim.url())
     await max.getByRole('tab',{name:'In Arbeit',selected:true}).waitFor()
@@ -236,7 +236,7 @@ try {
     await Promise.all([kim,max].map(page=>page.getByRole('heading',{name:'Was brauchen wir für unser nächstes Treffen?',level:1}).waitFor()))
     await Promise.all([[kim,'Antwort von Kim'],[max,'Antwort von Max']].map(async([page,text])=>{
       await page.getByRole('textbox',{name:'Antwort schreiben'}).fill(text)
-      await page.keyboard.press('Enter')
+      await page.keyboard.press('Control+Enter')
     }))
     for (const page of [kim,max]) for (const text of ['Antwort von Kim','Antwort von Max']) await page.getByRole('article').getByText(text,{exact:true}).waitFor()
     await kim.getByRole('button',{name:'Dafür stimmen'}).nth(1).click()
@@ -335,6 +335,7 @@ try {
     await page.close()
   })
 
+  await (await import('./expo-writing.mjs')).runWriting(context)
   await (await import('./expo-density.mjs')).runDensity(context)
 
   await step('The narrow layout has a menu and never scrolls sideways',async()=>{

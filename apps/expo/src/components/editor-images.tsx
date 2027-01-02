@@ -13,20 +13,20 @@ import { showError } from './notice'
 import { Photo } from './photo'
 import { T } from './text'
 
-type Props = { draftKey: string; disabled?: boolean; onPicking?: (busy: boolean) => void }
+type Props = { draftKey: string; position?: () => number; disabled?: boolean; onPicking?: (busy: boolean) => void }
 
 export function useEditorFiles(draftKey: string, onPicking?: Props['onPicking']) {
   const { images } = useDraft(draftKey)
   const { profile } = useWorkspace()
   const [picking, setPicking] = useState(false)
-  async function attach() {
+  async function attach(position?: number) {
     setPicking(true)
     onPicking?.(true)
     try {
       const result = await pickEditorFiles()
       const current = getWorkspace()
       if (current.phase !== 'ready' || current.profile.id !== profile.id || getDraft(draftKey).images !== images) return
-      const next = [...images, ...result.images]
+      const next = [...images, ...result.images.map(file => ({ ...file, position }))]
       const error = selectionProblem(next.map(file => ({ size: base64Size(file.inhalt) })))
       if (result.error || error) showError(result.error ?? error!)
       if (!error && result.images.length) setDraft(draftKey, { images: next })
@@ -40,7 +40,7 @@ export function useEditorFiles(draftKey: string, onPicking?: Props['onPicking'])
   return { images, picking, attach }
 }
 
-export function EditorImages({ draftKey, disabled, onPicking }: Props) {
+export function EditorImages({ draftKey, disabled, onPicking, position }: Props) {
   const { images, picking, attach } = useEditorFiles(draftKey, onPicking)
   return (
     <View style={styles.list}>
@@ -54,7 +54,7 @@ export function EditorImages({ draftKey, disabled, onPicking }: Props) {
       ))}
       <View style={styles.row}>
         <Button label={isWeb ? 'Datei hinzufügen' : 'Bild hinzufügen'} icon="image" variant="plain" busy={picking} disabled={disabled}
-          onPress={() => { void attach() }} />
+          onPress={() => { void attach(position?.()) }} />
       </View>
     </View>
   )

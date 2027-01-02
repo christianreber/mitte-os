@@ -7,12 +7,70 @@ export async function runWorkspace({kim,max,origin,step,shot}) {
   const button=(page,name)=>page.getByRole('button',{name,exact:true})
   const title=(page,name)=>page.getByRole('heading',{name,level:1,exact:true}).waitFor()
   const link=(page,name)=>page.getByRole('link',{name,exact:true})
+  const value=field=>field.evaluate(node=>node.value??node.textContent)
+  await step('A cold documentation load keeps the header icons while the article bundle is pending',async()=>{
+    const page=await kim.context().newPage()
+    const paused=Promise.withResolvers()
+    try {
+      await page.route('**/library-*.js',async route=>{
+        await paused.promise
+        await route.continue()
+      })
+      await page.goto(origin+'/os/home')
+      const nav=page.getByRole('navigation',{name:'Hauptnavigation'})
+      await link(nav,'Dokumentation').click()
+      await page.locator('[aria-label="Ansicht laden"]').waitFor()
+      for (const control of [link(nav,'Suche'),button(nav,'Seitenleiste einklappen'),button(page,'Posteingang')]) {
+        assert.ok(await control.locator('svg').evaluate(node=>node.getBBox().width>0))
+      }
+      paused.resolve()
+      await title(page,'Dokumentation')
+      await button(page,'Posteingang').waitFor()
+    } finally { paused.resolve(); await page.close() }
+  })
+  await step('Project icons are available in the first frame and pointer focus has no outline',async()=>{
+    await kim.goto(origin+'/os/library')
+    await title(kim,'Dokumentation')
+    const navigation=kim.getByRole('navigation',{name:'Hauptnavigation'})
+    const projects=button(navigation,'Projekte')
+    if (await projects.getAttribute('aria-expanded')==='true') await projects.click()
+    const first=await projects.evaluate(button=>new Promise((resolve,reject)=>{
+      const nav=button.closest('[role=navigation],nav')
+      const timeout=setTimeout(()=>{ observer.disconnect(); reject(new Error('Missing project row')) },5000)
+      const observer=new MutationObserver(()=>{
+        const project=nav.querySelector('a[aria-label="MITTE OS"]')
+        if (!project) return
+        observer.disconnect()
+        clearTimeout(timeout)
+        requestAnimationFrame(()=>{
+          const icon=project.querySelector('use')
+          resolve([icon?.getAttribute('href'),icon?.getBBox().width>0])
+        })
+      })
+      observer.observe(nav,{childList:true,subtree:true})
+      button.click()
+    }))
+    assert.deepEqual(first,['#workspace-icon-code',true])
+    await projects.click()
+    await button(kim,'Neuer Artikel').click()
+    const input=field(kim,'Titel')
+    await input.click()
+    await input.press('ArrowLeft')
+    assert.equal(await input.evaluate(node=>getComputedStyle(node).outlineStyle),'none')
+    await kim.keyboard.press('Tab')
+    assert.ok(await kim.evaluate(()=>document.documentElement.hasAttribute('data-keyboard')))
+  })
   await step('Editors retain a draft and never overwrite a newer article',async()=>{
     await kim.goto(origin+'/os/wissen')
     await title(kim,'Dokumentation')
+    assert.equal(await field(kim,'Artikel suchen').count(),0)
     await button(kim,'Neuer Artikel').click()
     await field(kim,'Titel').fill('Gemeinsamer Leitfaden')
     await field(kim,'Artikeltext').fill('Die erste Fassung.')
+    await kim.reload()
+    await field(kim,'Artikeltext').waitFor()
+    assert.equal(await value(field(kim,'Artikeltext')),'Die erste Fassung.')
+    assert.equal(await field(kim,'Titel').inputValue(),'Gemeinsamer Leitfaden')
     // Both the sidebar and the outgoing editor breadcrumb link to the index.
     // Verify that we actually left the draft before starting another navigation.
     const navigation=kim.getByRole('navigation',{name:'Hauptnavigation'})
@@ -22,7 +80,7 @@ export async function runWorkspace({kim,max,origin,step,shot}) {
     await link(navigation,'Dokumentation').click()
     await title(kim,'Dokumentation')
     await button(kim,'Neuer Artikel').click()
-    assert.equal(await field(kim,'Artikeltext').inputValue(),'Die erste Fassung.')
+    assert.equal(await value(field(kim,'Artikeltext')),'Die erste Fassung.')
     await button(kim,'Speichern').click()
     await title(kim,'Gemeinsamer Leitfaden')
     const article=kim.url()
@@ -31,35 +89,25 @@ export async function runWorkspace({kim,max,origin,step,shot}) {
     const documents=kim.getByRole('navigation',{name:'Artikel',exact:true})
     for (const width of [1440,900,402,320]) {
       await kim.setViewportSize({width,height:800})
-      await documents.waitFor({state:width>=900?'visible':'hidden'})
+      assert.equal(await documents.count(),0)
       const parent=trail.getByRole('link',{name:'Dokumentation'})
       assert.equal(await parent.evaluate(node=>new URL(node.href).pathname),'/os/library')
       assert.deepEqual(await trail.getByRole('link').allTextContents(),['Start','Dokumentation'])
       assert.equal(await trail.locator('[aria-current=page]').innerText(),'Gemeinsamer Leitfaden')
       if (width>=900) {
-        // The article list stays mounted at 960px. Wait for the primary sidebar
-        // to switch, then measure both edges in a single layout snapshot.
         await kim.waitForFunction(expected=>
           document.querySelector('[aria-label="Hauptnavigation"]')?.getBoundingClientRect().width===expected,
         width>=960?224:60)
-        const {top,right,left}=await documents.evaluate(node=>{
-          const rail=node.getBoundingClientRect()
-          const trail=document.querySelector('[aria-label="Seitenpfad"]').getBoundingClientRect()
-          return {top:rail.top,right:rail.right,left:trail.left}
-        })
-        assert.equal(top,0)
-        assert.ok(left>=right,'Article navigation overlaps the breadcrumb at '+width)
+        const sidebar=await navigation.boundingBox()
+        const path=await trail.boundingBox()
+        assert.ok(path.x>=sidebar.x+sidebar.width && path.x-sidebar.x-sidebar.width<65,'Only the main navigation precedes the breadcrumb')
       } else {
         assert.ok(await trail.evaluate(node=>node.scrollWidth<=node.clientWidth),'The breadcrumb fits at '+width)
         assert.ok((await parent.boundingBox()).height>=32)
       }
     }
     await kim.setViewportSize(viewport)
-    await documents.getByRole('button',{name:'Artikel suchen'}).click()
-    await field(kim,'Artikel suchen').fill('Kein Treffer für diesen Filter')
-    await documents.getByText('Keine passenden Artikel.').waitFor()
-    await documents.getByRole('button',{name:'Artikel suchen'}).click()
-    await documents.getByRole('link',{name:'Gemeinsamer Leitfaden'}).waitFor()
+    await shot(kim,'article')
     await trail.getByRole('link',{name:'Dokumentation'}).click()
     await title(kim,'Dokumentation')
     await kim.getByRole('main').getByRole('link',{name:/Gemeinsamer Leitfaden/}).click()
@@ -93,7 +141,7 @@ export async function runWorkspace({kim,max,origin,step,shot}) {
     assert.ok((await saved).ok())
     await kim.unroute(endpoint,delayed)
     await kim.getByRole('button',{name:'Kommentieren',disabled:false}).waitFor()
-    assert.equal(await field(kim,'Kommentar schreiben').inputValue(),'Nächster Entwurf')
+    assert.equal(await value(field(kim,'Kommentar schreiben')),'Nächster Entwurf')
     await max.goto(article+'/comments?comment=1')
     await max.getByRole('article').getByText('Ein Testkommentar',{exact:true}).waitFor()
     for (const label of ['Artikeloptionen','Kommentaroptionen']) {

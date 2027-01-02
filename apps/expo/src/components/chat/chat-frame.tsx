@@ -25,14 +25,14 @@ const solidHeader = {
  * Android and then leaves the composer behind the keyboard.
  */
 export function ChatFrame({ title, members, list, composer }: ChatFrameProps) {
-  const { phone } = useMorning()
+  const { split } = useMorning()
   const { bottom } = useSafeAreaInsets()
   const { height } = useReanimatedKeyboardAnimation()
   const rest = Math.max(bottom, spacing.sm)
   const aboveKeyboard = useAnimatedStyle(() => ({ paddingBottom: Math.max(rest, spacing.sm - height.value) }))
   return (
     <View style={styles.panes}>
-      {!phone && members.length > 0 && <ConversationList split />}
+      {members.length > 0 && <ConversationList split hidden={!split} />}
       <View style={styles.frame}>
         <PageHeader title={title} />
         <Stack.Screen options={{ ...solidHeader, headerTitle: () => (

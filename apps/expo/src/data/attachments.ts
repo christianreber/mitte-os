@@ -5,7 +5,7 @@ import { attachmentText, base64Size, imageFormats } from '@/domain/attachments'
 
 import type { Upload } from './workspace'
 
-export type PickedImage = Upload & { name: string; preview: string }
+export type PickedImage = Upload & { position?: number; name: string; preview: string }
 export type PickResult = { images: PickedImage[]; error?: string }
 
 const maxBytes = 10 * 1024 * 1024
@@ -34,7 +34,15 @@ export async function pickImages(): Promise<PickResult> {
   return { images, error }
 }
 
-export const withAttachments = (text: string, images: PickedImage[]) =>
-  [text.trim(), ...images.map(attachmentText)].filter(Boolean).join('\n\n')
+export const withAttachments = (text: string, images: PickedImage[]) => {
+  const parts: string[] = []
+  let from = 0
+  for (const file of images.slice().sort((a, b) => (a.position ?? text.length) - (b.position ?? text.length))) {
+    const at = file.position ?? text.length
+    parts.push(text.slice(from, at).trim(), attachmentText(file))
+    from = at
+  }
+  return [...parts, text.slice(from).trim()].filter(Boolean).join('\n\n')
+}
 
 export const toUploads = (images: PickedImage[]): Upload[] => images.map(({ id, format, inhalt: content }) => ({ id, format, inhalt: content }))

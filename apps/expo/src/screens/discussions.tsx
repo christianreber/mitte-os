@@ -13,7 +13,7 @@ import { spacing } from '@/theme/tokens'
 
 import { MissingScreen } from './missing'
 
-export function TopicFilter({ label, path, topic }: { label: string; path: string; topic: string }) {
+function TopicFilter({ label, path, topic }: { label: string; path: string; topic: string }) {
   const projects = useSelection(state => state.data.projekte)
   const options = [{ label: 'Alle Themen', value: '' }, { label: 'Allgemein', value: 'general' },
     ...(projects ?? []).map(project => ({ label: project.titel, value: project.id }))]
@@ -25,7 +25,7 @@ export function TopicFilter({ label, path, topic }: { label: string; path: strin
 
 export function DiscussionsScreen({ initialFilter: filter = 'open' }: { initialFilter?: Filter }) {
   const { topic = '', member } = useLocalSearchParams<{ topic?: string; member?: string }>()
-  const { split } = useMorning()
+  const { wideRows } = useMorning()
   const id = useSelection(state => state.profile.id)
   const person = useSelection(state => member ? state.data.konten.find(entry => String(entry.konto) === member) : undefined)
   const visible = useQuestions(filter, topic, person?.name)
@@ -42,9 +42,9 @@ export function DiscussionsScreen({ initialFilter: filter = 'open' }: { initialF
     <ListPage
       title={other ? 'Diskussionen von ' + person.name : 'Diskussionen'} large data={visible} keyOf={entry => entry.id}
       actions={[{ ...action, icon: 'add' }]}
-      top={<View style={[styles.filters, split && styles.wide]}>
-        <View style={[styles.tabs, split && styles.flex]}>
-          {split ? <Chips {...control} /> : <FilterChoice {...control} />}
+      top={<View style={[styles.filters, wideRows && styles.wide]}>
+        <View style={[styles.tabs, wideRows && styles.flex]}>
+          {wideRows ? <Chips {...control} /> : <FilterChoice {...control} />}
         </View>
         {!intro && filter !== 'mine' && (
           <View style={styles.topic}><TopicFilter label="Thema" topic={topic} path={questionsPath(filter, id, '')} /></View>

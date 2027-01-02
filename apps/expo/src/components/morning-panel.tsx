@@ -84,18 +84,19 @@ export function MorningPanel({ name, close, children, hover }: {
   const gap = bottomSheet ? (inbox || search ? 0 : 10) : 14
   const placement = bottomSheet ? (search ? styles.full : inbox ? styles.sheet : styles.round)
     : search ? { width: duo ? 566 : 636, height: duo ? 436 : 460 }
-      : { width: inbox ? (duo ? 436 : 424) : (duo ? 354 : 316) }
+      : { width: inbox ? (duo ? 436 : 424) : (compact ? 284 : 318) }
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' && search ? 'padding' : undefined}
       role={hover ? 'dialog' : undefined} accessibilityLabel={hover ? panelLabels[name] : undefined}
       style={[styles.layer, hover && styles.preview, search ? styles.center : bottomSheet ? styles.lower : styles.floating, phone && search && styles.opaque,
         { paddingTop: top + (search ? gap : header), paddingLeft: left + gap, paddingRight: right + gap,
           paddingBottom: phone && inbox ? 0 : bottom + gap }]}>
-      {!hover && <Pressable accessible={false} aria-hidden tabIndex={-1} style={StyleSheet.absoluteFill} onPress={close} />}
+      {!hover && <Pressable accessible={name === 'online'} aria-hidden={name !== 'online'}
+        accessibilityRole="button" accessibilityLabel="Schließen" tabIndex={-1} style={StyleSheet.absoluteFill} onPress={close} />}
       <View nativeID="morning-panel" testID="morning-panel" accessibilityViewIsModal={!hover} onAccessibilityEscape={close}
         onPointerEnter={hover?.cancel} onPointerLeave={hover?.leave}
         style={[styles.panel, placement, phone && inbox && { paddingBottom: bottom }]}>
-        {phone && !compact && inbox && (
+        {bottomSheet && !compact && !search && (
           <View onStartShouldSetResponder={() => true}
             onResponderGrant={event => { start.current = event.nativeEvent.pageY }}
             onResponderRelease={event => { if (event.nativeEvent.pageY - start.current > 48) close() }}>

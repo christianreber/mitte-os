@@ -1,44 +1,15 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 
+import { CallButton } from '@/components/call-button'
 import { ConversationAvatar } from '@/components/conversation-row'
 import { HomeActions } from '@/components/home-actions'
 import { MorningIcon } from '@/components/morning-icon'
 import { MenuButton } from '@/components/workspace-header'
-import { showError } from '@/components/notice'
-import { useOnline } from '@/data/presence'
-import { startCall } from '@/data/start-call'
-import { useSelection } from '@/data/workspace'
 import { geist, morning, useMorning } from '@/theme/morning'
 import { desktopLayout } from '@/theme/tokens'
 
 import type { ChatFrameProps } from './types'
-
-function CallButton({ name }: { name: string }) {
-  const { compact, target } = useMorning()
-  const [calling, setCalling] = useState(false)
-  const account = useSelection(({ profile }) => profile.id)
-  const recipient = useSelection(({ profile, data }) => {
-    if (profile.konferenz !== 'lokal' && profile.konferenz !== 'cloud') return
-    return data.konten.find(person => person.status === 'aktiv' && person.name === name)?.konto
-  })
-  const online = useOnline()
-  if (!account || !recipient || recipient === account || !online.includes(recipient)) return null
-  async function call() {
-    if (calling || !account || !recipient) return
-    setCalling(true)
-    try {
-      const error = await startCall(account, recipient)
-      if (error) showError(error)
-    } finally { setCalling(false) }
-  }
-  return (
-    <Pressable accessibilityRole="button" accessibilityLabel={name + ' anrufen'} disabled={calling}
-      onPress={call} style={[styles.button, { width: target, height: target }]}>
-      <View style={!compact && styles.circle}><MorningIcon name="phone" size={16} /></View>
-    </Pressable>
-  )
-}
 
 function ChatHeader({ onBack, children }: { onBack: () => void; children: ReactNode }) {
   const { compact, phone, split, target, header } = useMorning()
@@ -52,7 +23,7 @@ function ChatHeader({ onBack, children }: { onBack: () => void; children: ReactN
         </Pressable>
       </>}
       {children}
-      {!phone && <HomeActions />}
+      {(!phone || split) && <HomeActions />}
     </View>
   )
 }

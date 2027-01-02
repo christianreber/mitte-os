@@ -49,7 +49,12 @@ export function expoWeb(env=process.env,folder=defaultExport) {
     if (!entry.isFile() || !format || entry.name==='metadata.json') continue
     files.set('/os/'+relative(folder,file).split(sep).join('/'),{content:readFileSync(file),format})
   }
-  const document=readFileSync(join(folder,'index.html'),'utf8')
+  // Resolve icon references before the first paint. WebKit can leave external
+  // SVG <use> nodes empty for a frame when a sidebar section is mounted.
+  const sprite=readFileSync(new URL('../web/icons/hugeicons.svg',import.meta.url),'utf8')
+    .replace('<svg ', '<svg id="workspace-icons" width="0" height="0" aria-hidden="true" ')
+    .replaceAll('<symbol id="','<symbol id="workspace-icon-')
+  const document=readFileSync(join(folder,'index.html'),'utf8').replace('<body>',()=>'<body>'+sprite)
   return {
     /** Only files of the export. Their names contain a hash of the content. */
     file(path) {

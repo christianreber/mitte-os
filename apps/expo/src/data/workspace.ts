@@ -5,7 +5,8 @@ import { sameMessage } from '@/domain/submissions'
 import type { Overlay } from '@/domain/snapshot'
 import type { DeltaSnapshot, Entries, Entry, Message, Profile, Section, Snapshot, WorkspaceData } from '@/domain/types'
 
-import { clearDrafts, keepDraftsForConsent, restoreDrafts, suspendDrafts } from './drafts'
+import { clearDrafts, installDraftStorage, keepDraftsForConsent, restoreDrafts, suspendDrafts } from './drafts'
+import { draftStorage } from './draft-storage'
 import { connectionError, request, writeError } from './http'
 import { createReadReceipts } from './read-receipts'
 import { invalidateMeetings } from './meeting-list'
@@ -20,6 +21,8 @@ export type WorkspaceState =
 
 export type Upload = { id: string; format: string; inhalt: string }
 export type SaveResult = { ok: true } | { ok: false; message: string }
+
+installDraftStorage(draftStorage)
 
 let state: WorkspaceState = { phase: 'loading' }
 let snapshot: Snapshot | null = null
@@ -120,7 +123,12 @@ async function load(everything: boolean): Promise<void> {
       if (started !== generation) return
       if (!merged) return await load(true)
       if (snapshot && snapshot.profil.id !== merged.profil.id) reset({ phase: 'loading' })
-      if (!snapshot) restoreDrafts(merged.profil.id, merged.daten.nachrichten)
+      if (!snapshot) {
+        const session = generation
+        const saved = await draftStorage.read()
+        if (session !== generation) return
+        restoreDrafts(merged.profil.id, merged.daten.nachrichten, saved)
+      }
       snapshot = merged
       reconcileMessages()
       for (const [key, overlay] of confirmed) if (isCovered(overlay, merged)) confirmed.delete(key)

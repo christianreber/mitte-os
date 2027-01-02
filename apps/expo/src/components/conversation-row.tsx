@@ -8,6 +8,7 @@ import { geist, morning, useMorning } from '@/theme/morning'
 import { desktopLayout } from '@/theme/tokens'
 
 import { Avatar } from './avatar'
+import { CallButton } from './call-button'
 
 function shortTime(time: number) {
   const day = dayLabel(time)
@@ -36,28 +37,33 @@ export function ConversationRow({ room, me, selected }: { room: Conversation; me
   const meta = { fontSize: type.meta, lineHeight: type.meta + 5 }
   // Selection follows the route. An independent press-in/out tint flashes between the two on Safari.
   return (
-    <Link href={('/messages/' + encodeURIComponent(room.slug)) as Href} asChild>
-      <Pressable accessibilityRole="link" aria-current={selected ? 'page' : undefined}
-        style={StyleSheet.flatten([styles.row, compact && styles.compact, selected && styles.selected])}>
-        <ConversationAvatar members={room.members} size={compact ? desktopLayout.avatar : phone ? 42 : 38} />
-        <View style={styles.main}>
-          <View style={styles.line}>
-            <Text numberOfLines={1} style={[styles.name, compact && !count && geist('list'), { fontSize: type.body }]}>{room.name}</Text>
-            {last && <Text style={[styles.text, { fontSize: compact ? type.meta : type.meta - 1 }]}>{shortTime(last.zeit)}</Text>}
+    <View style={[styles.container, compact && styles.compactContainer, selected && styles.selected]}>
+      <Link href={('/messages/' + encodeURIComponent(room.slug)) as Href} asChild>
+        <Pressable accessibilityRole="link" aria-current={selected ? 'page' : undefined}
+          style={StyleSheet.flatten([styles.row, compact && styles.compact])}>
+          <ConversationAvatar members={room.members} size={compact ? desktopLayout.avatar : phone ? 42 : 38} />
+          <View style={styles.main}>
+            <View style={styles.line}>
+              <Text numberOfLines={1} style={[styles.name, compact && !count && geist('list'), { fontSize: type.body }]}>{room.name}</Text>
+              {last && <Text style={[styles.text, { fontSize: compact ? type.meta : type.meta - 1 }]}>{shortTime(last.zeit)}</Text>}
+            </View>
+            {last && <View style={styles.line}>
+              <Text numberOfLines={1} style={[styles.text, meta, styles.grow]}>
+                {sender + (last.anruf ? 'Verpasster Anruf' : plainText(last.inhalt))}
+              </Text>
+              {count > 0 && <Text style={styles.count}>{count > 99 ? '99+' : count}</Text>}
+            </View>}
           </View>
-          {last && <View style={styles.line}>
-            <Text numberOfLines={1} style={[styles.text, meta, styles.grow]}>
-              {sender + (last.anruf ? 'Verpasster Anruf' : plainText(last.inhalt))}
-            </Text>
-            {count > 0 && <Text style={styles.count}>{count > 99 ? '99+' : count}</Text>}
-          </View>}
-        </View>
-      </Pressable>
-    </Link>
+        </Pressable>
+      </Link>
+      {!room.groupStart && room.members.length === 1 && <CallButton name={room.name} />}
+    </View>
   )
 }
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 10, paddingVertical: 7, minHeight: 68, borderRadius: 12 },
+  container: { flexDirection: 'row', alignItems: 'center', borderRadius: 12 },
+  compactContainer: { borderRadius: 8 },
+  row: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 10, paddingVertical: 7, minHeight: 68, borderRadius: 12 },
   compact: { minHeight: desktopLayout.discussionHeight, paddingVertical: 5, borderRadius: 8 },
   selected: { backgroundColor: morning.selected },
   main: { flex: 1, minWidth: 0, gap: 2 },

@@ -6,17 +6,36 @@ import type { Message } from '@/domain/types'
 
 import type { PickedImage } from './attachments'
 import { createDraftRecovery } from './draft-recovery.ts'
+import type { draftStorage } from './draft-storage.ts'
 import type { SaveResult } from './workspace'
 
 export type Draft = { offset?: number; text: string; images: PickedImage[]; replyTo?: string; poll?: PollDraft; project?: ProjectDraft }
 const empty: Draft = { text: '', images: [] }
 
-/** Keystrokes stay in memory. Only reauthentication or renewed consent triggers a short-lived handoff. */
+let storage: typeof draftStorage | undefined
+// Install before the session gate. A member can sign out from the consent
+// screen without ever opening the workspace or restoring a checkpoint.
+export function installDraftStorage(store: typeof draftStorage) {
+  storage = store
+}
+
+let owner: number | undefined
+let timer: ReturnType<typeof setTimeout> | undefined
+let stopWatching: (() => void) | undefined
 const recovery = createDraftRecovery()
 const drafts = new Map<string, Draft>()
 const sending = new Map<string, Draft>()
 const listeners = new Map<string, Set<() => void>>()
+function flush() {
+  if (timer === undefined || owner === undefined) return
+  clearTimeout(timer)
+  timer = undefined
+  storage?.write(recovery.checkpoint(owner, drafts, forms))
+}
+
 function notify(key: string) {
+  // A bounded interval also saves during continuous typing.
+  if (storage && owner !== undefined && timer === undefined) timer = setTimeout(flush, 250)
   listeners.get(key)?.forEach(listener => listener())
 }
 
@@ -44,27 +63,42 @@ export function setDraft(key: string, change: Partial<Draft>) {
 }
 export const getDraft = (key: string): Draft => drafts.get(key) ?? empty
 export function suspendDrafts(account: number, unsent?: Message[]) {
+  storage?.write(recovery.checkpoint(account, drafts, forms, 30 * 60 * 1000))
   recovery.suspend(account, drafts, forms, unsent)
   resetDrafts()
 }
 
 export const keepDraftsForConsent = recovery.retainFor
 
-export function restoreDrafts(account: number, delivered?: Message[]) {
-  recovery.restore(account, drafts, forms, delivered)
+export function restoreDrafts(account: number, delivered?: Message[], raw?: string | null) {
+  if (raw && !recovery.resume(account, raw, drafts, forms)) storage?.write(null)
+  owner = account
+  stopWatching?.()
+  stopWatching = storage?.onHide(flush)
+  if (recovery.restore(account, drafts, forms, delivered)) {
+    // Received chat acknowledgements may have changed what should survive a reload.
+    storage?.write(recovery.checkpoint(account, drafts, forms))
+  }
 }
 
 export function clearDrafts() {
+  storage?.write(null)
   recovery.discard()
   resetDrafts()
 }
 
 export function forgetDrafts() {
+  storage?.write(null)
   recovery.discard(true)
   resetDrafts()
 }
 
 function resetDrafts() {
+  clearTimeout(timer)
+  timer = undefined
+  owner = undefined
+  stopWatching?.()
+  stopWatching = undefined
   drafts.clear()
   sending.clear()
   forms.clear()
@@ -91,13 +125,23 @@ export async function submitDraft(key: string, send: (draft: Draft) => Promise<S
     if (result.ok) {
       const current = drafts.get(key)
       if (current === draft) drafts.delete(key)
-      else if (draft.poll && current?.poll === draft.poll) setDraft(key, { poll: undefined })
+      else if (current) {
+        // Typing can move an attachment while its original position is being saved.
+        // Match by upload ID so it cannot accompany the next comment as well.
+        const sent = new Set(draft.images.map(file => file.id))
+        setDraft(key, {
+          images: current.images.filter(file => !sent.has(file.id)),
+          ...(draft.poll && current.poll === draft.poll && { poll: undefined }),
+          ...(draft.replyTo !== undefined && current.replyTo === draft.replyTo && { replyTo: undefined })
+        })
+      }
     }
     return result
   } finally {
     if (sending.get(key) === draft) {
       sending.delete(key)
       notify(key)
+      if (!drafts.has(key)) flush()
     }
   }
 }
@@ -111,6 +155,6 @@ export function useFormDraft<T>(key: string, initial: T) {
     forms.set(key, typeof change === 'function' ? (change as (previous: T) => T)(current) : change)
     notify(key)
   }, [key, initial])
-  const clear = useCallback(() => { forms.delete(key); notify(key) }, [key])
+  const clear = useCallback(() => { forms.delete(key); notify(key); flush() }, [key])
   return [saved ?? initial, set, clear] as const
 }

@@ -19,18 +19,17 @@ import { NavigationMenu } from './navigation-menu'
 
 export function NavigationLayout({ children }: { children: ReactNode }) {
   const { left, right, top, bottom } = useSafeAreaInsets()
-  const { phone, duo, compact, split } = useMorning()
+  const { phone, duo, desktop, compact, split } = useMorning()
   const path = usePathname()
   const [picked, pick] = useState<Filter>()
   const messages = /^\/messages(?:\/|$)/.test(path)
   const [, question, topic] = /^\/question\/([^/]+)(?:\/([^/]+))?$/.exec(path) || []
   const detail = question && question !== 'new' && topic !== 'edit'
   if (picked && !detail) pick(undefined)
-  const showQuestions = duo && split && detail
+  const showQuestions = !desktop && split && detail
   const contextual = messages || showQuestions
-    || /^\/library\/(?!new$)[^/]+/.test(path)
     || /^\/(?:(?:account|applications|support)(?:\/|$)|about$|updates$|members\/invite$)/.test(path)
-  const drawer = phone || (!compact && duo && contextual)
+  const drawer = (phone && !split) || (!compact && !desktop && contextual)
   const offline = useSelection(state => state.offline)
   const [collapsed, setCollapsed] = useState(false)
   const rail = compact && !phone && (duo || collapsed)
@@ -97,13 +96,13 @@ export function NavigationLayout({ children }: { children: ReactNode }) {
         </View>
         {hover.visible && (
           <MorningPanel name="online" hover={hover} close={hover.close}>
-            <OnlineList close={hover.close} dismiss={hover.close} />
+            <OnlineList close={hover.close} />
           </MorningPanel>
         )}
         {active && (
           <Modal visible transparent supportedOrientations={['portrait', 'landscape']}
             {...(isWeb && { 'aria-label': panelLabels[active] })} onRequestClose={dismiss}>
-            {active === 'menu' && (phone && !compact ? menu(true) : (
+            {active === 'menu' && (phone && !compact && !split ? menu(true) : (
               <View style={styles.drawer}>
                 <Pressable accessible={false} aria-hidden tabIndex={-1} style={StyleSheet.absoluteFill} onPress={dismiss} />
                 {menu(true)}
@@ -113,7 +112,7 @@ export function NavigationLayout({ children }: { children: ReactNode }) {
               <MorningPanel name={active} close={dismiss}>
                 {active === 'search' && <WorkspaceSearch close={close} dismiss={dismiss} />}
                 {active === 'inbox' && <WorkspaceInbox close={close} dismiss={dismiss} />}
-                {active === 'online' && <OnlineList close={close} dismiss={dismiss} />}
+                {active === 'online' && <OnlineList close={close} />}
               </MorningPanel>
             )}
             <NoticeHost />

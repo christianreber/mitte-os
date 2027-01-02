@@ -8,19 +8,27 @@ The signed-in workspace includes the inbox, local search, projects and teams, re
 
 The browser uses the existing site and sign-in. Direct German links, including comment and message references, are translated by the [route map](src/domain/routes.ts). Some sensitive actions still open a browser page, including credential management, privileged account access and the conference room. A native browser may require its own session. The desktop shells keep the previous client for system integration.
 
-Drafts survive navigation and failed saves within the session. Signing out or restarting clears the in-memory drafts. The photo picker works across platforms. Additional document and video uploads use the browser file picker. Recordings play inline in a signed-in browser.
+The photo picker works across platforms. Document and video uploads use the browser file picker. Signed-in browsers play recordings inline. On iOS, starting playback opens the native player in the current screen. On playback failure the browser remains available. Android uses the browser because its player has a separate cookie store. Conferences still use their own browser session.
+
+## Writing and recovery
+
+The shared editor keeps Markdown as the source. Web authors can work directly with styled text or switch to Markdown. Native authors get the same formatting tools and a preview. Use **Aa** to expand the tools when replying. Enter inserts a line break in discussions and comments. Ctrl/Cmd + Enter submits. In chat, Enter sends and Shift + Enter starts a new line.
+
+Edits survive navigation and failed saves in memory. An account-scoped checkpoint covers composer text, articles, discussion drafts, introductions and new tasks. It excludes attachments, account settings, applications, invitation and report forms. A checkpoint expires after eight hours. A session interruption shortens recovery to 30 minutes. Explicit sign-out clears the drafts. Recovery requires the same authenticated member and never submits automatically.
+
+The web checkpoint uses session storage in the current tab. The native checkpoint uses an encrypted file and a device-bound key in SecureStore. When storage is unavailable or the checkpoint exceeds one million UTF-16 code units, only in-memory editing is available.
 
 See the [rollout and test boundaries](../../docs/expo-rollout.md).
 
 ## Home and navigation
 
-The wordmark opens the public site on the current host. Use the magnifier next to the sidebar toggle for workspace search. On unfolded displays, conversations, discussions, articles and account details use the sidebar for the current section. The menu button always opens the main navigation.
+The wordmark opens the public site on the current host. Use the magnifier next to the sidebar toggle for workspace search. On unfolded displays, conversations, discussions and account details can use the sidebar for the current section. Documentation always keeps the normal navigation. Use workspace search to find articles, and the breadcrumb to return to the index. The menu button always opens the main navigation.
 
 Lists, forms and detail screens share the Morgenlicht palette, Geist weights and Georgia headings. In the browser, less frequent screens such as editors, applications and documentation load on first use. Native stacks include them synchronously. Keep the web and native exports in `src/screens/on-demand` aligned.
 
 Home section headings open their destination directly. My tasks opens the personal filter. On the web, Home shows “Start” as the current page. Section pages keep the Home link. Detail pages retain both Home and the parent section, with the current title using the remaining width. Conversations keep their dedicated header. Native phones use the system back button.
 
-Keep Save and Subscribe beside the author, with icons on narrow screens. Place votes and permitted actions below the opening post, before the replies. Use the options menu for reporting a discussion, reply, article revision or comment. Omit unavailable actions and empty menus. The report form still requires a reason and explicit confirmation. Web menus and pickers support keyboard navigation and Escape.
+Keep Save and Subscribe beside the author, with icons on narrow screens. Place votes and permitted actions below the opening post, before the replies. Use the options menu for reporting a discussion, reply, article revision or comment. Keep reply votes unboxed. Put permitted editing and deletion in the same menu and confirm deletion inline. Omit unavailable actions and empty menus. The report form still requires a reason and explicit confirmation. Web menus and pickers support keyboard navigation and Escape.
 
 ### Responsive desktop layout
 
@@ -33,7 +41,7 @@ Use [useMorning](src/theme/morning.ts) for columns, navigation and horizontal in
 | 640–959 px | 60 px icon rail | Expand navigation over the current screen |
 | Below 640 px | Menu button and drawer | 16 px horizontal inset |
 
-Use `split` for secondary panes that need at least 820 px. Keep form controls mounted when columns change. Move metadata below long titles and wrap actions before reducing text space. Keep the same list data, vertical padding and minimum row heights across desktop layouts. Allow extra height for wrapping and respect text scaling.
+Use `split` for secondary panes starting at 820 px with a pointer, or 633 effective points with touch. Keep phone-sized rows until 820 px. Native sizing takes account of the safe area and text scale. Keep form controls mounted when columns change. Move metadata below long titles and wrap actions before reducing text space. Keep the same list data, vertical padding and minimum row heights across desktop layouts. Allow extra height for wrapping and respect text scaling.
 
 | Desktop element | Metric in logical pixels |
 | --- | --- |
@@ -46,7 +54,7 @@ Use `split` for secondary panes that need at least 820 px. Keep form controls mo
 | Task and discussion rows | At least 40 and 52 respectively |
 | Buttons | At least 32 on desktop and 44 on touch |
 
-Use the shared cream surfaces, a neutral active row and restrained secondary actions. Keep the bell unframed. Provide a label and a hover and keyboard hint for each icon-only destination. Group actions appear on hover, keyboard focus or expansion and remain visible on touch. Align the chat composer with the message column. When text wraps, preserve the current reading position or follow the latest message if the reader is at the bottom.
+Use the shared cream surfaces, a neutral active row and restrained secondary actions. Keep the bell unframed. Provide a label and a hover and keyboard hint for each icon-only destination. Group actions appear on hover, keyboard focus or expansion and remain visible on touch. Keep focus visible for keyboard users and avoid an extra focus ring on pointer taps. The service embeds the existing SVG symbols in the web document so newly opened groups can paint icons immediately. Align the chat composer with the message column. When text wraps, preserve the current reading position or follow the latest message if the reader is at the bottom.
 
 The [desktop screenshots](screenshots/desktop/) show the same fictional workspace across window sizes. Files starting with `before-` show the previous layout. The number in each filename is the viewport width in CSS pixels.
 
@@ -56,7 +64,9 @@ The header uses the existing presence endpoint. Real activity updates presence, 
 
 Search, the inbox and online members share one [responsive panel](src/components/morning-panel.tsx). Search uses the whole phone screen. The other two panels rise from the bottom on phones and sit below the header on larger screens. Check that opening and closing a panel preserves the route, draft and scroll position. Use Ctrl or Cmd + K, arrow keys, Enter and Escape on the web. Direct links to search and the inbox reuse the same content.
 
-Search runs locally over permitted workspace data and the existing meeting list. Both inbox views group read and unread activity from the latest 100 notices by destination. Home and the bell count only unread groups. Open the inbox title to reach individual read controls and notification settings. Hovering over online members previews the list without moving focus. A press opens the dialog. Outgoing calls use the existing room in a separate tab when web conferencing is configured. Browser tests intercept calls and room navigation in an isolated context.
+Search runs locally over permitted workspace data and the existing meeting list. Both inbox views group read and unread activity from the latest 100 notices by destination. Home and the bell count only unread groups. Open the inbox title to reach individual read controls and notification settings. Hover over the online count to preview the list without moving focus. Press to open the dialog. Keep the current member last, without call or message actions.
+
+Members, private conversations and the online list share one web call button. Calls to active members can register as missed even when the recipient is offline. Without conferencing the button is disabled. Browsers reserve a tab immediately. Electron opens the final room URL directly. Receiving a call still requires the classic client. Browser tests intercept calls and room navigation in an isolated context.
 
 The wordmark and icon outlines come from the supplied design study. The web client uses the existing variable Geist font. The native instances at weights 430, 525 and 615 are derived from that file under the [SIL Open Font License](assets/geist-license.txt). The greeting uses Georgia where available and a system serif fallback elsewhere.
 
@@ -90,7 +100,7 @@ For chat changes, also run `node node_modules/playwright-core/cli.js install web
 
 The app uses custom native modules that require a development build. Expo Go cannot load them. Expo generates the `ios/` and `android/` directories locally. Keep both out of version control.
 
-**Native builds default to production at `https://mitte.de` if you omit `EXPO_PUBLIC_MITTE_SERVER`.** Use the local preview and fictional accounts for write and delivery tests. Leave the preview running and open a second terminal in `apps/expo`. Run the first command for the iOS simulator or the last two for Android.
+Native builds default to the [isolated Dev sign-in](../../preview/README.md#native-sign-in-during-development) in the system browser. The app accepts direct password entry only for loopback fixtures. The web app keeps its current origin. Use fictional accounts for write and delivery tests. Leave the local preview running and open a second terminal in `apps/expo`. Run the first command for the iOS simulator or the last two for Android.
 
 ```sh
 EXPO_PUBLIC_MITTE_SERVER=http://127.0.0.1:4328 npm run ios

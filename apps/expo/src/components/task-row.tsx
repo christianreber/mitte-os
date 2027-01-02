@@ -37,7 +37,7 @@ export function PriorityMark({ priority }: { priority: TaskPriority }) {
 type RowProps = { task: Task; showHelp?: boolean; inProject?: boolean; inRelease?: boolean }
 
 export const TaskRow = memo(function TaskRow({ task, showHelp, inProject, inRelease }: RowProps) {
-  const { phone, desktop, split, compact, type } = useMorning()
+  const { phone, desktop, wideRows, compact, type } = useMorning()
   const [hovered, setHovered] = useState(false)
   const project = useSelection(state => projectById(state.data.projekte, task.projekt))
   const release = project?.releases?.find(entry => entry.id === task.release)
@@ -51,14 +51,14 @@ export const TaskRow = memo(function TaskRow({ task, showHelp, inProject, inRele
         onHoverIn={() => setHovered(true)} onHoverOut={() => setHovered(false)}
         style={StyleSheet.flatten([styles.row, compact ? styles.compact : { minHeight: phone ? 62 : 48 }, hovered && styles.hovered])}>
         <StatusMark status={task.status} />
-        {split && <T variant="small" muted style={styles.id}>{label}</T>}
+        {wideRows && <T variant="small" muted style={styles.id}>{label}</T>}
         <View style={styles.content}>
           <T numberOfLines={compact ? undefined : 2} style={[styles.title, { fontSize: type.body }]} muted={isDone(task)}>{task.titel}</T>
-          {!split && <T variant="small" numberOfLines={1} muted>{[label, !inRelease && release?.version, !inProject && project?.titel].filter(Boolean).join(' · ')}</T>}
+          {!wideRows && <T variant="small" numberOfLines={1} muted>{[label, !inRelease && release?.version, !inProject && project?.titel].filter(Boolean).join(' · ')}</T>}
           {help && <T muted variant="small">{[help.faehigkeiten, help.aufwand, help.einstieg && 'Für den Einstieg geeignet', help.kontakt].filter(Boolean).join(' · ')}</T>}
         </View>
-        {(desktop || (compact && split)) && !inProject && <T muted variant="small" numberOfLines={1} style={styles.project}>{project?.titel}</T>}
-        {split && !inRelease && <T muted variant="small" numberOfLines={1} style={styles.version}>{release?.version}</T>}
+        {(desktop || (compact && wideRows)) && !inProject && <T muted variant="small" numberOfLines={1} style={styles.project}>{project?.titel}</T>}
+        {wideRows && !inRelease && <T muted variant="small" numberOfLines={1} style={styles.version}>{release?.version}</T>}
         <PriorityMark priority={task.prioritaet} />
         <View style={{ width: avatarSize }}>{!!task.person && <Avatar morning name={task.person} size={avatarSize} />}</View>
       </Pressable>

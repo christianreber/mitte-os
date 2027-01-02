@@ -1,6 +1,7 @@
 import {createServer, request} from 'node:http'
 import {randomBytes} from 'node:crypto'
 import {readFileSync} from 'node:fs'
+import {appSignIn} from './app-sign-in.mjs'
 
 const entry=readFileSync(new URL('./entry.html',import.meta.url),'utf8')
 const cookie='__Host-preview'
@@ -50,6 +51,7 @@ export function createGateway(sso,renderHost='',port=4328) {
   const hosts=new Set(['dev.mitte.de'])
   if (/^[a-z0-9-]+\.onrender\.com$/.test(renderHost)) hosts.add(renderHost)
   const tickets=new Map()
+  const app=appSignIn()
   const stateCookie=(state='')=>'__Host-preview-state='+state+options+'; Max-Age='+(state?600:0)
   const destination=path=>/^\/os\/[a-zA-Z0-9_/-]{0,250}$/.test(path) && !path.startsWith('/os/download')?path:'/os/'
   const origin='http://127.0.0.1:'+port
@@ -81,6 +83,7 @@ export function createGateway(sso,renderHost='',port=4328) {
       if (!read && !['POST','PUT'].includes(method)) return finish(405)
       const url=new URL(req.url,origin),path=url.pathname
       const callback=path==='/__preview/finish'
+      const exchange=path==='/__preview/app/exchange'
       if (callback) {
         if (method!=='POST' || headers.origin!=='https://mitte.de' || url.search) return finish(403)
       } else if ((!read || headers.origin!==undefined) && headers.origin!=='https://'+headers.host) return finish(403)
@@ -88,7 +91,13 @@ export function createGateway(sso,renderHost='',port=4328) {
       const get=name=>cookies.find(v=>v.startsWith(name+'='))?.slice(name.length+1)
       const state=get('__Host-preview-state')
       const ticket=get(cookie)
-      if (callback) {
+      if (path==='/__preview/app/start') {
+        const next=app.begin(url.searchParams)
+        if (method!=='GET' || !next) return finish(400)
+        return signInThroughMitte(next)
+      }
+      if (callback || exchange) {
+        if (method!=='POST' || url.search) return finish(400)
         if (headers['content-type']?.split(';')[0]!=='application/x-www-form-urlencoded') return finish(415)
         let text=''
         for await (const chunk of req) {
@@ -96,13 +105,29 @@ export function createGateway(sso,renderHost='',port=4328) {
           text+=chunk
         }
         const form=new URLSearchParams(text)
-        if (form.size!==1) return finish(400)
-        const verified=await sso.finish(state,form.get('proof'))
-        if (!verified) {
-          res.setHeader('Content-Type','text/html; charset=utf-8')
-          return finish(400,'<!doctype html><meta charset="utf-8">Die Anmeldung ist abgelaufen. <a href="/anmelden">Erneut anmelden</a>')
+        let subject,next
+        if (exchange) {
+          subject=app.exchange(form)
+          if (!subject) return finish(401)
+        } else {
+          if (form.size!==1) return finish(400)
+          const verified=await sso.finish(state,form.get('proof'))
+          if (!verified) {
+            res.setHeader('Content-Type','text/html; charset=utf-8')
+            return finish(400,'<!doctype html><meta charset="utf-8">Die Anmeldung ist abgelaufen. <a href="/anmelden">Erneut anmelden</a>')
+          }
+          if (typeof verified.next==='object') {
+            const {nonce,html}=app.complete(verified)
+            res.setHeader('Set-Cookie',stateCookie())
+            res.setHeader('Referrer-Policy','no-referrer')
+            res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'nonce-"+nonce+"'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+            res.setHeader('Content-Type','text/html; charset=utf-8')
+            return finish(200,html)
+          }
+          subject=verified.subject
+          next=verified.next
         }
-        const session=await signIn(origin,await sso.account(verified.subject))
+        const session=await signIn(origin,await sso.account(subject))
         const grant=randomBytes(32).toString('hex')
         tickets.delete(ticket)
         const now=Date.now()
@@ -110,7 +135,7 @@ export function createGateway(sso,renderHost='',port=4328) {
         if (tickets.size>=4096) tickets.delete(tickets.keys().next().value)
         tickets.set(grant,{session,until:now+28800000})
         res.setHeader('Set-Cookie',[cookie+'='+grant+options+'; Max-Age=28800',stateCookie()])
-        return redirect(verified.next)
+        return exchange?finish(204):redirect(next)
       }
       if (path.startsWith('/__preview/')) return finish(404)
       // Old comparison bookmarks still lead to their page, without switching the UI.

@@ -20,6 +20,7 @@ export async function runDraftRecovery({kim,origin,step}) {
     await route.abort()
   })
   const chat=origin+'/os/messages/member-Max%20Beispiel'
+  const read=input=>input.evaluate(node=>node.value??node.textContent)
   const field=page.getByRole('textbox',{name:'Nachricht an Max Beispiel'})
   try {
     await step('A lost comment acknowledgement is reconciled, an intentional repeat is saved',async()=>{
@@ -30,17 +31,20 @@ export async function runDraftRecovery({kim,origin,step}) {
       const comments=page.getByRole('article').getByText(text,{exact:true})
       await input.fill(text)
       drop=true
-      await input.press('Enter')
+      await input.press('Control+Enter')
       await page.getByText(/Keine Bestätigung erhalten/).waitFor()
       await comments.waitFor()
-      assert.equal(await input.inputValue(),text)
-      await input.press('Enter')
-      await page.waitForFunction(()=>document.querySelector('[data-testid="composer"]')?.value==='')
+      assert.equal(await read(input),text)
+      await input.press('Control+Enter')
+      await page.waitForFunction(()=>{
+        const node=document.querySelector('[data-testid="composer"]')
+        return node && (node.value??node.textContent)===''
+      })
       assert.equal(writes,1)
       assert.equal(await comments.count(),1)
       await input.fill(text)
       const committed=page.waitForResponse(r=>r.url()===endpoint && r.request().method()==='PUT' && r.ok())
-      await input.press('Enter')
+      await input.press('Control+Enter')
       await committed
       await page.reload()
       await comments.nth(1).waitFor()
@@ -88,8 +92,11 @@ export async function runDraftRecovery({kim,origin,step}) {
         await page.getByRole('link',{name:/Max Beispiel/}).first().click()
       }
       await field.waitFor()
-      assert.equal(await field.inputValue(),text)
+      assert.equal(await read(field),text)
       assert.equal(await page.evaluate(()=>sessionStorage.getItem('mitte.expo.drafts.v1')),null)
+      await page.reload()
+      await field.waitFor()
+      assert.equal(await read(field),text)
       assert.deepEqual(errors,[])
     })
   } finally { await context.close() }
