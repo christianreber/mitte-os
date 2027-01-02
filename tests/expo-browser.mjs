@@ -273,7 +273,13 @@ try {
     await kim.getByRole('checkbox',{name:'KI für eine verständliche Verwaltung'}).click()
     await kim.getByRole('button',{name:'Abstimmen'}).click()
     await kim.getByText('3 Personen haben abgestimmt').waitFor()
+    const section=kim.getByRole('navigation',{name:'Hauptnavigation'}).locator('[aria-current=page]')
+    assert.equal(await section.getAttribute('aria-label'),'Abstimmungen','The menu names the same section as the path')
     await shot(kim,'poll')
+    await kim.goto(origin+'/os/home')
+    const ballot=kim.getByRole('link',{name:/Was wollen wir beim nächsten Treffen vertiefen/})
+    await ballot.getByText('3\u00a0Stimmen').waitFor()
+    assert.equal(await ballot.getByText('Abstimmen',{exact:true}).count(),0,'Home no longer asks for a vote that is already cast')
   })
 
   await step('Messages arrive, are marked as read and survive a lost connection',async()=>{

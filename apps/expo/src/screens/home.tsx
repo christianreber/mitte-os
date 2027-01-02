@@ -92,20 +92,22 @@ function UpcomingEvent({ now, event, reload }: { now: number; event: Meeting; re
 function CurrentPoll({ poll, now }: { poll: Discussion; now: number }) {
   const { size, type, compact } = useMorning()
   const m = compact ? pointerRows : layouts[size]
-  const { value } = usePrivateResource<{ teilnahmen: number }>(`/api/umfragen/${poll.id}`)
+  const { value } = usePrivateResource<{ teilnahmen: number; eigene: number[] }>(`/api/umfragen/${poll.id}`)
   const end = poll.umfrage?.frist
   const limit = end && (dayKey(end) === dayKey(now) ? 'heute, ' + clock(end).replace(/:00$/, '') : dateTime(end))
   const count = value?.teilnahmen
+  const voted = !!value?.eigene.length
   const info = [limit && `Bis ${limit} Uhr`, count !== undefined && `${count}\u00a0${count === 1 ? 'Stimme' : 'Stimmen'}`]
   return (
     <View>
       <SectionTitle title="Offene Abstimmung" href="/polls" />
-      <HomeLink href={`/question/${poll.id}`} action="Abstimmen" style={{ minHeight: m.topicHeight }}>
+      <HomeLink href={`/question/${poll.id}`} action={value && !voted ? 'Abstimmen' : undefined} style={{ minHeight: m.topicHeight }}>
         <View style={[styles.poll, { width: m.avatar, height: m.avatar }]}><MorningIcon name="poll" color={morning.accent} size={16} /></View>
         <View style={styles.detail}>
           <Text style={[styles.topic, { fontSize: type.body }]} numberOfLines={compact ? undefined : 3}>{poll.titel}</Text>
           <Text style={[styles.meta, { fontSize: type.meta }]}>{info.filter(Boolean).join('\u2002·\u2002')}</Text>
         </View>
+        {voted && <MorningIcon name="next" size={15} color={morning.muted} />}
       </HomeLink>
     </View>
   )
