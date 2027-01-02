@@ -1,5 +1,4 @@
 import { setStringAsync } from 'expo-clipboard'
-import { router } from 'expo-router'
 import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 
@@ -7,8 +6,8 @@ import { Button } from '@/components/button'
 import { Field } from '@/components/form'
 import { Section } from '@/components/list'
 import { showError, showNotice } from '@/components/notice'
-import { AccountPage as Page } from '@/components/account-layout'
 import { LoadingState, openServicePage, Review } from '@/components/private-page'
+import { Page } from '@/components/page'
 import { T } from '@/components/text'
 import { useFormDraft } from '@/data/drafts'
 import { readPrivate, usePrivateResource, usePrivateWrite } from '@/data/private-resource'
@@ -115,7 +114,6 @@ export function InviteMemberScreen() {
           )}
         </>
       )}
-      <Button variant="plain" label="Zurück zu den Mitgliedern" onPress={() => router.navigate('/members')} />
     </Page>
   )
 }

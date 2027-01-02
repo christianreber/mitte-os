@@ -18,9 +18,7 @@ export function MenuButton() {
   return (
     <Pressable nativeID="workspace-menu" onPress={open} accessibilityRole="button" accessibilityLabel={phone ? 'Menü öffnen' : 'Seitenleiste einblenden'}
       style={[styles.button, { width: target, height: target }]}>
-      <View style={phone && !compact && styles.circle}>
-        <MorningIcon name={phone ? 'menu' : 'sidebar'} size={compact ? desktopLayout.navIcon : phone ? 18 : 16} />
-      </View>
+      <MorningIcon name={phone ? 'menu' : 'sidebar'} color={morning.muted} size={compact ? desktopLayout.navIcon : phone ? 19 : 17} />
     </Pressable>
   )
 }
@@ -43,6 +41,5 @@ const styles = StyleSheet.create({
   fill: { flex: 1, minWidth: 0 },
   compact: { gap: 4, paddingHorizontal: 8 },
   bar: { flexDirection: 'row', alignItems: 'center', backgroundColor: morning.background, gap: 8, paddingHorizontal: 14, zIndex: 1 },
-  button: { alignItems: 'center', justifyContent: 'center' },
-  circle: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center', borderRadius: 17, backgroundColor: morning.card, borderColor: morning.line, borderWidth: 0.8 }
+  button: { alignItems: 'center', justifyContent: 'center' }
 })

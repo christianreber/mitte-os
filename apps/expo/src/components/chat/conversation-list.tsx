@@ -36,7 +36,7 @@ export function ConversationList({ split = false, hidden = false }: { split?: bo
         <Text role="heading" aria-level={1} style={[styles.title, compact && geist(desktopLayout.sectionWeight), { fontSize: type.section }]}>Nachrichten</Text>
         <Pressable accessibilityRole="button" accessibilityLabel="Neue Nachricht" style={[styles.button, hit]}
           onPress={() => router.push('/messages/new')}>
-          <View style={!compact && styles.circle}><MorningIcon name="add" size={compact ? desktopLayout.navIcon : 17} /></View>
+          <MorningIcon name="add" color={morning.muted} size={compact ? desktopLayout.navIcon : 19} />
         </Pressable>
         {isWeb && !split && !hidden && <HomeActions />}
       </View>}
@@ -64,7 +64,6 @@ const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10 },
   title: { ...geist(615), color: morning.text, flex: 1, marginLeft: 5 },
   button: { alignItems: 'center', justifyContent: 'center' },
-  circle: { backgroundColor: morning.card, borderColor: morning.line, borderWidth: 1, borderRadius: 17, padding: 6 },
   search: { marginHorizontal: 12, marginBottom: 10, borderRadius: 24, borderWidth: 1, borderColor: morning.line,
     backgroundColor: morning.background, paddingLeft: 11, flexDirection: 'row', gap: 6, alignItems: 'center' },
   input: { ...geist(), color: morning.text, minWidth: 0, flex: 1, paddingVertical: 0 },

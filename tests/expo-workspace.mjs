@@ -174,7 +174,8 @@ export async function runWorkspace({kim,max,origin,step,shot}) {
     await kim.goto(origin+'/os/feedback/erledigt')
     await kim.getByRole('link',{name:/Synthetisches Ticket/}).waitFor()
     await max.goto(origin+'/os/konto/verwaltung')
-    await max.getByText('Nur die Verwaltung hat hier Zugriff.').waitFor()
+    await max.waitForURL(origin+'/os/members')
+    await title(max,'Mitglieder')
   })
   await step('Only the current profile changes and the security and notification screens open in Expo',async()=>{
     await max.goto(origin+'/os/konto/profil')
@@ -195,7 +196,7 @@ export async function runWorkspace({kim,max,origin,step,shot}) {
     await link(max,'Benachrichtigungen einstellen').waitFor()
     await max.goto(origin+'/os/neuigkeiten')
     await title(max,'Neuigkeiten')
-    await button(max,'Einklappen').waitFor()
+    assert.equal(await button(max,'Einklappen').count(),0)
     await shot(max,'updates')
   })
 }

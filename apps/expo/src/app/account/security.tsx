@@ -1,1 +1,1 @@
-export { SecurityScreen as default } from '@/screens/account'
+export { SecurityScreen as default } from '@/screens/on-demand'

@@ -63,7 +63,8 @@ export async function runHome({kim,step,shot}) {
         assert.equal(await link('Start').getAttribute('aria-current'),'page')
         assert.equal((await link('Start').locator('svg').boundingBox()).width,16,label)
         assert.equal((await link('Start').boundingBox()).height,32,label)
-        for (const name of ['Alle Projekte','Alle Teams','Nachrichten','Einstellungen']) assert.ok(await link(name).isVisible(),name)
+        for (const name of ['Alle Projekte','Alle Teams','Nachrichten']) assert.ok(await link(name).isVisible(),name)
+        assert.ok(await navigation.getByRole('button',{name:/Einstellungen$/}).isVisible())
         if (width===768) {
           const start=link('Start')
           // A pseudo-element can be present but hidden behind the content pane.

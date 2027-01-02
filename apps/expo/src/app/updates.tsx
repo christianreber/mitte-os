@@ -1,1 +1,1 @@
-export { UpdatesScreen as default } from '@/screens/about'
+export { UpdatesScreen as default } from '@/screens/on-demand'

@@ -6,9 +6,9 @@ import { Button } from '@/components/button'
 import { DateField } from '@/components/date-field'
 import { Field } from '@/components/form'
 import { Chips, Empty, Row } from '@/components/list'
-import { AccountPage as Page } from '@/components/account-layout'
 import { PhaseBadge } from '@/components/planning'
 import { LoadingState } from '@/components/private-page'
+import { Page } from '@/components/page'
 import { T } from '@/components/text'
 import { useFormDraft } from '@/data/drafts'
 import { usePrivateResource, usePrivateWrite } from '@/data/private-resource'
@@ -37,7 +37,6 @@ export function ApplicationsScreen() {
           trailing={<PhaseBadge label={applicationStatus(entry)} active={entry.zustand === 'zugesagt'} />} />
       ))}
       {entries?.length === 0 && <Empty icon="members" text={filter === 'open' ? 'Keine offenen Bewerbungen.' : 'Noch keine Entscheidungen.'} />}
-      <Button label="Aktualisieren" variant="plain" onPress={reload} />
     </Page>
   )
 }

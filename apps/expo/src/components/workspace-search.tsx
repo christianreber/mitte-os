@@ -136,7 +136,6 @@ export function WorkspaceSearch({ close, dismiss = close, standalone }: Props) {
           <MorningIcon name="return" size={13} color={morning.muted} />
           <Text style={meta}>Öffnen</Text>
         </View>
-        <Text style={[meta, styles.scope]}>MITTE OS durchsuchen</Text>
       </View>}
     </View>
   )
@@ -163,6 +162,5 @@ const styles = StyleSheet.create({
   result: { ...geist('list'), color: morning.text },
   meta: { ...geist(), color: morning.muted },
   footer: { flexDirection: 'row', alignItems: 'center', gap: 20, borderTopWidth: 1, borderColor: morning.line, minHeight: 44, paddingHorizontal: 6 },
-  hint: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  scope: { flex: 1, textAlign: 'right' }
+  hint: { flexDirection: 'row', alignItems: 'center', gap: 5 }
 })

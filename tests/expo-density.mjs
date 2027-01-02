@@ -144,8 +144,8 @@ export async function runDensity({max,origin,step}) {
       await open.tap()
       await nav.waitFor()
       assert.equal((await nav.boundingBox()).width,402)
-      for (const name of ['Suche','Start','Nachrichten','Einstellungen']) {
-        const box=await nav.getByRole('link',{name,exact:true}).boundingBox()
+      for (const name of ['Suche','Start','Nachrichten',/Einstellungen$/]) {
+        const box=await nav.getByRole(name instanceof RegExp?'button':'link',{name,exact:true}).boundingBox()
         assert.ok(box.width>=44 && box.height>=44,name)
       }
       await tablet.keyboard.press('Escape')
