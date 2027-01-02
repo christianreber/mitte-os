@@ -28,6 +28,16 @@ test('Repeated sends share a lock, and sending leaves a newer body and poll unto
   assert.deepEqual(getDraft(key), { text: '', images: [] })
 })
 
+test('A pending save separates follow-up typing and restores both texts after failure', async () => {
+  setDraft(key, { text: 'Erste Nachricht', poll })
+  const result = submitDraft(key, async () => ({ ok: false, message: 'Offline' }))
+  assert.equal(getDraft(key).text, 'Erste Nachricht')
+  setDraft(key, { text: 'Fortsetzung' })
+  assert.deepEqual(getDraft(key), { text: 'Fortsetzung', images: [] })
+  await result
+  assert.deepEqual(getDraft(key), { text: 'Erste Nachricht\n\nFortsetzung', poll, images: [] })
+})
+
 test('A pending save keeps the follow-up text without attaching the previous poll again', async () => {
   setDraft(key, { text: 'Abstimmung', poll })
   const pending = submitDraft(key, async () => success)
@@ -65,13 +75,15 @@ test('A response from before sign-out cannot unlock or clear a new session', asy
   const previous = submitDraft(key, async () => success)
   clearDrafts()
   setDraft(key, { text: 'Nachher' })
-  const { promise, resolve } = Promise.withResolvers<typeof success>()
+  const failure = { ok: false, message: 'Interrupted' } as const
+  const { promise, resolve } = Promise.withResolvers<typeof failure>()
   const current = submitDraft(key, () => promise)
   assert.equal(await previous, undefined)
   assert.equal(getDraft(key).text, 'Nachher')
   await submitDraft(key, failOnDuplicate)
-  resolve(success)
-  assert.equal(await current, success)
+  resolve(failure)
+  assert.equal(await current, failure)
+  assert.equal(getDraft(key).text, 'Nachher')
 })
 
 test('Typing notifies only subscribers for the current draft. Sign-out invalidates all mounted forms', () => {

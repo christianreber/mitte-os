@@ -120,8 +120,8 @@ export function MessageComposer({ room, draftKey, anchor, byId, afterSend }: {
     <Composer
       draftKey={draftKey} placeholder={`Nachricht an ${group ? 'die Gruppe' : room.name}`} shortPlaceholder="Nachricht" sendLabel="Nachricht senden" onSend={send} onTyped={typing.typed}
       poll={{ value: poll, onChange: setPoll, optionalText: true, recipient: room.members.join(', ') }}
-      extraAction={!!profile.konferenz && !!anchor && !target &&
-        <IconButton label="Termine im Gespräch" icon="calendar" selected={events} onPress={() => setEvents(open => !open)} />}
+      source={anchor && !target ? { art: 'chat', id: anchor } : undefined}
+      meetings={{ visible: events, toggle: () => setEvents(open => !open) }}
       above={target ? (
         <View style={styles.target}>
           <View style={styles.quote}>

@@ -57,6 +57,13 @@ textarea[data-testid="composer"]::placeholder { white-space: nowrap; text-overfl
 .menu[data-starting-style], .menu[data-ending-style] { opacity: 0; scale: 0.97; }
 .menu-item { display: flex; align-items: center; gap: 10px; min-height: var(--mitte-target); padding: 0 10px; border-radius: 8px; cursor: default; outline: 0; }
 .menu-item.report { color: var(--mitte-accent); }
+.composer-add { flex-shrink: 0; border-radius: 50%; }
+.composer-add .icon { width: 76%; height: 76%; padding: 2px; border-radius: 50%; background: var(--mitte-muted); }
+.composer-add:is(:hover, [aria-expanded=true]) .icon { background: var(--mitte-field); }
+.composer-add:disabled { opacity: .45; cursor: default; }
+.composer-menu { width: min(230px, 100vw - 16px); max-height: var(--available-height); overflow-y: auto; padding: 5px; font-size: max(13px, var(--mitte-smallSize)); line-height: 1.45; }
+.composer-menu .menu-item { padding-block: 8px; }
+.composer-menu small { display: block; color: var(--mitte-textMuted); font-size: var(--mitte-smallSize); }
 .menu-item[data-highlighted] { background: var(--mitte-muted); }
 .menu-reactions { display: flex; gap: 2px; padding-bottom: 4px; margin-bottom: 4px; border-bottom: 1px solid var(--mitte-line); }
 .menu-reaction { display: grid; place-items: center; width: var(--mitte-target); height: var(--mitte-target); border-radius: 8px; font-size: 18px; cursor: default; outline: 0; }
@@ -69,6 +76,10 @@ textarea[data-testid="composer"]::placeholder { white-space: nowrap; text-overfl
 .choice-trigger { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; min-height: var(--mitte-target); padding: 4px 6px 4px 8px; border: 1px solid #342a161f; border-radius: 9px; background: color-mix(in srgb, var(--mitte-card) 75%, var(--mitte-sidebar)); color: var(--mitte-text); font: 455 max(13px, var(--mitte-smallSize))/20px Geist, system-ui, sans-serif; cursor: pointer; }
 .choice .choice-trigger { min-height: var(--mitte-fieldHeight); padding-inline: 12px 8px; font-size: var(--mitte-bodySize); font-weight: 430; }
 .choice-trigger > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.choice-split { display: inline-flex; max-width: 100%; }
+.choice-split > a { border: 1px solid #342a161f; border-right: 0; border-radius: 9px 0 0 9px; background: color-mix(in srgb, var(--mitte-card) 75%, var(--mitte-sidebar)); }
+.choice-split > a:hover { background: var(--mitte-muted); }
+.choice-split > .choice-trigger { border-radius: 0 9px 9px 0; border-left: none; padding-left: 2px; }
 .choice-trigger .icon { color: var(--mitte-textMuted); }
 @media (max-width: 360px) {
   .choice-trigger > .icon:first-child { display: none; }
@@ -79,7 +90,7 @@ textarea[data-testid="composer"]::placeholder { white-space: nowrap; text-overfl
 [aria-label="Seitenpfad"] a:hover { text-decoration: underline; text-underline-offset: 3px; }
 /* If only the two links fit, the full title is already directly below the path. */
 #detail-path { container: detail-path / inline-size; }
-@container detail-path (max-width: 240px) {
+@container detail-path (max-width: 185px) {
   #detail-path > :has(> [aria-current=page]) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 .choice-menu { position: fixed; inset: auto; margin: 0; z-index: 20; width: max-content; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: 5px; background: var(--mitte-card); color: var(--mitte-text); border: 1px solid #342a1621; border-radius: 13px; box-shadow: 0 8px 26px -6px #30240e24, 0 2px 6px #30240e0b; font: 430 var(--mitte-bodySize)/20px Geist, system-ui, sans-serif; }

@@ -86,6 +86,14 @@ export function useSelection<T>(select: (workspace: Extract<WorkspaceState, { ph
 }
 export const useWorkspaceState = () => useSyncExternalStore(subscribe, getWorkspace, getWorkspace)
 
+/** Optimistic posts can precede their files. Wait for the upload before fetching a private URL. */
+export function usePendingUpload(id: string) {
+  return useSelection(() => {
+    for (const files of uploads.values()) if (files.some(file => file.id === id)) return true
+    return false
+  })
+}
+
 /** Only for screens below the session gate. */
 export function useWorkspace() {
   const current = useWorkspaceState()
@@ -235,13 +243,15 @@ async function transfer<S extends Section>(
       const overlay = pending.get(key)
       if (options.keepFailed && overlay) {
         pending.set(key, { ...overlay, state: 'failed', error: message })
-        if (options.images) uploads.set(key, options.images)
         reconcileMessages()
         if (!pending.has(key)) {
           publish()
           return { ok: true }
         }
-      } else pending.delete(key)
+      } else {
+        pending.delete(key)
+        uploads.delete(key)
+      }
       publish()
     }
     return { ok: false, message }
@@ -258,6 +268,7 @@ async function transfer<S extends Section>(
     }
     const account = snapshot?.profil.id
     if (!account) return fail(connectionError)
+    if (options.images?.length) uploads.set(key, options.images)
     pending.set(key, { section, value, revision: base.revision, state: 'sending' })
     publish()
     let response: Response

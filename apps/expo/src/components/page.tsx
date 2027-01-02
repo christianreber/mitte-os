@@ -12,7 +12,7 @@ import type { IconName } from './icon-names'
 import { PageActions } from './page-actions'
 
 export type PageAction = { label: string; icon: IconName; onPress: () => void }
-type HeaderProps = { title: string; large?: boolean; actions?: PageAction[] }
+type HeaderProps = { title: string; large?: boolean; actions?: PageAction[]; heading?: ReactNode }
 
 /** The title and actions live in the native header of the surrounding stack. */
 export function PageHeader({ title, large, actions = [] }: HeaderProps) {
@@ -27,7 +27,9 @@ export function PageHeader({ title, large, actions = [] }: HeaderProps) {
   )
 }
 
-export function Page({ children, footer, ...header }: HeaderProps & { children: ReactNode; footer?: ReactNode }) {
+export type PageProps = HeaderProps & { children: ReactNode; footer?: ReactNode; fitFooter?: boolean }
+
+export function Page({ children, footer, ...header }: PageProps) {
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null)
   return (
     <View style={styles.page}>
@@ -36,7 +38,7 @@ export function Page({ children, footer, ...header }: HeaderProps & { children: 
         <ScrollView ref={scroll}
           contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive"
-        >{children}</ScrollView>
+        >{header.heading}{children}</ScrollView>
       </PageScroll.Provider>
       {footer}
     </View>

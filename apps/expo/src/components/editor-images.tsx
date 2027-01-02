@@ -3,33 +3,34 @@ import { StyleSheet, View } from 'react-native'
 
 import { getDraft, setDraft, useDraft } from '@/data/drafts'
 import { pickEditorFiles } from '@/data/editor-files'
-import { getWorkspace, useWorkspace } from '@/data/workspace'
+import { getWorkspace, useWorkspace, workspaceSession } from '@/data/workspace'
 import { base64Size, selectionProblem } from '@/domain/attachments'
-import { isWeb, radius, spacing } from '@/theme/tokens'
+import { radius, spacing } from '@/theme/tokens'
 
-import { Button, IconButton } from './button'
+import { IconButton } from './button'
 import { Icon } from './icon'
 import { showError } from './notice'
 import { Photo } from './photo'
 import { T } from './text'
 
-type Props = { draftKey: string; position?: () => number; disabled?: boolean; onPicking?: (busy: boolean) => void }
+type Props = { draftKey: string; disabled?: boolean; onPicking?: (busy: boolean) => void }
 
 export function useEditorFiles(draftKey: string, onPicking?: Props['onPicking']) {
   const { images } = useDraft(draftKey)
   const { profile } = useWorkspace()
   const [picking, setPicking] = useState(false)
-  async function attach(position?: number) {
+  async function attach(files?: File[]) {
+    const session = workspaceSession()
     setPicking(true)
     onPicking?.(true)
     try {
-      const result = await pickEditorFiles()
+      const result = await pickEditorFiles(files)
       const current = getWorkspace()
-      if (current.phase !== 'ready' || current.profile.id !== profile.id || getDraft(draftKey).images !== images) return
-      const next = [...images, ...result.images.map(file => ({ ...file, position }))]
+      if (session !== workspaceSession() || current.phase !== 'ready' || current.profile.id !== profile.id || getDraft(draftKey).images !== images) return
+      const next = [...images, ...result.images]
       const error = selectionProblem(next.map(file => ({ size: base64Size(file.inhalt) })))
       if (result.error || error) showError(result.error ?? error!)
-      if (!error && result.images.length) setDraft(draftKey, { images: next })
+      if (!error && result.images.length) return result.images
     } catch {
       showError('Die Auswahl konnte nicht geöffnet werden. Bitte versuche es erneut.')
     } finally {
@@ -40,22 +41,18 @@ export function useEditorFiles(draftKey: string, onPicking?: Props['onPicking'])
   return { images, picking, attach }
 }
 
-export function EditorImages({ draftKey, disabled, onPicking, position }: Props) {
-  const { images, picking, attach } = useEditorFiles(draftKey, onPicking)
+export function EditorImages({ draftKey, disabled }: Props) {
+  const { images } = useDraft(draftKey)
   return (
     <View style={styles.list}>
       {images.map(file => (
         <View key={file.id} style={styles.row}>
           {file.preview ? <Photo source={file.preview} style={styles.preview} /> : <Icon name={file.format.startsWith('video/') ? 'video' : 'document'} />}
           <T numberOfLines={1} style={styles.name}>{file.name}</T>
-          <IconButton icon="close" label={file.name + ' entfernen'} disabled={disabled || picking}
+          <IconButton icon="close" label={file.name + ' entfernen'} disabled={disabled}
             onPress={() => setDraft(draftKey, { images: images.filter(entry => entry.id !== file.id) })} />
         </View>
       ))}
-      <View style={styles.row}>
-        <Button label={isWeb ? 'Datei hinzufügen' : 'Bild hinzufügen'} icon="image" variant="plain" busy={picking} disabled={disabled}
-          onPress={() => { void attach(position?.()) }} />
-      </View>
     </View>
   )
 }

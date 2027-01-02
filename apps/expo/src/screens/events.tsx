@@ -81,16 +81,14 @@ export function EventSourcePanel({ source }: { source: EventSource }) {
   const { profile } = useWorkspace()
   const now = useNow()
   const enabled = !!profile.konferenz && !!source.id
-  const { value, reload } = useMeetings(enabled)
+  const { value, error, reload } = useMeetings(enabled)
   if (!enabled) return null
-  const meetings = value?.filter(entry => entry.quelle?.art === source.art && entry.quelle.id === source.id) ?? []
-  const schedule = <Button label="Termin planen" variant="plain" icon="calendar" onPress={() => router.push({
-    pathname: '/events', params: { source: source.art, entry: source.id }
-  })} />
+  if (!value) return source.art === 'chat' ? <LoadingState error={error} reload={reload} /> : null
+  const meetings = value.filter(entry => entry.quelle?.art === source.art && entry.quelle.id === source.id)
+  if (!meetings.length) return source.art === 'chat' ? <T muted>Keine Termine im Gespräch.</T> : null
   // The chat composer must leave room for messages even if the group has many invitations.
   if (source.art === 'chat') return (
     <ScrollView horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false} style={styles.chat}>
-      {schedule}
       {meetings.map(entry => <View key={entry.id} style={styles.chatEvent}>
         <Row compact lines={1} title={entry.titel} href={`/events/${entry.id}`} leading={<Icon name="calendar" />} />
       </View>)}
@@ -99,7 +97,6 @@ export function EventSourcePanel({ source }: { source: EventSource }) {
   return (
     <View>
       {meetings.map(entry => <EventRow key={entry.id} now={now} entry={entry} reload={reload} />)}
-      {schedule}
     </View>
   )
 }

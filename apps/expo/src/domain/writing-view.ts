@@ -1,15 +1,16 @@
 import { insert, linkText, type Selection } from './writing.ts'
 
+export type Media = { name: string; kind: string; id: string }
 type Part = {
   from: number; to: number; start: number; end: number
   content: string; tag: 'strong' | 'em' | 'code' | 'span'
-  style?: string; href?: string; edge: number
+  style?: string; href?: string; edge: number; media?: Media; atomic?: boolean
 }
 
 /** Like apps/web/writing-view.js, keep the exact Markdown as the source of truth.
  * A visible run knows its source offsets. Never reserialize an entire document,
  * load pasted URLs, or interpret user input as HTML. */
-export function writingView(source: string) {
+export function writingView(source: string, referenceTitle?: (href: string) => string | undefined, showFilenames = false) {
   const parts: Part[] = []
   let from = 0, visible = 0, offset = 0, fence = ''
   let block = ''
@@ -41,24 +42,33 @@ export function writingView(source: string) {
       add(base + bullet[1].length)
       add(from + 1, 'span', 0, '•')
     }
-    const pattern = /(?<![\\!])\[((?:\\.|[^\]\\\n])+)\]\(((?:\\.|[^\s()\\]|\([^\s()]*\))+)\)|(?<!\\)(\*{1,2}|_{1,2})(?!\s)([^*_\n]+?)(?<!\s)\3|\x60[^\x60\n]+\x60/g
+    const pattern = /!\[([^\]\n]*)\]\((bild|video|pdf|md):([a-f0-9]{16})\)|(?<![\\!])\[((?:\\.|[^\]\\\n])+)\]\(((?:\\.|[^\s()\\]|\([^\s()]*\))+)\)|(?<!\\)(\*{1,2}|_{1,2})(?!\s)([^*_\n]+?)(?<!\s)\6|\x60[^\x60\n]+\x60/g
     for (const match of line.matchAll(pattern)) {
-      const [whole, label, href, mark] = match
+      const [whole, name, kind, id, label, href, mark] = match
       const start = base + match.index, end = start + whole.length
       if (start < from) continue
       if (href && !linkText(label, href)) continue
       if (mark?.startsWith('_') && /\w/.test(line[match.index - 1] ?? '')) continue
       add(start)
-      if (href) add(end, 'span', 1, label, href)
-      else if (mark) add(end, mark.length === 2 ? 'strong' : 'em', mark.length)
+      if (id) {
+        add(end, 'span', 0, showFilenames ? name || 'Datei' : '\uFFFC')
+        Object.assign(parts.at(-1)!, { media: { name, kind, id }, atomic: true })
+      } else if (href) {
+        const mention = label.startsWith('@') && href.startsWith('/os/')
+        const title = mention && referenceTitle?.(href)
+        const fallback = mention && !href.startsWith('/os/mitglieder/') ? label.slice(1) : label
+        add(end, 'span', 1, title || fallback.replace(/\\(.)/g, '$1'), href)
+        if (mention) parts.at(-1)!.atomic = true
+      } else if (mark) add(end, mark.length === 2 ? 'strong' : 'em', mark.length)
       else add(end, 'code', 1)
     }
     if (block) { add(offset - 1); block = '' }
   }
   add(source.length)
-  function original(pos: number) {
+  function original(pos: number, left = false) {
     const run = parts.find(p => p.end > pos)
     if (!run) return source.length
+    if (run.atomic && pos > run.start) return left ? run.from : run.to
     return pos === run.start ? run.from : run.from + run.edge + pos - run.start
   }
   function display(pos: number) {
@@ -75,7 +85,7 @@ export function writingView(source: string) {
   // Paste already has exact visible offsets. Reuse the same Markdown boundary
   // handling as typing without guessing the replacement from repeated text.
   function replace({ start: a, end: b }: Selection, value: string, previous?: number) {
-    const run = parts.find(p => p.edge && a >= p.start && b <= p.end)
+    const run = parts.find(p => !p.atomic && p.edge && a >= p.start && b <= p.end)
     const split = value.includes('\n')
     // Keep typing inside the selected placeholder until a space or a cursor move.
     const continuing = run && previous === run.to - run.edge && /^(strong|em)$/.test(run.tag) && /^\S/.test(value)
@@ -83,12 +93,12 @@ export function writingView(source: string) {
       const shift = run.from + run.edge - run.start
       return insert(source, { start: a + shift, end: b + shift }, value)
     }
-    const range: Selection = { start: original(a), end: original(b) }
+    const range: Selection = { start: original(a, a < b), end: original(b) }
     if (!split && (a === b || run)) return insert(source, range, value)
 
     // Preserve both delimiters when a selection crosses a styled run.
     function edge(pos: number, before: boolean) {
-      const part = parts.find(p => p.edge && p.start < pos && pos < p.end)
+      const part = parts.find(p => !p.atomic && p.edge && p.start < pos && pos < p.end)
       if (!part) return ''
       if (before) range.start = part.from
       else range.end = part.to
@@ -101,5 +111,13 @@ export function writingView(source: string) {
     const left = edge(a, true) + value
     return insert(source, range, left + edge(b, false), left.length)
   }
-  return { parts, text, original, display, edit, replace, styled: parts.some(p => p.edge || p.style || p.content === '•') }
+  function insertMedia(at: number, tokens: string) {
+    const pos = display(at)
+    const part = parts.find(p => p.start < pos && pos < p.end && p.edge && !p.atomic)
+    if (!part) return insert(source, { start: at, end: at }, tokens)
+    // Close the enclosing style or link on the left and reopen it on the right.
+    const line = replace({ start: pos, end: pos }, '\n')
+    return insert(line.text, line.selection, tokens)
+  }
+  return { parts, text, original, display, edit, replace, insertMedia, styled: parts.some(p => p.atomic || p.edge || p.style || p.content === '•') }
 }

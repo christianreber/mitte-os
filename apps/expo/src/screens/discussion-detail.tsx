@@ -79,8 +79,9 @@ export function DiscussionDetailScreen({ id }: { id: string }) {
   const footer = closed ? undefined : (
     <ComposerDock>
       <Composer
+        source={{ art: 'frage', id }}
         poll={!discussion.vorstellung ? { value: poll, onChange: setPoll } : undefined}
-        draftKey={draftKey} placeholder="Antwort schreiben" sendLabel="Antwort senden" busy={busy} disabled={busy}
+        draftKey={draftKey} placeholder="Antwort schreiben" sendLabel="Antwort senden" busy={busy}
         onSend={send}
         above={replyTo && (
           <View style={styles.target}>

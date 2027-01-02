@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { choose } from './expo-choice.mjs'
+import { videoFile } from './expo-video.mjs'
 
 // Called only by the isolated collaboration preview. Its mailbox and all accounts are synthetic.
 export async function runCommunity({kim,max,origin,step,shot,discussion}) {
@@ -109,7 +110,20 @@ export async function runCommunity({kim,max,origin,step,shot,discussion}) {
 
   await step('Scheduling from a discussion preselects only the people involved',async()=>{
     await kim.goto(origin+'/os/frage/'+discussion)
-    await button(kim,'Termin planen').click()
+    const add=button(kim,'Hinzufügen')
+    await add.waitFor()
+    assert.equal(await button(kim,'Termin planen').count(),0)
+    assert.equal(await button(kim,'Umfrage hinzufügen').count(),0)
+    await add.press('Enter')
+    const menu=kim.getByRole('menu',{name:'Hinzufügen'})
+    await menu.getByRole('menuitem',{name:'Datei anhängen',exact:true}).waitFor()
+    await menu.getByRole('menuitem',{name:'Umfrage hinzufügen',exact:true}).waitFor()
+    assert.equal(await menu.getByRole('menuitem').count(),3)
+    await shot(kim,'discussion-add')
+    await kim.keyboard.press('Escape')
+    await add.and(kim.locator(':focus')).waitFor()
+    await add.click()
+    await menu.getByRole('menuitem',{name:'Termin planen',exact:true}).click()
     await title(kim,'Termin planen')
     assert.ok((await field(kim,'Titel').inputValue()).length>0)
     await button(kim,'Max Beispiel entfernen').waitFor()
@@ -129,26 +143,7 @@ export async function runCommunity({kim,max,origin,step,shot,discussion}) {
     const meeting={id:eventId,titel:'Videorunde im Test',von:1,kreis:[1,2],ort:{art:'livekit'},
       zeit:start,zeiten:[start],dauer:45,version:0,folge:0,antworten:{}}
     const recording={id:recordingId,beginn:start,dauer:1,status:'fertig',abspielbar:true,loeschbar:true}
-    const media=await page.evaluate(async()=>{
-      const canvas=document.createElement('canvas')
-      canvas.width=160
-      canvas.height=90
-      const surface=canvas.getContext('2d')
-      const stream=canvas.captureStream(10)
-      const mimeType='video/webm;codecs=vp8'
-      const recorder=new MediaRecorder(stream,{mimeType})
-      const blob=new Promise(resolve=>{recorder.ondataavailable=event=>resolve(event.data)})
-      recorder.start()
-      for (const color of ['#216850','#faf7ef','#216850']) {
-        surface.fillStyle=color
-        surface.fillRect(0,0,canvas.width,canvas.height)
-        await new Promise(resolve=>setTimeout(resolve,150))
-      }
-      recorder.stop()
-      const bytes=Array.from(new Uint8Array(await (await blob).arrayBuffer()))
-      stream.getTracks().forEach(track=>track.stop())
-      return {mimeType,bytes}
-    })
+    const media=await videoFile(page)
     await page.route('**/api/stand*',async route=>{
       const response=await route.fetch()
       if (response.status()!==200) return route.fulfill({response})
@@ -164,7 +159,7 @@ export async function runCommunity({kim,max,origin,step,shot,discussion}) {
       }
       return route.fulfill({json:{aufnahmen:[recording]}})
     })
-    await page.route(path+'/aufnahme/'+recordingId+'.mp4',route=>route.fulfill({contentType:media.mimeType,body:Buffer.from(media.bytes)}))
+    await page.route(path+'/aufnahme/'+recordingId+'.mp4',route=>route.fulfill({contentType:media.mimeType,body:media.buffer}))
     await context.route(room,route=>route.fulfill({contentType:'text/html',body:'Lokaler Testraum'}))
     try {
       await page.setViewportSize({width:390,height:844})

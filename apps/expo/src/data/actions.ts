@@ -3,8 +3,7 @@ import { randomUUID } from 'expo-crypto'
 import { voteOn } from '@/domain/discussions'
 import type { Choice } from '@/domain/discussions'
 import type { Conversation } from '@/domain/conversations'
-import { withStatus } from '@/domain/tasks'
-import type { Message, Poll, TaskStatus } from '@/domain/types'
+import type { Message, Poll } from '@/domain/types'
 
 import { getWorkspace, markDirectRead, save, savePersonal } from './workspace'
 import type { Upload } from './workspace'
@@ -36,14 +35,4 @@ export async function markConversationRead(room: Conversation) {
 export const vote = (id: string, number: number, choice: Choice) => {
   const { profile } = ready()
   return save('fragen', id, current => (current ? voteOn(current, number, profile.name, choice) : null))
-}
-
-export const setTaskStatus = (id: string, status: TaskStatus) => {
-  const { profile } = ready()
-  return save('aufgaben', id, current => {
-    if (!current) return null
-    if (current.status === status) return current
-    // Work in progress always needs a responsible person.
-    return withStatus(status === 'arbeit' && !current.person ? { ...current, person: profile.name } : current, status)
-  })
 }
